@@ -51,6 +51,9 @@ EXPERIMENT = (
     "ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only"
 )
 HOST_CONTRACT = "first-required-substep-qmi-error-class-detail-closed-v8"
+CELLULAR_DONE_INVALID_PROJECTION = (
+    "producer-marker-joined-closed-first-gate-pre-entry-blocker-no-raw-v2"
+)
 STRATEGIES = (
     "poll-nas-tail-24",
     "reserve-nas-tail-24",
@@ -81,7 +84,8 @@ READINESS_INVALID_FIELDS = (
     "voice_ready_wwan", "imsa_next_transaction",
 )
 CELLULAR_DONE_INVALID_FIELDS = (
-    "strategy", "failed_gate", "action_state", "action_slots_completed",
+    "strategy", "failed_gate", "pre_window_entry_blocker",
+    "action_state", "action_slots_completed",
     "continuity_state", "continuity_result", "readiness_slots_completed",
     "dms_success", "imsa_pre_window_status", "post_general_wds_success",
     "nas_action_status", "nas_continuity_status", "nas_readiness_status",
@@ -131,6 +135,7 @@ def action_invalid_overrides(**changes: object) -> dict[str, str]:
 def cellular_done_invalid_overrides(**changes: object) -> dict[str, str]:
     values: dict[str, object] = {
         "failed_gate": "dms",
+        "pre_window_entry_blocker": "not-reached",
         "action_state": "before-prefix",
         "action_slots_completed": 0,
         "continuity_state": "before-entry",
@@ -256,10 +261,11 @@ def reduced(strategy: str, **kwargs: object) -> bytes:
         EXPERIMENT,
         strategy,
         HOST_CONTRACT,
+        CELLULAR_DONE_INVALID_PROJECTION,
     )
 
 
-class NclearImsDiagnosticV23Test(unittest.TestCase):
+class NclearImsDiagnosticV25Test(unittest.TestCase):
     maxDiff = None
 
     @classmethod
@@ -393,6 +399,7 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
                 EXPERIMENT,
                 strategy,
                 HOST_CONTRACT,
+                CELLULAR_DONE_INVALID_PROJECTION,
             ],
             input=source,
             check=False,
@@ -424,7 +431,7 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
             namespace["closed_reducer_status"](status, selected_strategy)
         )
 
-    def test_shell_syntax_and_v23_public_contracts(self) -> None:
+    def test_shell_syntax_and_v25_host_contracts(self) -> None:
         for path in (BUILDER, RUNNER):
             with self.subTest(path=path.name):
                 completed = subprocess.run(
@@ -437,10 +444,10 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
                 self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertEqual(
             hashlib.sha256(BUILDER.read_bytes()).hexdigest(),
-            "bed4fea832980770e687111d88f76ea2a0efbf908987c694a74a61736de7e7d7",
+            "39ae7fdff27361827c2a920f4c0dac116e23d795b9fb4d3b83a3e80e05a92893",
         )
         for token in (
-            "nclear-rung17b-ims-diagnostic-admission-v23",
+            "nclear-rung17b-ims-diagnostic-admission-v25",
             EXPERIMENT,
             HOST_CONTRACT,
             "EXPECTED_NAS_TAIL_STRATEGY",
@@ -458,19 +465,62 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v21", self.runner)
         self.assertEqual(reducer.HOST_REDUCTION_CONTRACT, HOST_CONTRACT)
         self.assertEqual(
+            reducer.CELLULAR_DONE_INVALID_PROJECTION,
+            CELLULAR_DONE_INVALID_PROJECTION,
+        )
+        self.assertEqual(
+            admission.COMMON_SAFETY["runner_child_status_contract"],
+            "closed-reducer-primary-v3",
+        )
+        self.assertEqual(
+            self.builder.count(
+                "-DEXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1"
+            ),
+            2,
+        )
+        capture_facts: dict[str, object] = {
+            "acm_capture_completion_projection":
+                "returned-transport-after-acm-closed-v9",
+            "acm_capture_completion_transport_contract":
+                "pinned-fastboot-or-full-exact-stock-after-acm-v1",
+            "acm_capture_completion_requires_acm_observed": 1,
+            "acm_capture_completion_descriptor_contract":
+                "full-stage0-descriptor-single-tty-v1",
+            "acm_capture_completion_eof_policy":
+                "reader-0-or1-reenumerate-124-child-done-v1",
+            "acm_capture_completion_default_deadline_seconds": 600,
+            "acm_capture_completion_deadline_range_seconds": "240-600",
+            "acm_capture_completion_modem_qmi_wire_delta": 0,
+            "acm_capture_completion_treatment_schedule_delta": 0,
+            "acm_capture_completion_raw_retention": "none",
+        }
+        for key, value in capture_facts.items():
+            with self.subTest(capture_fact=key):
+                self.assertEqual(admission.HOST_REDUCTION[key], value)
+                self.assertIs(type(admission.HOST_REDUCTION[key]), type(value))
+                self.assertNotIn(key, admission.COMMON_SAFETY)
+                python_value = f'"{value}"' if isinstance(value, str) else str(value)
+                self.assertRegex(
+                    self.runner,
+                    re.compile(
+                        rf'"{re.escape(key)}"\s*:\s*'
+                        rf'{re.escape(python_value)}'
+                    ),
+                )
+        self.assertEqual(
             admission.HOST_REDUCTION["cellular_done_invalid_projection"],
-            "producer-marker-joined-closed-first-gate-no-raw-v1",
+            "producer-marker-joined-closed-first-gate-pre-entry-blocker-no-raw-v2",
         )
         self.assertNotIn("cellular_done_invalid_projection", admission.COMMON_SAFETY)
         self.assertNotIn("cellular_done_invalid_projection", self.builder)
         self.assertIn(
             '"cellular_done_invalid_projection":\n'
-            '                "producer-marker-joined-closed-first-gate-no-raw-v1"',
+            '                "producer-marker-joined-closed-first-gate-pre-entry-blocker-no-raw-v2"',
             self.runner,
         )
         marker_facts = {
             "nas_action_terminal_failure_projection":
-                "closed-first-gate-no-raw-v1",
+                "closed-first-gate-pre-entry-blocker-no-raw-v2",
             "nas_action_terminal_failure_causal_behavior_delta": 0,
             "nas_action_terminal_failure_report_line_delta": 1,
             "nas_action_terminal_failure_success_report_line_delta": 0,
@@ -478,10 +528,23 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
             "nas_action_terminal_failure_marker_family":
                 "nas-auto-register-cellular-done-invalid-v1",
             "nas_action_terminal_failure_field_order":
-                "cellular-done-invalid-17-field-order-v1",
-            "nas_action_terminal_failure_field_count": 17,
+                "cellular-done-invalid-18-field-order-v2",
+            "nas_action_terminal_failure_field_count": 18,
             "nas_action_terminal_failure_emission_cardinality":
                 "exactly-one-on-projected-failure-otherwise-zero",
+            "pre_window_entry_blocker_projection":
+                "first-blocking-prefix-closed-enum-v1",
+            "pre_window_entry_blocker_field": "pre_window_entry_blocker",
+            "pre_window_entry_blocker_field_position": "after-failed-gate-v1",
+            "pre_window_entry_blocker_values":
+                "not-reached|ims-wds-prefix|dfs-policy-prefix|post-dfs-settings|none",
+            "pre_window_entry_blocker_priority":
+                "ims-wds-prefix-then-dfs-policy-prefix-then-post-dfs-settings-v1",
+            "pre_window_entry_blocker_report_field_delta": 1,
+            "pre_window_entry_blocker_qmi_wire_delta": 0,
+            "pre_window_entry_blocker_schedule_delta": 0,
+            "pre_window_entry_blocker_owner_lifetime_delta": 0,
+            "pre_window_entry_blocker_raw_retention": "none",
         }
         for key, value in marker_facts.items():
             with self.subTest(marker_fact=key):
@@ -490,27 +553,27 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
                 self.assertIn(f'echo "{emitted}"', self.builder)
                 self.assertIn(f'"{key}=', self.runner)
         self.assertEqual(
-            reducer.V23_CELLULAR_DONE_INVALID_MARKER_PREFIX,
+            reducer.V25_CELLULAR_DONE_INVALID_MARKER_PREFIX,
             b"nas_auto_register_cellular_done phase=invalid ",
         )
         self.assertEqual(
-            reducer.V23_CELLULAR_DONE_INVALID_MARKER_FAMILY,
+            reducer.V25_CELLULAR_DONE_INVALID_MARKER_FAMILY,
             marker_facts["nas_action_terminal_failure_marker_family"],
         )
         self.assertEqual(
-            reducer.V23_CELLULAR_DONE_INVALID_FIELD_ORDER,
+            reducer.V25_CELLULAR_DONE_INVALID_FIELD_ORDER,
             marker_facts["nas_action_terminal_failure_field_order"],
         )
         self.assertEqual(
-            reducer.V23_CELLULAR_DONE_INVALID_FIELD_COUNT,
+            reducer.V25_CELLULAR_DONE_INVALID_FIELD_COUNT,
             marker_facts["nas_action_terminal_failure_field_count"],
         )
         self.assertEqual(
-            reducer.V23_CELLULAR_DONE_INVALID_FIELD_COUNT,
-            len(reducer.V23_CELLULAR_DONE_INVALID_FIELD_NAMES),
+            reducer.V25_CELLULAR_DONE_INVALID_FIELD_COUNT,
+            len(reducer.V25_CELLULAR_DONE_INVALID_FIELD_NAMES),
         )
         self.assertEqual(
-            reducer.V23_CELLULAR_DONE_INVALID_CARDINALITY,
+            reducer.V25_CELLULAR_DONE_INVALID_CARDINALITY,
             marker_facts["nas_action_terminal_failure_emission_cardinality"],
         )
         for key, value in (
@@ -575,7 +638,7 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
                 self.assertIn(expected, completed.stderr)
 
     def test_builder_identity_and_noncredit_share_admission_contract(self) -> None:
-        start = self.builder.index("emit_v23_diagnostic_contract() {")
+        start = self.builder.index("emit_v25_diagnostic_contract() {")
         end = self.builder.index("\n}", start)
         block = self.builder[start:end]
         emitted: dict[str, str] = {}
@@ -589,7 +652,7 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
         for key, value in admission.COMMON_SAFETY.items():
             with self.subTest(key=key):
                 self.assertEqual(emitted[key], str(value))
-        self.assertEqual(self.builder.count("emit_v23_diagnostic_contract"), 3)
+        self.assertEqual(self.builder.count("emit_v25_diagnostic_contract"), 3)
         self.assertIn("jq -Rn 'reduce inputs as $line", self.builder)
         self.assertNotIn("qmi_tx_wire_delta_from_v18", self.builder)
 
@@ -608,7 +671,8 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
             "#define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FAMILY \\",
             '"nas-auto-register-cellular-done-invalid-v1"',
             "#define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FIELD_ORDER \\",
-            '"cellular-done-invalid-17-field-order-v1"',
+            '"cellular-done-invalid-18-field-order-v2"',
+            "#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER",
             "#define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_CARDINALITY \\",
             '"exactly-one-on-projected-failure-otherwise-zero"',
             "#define EXPOSE_QMI_NAS_AUTO_REGISTER_TREATMENT_TRANSACTION 6u",
@@ -660,7 +724,8 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
         )
         snapshot = self.producer.index(
             "cellular_done_projection_present =\n"
-            "        expose_qmi_nas_auto_register_cellular_done_no_action"
+            "#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER\n"
+            "        expose_qmi_nas_auto_register_cellular_done_no_action_with_entry_blocker"
         )
         teardown = self.producer.index(
             "if (retained_wds_client.fd >= 0)", snapshot
@@ -704,6 +769,24 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
             )),
             1,
         )
+        blocker_start = self.wire.index(
+            "expose_qmi_nas_auto_register_cellular_done_no_action_with_entry_blocker("
+        )
+        blocker_end = self.wire.index("\n#endif", blocker_start)
+        blocker_body = self.wire[blocker_start:blocker_end]
+        ims_first = blocker_body.index("if (ims_wds_prefix_result != 0)")
+        dfs_second = blocker_body.index(
+            "else if (dfs_policy_prefix_result != 0)", ims_first
+        )
+        settings_third = blocker_body.index(
+            "else if (post_dfs_settings_result != 0)", dfs_second
+        )
+        unexplained_reject = blocker_body.index(
+            "else {\n            return 0;", settings_third
+        )
+        self.assertLess(ims_first, dfs_second)
+        self.assertLess(dfs_second, settings_third)
+        self.assertLess(settings_third, unexplained_reject)
         marker_format = re.search(
             r"printf\(EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_MARKER\n"
             r'\s+" (?P<fields>[^"\\]*(?:\\.[^"\\]*)*)\\n",',
@@ -715,6 +798,38 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
             tuple(re.findall(r"([a-z_]+)=%[su]", marker_format.group("fields"))),
             CELLULAR_DONE_INVALID_FIELDS,
         )
+
+    def test_v25_reducer_projection_argument_is_separate_and_closed(self) -> None:
+        invocation = (
+            '"$EXPECTED_NAS_TAIL_STRATEGY" "$ADMITTED_HOST_REDUCTION_CONTRACT" \\\n'
+            '    "$ADMITTED_CELLULAR_DONE_INVALID_PROJECTION" \\\n'
+        )
+        self.assertIn(invocation, self.runner)
+        cases = (
+            ((EXPERIMENT, STRATEGIES[0], HOST_CONTRACT), "experiment_contract"),
+            (
+                (EXPERIMENT, STRATEGIES[0], HOST_CONTRACT, "wrong-projection"),
+                "cellular_done_shape",
+            ),
+        )
+        for arguments, expected_code in cases:
+            with self.subTest(expected_code=expected_code):
+                completed = subprocess.run(
+                    [sys.executable, "-B", "-I", "-S", str(REDUCER), *arguments],
+                    input=b"",
+                    check=False,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+                self.assertEqual(completed.returncode, 1)
+                self.assertEqual(completed.stdout, b"")
+                self.assertEqual(
+                    completed.stderr,
+                    (
+                        "native IMS diagnostic reduction failed code="
+                        + expected_code + "\n"
+                    ).encode("ascii"),
+                )
 
     def test_payload_is_fixed_v19_no_dial_recipe(self) -> None:
         physical_lines = self.payload_bytes.splitlines(keepends=True)
@@ -2261,7 +2376,7 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
         self.assertEqual(namespace["REDUCER_CODES"], code_only | structured)
         self.assertEqual(
             namespace["V19_DETAIL_FIELDS"]["cellular_done_invalid"],
-            reducer.V19_CELLULAR_DONE_INVALID_FIELD_NAMES,
+            reducer.V25_CELLULAR_DONE_INVALID_FIELD_NAMES,
         )
         receipt_body = embedded_python(self.runner, "persist_failure_receipt")
         receipt_declarations = receipt_body[:receipt_body.index("\ndef fail():")]
@@ -2275,7 +2390,7 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
         )
         self.assertEqual(
             receipt_namespace["V19_DETAIL_FIELDS"]["cellular_done_invalid"],
-            reducer.V19_CELLULAR_DONE_INVALID_FIELD_NAMES,
+            reducer.V25_CELLULAR_DONE_INVALID_FIELD_NAMES,
         )
 
         source = REDUCER.read_text(encoding="utf-8")
@@ -2322,7 +2437,7 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
         )
         self.assertEqual(
             CELLULAR_DONE_INVALID_FIELDS,
-            reducer.V23_CELLULAR_DONE_INVALID_FIELD_NAMES,
+            reducer.V25_CELLULAR_DONE_INVALID_FIELD_NAMES,
         )
 
         def assert_pair(overrides: dict[str, str], accepted: bool) -> None:
@@ -2340,12 +2455,15 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
         gate_cases = {
             "dms": {},
             "pre-window": {
+                "pre_window_entry_blocker": "ims-wds-prefix",
                 "dms_success": 1,
             },
             "post-general-wds": {
+                "pre_window_entry_blocker": "none",
                 "dms_success": 1, "imsa_pre_window_status": 0,
             },
             "cellular-fixed": {
+                "pre_window_entry_blocker": "none",
                 "action_state": "cutoff", "action_slots_completed": 7,
                 "continuity_state": "terminal",
                 "continuity_result": "survived",
@@ -2358,7 +2476,7 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
             },
         }
         self.assertEqual(
-            set(gate_cases), set(reducer.V19_CELLULAR_DONE_INVALID_FAILED_GATES)
+            set(gate_cases), set(reducer.V25_CELLULAR_DONE_INVALID_FAILED_GATES)
         )
         for gate, changes in gate_cases.items():
             for strategy in STRATEGIES:
@@ -2371,6 +2489,53 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
                         "dms" if gate != "dms" else "pre-window"
                     )
                     assert_pair(values, False)
+
+        for blocker in (
+            "ims-wds-prefix", "dfs-policy-prefix", "post-dfs-settings",
+        ):
+            with self.subTest(valid_pre_window_blocker=blocker):
+                assert_pair(
+                    cellular_done_invalid_overrides(
+                        failed_gate="pre-window",
+                        pre_window_entry_blocker=blocker,
+                        dms_success=1,
+                    ),
+                    True,
+                )
+        for blocker in (
+            "ims-wds-prefix", "dfs-policy-prefix", "post-dfs-settings", "none",
+        ):
+            with self.subTest(invalid_dms_blocker=blocker):
+                assert_pair(
+                    cellular_done_invalid_overrides(
+                        pre_window_entry_blocker=blocker
+                    ),
+                    False,
+                )
+        for blocker in ("not-reached", "none"):
+            with self.subTest(invalid_pre_window_blocker=blocker):
+                assert_pair(
+                    cellular_done_invalid_overrides(
+                        failed_gate="pre-window",
+                        pre_window_entry_blocker=blocker,
+                        dms_success=1,
+                    ),
+                    False,
+                )
+        for blocker in (
+            "not-reached", "ims-wds-prefix", "dfs-policy-prefix",
+            "post-dfs-settings",
+        ):
+            with self.subTest(invalid_post_general_wds_blocker=blocker):
+                assert_pair(
+                    cellular_done_invalid_overrides(
+                        failed_gate="post-general-wds",
+                        pre_window_entry_blocker=blocker,
+                        dms_success=1,
+                        imsa_pre_window_status=0,
+                    ),
+                    False,
+                )
 
         progress_cases = (
             {"continuity_result": "survived", "nas_continuity_status": 0,
@@ -2388,6 +2553,7 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
                 assert_pair(
                     cellular_done_invalid_overrides(
                         failed_gate="cellular-fixed",
+                        pre_window_entry_blocker="none",
                         action_state="cutoff", action_slots_completed=7,
                         continuity_state="terminal", dms_success=1,
                         imsa_pre_window_status=0,
@@ -2422,7 +2588,8 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
                 assert_pair(cellular_done_invalid_overrides(**changes), False)
 
         terminal_base = cellular_done_invalid_overrides(
-            failed_gate="cellular-fixed", action_state="cutoff",
+            failed_gate="cellular-fixed", pre_window_entry_blocker="none",
+            action_state="cutoff",
             action_slots_completed=7, continuity_state="terminal",
             continuity_result="survived", readiness_slots_completed=2,
             dms_success=1, imsa_pre_window_status=0,
@@ -2452,10 +2619,20 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
         for label, changes in terminal_mutations.items():
             with self.subTest(terminal_mutation=label):
                 assert_pair({**terminal_base, **changes}, False)
+        for blocker in (
+            "not-reached", "ims-wds-prefix", "dfs-policy-prefix",
+            "post-dfs-settings",
+        ):
+            with self.subTest(invalid_cellular_fixed_blocker=blocker):
+                assert_pair(
+                    {**terminal_base, "pre_window_entry_blocker": blocker},
+                    False,
+                )
 
         invalid_domains = {
             "strategy": "wrong-arm",
             "failed_gate": "raw-qmi",
+            "pre_window_entry_blocker": "raw-qmi",
             "action_state": "done",
             "action_slots_completed": 8,
             "continuity_state": "done",
@@ -2527,7 +2704,12 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
                 ):
                     assert_pair(
                         cellular_done_invalid_overrides(
-                            failed_gate=gate,
+                        failed_gate=gate,
+                            pre_window_entry_blocker={
+                                "dms": "not-reached",
+                                "pre-window": "ims-wds-prefix",
+                                "post-general-wds": "none",
+                            }[gate],
                             cellular_fixed_failure=fixed_failure,
                             **prefix,
                         ),
@@ -2538,6 +2720,7 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
                 assert_pair(
                     cellular_done_invalid_overrides(
                         failed_gate="cellular-fixed", action_state="cutoff",
+                        pre_window_entry_blocker="none",
                         action_slots_completed=7, continuity_state="terminal",
                         continuity_result="survived",
                         readiness_slots_completed=2, dms_success=1,
@@ -2558,6 +2741,16 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
         )
         self.assertEqual(self.classify_status(record), "invalid")
         self.assertFalse(self.failure_receipt_classifies(record))
+        legacy_fields = tuple(
+            field for field in CELLULAR_DONE_INVALID_FIELDS
+            if field != "pre_window_entry_blocker"
+        )
+        legacy_record = self.status_record(
+            "cellular_done_invalid", legacy_fields, STRATEGIES[0],
+            cellular_done_invalid_overrides(),
+        )
+        self.assertEqual(self.classify_status(legacy_record), "invalid")
+        self.assertFalse(self.failure_receipt_classifies(legacy_record))
         extra = self.status_record(
             "cellular_done_invalid",
             CELLULAR_DONE_INVALID_FIELDS + ("raw_qmi",),
@@ -2735,7 +2928,7 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
         finally:
             fixture.tearDown()
 
-    def test_verify_artifacts_only_accepts_each_v23_arm_and_rejects_v22(self) -> None:
+    def test_verify_artifacts_only_accepts_each_v25_arm_and_rejects_v22(self) -> None:
         for strategy in STRATEGIES:
             with self.subTest(strategy=strategy):
                 with tempfile.TemporaryDirectory() as temporary:
@@ -2783,6 +2976,18 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
 
     def test_runner_rejects_old_or_mutated_payload_normalization_contract(self) -> None:
         mutations = (
+            (
+                "admission-v24",
+                lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v24"
+                ),
+            ),
+            (
+                "admission-v23",
+                lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v23"
+                ),
+            ),
             (
                 "admission-v21",
                 lambda document: document.__setitem__(
@@ -2864,7 +3069,7 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
         )
         marker_facts: dict[str, object] = {
             "nas_action_terminal_failure_projection":
-                "closed-first-gate-no-raw-v1",
+                "closed-first-gate-pre-entry-blocker-no-raw-v2",
             "nas_action_terminal_failure_causal_behavior_delta": 0,
             "nas_action_terminal_failure_report_line_delta": 1,
             "nas_action_terminal_failure_success_report_line_delta": 0,
@@ -2872,10 +3077,23 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
             "nas_action_terminal_failure_marker_family":
                 "nas-auto-register-cellular-done-invalid-v1",
             "nas_action_terminal_failure_field_order":
-                "cellular-done-invalid-17-field-order-v1",
-            "nas_action_terminal_failure_field_count": 17,
+                "cellular-done-invalid-18-field-order-v2",
+            "nas_action_terminal_failure_field_count": 18,
             "nas_action_terminal_failure_emission_cardinality":
                 "exactly-one-on-projected-failure-otherwise-zero",
+            "pre_window_entry_blocker_projection":
+                "first-blocking-prefix-closed-enum-v1",
+            "pre_window_entry_blocker_field": "pre_window_entry_blocker",
+            "pre_window_entry_blocker_field_position": "after-failed-gate-v1",
+            "pre_window_entry_blocker_values":
+                "not-reached|ims-wds-prefix|dfs-policy-prefix|post-dfs-settings|none",
+            "pre_window_entry_blocker_priority":
+                "ims-wds-prefix-then-dfs-policy-prefix-then-post-dfs-settings-v1",
+            "pre_window_entry_blocker_report_field_delta": 1,
+            "pre_window_entry_blocker_qmi_wire_delta": 0,
+            "pre_window_entry_blocker_schedule_delta": 0,
+            "pre_window_entry_blocker_owner_lifetime_delta": 0,
+            "pre_window_entry_blocker_raw_retention": "none",
         }
         mutations += tuple(
             (
@@ -2894,6 +3112,39 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
                     ),
             )
             for key, value in marker_facts.items()
+        )
+        capture_facts = {
+            key: value
+            for key, value in admission.HOST_REDUCTION.items()
+            if key.startswith("acm_capture_completion_")
+        }
+        mutations += tuple(
+            (
+                f"missing-{key}",
+                lambda document, key=key:
+                    document["host_reduction"].pop(key),
+            )
+            for key in capture_facts
+        )
+        mutations += tuple(
+            (
+                f"mutated-{key}",
+                lambda document, key=key, value=value:
+                    document["host_reduction"].__setitem__(
+                        key,
+                        value + 1 if type(value) is int else value + "-changed",
+                    ),
+            )
+            for key, value in capture_facts.items()
+        )
+        mutations += tuple(
+            (
+                f"bool-{key}",
+                lambda document, key=key, value=value:
+                    document["host_reduction"].__setitem__(key, bool(value)),
+            )
+            for key, value in admission.HOST_REDUCTION.items()
+            if type(value) is int
         )
         for label, mutate in mutations:
             with self.subTest(mutation=label):
@@ -2934,6 +3185,192 @@ class NclearImsDiagnosticV23Test(unittest.TestCase):
                         "diagnostic artifact admission failed",
                         completed.stderr,
                     )
+
+    def test_acm_capture_completion_uses_one_exact_post_acm_transport_set(self) -> None:
+        def function(name: str) -> str:
+            start = self.runner.index(name + "() {")
+            end = self.runner.index("\n}\n", start) + len("\n}\n")
+            return self.runner[start:end]
+
+        shell = "\n".join(
+            (
+                "set -u",
+                'PRODUCT="FroggerPro"',
+                'MODEL="A069P"',
+                'BUILD="2601281407"',
+                'SLOT_SUFFIX="_a"',
+                'FINGERPRINT="Nothing/FroggerPro/FroggerPro:16/test"',
+                'EXPECTED_STOCK_KERNEL_SHA256="' + "a" * 64 + '"',
+                "fastboot_usb_matches() { [ \"${MOCK_FASTBOOT:-0}\" = 1 ]; }",
+                "adb_usb_matches() { [ \"${MOCK_ADB:-0}\" = 1 ]; }",
+                """adb_value() {
+    case "$*" in
+        "getprop ro.product.device") printf '%s\\n' "${MOCK_PRODUCT:-$PRODUCT}" ;;
+        "getprop ro.product.model") printf '%s\\n' "${MOCK_MODEL:-$MODEL}" ;;
+        "getprop ro.build.version.incremental") printf '%s\\n' "${MOCK_BUILD:-$BUILD}" ;;
+        "getprop ro.boot.slot_suffix") printf '%s\\n' "${MOCK_SLOT:-$SLOT_SUFFIX}" ;;
+        "getprop ro.build.fingerprint") printf '%s\\n' "${MOCK_FINGERPRINT:-$FINGERPRINT}" ;;
+        "getprop sys.boot_completed") printf '%s\\n' "${MOCK_BOOT_COMPLETED:-1}" ;;
+        *) return 1 ;;
+    esac
+}""",
+                """adb_kernel_sha256() {
+    printf '%s\\n' "${MOCK_KERNEL:-$EXPECTED_STOCK_KERNEL_SHA256}"
+}""",
+                function("stock_identity_matches"),
+                function("returned_transport_matches"),
+                function("acm_capture_completion_matches"),
+                function("positive_remaining_seconds"),
+                function("capture_reader_action"),
+                """case "$1" in
+    completion) acm_capture_completion_matches "$2" ;;
+    reader) capture_reader_action "$2" ;;
+    remaining) positive_remaining_seconds "$2" "$3" ;;
+    *) exit 99 ;;
+esac""",
+            )
+        )
+
+        def run(
+            *arguments: str, **overrides: str
+        ) -> subprocess.CompletedProcess[str]:
+            environment = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+            environment.update(overrides)
+            return subprocess.run(
+                [self.bash, "-c", shell, "capture-contract", *arguments],
+                check=False,
+                text=True,
+                env=environment,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        with self.subTest(transport="pinned-fastboot-after-acm"):
+            self.assertEqual(
+                run("completion", "1", MOCK_FASTBOOT="1").returncode, 0
+            )
+        with self.subTest(transport="full-exact-stock-direct-return"):
+            self.assertEqual(
+                run("completion", "1", MOCK_ADB="1").returncode, 0
+            )
+        for field, override in (
+            ("adb", {"MOCK_ADB": "0"}),
+            ("product", {"MOCK_ADB": "1", "MOCK_PRODUCT": "wrong"}),
+            ("model", {"MOCK_ADB": "1", "MOCK_MODEL": "wrong"}),
+            ("build", {"MOCK_ADB": "1", "MOCK_BUILD": "wrong"}),
+            ("slot", {"MOCK_ADB": "1", "MOCK_SLOT": "_b"}),
+            (
+                "fingerprint",
+                {"MOCK_ADB": "1", "MOCK_FINGERPRINT": "wrong"},
+            ),
+            (
+                "boot-completed",
+                {"MOCK_ADB": "1", "MOCK_BOOT_COMPLETED": "0"},
+            ),
+            ("kernel", {"MOCK_ADB": "1", "MOCK_KERNEL": "wrong"}),
+        ):
+            with self.subTest(wrong_stock_field=field):
+                self.assertNotEqual(
+                    run("completion", "1", **override).returncode, 0
+                )
+        for transport in (
+            {"MOCK_FASTBOOT": "1"},
+            {"MOCK_ADB": "1"},
+        ):
+            with self.subTest(before_acm=transport):
+                self.assertNotEqual(
+                    run("completion", "0", **transport).returncode, 0
+                )
+
+        for reader_status in ("0", "1"):
+            with self.subTest(reader_status=reader_status):
+                completed = run("reader", reader_status)
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                self.assertEqual(completed.stdout, "retry\n")
+        timed_out = run("reader", "124")
+        self.assertEqual(timed_out.returncode, 0, timed_out.stderr)
+        self.assertEqual(timed_out.stdout, "done\n")
+        self.assertNotEqual(run("reader", "2").returncode, 0)
+        remaining = run("remaining", "11", "10")
+        self.assertEqual(remaining.returncode, 0, remaining.stderr)
+        self.assertEqual(remaining.stdout, "1\n")
+        self.assertNotEqual(run("remaining", "10", "10").returncode, 0)
+        self.assertNotEqual(run("remaining", "9", "10").returncode, 0)
+
+        capture_start = self.runner.index("capture_acm() {")
+        capture_end = self.runner.index("\n}\n", capture_start) + 3
+        capture = self.runner[capture_start:capture_end]
+        self.assertIn('acm_capture_completion_matches "$saw_acm"', capture)
+        self.assertEqual(capture.count("acm_capture_completion_matches"), 1)
+        self.assertIn('for device in /dev/ttyACM*; do', capture)
+        self.assertIn('[ -c "$device" ] || continue', capture)
+        self.assertIn('[ "${#matches[@]}" -le 1 ] || return 1', capture)
+        self.assertEqual(capture.count("stage0_usb_matches"), 2)
+        self.assertIn('deadline=$((SECONDS + CAPTURE_SECONDS))', capture)
+        self.assertIn('while [ "$SECONDS" -lt "$deadline" ]; do', capture)
+        self.assertIn(
+            'remaining="$(positive_remaining_seconds "$deadline" "$SECONDS")"',
+            capture,
+        )
+        self.assertEqual(self.runner.count("returned_transport_matches"), 3)
+        returned = function("returned_transport_matches")
+        self.assertEqual(
+            returned,
+            "returned_transport_matches() {\n"
+            "    fastboot_usb_matches || stock_identity_matches\n"
+            "}\n",
+        )
+        completion = function("acm_capture_completion_matches")
+        self.assertEqual(
+            completion,
+            "acm_capture_completion_matches() {\n"
+            '    [ "$1" = 1 ] && returned_transport_matches\n'
+            "}\n",
+        )
+        self.assertNotIn("adb_usb_matches", returned)
+        self.assertNotIn("usb_sysfs_matches", returned)
+        fastboot = function("fastboot_usb_matches")
+        self.assertIn("fastboot_host devices -l", fastboot)
+        self.assertIn("fastboot_listing_matches && usb_sysfs_matches", fastboot)
+        fastboot_listing = function("fastboot_listing_matches")
+        self.assertIn('$1 == serial', fastboot_listing)
+        self.assertIn('usb="usb:$USB_PORT"', fastboot_listing)
+        self.assertIn(
+            "target_rows == 1 && matches == 1 && !bad", fastboot_listing
+        )
+        descriptor = function("stage0_usb_descriptor_matches")
+        for attribute, expected in (
+            ("idVendor", "STAGE0_USB_VENDOR"),
+            ("idProduct", "STAGE0_USB_PRODUCT_ID"),
+            ("bcdDevice", "STAGE0_USB_BCD_DEVICE"),
+            ("manufacturer", "STAGE0_USB_MANUFACTURER"),
+            ("product", "STAGE0_USB_PRODUCT"),
+            ("serial", "STAGE0_USB_SERIAL"),
+        ):
+            self.assertIn(
+                f'usb_attribute_matches "$root/{attribute}" "${expected}"',
+                descriptor,
+            )
+        self.assertEqual(descriptor.count("usb_attribute_matches"), 6)
+        self.assertIn(
+            'stage0_usb_descriptor_matches "/sys/bus/usb/devices/$USB_PORT"',
+            function("stage0_usb_matches"),
+        )
+        self.assertIn(
+            '*"/$USB_PORT/"*|*"/$USB_PORT:"*) matches+=("$device")',
+            capture,
+        )
+        self.assertIn(
+            '[[ "$CAPTURE_SECONDS" =~ ^[0-9]+$ ]] &&\n'
+            '    [ "$CAPTURE_SECONDS" -ge 240 ] && '
+            '[ "$CAPTURE_SECONDS" -le 600 ]',
+            self.runner,
+        )
+        self.assertIn(
+            'while [ "$SECONDS" -lt "$transport_deadline" ]; do\n'
+            '    if returned_transport_matches; then',
+            self.runner,
+        )
 
     def test_host_never_persists_raw_acm_stream(self) -> None:
         self.assertIn('mkfifo -m 0600 "$FIFO_PATH"', self.runner)

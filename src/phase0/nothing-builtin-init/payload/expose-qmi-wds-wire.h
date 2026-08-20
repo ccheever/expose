@@ -68,8 +68,13 @@
     "nas_auto_register_cellular_done phase=invalid"
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FAMILY \
     "nas-auto-register-cellular-done-invalid-v1"
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+#define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FIELD_ORDER \
+    "cellular-done-invalid-18-field-order-v2"
+#else
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FIELD_ORDER \
     "cellular-done-invalid-17-field-order-v1"
+#endif
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_CARDINALITY \
     "exactly-one-on-projected-failure-otherwise-zero"
 
@@ -200,6 +205,16 @@ enum expose_qmi_nas_auto_register_cellular_done_gate {
     EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_CELLULAR_FIXED,
 };
 
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+enum expose_qmi_nas_auto_register_pre_window_entry_blocker {
+    EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_NOT_REACHED = 0,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_IMS_WDS_PREFIX,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_DFS_POLICY_PREFIX,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_POST_DFS_SETTINGS,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_NONE,
+};
+#endif
+
 enum expose_qmi_nas_auto_register_cellular_done_action_state {
     EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_BEFORE_PREFIX = 0,
     EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_CUTOFF,
@@ -224,6 +239,10 @@ enum expose_qmi_nas_auto_register_cellular_done_fixed_failure {
 
 struct expose_qmi_nas_auto_register_cellular_done_projection {
     enum expose_qmi_nas_auto_register_cellular_done_gate failed_gate;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+    enum expose_qmi_nas_auto_register_pre_window_entry_blocker
+        pre_window_entry_blocker;
+#endif
     enum expose_qmi_nas_auto_register_cellular_done_action_state action_state;
     unsigned int action_slots_completed;
     enum expose_qmi_nas_auto_register_cellular_done_continuity_state
@@ -1521,6 +1540,26 @@ expose_qmi_nas_auto_register_cellular_done_gate_name(
     }
 }
 
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+static inline const char *
+expose_qmi_nas_auto_register_pre_window_entry_blocker_name(
+        enum expose_qmi_nas_auto_register_pre_window_entry_blocker blocker) {
+    switch (blocker) {
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_NOT_REACHED:
+        return "not-reached";
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_IMS_WDS_PREFIX:
+        return "ims-wds-prefix";
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_DFS_POLICY_PREFIX:
+        return "dfs-policy-prefix";
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_POST_DFS_SETTINGS:
+        return "post-dfs-settings";
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_NONE:
+        return "none";
+    default: return NULL;
+    }
+}
+#endif
+
 static inline const char *
 expose_qmi_nas_auto_register_cellular_done_action_state_name(
         enum expose_qmi_nas_auto_register_cellular_done_action_state state) {
@@ -1650,6 +1689,63 @@ static inline int expose_qmi_nas_auto_register_cellular_done_no_action(
     return 1;
 }
 
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+/* Retained prefix results are interpreted only after the legacy closed gate
+ * classifier succeeds.  The first nonzero source-local PRE prerequisite wins;
+ * an otherwise unexplained PRE non-entry is rejected instead of reconstructed.
+ *
+ * @ref LLP 0157#v25-closed-pre-entry-blocker-projection — preserve the first
+ * closed producer prerequisite without exposing its raw result. */
+static inline int
+expose_qmi_nas_auto_register_cellular_done_no_action_with_entry_blocker(
+        int dms_status, int imsa_pre_window_status, int wds_status,
+        int nas_action_status, int nas_continuity_status,
+        int nas_readiness_status, unsigned int nas_serving_observation,
+        unsigned int nas_legacy_registration_one, int ims_wds_prefix_result,
+        int dfs_policy_prefix_result, int post_dfs_settings_result,
+        struct expose_qmi_nas_auto_register_cellular_done_projection
+            *projection) {
+    struct expose_qmi_nas_auto_register_cellular_done_projection candidate;
+    enum expose_qmi_nas_auto_register_pre_window_entry_blocker blocker;
+
+    if (projection == NULL ||
+            !expose_qmi_nas_auto_register_cellular_done_no_action(
+                dms_status, imsa_pre_window_status, wds_status,
+                nas_action_status, nas_continuity_status,
+                nas_readiness_status, nas_serving_observation,
+                nas_legacy_registration_one, &candidate))
+        return 0;
+    switch (candidate.failed_gate) {
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_DMS:
+        blocker =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_NOT_REACHED;
+        break;
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_PRE_WINDOW:
+        if (ims_wds_prefix_result != 0) {
+            blocker =
+                EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_IMS_WDS_PREFIX;
+        } else if (dfs_policy_prefix_result != 0) {
+            blocker =
+                EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_DFS_POLICY_PREFIX;
+        } else if (post_dfs_settings_result != 0) {
+            blocker =
+                EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_POST_DFS_SETTINGS;
+        } else {
+            return 0;
+        }
+        break;
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_POST_GENERAL_WDS:
+        blocker = EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_NONE;
+        break;
+    default:
+        return 0;
+    }
+    candidate.pre_window_entry_blocker = blocker;
+    *projection = candidate;
+    return 1;
+}
+#endif
+
 /* A terminal fixed failure is source-reachable only when syshealth started,
  * its stop was attempted and failed, every other cellular field stayed fixed,
  * and the already-completed action/continuity/readiness tuple is exact.
@@ -1735,6 +1831,34 @@ static inline int expose_qmi_nas_auto_register_cellular_done_syshealth(
     };
     return 1;
 }
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+static inline int
+expose_qmi_nas_auto_register_cellular_done_syshealth_with_entry_blocker(
+        unsigned int syshealth_stop_attempted, int syshealth_status,
+        unsigned int other_cellular_fixed_ok, int dms_status,
+        int imsa_pre_window_status, int wds_status, int nas_action_status,
+        int nas_continuity_status, int nas_readiness_status,
+        unsigned int nas_serving_observation,
+        unsigned int nas_legacy_registration_one, int imsa_status,
+        struct expose_qmi_nas_auto_register_cellular_done_projection
+            *projection) {
+    struct expose_qmi_nas_auto_register_cellular_done_projection candidate;
+
+    if (projection == NULL ||
+            !expose_qmi_nas_auto_register_cellular_done_syshealth(
+                syshealth_stop_attempted, syshealth_status,
+                other_cellular_fixed_ok, dms_status, imsa_pre_window_status,
+                wds_status, nas_action_status, nas_continuity_status,
+                nas_readiness_status, nas_serving_observation,
+                nas_legacy_registration_one, imsa_status, &candidate))
+        return 0;
+    candidate.pre_window_entry_blocker =
+        EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_NONE;
+    *projection = candidate;
+    return 1;
+}
+#endif
 
 static inline const char *expose_qmi_nas_auto_register_final_boundary_name(
         enum expose_qmi_wds_final_observation_boundary boundary) {

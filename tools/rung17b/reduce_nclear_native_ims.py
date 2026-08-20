@@ -112,6 +112,7 @@ V19_PAYLOAD_DONE = (
     b"EXPOSE payload event=payload_done script=/expose-rc lines=81 failures=0"
 )
 V23_PAYLOAD_DONE = V19_PAYLOAD_DONE
+V25_PAYLOAD_DONE = V23_PAYLOAD_DONE
 IMS_WDS_CONTINUITY_INVALID_RE = re.compile(
     rb"ims_wds result=connection-continuity-invalid "
     rb"phase=(settings-immediate|settings-post-dfs|pre-socket|final) "
@@ -185,6 +186,9 @@ _V18_HOST_REDUCTION_CONTRACT = (
 )
 HOST_REDUCTION_CONTRACT = (
     "first-required-substep-qmi-error-class-detail-closed-v8"
+)
+CELLULAR_DONE_INVALID_PROJECTION = (
+    "producer-marker-joined-closed-first-gate-pre-entry-blocker-no-raw-v2"
 )
 POLL_NAS_TAIL_STRATEGY = "poll-nas-tail-24"
 RESERVE_NAS_TAIL_STRATEGY = "reserve-nas-tail-24"
@@ -1109,6 +1113,7 @@ V19_OUTPUT_ORDER = (
     ),
 )
 V23_OUTPUT_ORDER = V19_OUTPUT_ORDER
+V25_OUTPUT_ORDER = V23_OUTPUT_ORDER
 
 QMI_CALL_DONE_KEYS = (
     "imss_primary",
@@ -1369,6 +1374,8 @@ PUBLIC_V19_STRUCTURED_ERROR_CODES = frozenset(
 )
 PUBLIC_V23_CODE_ONLY_ERROR_CODES = PUBLIC_V19_CODE_ONLY_ERROR_CODES
 PUBLIC_V23_STRUCTURED_ERROR_CODES = PUBLIC_V19_STRUCTURED_ERROR_CODES
+PUBLIC_V25_CODE_ONLY_ERROR_CODES = PUBLIC_V23_CODE_ONLY_ERROR_CODES
+PUBLIC_V25_STRUCTURED_ERROR_CODES = PUBLIC_V23_STRUCTURED_ERROR_CODES
 
 
 class ContinuityError(ReduceError):
@@ -6721,10 +6728,43 @@ V23_CELLULAR_DONE_INVALID_FIELD_COUNT = V22_CELLULAR_DONE_INVALID_FIELD_COUNT
 V23_CELLULAR_DONE_INVALID_CARDINALITY = (
     V22_CELLULAR_DONE_INVALID_CARDINALITY
 )
+# @ref LLP 0157#v25-closed-pre-entry-blocker-projection — the producer's
+# source-local blocker is joined to the existing marker/done pair; the
+# reducer never reconstructs the private PRE prefix.
+V25_CELLULAR_DONE_INVALID_MARKER_PREFIX = (
+    V23_CELLULAR_DONE_INVALID_MARKER_PREFIX
+)
+V25_CELLULAR_DONE_INVALID_MARKER_FAMILY = (
+    V23_CELLULAR_DONE_INVALID_MARKER_FAMILY
+)
+V25_CELLULAR_DONE_INVALID_FIELD_NAMES = (
+    *V23_CELLULAR_DONE_INVALID_FIELD_NAMES[:2],
+    "pre_window_entry_blocker",
+    *V23_CELLULAR_DONE_INVALID_FIELD_NAMES[2:],
+)
+V25_CELLULAR_DONE_INVALID_FAILED_GATES = (
+    V23_CELLULAR_DONE_INVALID_FAILED_GATES
+)
+V25_CELLULAR_DONE_INVALID_PRE_WINDOW_ENTRY_BLOCKERS = (
+    "not-reached",
+    "ims-wds-prefix",
+    "dfs-policy-prefix",
+    "post-dfs-settings",
+    "none",
+)
+V25_CELLULAR_DONE_INVALID_FIELD_ORDER = (
+    "cellular-done-invalid-18-field-order-v2"
+)
+V25_CELLULAR_DONE_INVALID_FIELD_COUNT = 18
+V25_CELLULAR_DONE_INVALID_CARDINALITY = (
+    V23_CELLULAR_DONE_INVALID_CARDINALITY
+)
+V25_CELLULAR_DONE_INVALID_PROJECTION = CELLULAR_DONE_INVALID_PROJECTION
 NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_RE = re.compile(
-    V22_CELLULAR_DONE_INVALID_MARKER_PREFIX
+    V25_CELLULAR_DONE_INVALID_MARKER_PREFIX
     + rb"strategy=(poll-nas-tail-24|reserve-nas-tail-24) "
     rb"failed_gate=(dms|pre-window|post-general-wds|cellular-fixed) "
+    rb"pre_window_entry_blocker=(not-reached|ims-wds-prefix|dfs-policy-prefix|post-dfs-settings|none) "
     rb"action_state=(before-prefix|cutoff) "
     rb"action_slots_completed=(0|7) "
     rb"continuity_state=(before-entry|terminal) "
@@ -6787,7 +6827,7 @@ def _v19_done_numeric_domains_reachable(
         raise ReduceError(ErrorCode.CALL_DONE_SHAPE)
 
 
-def _parse_v22_cellular_done_invalid_marker(
+def _parse_v25_cellular_done_invalid_marker(
     body: bytes,
 ) -> tuple[tuple[str, object], ...]:
     match = NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_RE.fullmatch(body)
@@ -6797,17 +6837,18 @@ def _parse_v22_cellular_done_invalid_marker(
         match.group(1).decode("ascii"),
         match.group(2).decode("ascii"),
         match.group(3).decode("ascii"),
-        int(match.group(4)),
-        match.group(5).decode("ascii"),
+        match.group(4).decode("ascii"),
+        int(match.group(5)),
         match.group(6).decode("ascii"),
-        int(match.group(7)),
-        *(int(match.group(index)) for index in range(8, 17)),
-        match.group(17).decode("ascii"),
+        match.group(7).decode("ascii"),
+        int(match.group(8)),
+        *(int(match.group(index)) for index in range(9, 18)),
+        match.group(18).decode("ascii"),
     )
-    return _v19_failure_fields(V19_CELLULAR_DONE_INVALID_FIELD_NAMES, values)
+    return _v19_failure_fields(V25_CELLULAR_DONE_INVALID_FIELD_NAMES, values)
 
 
-def _v22_cellular_done_marker_matches_fsm(
+def _v25_cellular_done_marker_matches_fsm(
     fields: tuple[tuple[str, object], ...],
     nas_strategy: str,
     action_state: str,
@@ -6828,6 +6869,14 @@ def _v22_cellular_done_marker_matches_fsm(
             "pre-window": (1, 3, 0),
             "post-general-wds": (1, 0, 0),
         }[str(gate)]
+        blocker = marker["pre_window_entry_blocker"]
+        blocker_matches = (
+            blocker
+            in {"ims-wds-prefix", "dfs-policy-prefix", "post-dfs-settings"}
+            if gate == "pre-window"
+            else blocker
+            == {"dms": "not-reached", "post-general-wds": "none"}[gate]
+        )
         return (
             action_state == "before-prefix"
             and action_slots == 0
@@ -6848,6 +6897,7 @@ def _v22_cellular_done_marker_matches_fsm(
                 "imsa_pre_window_status",
                 "post_general_wds_success",
             )) == triplet
+            and blocker_matches
             and tuple(marker[name] for name in (
                 "nas_action_status",
                 "nas_continuity_status",
@@ -6879,6 +6929,7 @@ def _v22_cellular_done_marker_matches_fsm(
             "continuity_state",
             "continuity_result",
             "readiness_slots_completed",
+            "pre_window_entry_blocker",
             "dms_success",
             "imsa_pre_window_status",
             "post_general_wds_success",
@@ -6891,13 +6942,14 @@ def _v22_cellular_done_marker_matches_fsm(
             "cellular_fixed_failure",
         )) == (
             "cutoff", 7, "terminal", result, expected_readiness_slots,
+            "none",
             1, 0, 1, 0, expected_continuity, expected_readiness, 0,
             legacy_one, legacy_one, "syshealth",
         )
     )
 
 
-def _v19_cellular_done_invalid_fields(
+def _v25_cellular_done_invalid_fields(
     marker_fields: tuple[tuple[str, object], ...] | None,
     nas_strategy: str,
     action_state: str,
@@ -7015,12 +7067,30 @@ def _v19_cellular_done_invalid_fields(
     else:
         raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
 
-    # @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair
-    # — publish only a closed marker/done join, never inferred raw context.
+    if marker_fields is None:
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+    marker = dict(marker_fields)
+    blocker = marker.get("pre_window_entry_blocker")
+    if failed_gate == "pre-window":
+        if blocker not in {
+            "ims-wds-prefix",
+            "dfs-policy-prefix",
+            "post-dfs-settings",
+        }:
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+    elif blocker != {
+        "dms": "not-reached",
+        "post-general-wds": "none",
+        "cellular-fixed": "none",
+    }[failed_gate]:
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+
+    # @ref LLP 0157#v25-closed-pre-entry-blocker-projection — preserve the
+    # producer's closed source-local class; never infer it from raw prefix.
     expected_fields = _v19_failure_fields(
-        V19_CELLULAR_DONE_INVALID_FIELD_NAMES,
+        V25_CELLULAR_DONE_INVALID_FIELD_NAMES,
         (
-            nas_strategy, failed_gate, action_state, action_slots,
+            nas_strategy, failed_gate, blocker, action_state, action_slots,
             continuity_state, result, readiness_slots,
             int(cellular["dms"] == 0), call["imsa_pre_window_status"],
             int(cellular["wds"] == 0), cellular["nas_action_status"],
@@ -7031,7 +7101,7 @@ def _v19_cellular_done_invalid_fields(
             fixed_failure,
         ),
     )
-    if marker_fields is None or marker_fields != expected_fields:
+    if marker_fields != expected_fields:
         raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
     return marker_fields
 
@@ -7148,14 +7218,14 @@ def _prepare_v19_stream(
             raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
 
         if body.startswith(b"nas_auto_register_cellular_done "):
-            fields = _parse_v22_cellular_done_invalid_marker(body)
+            fields = _parse_v25_cellular_done_invalid_marker(body)
             if (
                 cellular_invalid_marker_seen
                 or pending_cellular_invalid_fields is not None
                 or pending_cellular_fields is not None
                 or cellular_done_seen
                 or call_done_seen
-                or not _v22_cellular_done_marker_matches_fsm(
+                or not _v25_cellular_done_marker_matches_fsm(
                     fields,
                     nas_strategy,
                     action_state,
@@ -7747,7 +7817,7 @@ def _prepare_v19_stream(
                 raise ReduceError(ErrorCode.CALL_DONE_SHAPE)
             if pending_cellular_fields is None:
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
-            cellular_invalid = _v19_cellular_done_invalid_fields(
+            cellular_invalid = _v25_cellular_done_invalid_fields(
                 pending_cellular_invalid_fields,
                 nas_strategy,
                 action_state,
@@ -7954,14 +8024,20 @@ def reduce_stream(
     expected_experiment: str | None = None,
     expected_strategy: str | None = None,
     expected_host_contract: str | None = None,
+    expected_cellular_done_invalid_projection: str | None = None,
 ) -> bytes:
-    """Reduce only the exact v19 NAS package discriminator contract."""
+    """Reduce only the exact v25 PRE-entry-blocker contract."""
     if expected_experiment != FINAL_OBSERVATION_EXPERIMENT:
         raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
     if expected_strategy not in NAS_STRATEGIES:
         raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
     if expected_host_contract != HOST_REDUCTION_CONTRACT:
         raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_cellular_done_invalid_projection
+        != CELLULAR_DONE_INVALID_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
     actual, synthetic, projection, continuity = _prepare_v19_stream(
         source, expected_strategy
     )
@@ -8041,21 +8117,27 @@ def reduce_stream(
             }
         )
     return "".join(
-        f"{name}={values[name]}\n" for name in V19_OUTPUT_ORDER
+        f"{name}={values[name]}\n" for name in V25_OUTPUT_ORDER
     ).encode("ascii")
 
 
 def main() -> int:
     try:
-        if len(sys.argv) != 4 or sys.argv[1] != FINAL_OBSERVATION_EXPERIMENT:
+        if len(sys.argv) != 5 or sys.argv[1] != FINAL_OBSERVATION_EXPERIMENT:
             raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
         if sys.argv[2] not in NAS_STRATEGIES:
             raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
         if sys.argv[3] != HOST_REDUCTION_CONTRACT:
             raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+        if sys.argv[4] != CELLULAR_DONE_INVALID_PROJECTION:
+            raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
         sys.stdout.buffer.write(
             reduce_stream(
-                sys.stdin.buffer, sys.argv[1], sys.argv[2], sys.argv[3]
+                sys.stdin.buffer,
+                sys.argv[1],
+                sys.argv[2],
+                sys.argv[3],
+                sys.argv[4],
             )
         )
         sys.stdout.buffer.flush()
@@ -8074,10 +8156,10 @@ def main() -> int:
             }
             and isinstance(error, V19ProjectionError)
         )
-        if error.code in PUBLIC_V19_STRUCTURED_ERROR_CODES and not structured:
+        if error.code in PUBLIC_V25_STRUCTURED_ERROR_CODES and not structured:
             error = ReduceError(ErrorCode.INTERNAL)
         elif error.code not in (
-            PUBLIC_V19_CODE_ONLY_ERROR_CODES | PUBLIC_V19_STRUCTURED_ERROR_CODES
+            PUBLIC_V25_CODE_ONLY_ERROR_CODES | PUBLIC_V25_STRUCTURED_ERROR_CODES
         ):
             error = ReduceError(ErrorCode.INTERNAL)
         detail = f" {error.detail}" if structured else ""

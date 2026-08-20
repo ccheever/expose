@@ -19,6 +19,7 @@ from tools.rung17b.reduce_nclear_native_ims import (
 from tools.rung17b.reduce_nclear_native_ims import FINAL_OBSERVATION_FAILED_CHECKS
 from tools.rung17b.reduce_nclear_native_ims import FinalObservationError
 from tools.rung17b.reduce_nclear_native_ims import (
+    CELLULAR_DONE_INVALID_PROJECTION,
     HOST_REDUCTION_CONTRACT as V19_HOST_REDUCTION_CONTRACT,
 )
 from tools.rung17b.reduce_nclear_native_ims import NAS_STRATEGIES
@@ -32,6 +33,8 @@ from tools.rung17b.reduce_nclear_native_ims import (
     PUBLIC_V19_STRUCTURED_ERROR_CODES,
     PUBLIC_V23_CODE_ONLY_ERROR_CODES,
     PUBLIC_V23_STRUCTURED_ERROR_CODES,
+    PUBLIC_V25_CODE_ONLY_ERROR_CODES,
+    PUBLIC_V25_STRUCTURED_ERROR_CODES,
 )
 from tools.rung17b.reduce_nclear_native_ims import (
     PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS,
@@ -50,6 +53,8 @@ from tools.rung17b.reduce_nclear_native_ims import V19_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V19_PAYLOAD_DONE
 from tools.rung17b.reduce_nclear_native_ims import V23_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V23_PAYLOAD_DONE
+from tools.rung17b.reduce_nclear_native_ims import V25_OUTPUT_ORDER
+from tools.rung17b.reduce_nclear_native_ims import V25_PAYLOAD_DONE
 from tools.rung17b.reduce_nclear_native_ims import V19ProjectionError
 from tools.rung17b.reduce_nclear_native_ims import (
     V19_CELLULAR_DONE_INVALID_ACTION_STATES,
@@ -72,6 +77,15 @@ from tools.rung17b.reduce_nclear_native_ims import (
     V23_CELLULAR_DONE_INVALID_FIELD_ORDER,
     V23_CELLULAR_DONE_INVALID_MARKER_FAMILY,
     V23_CELLULAR_DONE_INVALID_MARKER_PREFIX,
+    V25_CELLULAR_DONE_INVALID_CARDINALITY,
+    V25_CELLULAR_DONE_INVALID_FIELD_COUNT,
+    V25_CELLULAR_DONE_INVALID_FAILED_GATES,
+    V25_CELLULAR_DONE_INVALID_FIELD_NAMES,
+    V25_CELLULAR_DONE_INVALID_FIELD_ORDER,
+    V25_CELLULAR_DONE_INVALID_MARKER_FAMILY,
+    V25_CELLULAR_DONE_INVALID_MARKER_PREFIX,
+    V25_CELLULAR_DONE_INVALID_PRE_WINDOW_ENTRY_BLOCKERS,
+    V25_CELLULAR_DONE_INVALID_PROJECTION,
 )
 from tools.rung17b.reduce_nclear_native_ims import (
     _V18_FINAL_OBSERVATION_EXPERIMENT as FINAL_OBSERVATION_EXPERIMENT,
@@ -83,7 +97,7 @@ from tools.rung17b.reduce_nclear_native_ims import _reduce_v18_stream as reduce_
 from tools.rung17b.reduce_nclear_native_ims import _nas_qmi_error_class
 from tools.rung17b.reduce_nclear_native_ims import _nas_qmi_error_detail
 from tools.rung17b.reduce_nclear_native_ims import _translate_v17_final_record
-from tools.rung17b.reduce_nclear_native_ims import reduce_stream as reduce_v19_stream
+from tools.rung17b.reduce_nclear_native_ims import reduce_stream as _reduce_v25_stream
 
 
 REDUCER = Path(__file__).with_name("reduce_nclear_native_ims.py")
@@ -92,6 +106,25 @@ V19_PAYLOAD = (
     / "src/phase0/nothing-builtin-init/payload"
     / "expose-rung17b-n-clear-ims-diagnostic-target.rc"
 )
+
+
+def reduce_v19_stream(
+    source: BytesIO,
+    expected_experiment: str | None = None,
+    expected_strategy: str | None = None,
+    expected_host_contract: str | None = None,
+    expected_cellular_done_invalid_projection: str | None = (
+        CELLULAR_DONE_INVALID_PROJECTION
+    ),
+) -> bytes:
+    """Keep historical fixture names while exercising the public v25 API."""
+    return _reduce_v25_stream(
+        source,
+        expected_experiment,
+        expected_strategy,
+        expected_host_contract,
+        expected_cellular_done_invalid_projection,
+    )
 
 BEGIN_MODE = (
     b"qmi_cellular_begin transport=qrtr android_stack=false\n"
@@ -7717,6 +7750,7 @@ def v22_cellular_done_invalid_marker(
     *,
     result: str = "absent",
     legacy_one: int = 0,
+    pre_window_entry_blocker: str | None = None,
 ) -> bytes:
     if failed_gate in {"dms", "pre-window", "post-general-wds"}:
         dms_success, pre_status, wds_success = {
@@ -7743,10 +7777,18 @@ def v22_cellular_done_invalid_marker(
         )
     else:
         raise AssertionError("test gate is not closed")
+    if pre_window_entry_blocker is None:
+        pre_window_entry_blocker = {
+            "dms": "not-reached",
+            "pre-window": "ims-wds-prefix",
+            "post-general-wds": "none",
+            "cellular-fixed": "none",
+        }[failed_gate]
     return (
-        V22_CELLULAR_DONE_INVALID_MARKER_PREFIX
+        V25_CELLULAR_DONE_INVALID_MARKER_PREFIX
         + (
             f"strategy={strategy} failed_gate={failed_gate} "
+            f"pre_window_entry_blocker={pre_window_entry_blocker} "
             "action_state={} action_slots_completed={} "
             "continuity_state={} continuity_result={} "
             "readiness_slots_completed={} dms_success={} "
@@ -7758,6 +7800,28 @@ def v22_cellular_done_invalid_marker(
             "cellular_fixed_failure={}"
         ).format(*values).encode("ascii")
     )
+
+
+def v23_cellular_done_invalid_marker(
+    strategy: str,
+    failed_gate: str,
+    *,
+    result: str = "absent",
+    legacy_one: int = 0,
+) -> bytes:
+    """Build the sealed 17-field v23/v24 marker for rejection tests."""
+    marker = v22_cellular_done_invalid_marker(
+        strategy,
+        failed_gate,
+        result=result,
+        legacy_one=legacy_one,
+    )
+    token = next(
+        piece
+        for piece in marker.split(b" ")
+        if piece.startswith(b"pre_window_entry_blocker=")
+    )
+    return marker.replace(token + b" ", b"", 1)
 
 
 def v22_insert_cellular_done_marker(source: bytes, marker: bytes) -> bytes:
@@ -8148,7 +8212,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
         tokens = error.detail.split()
         self.assertEqual(
             tuple(token.split("=", 1)[0] for token in tokens),
-            V19_CELLULAR_DONE_INVALID_FIELD_NAMES,
+            V25_CELLULAR_DONE_INVALID_FIELD_NAMES,
         )
         fields = dict(token.split("=", 1) for token in tokens)
         self.assertEqual(fields["strategy"], strategy)
@@ -8167,6 +8231,10 @@ class NativeImsReducerV19Test(unittest.TestCase):
         self.assertIn(
             fields["cellular_fixed_failure"],
             V19_CELLULAR_DONE_INVALID_FIXED_FAILURES,
+        )
+        self.assertIn(
+            fields["pre_window_entry_blocker"],
+            V25_CELLULAR_DONE_INVALID_PRE_WINDOW_ENTRY_BLOCKERS,
         )
         self.assertNotIn("qmi_error", error.detail)
         self.assertNotIn("errno", error.detail)
@@ -8283,6 +8351,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
                         list(V19_OUTPUT_ORDER),
                     )
                     self.assertEqual(V23_OUTPUT_ORDER, V19_OUTPUT_ORDER)
+                    self.assertEqual(V25_OUTPUT_ORDER, V23_OUTPUT_ORDER)
                     self.assertEqual(len(V23_OUTPUT_ORDER), 105)
                     values = reduced_v19(source, strategy)
                     self.assertEqual(values["nas_tail_poll24_strategy"], contract["poll"])
@@ -8320,6 +8389,8 @@ class NativeImsReducerV19Test(unittest.TestCase):
         )
         self.assertEqual(V23_OUTPUT_ORDER, V19_OUTPUT_ORDER)
         self.assertEqual(V23_PAYLOAD_DONE, V19_PAYLOAD_DONE)
+        self.assertEqual(V25_OUTPUT_ORDER, V23_OUTPUT_ORDER)
+        self.assertEqual(V25_PAYLOAD_DONE, V23_PAYLOAD_DONE)
         self.assertEqual(
             PUBLIC_V23_CODE_ONLY_ERROR_CODES,
             PUBLIC_V19_CODE_ONLY_ERROR_CODES,
@@ -8327,6 +8398,14 @@ class NativeImsReducerV19Test(unittest.TestCase):
         self.assertEqual(
             PUBLIC_V23_STRUCTURED_ERROR_CODES,
             PUBLIC_V19_STRUCTURED_ERROR_CODES,
+        )
+        self.assertEqual(
+            PUBLIC_V25_CODE_ONLY_ERROR_CODES,
+            PUBLIC_V23_CODE_ONLY_ERROR_CODES,
+        )
+        self.assertEqual(
+            PUBLIC_V25_STRUCTURED_ERROR_CODES,
+            PUBLIC_V23_STRUCTURED_ERROR_CODES,
         )
         renamed = (
             "nas_tail_poll24_strategy",
@@ -8345,6 +8424,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
             "nas_auto_register_common_tail_responses",
         )
         self.assertEqual(len(V23_OUTPUT_ORDER), 105)
+        self.assertEqual(len(V25_OUTPUT_ORDER), 105)
         for new, old in zip(renamed, retired, strict=True):
             self.assertIn(new, V23_OUTPUT_ORDER)
             self.assertNotIn(old, V23_OUTPUT_ORDER)
@@ -9843,17 +9923,29 @@ class NativeImsReducerV19Test(unittest.TestCase):
             (
                 "dms",
                 {"dms": 1, "pre_status": 3, "wds": 1},
-                {"dms_success": "0", "imsa_pre_window_status": "3"},
+                {
+                    "pre_window_entry_blocker": "not-reached",
+                    "dms_success": "0",
+                    "imsa_pre_window_status": "3",
+                },
             ),
             (
                 "pre-window",
                 {"dms": 0, "pre_status": 3, "wds": 1},
-                {"dms_success": "1", "imsa_pre_window_status": "3"},
+                {
+                    "pre_window_entry_blocker": "ims-wds-prefix",
+                    "dms_success": "1",
+                    "imsa_pre_window_status": "3",
+                },
             ),
             (
                 "post-general-wds",
                 {"dms": 0, "pre_status": 0, "wds": 1},
-                {"dms_success": "1", "post_general_wds_success": "0"},
+                {
+                    "pre_window_entry_blocker": "none",
+                    "dms_success": "1",
+                    "post_general_wds_success": "0",
+                },
             ),
         )
         for strategy in NAS_STRATEGIES:
@@ -10019,7 +10111,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
                         strategy,
                         ErrorCode.CALL_DONE_SHAPE,
                     )
-    def test_v23_marker_exports_adjacency_and_cardinality_are_exact(self) -> None:
+    def test_v25_marker_exports_adjacency_and_cardinality_are_exact(self) -> None:
         self.assertEqual(
             V22_CELLULAR_DONE_INVALID_MARKER_PREFIX,
             b"nas_auto_register_cellular_done phase=invalid ",
@@ -10068,6 +10160,54 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 V22_CELLULAR_DONE_INVALID_FIELD_COUNT,
                 V22_CELLULAR_DONE_INVALID_CARDINALITY,
             ),
+        )
+        self.assertEqual(
+            V25_CELLULAR_DONE_INVALID_MARKER_PREFIX,
+            V23_CELLULAR_DONE_INVALID_MARKER_PREFIX,
+        )
+        self.assertEqual(
+            V25_CELLULAR_DONE_INVALID_MARKER_FAMILY,
+            V23_CELLULAR_DONE_INVALID_MARKER_FAMILY,
+        )
+        self.assertEqual(
+            V25_CELLULAR_DONE_INVALID_FIELD_NAMES,
+            (
+                *V23_CELLULAR_DONE_INVALID_FIELD_NAMES[:2],
+                "pre_window_entry_blocker",
+                *V23_CELLULAR_DONE_INVALID_FIELD_NAMES[2:],
+            ),
+        )
+        self.assertEqual(
+            V25_CELLULAR_DONE_INVALID_FAILED_GATES,
+            V23_CELLULAR_DONE_INVALID_FAILED_GATES,
+        )
+        self.assertEqual(
+            V25_CELLULAR_DONE_INVALID_PRE_WINDOW_ENTRY_BLOCKERS,
+            (
+                "not-reached",
+                "ims-wds-prefix",
+                "dfs-policy-prefix",
+                "post-dfs-settings",
+                "none",
+            ),
+        )
+        self.assertEqual(
+            V25_CELLULAR_DONE_INVALID_FIELD_ORDER,
+            "cellular-done-invalid-18-field-order-v2",
+        )
+        self.assertEqual(V25_CELLULAR_DONE_INVALID_FIELD_COUNT, 18)
+        self.assertEqual(
+            V25_CELLULAR_DONE_INVALID_FIELD_COUNT,
+            len(V25_CELLULAR_DONE_INVALID_FIELD_NAMES),
+        )
+        self.assertEqual(
+            V25_CELLULAR_DONE_INVALID_CARDINALITY,
+            V23_CELLULAR_DONE_INVALID_CARDINALITY,
+        )
+        self.assertEqual(
+            V25_CELLULAR_DONE_INVALID_PROJECTION,
+            "producer-marker-joined-closed-first-gate-"
+            "pre-entry-blocker-no-raw-v2",
         )
         for strategy in NAS_STRATEGIES:
             source = v19_no_action_stream(
@@ -10136,10 +10276,11 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 ErrorCode.NAS_AUTO_REGISTER_ORDER,
             )
 
-    def test_v22_marker_all_17_fields_and_grammar_are_exact(self) -> None:
+    def test_v25_marker_all_18_fields_and_grammar_are_exact(self) -> None:
         alternatives = {
             "strategy": RESERVE_NAS_TAIL_STRATEGY,
             "failed_gate": "pre-window",
+            "pre_window_entry_blocker": "none",
             "action_state": "cutoff",
             "action_slots_completed": "7",
             "continuity_state": "terminal",
@@ -10163,7 +10304,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
             source = v19_no_action_stream(
                 strategy, dms=1, pre_status=3, wds=1
             )
-            for field in V19_CELLULAR_DONE_INVALID_FIELD_NAMES:
+            for field in V25_CELLULAR_DONE_INVALID_FIELD_NAMES:
                 with self.subTest(strategy=strategy, field=field):
                     self.assert_v19_error(
                         v22_replace_marker_field(
@@ -10186,8 +10327,8 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 marker.replace(b" failed_gate=dms", b"", 1),
                 marker + b" failed_gate=dms",
                 marker.replace(
-                    b"failed_gate=dms action_state=before-prefix",
-                    b"action_state=before-prefix failed_gate=dms",
+                    b"failed_gate=dms pre_window_entry_blocker=not-reached",
+                    b"pre_window_entry_blocker=not-reached failed_gate=dms",
                     1,
                 ),
             )
@@ -10198,6 +10339,166 @@ class NativeImsReducerV19Test(unittest.TestCase):
                         strategy,
                         ErrorCode.NAS_AUTO_REGISTER_SHAPE,
                     )
+
+    def test_v25_blocker_gate_relation_is_exhaustive_for_both_arms(self) -> None:
+        blockers = V25_CELLULAR_DONE_INVALID_PRE_WINDOW_ENTRY_BLOCKERS
+        allowed = {
+            "dms": {"not-reached"},
+            "pre-window": {
+                "ims-wds-prefix", "dfs-policy-prefix", "post-dfs-settings",
+            },
+            "post-general-wds": {"none"},
+            "cellular-fixed": {"none"},
+        }
+        for strategy in NAS_STRATEGIES:
+            sources = {
+                "dms": v19_no_action_stream(
+                    strategy, dms=1, pre_status=3, wds=1
+                ),
+                "pre-window": v19_no_action_stream(
+                    strategy, dms=0, pre_status=3, wds=1
+                ),
+                "post-general-wds": v19_no_action_stream(
+                    strategy, dms=0, pre_status=0, wds=1
+                ),
+                "cellular-fixed": v22_terminal_cellular_fixed_stream(
+                    strategy,
+                    result="survived",
+                    boundary="final-cutoff",
+                    slot=16,
+                ),
+            }
+            for gate, source in sources.items():
+                for blocker in blockers:
+                    candidate = v22_replace_marker_field(
+                        source, "pre_window_entry_blocker", blocker
+                    )
+                    with self.subTest(
+                        strategy=strategy, gate=gate, blocker=blocker
+                    ):
+                        if blocker in allowed[gate]:
+                            fields = self.assert_v19_cellular_invalid(
+                                candidate, strategy, gate
+                            )
+                            self.assertEqual(
+                                fields["pre_window_entry_blocker"], blocker
+                            )
+                        else:
+                            self.assert_v19_error(
+                                candidate,
+                                strategy,
+                                ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                            )
+
+    def test_v25_blocker_domain_order_and_old_marker_fail_closed(self) -> None:
+        for strategy in NAS_STRATEGIES:
+            source = v19_no_action_stream(
+                strategy, dms=0, pre_status=3, wds=1
+            )
+            marker = next(
+                line
+                for line in source.splitlines()
+                if line.startswith(V25_CELLULAR_DONE_INVALID_MARKER_PREFIX)
+            )
+            for value in (
+                "", "0", "private", "IMS-WDS-PREFIX", "ims_wds_prefix",
+                "post-dfs-settings-extra",
+            ):
+                with self.subTest(strategy=strategy, value=value):
+                    self.assert_v19_error(
+                        v22_replace_marker_field(
+                            source, "pre_window_entry_blocker", value
+                        ),
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_SHAPE,
+                    )
+            token = b" pre_window_entry_blocker=ims-wds-prefix"
+            malformed = (
+                marker.replace(token, b"", 1),
+                marker.replace(token, token + token, 1),
+                marker.replace(
+                    b"failed_gate=pre-window" + token,
+                    token[1:] + b" failed_gate=pre-window",
+                    1,
+                ),
+                marker + b" pre_window_entry_blocker=ims-wds-prefix",
+            )
+            for index, damaged_marker in enumerate(malformed):
+                with self.subTest(strategy=strategy, ordering=index):
+                    self.assert_v19_error(
+                        source.replace(marker, damaged_marker, 1),
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_SHAPE,
+                    )
+            old_marker = v23_cellular_done_invalid_marker(
+                strategy, "pre-window"
+            )
+            self.assert_v19_error(
+                source.replace(marker, old_marker, 1),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_SHAPE,
+            )
+            self.assert_v19_error(
+                source.replace(
+                    marker + b"\n",
+                    old_marker + b"\n" + marker + b"\n",
+                    1,
+                ),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_SHAPE,
+            )
+
+    def test_v25_separate_projection_argument_rejects_v24_contracts(self) -> None:
+        for strategy in NAS_STRATEGIES:
+            source = v19_stream(strategy)
+            for projection in (None, "producer-marker-joined-closed-v1"):
+                with self.subTest(strategy=strategy, projection=projection):
+                    with self.assertRaises(ReduceError) as raised:
+                        _reduce_v25_stream(
+                            BytesIO(source),
+                            V19_EXPERIMENT,
+                            strategy,
+                            V19_HOST_REDUCTION_CONTRACT,
+                            projection,
+                        )
+                    self.assertEqual(
+                        raised.exception.code, ErrorCode.CELLULAR_DONE_SHAPE
+                    )
+            old_cli = subprocess.run(
+                [
+                    sys.executable, "-I", "-S", str(REDUCER),
+                    V19_EXPERIMENT, strategy, V19_HOST_REDUCTION_CONTRACT,
+                ],
+                input=source,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertEqual(old_cli.returncode, 1)
+            self.assertEqual(old_cli.stdout, b"")
+            self.assertEqual(
+                old_cli.stderr,
+                b"native IMS diagnostic reduction failed "
+                b"code=experiment_contract\n",
+            )
+            wrong_cli = subprocess.run(
+                [
+                    sys.executable, "-I", "-S", str(REDUCER),
+                    V19_EXPERIMENT, strategy, V19_HOST_REDUCTION_CONTRACT,
+                    "producer-marker-joined-closed-v1",
+                ],
+                input=source,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertEqual(wrong_cli.returncode, 1)
+            self.assertEqual(wrong_cli.stdout, b"")
+            self.assertEqual(
+                wrong_cli.stderr,
+                b"native IMS diagnostic reduction failed "
+                b"code=cellular_done_shape\n",
+            )
 
     def test_v23_terminal_marker_covers_strategy_expected_latches_and_all_outcomes(self) -> None:
         outcomes = (
@@ -10557,6 +10858,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
                     V19_EXPERIMENT,
                     strategy,
                     V19_HOST_REDUCTION_CONTRACT,
+                    CELLULAR_DONE_INVALID_PROJECTION,
                 ],
                 input=v19_no_action_stream(
                     strategy, dms=0, pre_status=0, wds=1
@@ -10573,6 +10875,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
                     b"code=cellular_done_invalid "
                     b"strategy=" + strategy.encode("ascii") + b" "
                     b"failed_gate=post-general-wds "
+                    b"pre_window_entry_blocker=none "
                 ),
                 cli_error.stderr,
             )
@@ -10587,6 +10890,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
                     V19_EXPERIMENT,
                     strategy,
                     V19_HOST_REDUCTION_CONTRACT,
+                    CELLULAR_DONE_INVALID_PROJECTION,
                 ],
                 input=malformed,
                 stdout=subprocess.PIPE,
@@ -10682,6 +10986,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 [
                     sys.executable, "-I", "-S", str(REDUCER),
                     V19_EXPERIMENT, strategy, V19_HOST_REDUCTION_CONTRACT,
+                    CELLULAR_DONE_INVALID_PROJECTION,
                 ],
                 input=malformed,
                 stdout=subprocess.PIPE,
@@ -10720,6 +11025,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 [
                     sys.executable, "-I", "-S", str(REDUCER), V19_EXPERIMENT,
                     strategy, V19_HOST_REDUCTION_CONTRACT,
+                    CELLULAR_DONE_INVALID_PROJECTION,
                 ],
                 input=source,
                 stdout=subprocess.PIPE,

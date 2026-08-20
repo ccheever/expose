@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-19 (risk-retirement rungs added; rung 10 candidate 317 false positive retired and candidate 318 staged for attended Linux-freeze acceptance; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminator completed; fixed final-window IMSA A/B advanced through the v18 IMSA receive-identity repair)
+**Revised:** 2026-08-20 (risk-retirement rungs added; rung 10 candidate 317 false positive retired and candidate 318 staged for attended Linux-freeze acceptance; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminators advanced through the v24 ACM returned-transport repair, its closed pre-treatment poll failure, and the v25 closed PRE-entry-blocker projection)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -3462,6 +3462,218 @@ when `rmnet_data1` is raised, so that future question must be framed honestly
 as one additional late, stock-shaped liveness package rather than first IMS
 traffic. V23 itself emits no new data-plane packet and authorizes no build,
 transfer, boot, call, or rung credit.
+
+#### Images 157 and 158 outcomes and v24 ACM returned-transport repair
+
+Image 157's sole `poll-nas-tail-24` run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-157-poll-nas-tail-24/runs/20260820T055234Z.nclear-ims.ETwddm`.
+Its admitted boot and admission SHA-256 values are
+`c7aa9ce0fc25f935904d0417962865e61e493999fa0a132a784bfb62abbbbdd9`
+and `f895e5dcf3a5e6abe0bb54f786dd788a6c050b10c2f1d7ce92989cdac784717d`.
+It is a valid `primary-disconnect-observed`: the tail sent and accepted all
+24 query responses, total NAS traffic was 29 requests and 29 responses,
+transaction 6 was the one local reservation, the common action completed
+seven slots and 15 drains, the owner closed once, the cursor reached 31, and
+the strict `disconnected`, `both/basic-other/cm-other`, `24plus` endpoint was
+sealed after three completed final slots and seven final WDS drains. Its
+summary, result, fastboot, launch, and `LATEST` hashes are
+`31912805a0f456e810987f14d341d9b11d96b9062f4841ff0f18a3c73868cc5b`,
+`e2cc5302ae4e4d3601ddeef9fa254caea3266f9be097144724d58001baf35509`,
+`1682ea42e25322cab04f44b9de80ad5259249c9d3e6fefb62ba7bf237bb1c6a5`,
+`2788e62e888af921f257a4bed7d4edcb433d51b5a7c369f35dee0f748f3bcfbb`,
+and `5ce7facc29cd7e1a56f8c81cc0a824e8d7bc7352bd98ce7a6552cb2554d28213`.
+Exact-stock restoration was durably proved.
+
+Image 158's sole `reserve-nas-tail-24` run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-158-reserve-nas-tail-24/runs/20260820T061848Z.nclear-ims.xhJp7w`.
+Its admitted boot and admission SHA-256 values are
+`e2e07068529b335aa89a3ee9b685f3911327e6312a29cf8f855fbb82b34fa3`
+and `adca22441ea51d5e70644c59bce9d8bac2c0a54fcd4063f84f5e1b07c6f3ae99`.
+The durable failure receipt is
+`b0d9b78da4b7676874cae60c8116b20efd3e70073e70cd905491eb029127f515`:
+primary and final status are 1, `acm_exit_status=1`, reducer exit is 0,
+reducer status is empty, child outcome is `acm-failed`, and stock state is
+`restored-and-proved`. The retained 105-field summary has SHA-256
+`48e60ad62dbcf9ea5443a7fe17ffa0ba1d95195dddb5063d9adf1ec3448516e8`
+and is structurally a complete reserve-arm target-disconnect projection, but
+it is not a result: the ACM child failure is primary and cannot be displaced
+by a later or more interesting summary. That latent projection reached the
+same strict shape after three final slots and six final WDS drains. Image 158
+is invalid infrastructure evidence, not a reserve semantic outcome. It must
+not be reinterpreted or retried, and it cannot pair causally with Image 157.
+The only permitted v23 claim is the valid Image 157 poll-arm result by itself.
+
+Static runner reconstruction identifies a host-only completion mismatch. Once
+the exact Stage0 descriptor and exactly one matching `ttyACM` generation had
+been observed, reader status 0 or 1 sent `capture_acm` back through a
+re-enumeration loop that accepted only the pinned fastboot identity. Its parent
+transport loop already accepted either pinned fastboot or the full exact-stock
+identity. A clean tty EOF followed by a direct exact-stock return could
+therefore leave the privacy reducer with a complete summary while the capture
+child continued until its deadline and failed. Reader status 124 separately
+returned child-local `done`. This is consistent with the Image 158 timing and
+receipt, but does not retroactively turn that run into a success.
+
+Admission v24 repairs only that host boundary. One shared
+`returned_transport_matches` predicate is exactly pinned fastboot **or** full
+exact stock; full exact stock retains the pinned ADB serial and physical USB
+port, product, model, build, slot, fingerprint, boot-complete bit, and stock
+kernel digest. `capture_acm` may call the predicate only after it has observed
+the admitted Stage0 ACM generation. The parent uses the same predicate.
+Before-ACM fastboot or stock, a partial or wrong stock identity, an unmatched
+descriptor, a non-character tty, multiple matching ttys, or deadline drift
+remains rejected. Reader status 0 or 1 closes only one tty generation and
+causes re-enumeration; status 124 remains child-local `done`, while joint run
+validity still separately requires the parent's exact returned-transport
+proof.
+
+The canonical schema is
+`nclear-rung17b-ims-diagnostic-admission-v24`. The producer/reducer interface
+and `bootstrap_nas_primary_projection` remain
+`first-required-substep-qmi-error-class-detail-closed-v8`; the new host-only
+projection is `acm_capture_completion_projection=returned-transport-after-acm-closed-v9`.
+Launch v7, failure v7, result v10, child arbitration v3, the 105-field summary,
+the v23 strategies, and every modem schedule and count remain unchanged.
+The typed host-reduction facts are:
+
+```text
+acm_capture_completion_projection=returned-transport-after-acm-closed-v9
+acm_capture_completion_transport_contract=pinned-fastboot-or-full-exact-stock-after-acm-v1
+acm_capture_completion_requires_acm_observed=1
+acm_capture_completion_descriptor_contract=full-stage0-descriptor-single-tty-v1
+acm_capture_completion_eof_policy=reader-0-or1-reenumerate-124-child-done-v1
+acm_capture_completion_default_deadline_seconds=600
+acm_capture_completion_deadline_range_seconds=240-600
+acm_capture_completion_modem_qmi_wire_delta=0
+acm_capture_completion_treatment_schedule_delta=0
+acm_capture_completion_raw_retention=none
+```
+
+These facts live only in top-level `host_reduction`. Common safety, build
+identity, noncredit metadata, builder, payload, native producer, privacy
+reducer, boot image, and other image inputs remain byte-exact. A fresh v24
+capsule for each arm may therefore reuse that arm's exact ten unchanged
+admitted roles from 157 or 158 while replacing only the runner role,
+admission-tool role, and canonical admission JSON. Both new capsules must be
+independently admitted, audited, and sealed before use. The old capsules are
+spent. Run a fresh poll arm first under this closed release table:
+
+| Fresh v24 poll result | Fresh v24 reserve mate | Decision |
+| --- | --- | --- |
+| valid target disconnect | release | continue the fresh matched pair |
+| valid survival | release | continue the fresh matched pair |
+| non-target semantic result | hold | inconclusive; stop |
+| infrastructure, capture, grammar, admission, sealing, or restoration failure | hold | invalid; stop |
+
+There is no retry path and no cross-version pair. This repair authorizes no
+build, transfer, boot, device access, dial, call, or rung credit by itself.
+
+The two host-only v24 wrappers were subsequently admitted and sealed on the
+builder without rebuilding either image. The poll wrapper is
+`nclear-rung17b-ims-diagnostic-157-v24-poll-nas-tail-24`, with canonical
+admission SHA-256
+`cd1355c0e8e45cc07c0f1f189cfe47ac7b540ebde4edb23b062b80641cb4b151`;
+the reserve wrapper is
+`nclear-rung17b-ims-diagnostic-158-v24-reserve-nas-tail-24`, with canonical
+admission SHA-256
+`9bbb9a52881dfd2602d0b8d76294b8002c31983ee5d9feee39781a893c48a8d9`.
+Each wrapper retained its arm's exact ten image roles and replaced only the
+runner and admission-tool roles. Both passed their v24 verifier, the rooted
+artifact-only verifier, cross-version rejection, wrong-arm rejection, and
+private single-link topology audit. Only the poll wrapper was transferred.
+
+That fresh poll control ran once as
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-157-v24-poll-nas-tail-24/runs/20260820T073243Z.nclear-ims.lQxFK7`.
+It produced a canonical closed failure rather than a treatment result. The
+failure receipt and `LATEST_FAILURE` SHA-256 values are
+`6bd8152532c2d467c53b9e67b530dcd14b5fb640fdac145d838b8cfb38237814`
+and `47d5ca6f2421837b30f0bfd3a194f2c75a9bc833a4ab58f33da07f4e983d18ad`.
+The reducer status SHA-256 is
+`726c2667cda4987b4446d40bb894fba1e843385bff99601f5ff304461e2368c3`;
+the public summary is empty.
+
+The exact closed tuple is `cellular_done_invalid`, first gate `pre-window`,
+with DMS successful, PRE status still `NOT_ATTEMPTED`, action
+`before-prefix`, zero action slots, and continuity/readiness absent. Source
+reachability therefore proves that at least one of the IMS-WDS prefix,
+DFS-policy prefix, or post-DFS Settings prerequisites was nonzero, but the
+privacy projection intentionally does not distinguish which one. No poll-tail
+treatment occurred and no disconnect, survival, or non-target semantic result
+exists. Reducer exit 1 is primary; ACM status 13 is auxiliary under
+`reducer-closed-acm-auxiliary-failure` and must not be numerically
+reinterpreted. The receipt durably proves `restore_required=true`,
+`stock_state=restored-and-proved`, and the exact stock-kernel digest.
+
+The release-table row is consequently infrastructure-invalid: stop without
+retry, causal pairing, or reserve release. The v24 reserve wrapper remains
+sealed and untransferred. A future discriminator, if pursued, must be a fresh
+producer contract with a closed source-local PRE-entry-blocker category such
+as `ims-wds-prefix`, `dfs-policy-prefix`, or `post-dfs-settings`, followed by
+newly admitted matched capsules. Host reconstruction of the private raw prefix
+and an unchanged v24 rerun are both forbidden.
+
+##### v25 closed PRE-entry blocker projection
+
+The next diagnostic version adds exactly one producer-authored field to the
+closed `nas_auto_register_cellular_done phase=invalid` record:
+`pre_window_entry_blocker`, immediately after `failed_gate`. Its exhaustive
+token set is `not-reached`, `ims-wds-prefix`, `dfs-policy-prefix`,
+`post-dfs-settings`, and `none`. The source-local join is exact:
+
+- a `dms` gate carries `not-reached`;
+- a `pre-window` gate carries `ims-wds-prefix` when the retained pre-link IMS
+  WDS result is nonzero, otherwise `dfs-policy-prefix` when the retained
+  pre-Settings DFS result is nonzero, otherwise `post-dfs-settings` when that
+  operation is nonzero; a fourth PRE-entry case is invalid;
+- `post-general-wds` and `cellular-fixed` carry `none`.
+
+This ordering reports the first closed prerequisite class already present in
+the producer's local control state. It does not expose a raw QMI result,
+errno, request stage, packet, identifier, timing value, or counter, and the
+host must not reconstruct any missing prefix. The v25 marker has 18 ordered
+public fields. Its projection identifier is
+`producer-marker-joined-closed-first-gate-pre-entry-blocker-no-raw-v2`.
+The existing bootstrap-NAS projection remains
+`first-required-substep-qmi-error-class-detail-closed-v8`; the reducer receives
+the new cellular-done projection as a separate exact contract argument.
+
+The producer change is report-only and is compiled under a fresh diagnostic
+guard. It adds one stdout field and has zero modem/QMI wire, treatment schedule,
+deadline, sleep, receive-pump, transaction, client-lifetime, teardown, or raw
+retention delta. Old v23/v24 images retain their old marker grammar and cannot
+be re-admitted. Admission advances to v25, binds the compile guard, exact field
+order/token set, projection identifier, and zero-delta facts, and rejects all
+older schemas and marker shapes.
+
+The exact new or advanced common-safety facts are:
+
+```text
+nas_action_terminal_failure_projection=closed-first-gate-pre-entry-blocker-no-raw-v2
+nas_action_terminal_failure_field_order=cellular-done-invalid-18-field-order-v2
+nas_action_terminal_failure_field_count=18
+pre_window_entry_blocker_projection=first-blocking-prefix-closed-enum-v1
+pre_window_entry_blocker_field=pre_window_entry_blocker
+pre_window_entry_blocker_field_position=after-failed-gate-v1
+pre_window_entry_blocker_values=not-reached|ims-wds-prefix|dfs-policy-prefix|post-dfs-settings|none
+pre_window_entry_blocker_priority=ims-wds-prefix-then-dfs-policy-prefix-then-post-dfs-settings-v1
+pre_window_entry_blocker_report_field_delta=1
+pre_window_entry_blocker_qmi_wire_delta=0
+pre_window_entry_blocker_schedule_delta=0
+pre_window_entry_blocker_owner_lifetime_delta=0
+pre_window_entry_blocker_raw_retention=none
+```
+
+The marker family, failure-line cardinality, success-line delta, and existing
+causal/QMI facts remain unchanged. Every value and integer type is closed in
+both the standalone admission tool and the runner's embedded verifier.
+
+Because the producer bytes change, both tail arms require fresh images,
+admissions, capsules, and audits. Build and seal both before use, transfer the
+fresh poll control only, and apply the same poll-first release table. A closed
+PRE-entry failure names the blocker but is still invalid treatment evidence:
+it stops the pair and holds reserve. Only a valid poll disconnect or survival
+with exact-stock restoration may release its exact v25 reserve mate. There is
+no unchanged retry, v24/v25 pairing, call, dial, or rung credit.
 
 ### 17c. SMS
 

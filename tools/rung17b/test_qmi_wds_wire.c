@@ -2225,9 +2225,15 @@ static int test_nas_auto_register_cellular_done_projection(void) {
         "nas_auto_register_cellular_done phase=invalid") == 0);
     CHECK(strcmp(EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FAMILY,
         "nas-auto-register-cellular-done-invalid-v1") == 0);
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+    CHECK(strcmp(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FIELD_ORDER,
+        "cellular-done-invalid-18-field-order-v2") == 0);
+#else
     CHECK(strcmp(
         EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FIELD_ORDER,
         "cellular-done-invalid-17-field-order-v1") == 0);
+#endif
     CHECK(strcmp(
         EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_CARDINALITY,
         "exactly-one-on-projected-failure-otherwise-zero") == 0);
@@ -2282,6 +2288,30 @@ static int test_nas_auto_register_cellular_done_projection(void) {
         expose_qmi_nas_auto_register_cellular_done_fixed_failure_name(
             EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_FIXED_SYSHEALTH),
         "syshealth") == 0);
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+    CHECK(strcmp(expose_qmi_nas_auto_register_pre_window_entry_blocker_name(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_NOT_REACHED),
+        "not-reached") == 0);
+    CHECK(strcmp(expose_qmi_nas_auto_register_pre_window_entry_blocker_name(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_IMS_WDS_PREFIX),
+        "ims-wds-prefix") == 0);
+    CHECK(strcmp(expose_qmi_nas_auto_register_pre_window_entry_blocker_name(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_DFS_POLICY_PREFIX),
+        "dfs-policy-prefix") == 0);
+    CHECK(strcmp(expose_qmi_nas_auto_register_pre_window_entry_blocker_name(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_POST_DFS_SETTINGS),
+        "post-dfs-settings") == 0);
+    CHECK(strcmp(expose_qmi_nas_auto_register_pre_window_entry_blocker_name(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_NONE),
+        "none") == 0);
+    CHECK(expose_qmi_nas_auto_register_pre_window_entry_blocker_name(
+        (enum expose_qmi_nas_auto_register_pre_window_entry_blocker)-1) ==
+        NULL);
+    CHECK(expose_qmi_nas_auto_register_pre_window_entry_blocker_name(
+        (enum expose_qmi_nas_auto_register_pre_window_entry_blocker)
+            (EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_NONE + 1)) ==
+        NULL);
+#endif
 
     for (index = 0u; index < sizeof(no_action_cases) /
             sizeof(no_action_cases[0]); index++) {
@@ -2324,6 +2354,88 @@ static int test_nas_auto_register_cellular_done_projection(void) {
         EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NOT_ATTEMPTED,
         EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED,
         1u, 0u, NULL) == 0);
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+    {
+        int ims_prefix;
+        int dfs_prefix;
+        int settings;
+
+        for (ims_prefix = -1; ims_prefix <= 2; ims_prefix++) {
+            for (dfs_prefix = -1; dfs_prefix <= 2; dfs_prefix++) {
+                for (settings = -1; settings <= 2; settings++) {
+                    enum expose_qmi_nas_auto_register_pre_window_entry_blocker
+                        expected;
+                    int expected_success;
+                    int actual;
+
+                    expected_success = ims_prefix != 0 || dfs_prefix != 0 ||
+                        settings != 0;
+                    if (ims_prefix != 0) {
+                        expected =
+                            EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_IMS_WDS_PREFIX;
+                    } else if (dfs_prefix != 0) {
+                        expected =
+                            EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_DFS_POLICY_PREFIX;
+                    } else {
+                        expected =
+                            EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_POST_DFS_SETTINGS;
+                    }
+                    memset(&projection, 0xa5, sizeof(projection));
+                    actual =
+                        expose_qmi_nas_auto_register_cellular_done_no_action_with_entry_blocker(
+                            0,
+                            EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED,
+                            1,
+                            EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_NOT_ATTEMPTED,
+                            EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NOT_ATTEMPTED,
+                            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED,
+                            1u, 0u, ims_prefix, dfs_prefix, settings,
+                            &projection);
+                    CHECK(actual == expected_success);
+                    if (expected_success) {
+                        CHECK(projection.failed_gate ==
+                            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_PRE_WINDOW);
+                        CHECK(projection.pre_window_entry_blocker == expected);
+                    } else {
+                        const unsigned char *bytes =
+                            (const unsigned char *)&projection;
+                        size_t byte_index;
+
+                        for (byte_index = 0u; byte_index < sizeof(projection);
+                                byte_index++)
+                            CHECK(bytes[byte_index] == 0xa5u);
+                    }
+                }
+            }
+        }
+    }
+    CHECK(
+        expose_qmi_nas_auto_register_cellular_done_no_action_with_entry_blocker(
+            -1, EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED, 1,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_NOT_ATTEMPTED,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NOT_ATTEMPTED,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED,
+            1u, 0u, 1, 1, 1, &projection) == 1);
+    CHECK(projection.pre_window_entry_blocker ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_NOT_REACHED);
+    CHECK(
+        expose_qmi_nas_auto_register_cellular_done_no_action_with_entry_blocker(
+            0, EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE, 1,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_NOT_ATTEMPTED,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NOT_ATTEMPTED,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED,
+            1u, 0u, 1, 1, 1, &projection) == 1);
+    CHECK(projection.pre_window_entry_blocker ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_NONE);
+    CHECK(
+        expose_qmi_nas_auto_register_cellular_done_no_action_with_entry_blocker(
+            0, EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED, 1,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_NOT_ATTEMPTED,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NOT_ATTEMPTED,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED,
+            1u, 0u, 1, 0, 0, NULL) == 0);
+#endif
 
     /* Exhaust the bounded producer domains.  Exactly the five source tuples
      * above may authorize a no-action projection. */
@@ -2425,6 +2537,24 @@ static int test_nas_auto_register_cellular_done_projection(void) {
         EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_SURVIVED,
         EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_COMPLETE, 0u, 0u,
         EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_COMPLETE, NULL) == 0);
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+    CHECK(expose_qmi_nas_auto_register_cellular_done_syshealth_with_entry_blocker(
+        1u, 1, 1u, 0, EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE, 0,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_COMPLETE,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_SURVIVED,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_COMPLETE, 0u, 0u,
+        EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_COMPLETE, &projection) == 1);
+    CHECK(projection.failed_gate ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_CELLULAR_FIXED);
+    CHECK(projection.pre_window_entry_blocker ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_NONE);
+    CHECK(expose_qmi_nas_auto_register_cellular_done_syshealth_with_entry_blocker(
+        1u, 1, 1u, 0, EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE, 0,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_COMPLETE,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_SURVIVED,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_COMPLETE, 0u, 0u,
+        EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_COMPLETE, NULL) == 0);
+#endif
 
     /* The terminal result is a three-way exact join; no status laundering is
      * permitted between continuity, readiness, and the final observation. */

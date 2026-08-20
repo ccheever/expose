@@ -277,7 +277,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     self.assertEqual(document["schema"], admission.SCHEMA)
                     self.assertEqual(
                         document["schema"],
-                        "nclear-rung17b-ims-diagnostic-admission-v23",
+                        "nclear-rung17b-ims-diagnostic-admission-v25",
                     )
                     self.assertEqual(document["experiment"], admission.EXPERIMENT)
                     self.assertEqual(
@@ -292,9 +292,15 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     )
                     self.assertEqual(
                         document["host_reduction"][
+                            "acm_capture_completion_projection"
+                        ],
+                        "returned-transport-after-acm-closed-v9",
+                    )
+                    self.assertEqual(
+                        document["host_reduction"][
                             "cellular_done_invalid_projection"
                         ],
-                        "producer-marker-joined-closed-first-gate-no-raw-v1",
+                        "producer-marker-joined-closed-first-gate-pre-entry-blocker-no-raw-v2",
                     )
                     self.assertIs(
                         type(document["host_reduction"][
@@ -343,7 +349,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
         self.assertNotIn("cellular_done_invalid_projection", reserve)
         self.assertEqual(
             admission.HOST_REDUCTION["cellular_done_invalid_projection"],
-            "producer-marker-joined-closed-first-gate-no-raw-v1",
+            "producer-marker-joined-closed-first-gate-pre-entry-blocker-no-raw-v2",
         )
         self.assertIs(
             type(admission.HOST_REDUCTION["cellular_done_invalid_projection"]),
@@ -375,7 +381,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
             self.assertEqual(values["nas_tail_groups"], 6)
         marker_facts = {
             "nas_action_terminal_failure_projection":
-                "closed-first-gate-no-raw-v1",
+                "closed-first-gate-pre-entry-blocker-no-raw-v2",
             "nas_action_terminal_failure_causal_behavior_delta": 0,
             "nas_action_terminal_failure_report_line_delta": 1,
             "nas_action_terminal_failure_success_report_line_delta": 0,
@@ -383,10 +389,23 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "nas_action_terminal_failure_marker_family":
                 "nas-auto-register-cellular-done-invalid-v1",
             "nas_action_terminal_failure_field_order":
-                "cellular-done-invalid-17-field-order-v1",
-            "nas_action_terminal_failure_field_count": 17,
+                "cellular-done-invalid-18-field-order-v2",
+            "nas_action_terminal_failure_field_count": 18,
             "nas_action_terminal_failure_emission_cardinality":
                 "exactly-one-on-projected-failure-otherwise-zero",
+            "pre_window_entry_blocker_projection":
+                "first-blocking-prefix-closed-enum-v1",
+            "pre_window_entry_blocker_field": "pre_window_entry_blocker",
+            "pre_window_entry_blocker_field_position": "after-failed-gate-v1",
+            "pre_window_entry_blocker_values":
+                "not-reached|ims-wds-prefix|dfs-policy-prefix|post-dfs-settings|none",
+            "pre_window_entry_blocker_priority":
+                "ims-wds-prefix-then-dfs-policy-prefix-then-post-dfs-settings-v1",
+            "pre_window_entry_blocker_report_field_delta": 1,
+            "pre_window_entry_blocker_qmi_wire_delta": 0,
+            "pre_window_entry_blocker_schedule_delta": 0,
+            "pre_window_entry_blocker_owner_lifetime_delta": 0,
+            "pre_window_entry_blocker_raw_retention": "none",
         }
         for values in (poll, reserve):
             for key, value in marker_facts.items():
@@ -457,15 +476,42 @@ class NclearImsAdmissionTest(unittest.TestCase):
         with self.assertRaises(admission.AdmissionError):
             admission._safety_values("quiet-imsa-rx-60x1s")
 
-    def test_every_safety_token_and_type_is_closed(self) -> None:
+    def test_v25_preserves_v24_host_capture_completion_contract(self) -> None:
+        expected: dict[str, object] = {
+            "acm_capture_completion_projection":
+                "returned-transport-after-acm-closed-v9",
+            "acm_capture_completion_transport_contract":
+                "pinned-fastboot-or-full-exact-stock-after-acm-v1",
+            "acm_capture_completion_requires_acm_observed": 1,
+            "acm_capture_completion_descriptor_contract":
+                "full-stage0-descriptor-single-tty-v1",
+            "acm_capture_completion_eof_policy":
+                "reader-0-or1-reenumerate-124-child-done-v1",
+            "acm_capture_completion_default_deadline_seconds": 600,
+            "acm_capture_completion_deadline_range_seconds": "240-600",
+            "acm_capture_completion_modem_qmi_wire_delta": 0,
+            "acm_capture_completion_treatment_schedule_delta": 0,
+            "acm_capture_completion_raw_retention": "none",
+        }
+        self.assertEqual(
+            {
+                key: admission.HOST_REDUCTION[key]
+                for key in expected
+            },
+            expected,
+        )
+        for key, value in expected.items():
+            with self.subTest(key=key):
+                self.assertIs(type(admission.HOST_REDUCTION[key]), type(value))
+                self.assertNotIn(key, admission.COMMON_SAFETY)
+
         with tempfile.TemporaryDirectory() as temporary:
             arguments = self.fixture(Path(temporary))
             admission.create(arguments)
             path = Path(arguments.output)
             original = path.read_bytes()
-            expected = admission._safety_values(arguments.nas_tail_strategy)
             for key, value in expected.items():
-                for label, replacement in (
+                replacements = [
                     (
                         "wrong-value",
                         value + 1 if type(value) is int else value + "-changed",
@@ -474,7 +520,72 @@ class NclearImsAdmissionTest(unittest.TestCase):
                         "wrong-type",
                         str(value) if type(value) is int else 0,
                     ),
-                ):
+                ]
+                if type(value) is int:
+                    replacements.append(("bool-type", bool(value)))
+                for label, replacement in replacements:
+                    with self.subTest(key=key, mutation=label):
+                        changed = json.loads(original)
+                        changed["host_reduction"][key] = replacement
+                        path.write_bytes(admission._canonical(changed))
+                        arguments.expected_sha256 = hashlib.sha256(
+                            path.read_bytes()
+                        ).hexdigest()
+                        with self.assertRaises(admission.AdmissionError):
+                            admission.verify(arguments)
+                with self.subTest(key=key, mutation="missing"):
+                    changed = json.loads(original)
+                    del changed["host_reduction"][key]
+                    path.write_bytes(admission._canonical(changed))
+                    arguments.expected_sha256 = hashlib.sha256(
+                        path.read_bytes()
+                    ).hexdigest()
+                    with self.assertRaises(admission.AdmissionError):
+                        admission.verify(arguments)
+
+            for key, value in admission.HOST_REDUCTION.items():
+                if type(value) is not int or key in expected:
+                    continue
+                with self.subTest(key=key, mutation="bool-type"):
+                    changed = json.loads(original)
+                    changed["host_reduction"][key] = bool(value)
+                    path.write_bytes(admission._canonical(changed))
+                    arguments.expected_sha256 = hashlib.sha256(
+                        path.read_bytes()
+                    ).hexdigest()
+                    with self.assertRaises(admission.AdmissionError):
+                        admission.verify(arguments)
+                with self.subTest(key=key, mutation="missing"):
+                    changed = json.loads(original)
+                    del changed["host_reduction"][key]
+                    path.write_bytes(admission._canonical(changed))
+                    arguments.expected_sha256 = hashlib.sha256(
+                        path.read_bytes()
+                    ).hexdigest()
+                    with self.assertRaises(admission.AdmissionError):
+                        admission.verify(arguments)
+
+    def test_every_safety_token_and_type_is_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            admission.create(arguments)
+            path = Path(arguments.output)
+            original = path.read_bytes()
+            expected = admission._safety_values(arguments.nas_tail_strategy)
+            for key, value in expected.items():
+                replacements = [
+                    (
+                        "wrong-value",
+                        value + 1 if type(value) is int else value + "-changed",
+                    ),
+                    (
+                        "wrong-type",
+                        str(value) if type(value) is int else 0,
+                    ),
+                ]
+                if type(value) is int:
+                    replacements.append(("bool-type", bool(value)))
+                for label, replacement in replacements:
                     with self.subTest(key=key, mutation=label):
                         changed = json.loads(original)
                         changed["safety"][key] = replacement
@@ -508,6 +619,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
 
             mutations = []
             for schema in (
+                "nclear-rung17b-ims-diagnostic-admission-v24",
+                "nclear-rung17b-ims-diagnostic-admission-v23",
                 "nclear-rung17b-ims-diagnostic-admission-v22",
                 "nclear-rung17b-ims-diagnostic-admission-v21",
                 "nclear-rung17b-ims-diagnostic-admission-v20",
@@ -558,7 +671,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                         "mutated-cellular-done-invalid-projection",
                         lambda document: document["host_reduction"].__setitem__(
                             "cellular_done_invalid_projection",
-                            "producer-marker-joined-closed-first-gate-no-raw-v2",
+                            "producer-marker-joined-closed-first-gate-no-raw-v1",
                         ),
                     ),
                     (
@@ -660,9 +773,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.create(arguments)
 
-    def test_builder_uses_one_v23_contract_for_identity_and_noncredit(self) -> None:
+    def test_builder_uses_one_v25_contract_for_identity_and_noncredit(self) -> None:
         text = BUILDER.read_text(encoding="utf-8")
-        start = text.index("emit_v23_diagnostic_contract() {")
+        start = text.index("emit_v25_diagnostic_contract() {")
         end = text.index("\n}", start)
         block = text[start:end]
         pairs = {}
@@ -725,19 +838,20 @@ class NclearImsAdmissionTest(unittest.TestCase):
             pairs["payload_done_normalization"],
             "public-v19-to-private-v18-v1",
         )
-        self.assertEqual(text.count("emit_v23_diagnostic_contract"), 3)
+        self.assertEqual(text.count("emit_v25_diagnostic_contract"), 3)
         self.assertIn("jq -Rn 'reduce inputs as $line", text)
         self.assertIn("then ($field.value | tonumber)", text)
         self.assertNotIn("qmi_tx_wire_delta_from_v18", text)
         self.assertNotIn("legacy_nas_health_contract", text)
 
-    def test_builder_selector_surface_is_closed_v23(self) -> None:
+    def test_builder_selector_surface_is_closed_v25(self) -> None:
         text = BUILDER.read_text(encoding="utf-8")
         for token in (
             "RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY",
             "poll-nas-tail-24",
             "reserve-nas-tail-24",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_POLL24=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1",
@@ -749,8 +863,14 @@ class NclearImsAdmissionTest(unittest.TestCase):
         self.assertNotIn(
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY=1", text
         )
+        self.assertEqual(
+            text.count(
+                "-DEXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1"
+            ),
+            2,
+        )
         self.assertIn(
-            "the v23 IMS diagnostic fixes the quiet PRE internally", text
+            "the v25 IMS diagnostic fixes the quiet PRE internally", text
         )
 
 

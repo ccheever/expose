@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v23"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v25"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
@@ -60,15 +60,34 @@ NAS_TAIL_STRATEGIES = {
         "nas_total_responses": 5,
     },
 }
-# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
-# — v23 changes the strategy and progress grammar while retaining the closed
-# report-only producer failure marker and private raw-family names.
+# @ref LLP 0157#v25-closed-pre-entry-blocker-projection — v25 keeps the v23
+# treatment axis and v24 ACM repair while closing the source-local PRE blocker.
 HOST_REDUCTION = {
     "bootstrap_nas_primary_projection": (
         "first-required-substep-qmi-error-class-detail-closed-v8"
     ),
+    # @ref LLP 0157#images-157-and-158-outcomes-and-v24-acm-returned-transport-repair
+    # — this is a host capture closure, not a producer/reducer grammar change.
+    "acm_capture_completion_projection": (
+        "returned-transport-after-acm-closed-v9"
+    ),
+    "acm_capture_completion_transport_contract": (
+        "pinned-fastboot-or-full-exact-stock-after-acm-v1"
+    ),
+    "acm_capture_completion_requires_acm_observed": 1,
+    "acm_capture_completion_descriptor_contract": (
+        "full-stage0-descriptor-single-tty-v1"
+    ),
+    "acm_capture_completion_eof_policy": (
+        "reader-0-or1-reenumerate-124-child-done-v1"
+    ),
+    "acm_capture_completion_default_deadline_seconds": 600,
+    "acm_capture_completion_deadline_range_seconds": "240-600",
+    "acm_capture_completion_modem_qmi_wire_delta": 0,
+    "acm_capture_completion_treatment_schedule_delta": 0,
+    "acm_capture_completion_raw_retention": "none",
     "cellular_done_invalid_projection": (
-        "producer-marker-joined-closed-first-gate-no-raw-v1"
+        "producer-marker-joined-closed-first-gate-pre-entry-blocker-no-raw-v2"
     ),
     "producer_wire_delta": 1,
     "raw_retention": "forbidden",
@@ -79,7 +98,7 @@ COMMON_SAFETY = {
     "dial_literal": "invalid-diagnostic-sentinel",
     "target": "diagnostic-none",
     "nas_action_terminal_failure_projection": (
-        "closed-first-gate-no-raw-v1"
+        "closed-first-gate-pre-entry-blocker-no-raw-v2"
     ),
     "nas_action_terminal_failure_causal_behavior_delta": 0,
     "nas_action_terminal_failure_report_line_delta": 1,
@@ -89,12 +108,28 @@ COMMON_SAFETY = {
         "nas-auto-register-cellular-done-invalid-v1"
     ),
     "nas_action_terminal_failure_field_order": (
-        "cellular-done-invalid-17-field-order-v1"
+        "cellular-done-invalid-18-field-order-v2"
     ),
-    "nas_action_terminal_failure_field_count": 17,
+    "nas_action_terminal_failure_field_count": 18,
     "nas_action_terminal_failure_emission_cardinality": (
         "exactly-one-on-projected-failure-otherwise-zero"
     ),
+    "pre_window_entry_blocker_projection": (
+        "first-blocking-prefix-closed-enum-v1"
+    ),
+    "pre_window_entry_blocker_field": "pre_window_entry_blocker",
+    "pre_window_entry_blocker_field_position": "after-failed-gate-v1",
+    "pre_window_entry_blocker_values": (
+        "not-reached|ims-wds-prefix|dfs-policy-prefix|post-dfs-settings|none"
+    ),
+    "pre_window_entry_blocker_priority": (
+        "ims-wds-prefix-then-dfs-policy-prefix-then-post-dfs-settings-v1"
+    ),
+    "pre_window_entry_blocker_report_field_delta": 1,
+    "pre_window_entry_blocker_qmi_wire_delta": 0,
+    "pre_window_entry_blocker_schedule_delta": 0,
+    "pre_window_entry_blocker_owner_lifetime_delta": 0,
+    "pre_window_entry_blocker_raw_retention": "none",
     "producer_behavior_delta_from_v18": 1,
     "qmi_tx_schedule_delta_from_v18": 1,
     "imsa_rx_indication_contract": (
@@ -831,9 +866,13 @@ def _validate_document(
         raise AdmissionError("admission safety contract changed")
     host_reduction = document.get("host_reduction")
     if (
-        host_reduction != HOST_REDUCTION
-        or not isinstance(host_reduction, dict)
-        or type(host_reduction.get("producer_wire_delta")) is not int
+        not isinstance(host_reduction, dict)
+        or set(host_reduction) != set(HOST_REDUCTION)
+        or any(
+            type(host_reduction[key]) is not type(value)
+            or host_reduction[key] != value
+            for key, value in HOST_REDUCTION.items()
+        )
     ):
         raise AdmissionError("admission host-reduction contract changed")
     files = document.get("files")

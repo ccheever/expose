@@ -164,7 +164,7 @@ fi
 case "$RUNG17B_IMS_DIAGNOSTIC" in
     1)
         [ "$diagnostic_nas_tail_strategy_argument_count" -eq 1 ] ||
-            die "the v23 IMS diagnostic requires --nas-tail-strategy exactly once"
+            die "the v25 IMS diagnostic requires --nas-tail-strategy exactly once"
         ;;
     "")
         [ "$diagnostic_nas_tail_strategy_argument_count" -eq 0 ] &&
@@ -232,20 +232,20 @@ case "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY" in
     *) die "RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY is invalid" ;;
 esac
 [ -z "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
-    die "the v23 IMS diagnostic rejects the inherited final-observation selector"
+    die "the v25 IMS diagnostic rejects the inherited final-observation selector"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ] ||
-        die "the v23 IMS diagnostic requires the sole post-DFS owner schedule"
+        die "the v25 IMS diagnostic requires the sole post-DFS owner schedule"
     [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" ] ||
-        die "the v23 IMS diagnostic rejects historical schedule selectors"
+        die "the v25 IMS diagnostic rejects historical schedule selectors"
     [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] ||
-        die "the v23 IMS diagnostic fixes the quiet PRE internally"
+        die "the v25 IMS diagnostic fixes the quiet PRE internally"
     [ -n "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY" ] ||
-        die "the v23 IMS diagnostic requires a NAS tail strategy"
+        die "the v25 IMS diagnostic requires a NAS tail strategy"
     [ -z "$QMI_TRACE_PATCH" ] ||
-        die "the v23 IMS diagnostic forbids an unadmitted QMI trace patch"
+        die "the v25 IMS diagnostic forbids an unadmitted QMI trace patch"
 else
     [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY" ] ||
@@ -269,25 +269,34 @@ case "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY" in
         ;;
 esac
 
-# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
-# — keep the v23 tail axis, report-only producer marker, image identity, and
-# embedded noncredit metadata on one typed contract.
-emit_v23_diagnostic_contract() {
+# @ref LLP 0157#v25-closed-pre-entry-blocker-projection — retain the v23 tail
+# axis and publish the new source-local PRE blocker on one typed contract.
+emit_v25_diagnostic_contract() {
     echo "nas_tail_strategy=$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY"
     echo "call_action=compile-time-disabled"
     echo "cellular_ui_publication=disabled-diagnostic"
     echo "diagnostic_purpose=ims-bootstrap-runtime-mutation-no-dial"
     echo "dial_literal=invalid-diagnostic-sentinel"
     echo "target=diagnostic-none"
-    echo "nas_action_terminal_failure_projection=closed-first-gate-no-raw-v1"
+    echo "nas_action_terminal_failure_projection=closed-first-gate-pre-entry-blocker-no-raw-v2"
     echo "nas_action_terminal_failure_causal_behavior_delta=0"
     echo "nas_action_terminal_failure_report_line_delta=1"
     echo "nas_action_terminal_failure_success_report_line_delta=0"
     echo "nas_action_terminal_failure_qmi_wire_delta=0"
     echo "nas_action_terminal_failure_marker_family=nas-auto-register-cellular-done-invalid-v1"
-    echo "nas_action_terminal_failure_field_order=cellular-done-invalid-17-field-order-v1"
-    echo "nas_action_terminal_failure_field_count=17"
+    echo "nas_action_terminal_failure_field_order=cellular-done-invalid-18-field-order-v2"
+    echo "nas_action_terminal_failure_field_count=18"
     echo "nas_action_terminal_failure_emission_cardinality=exactly-one-on-projected-failure-otherwise-zero"
+    echo "pre_window_entry_blocker_projection=first-blocking-prefix-closed-enum-v1"
+    echo "pre_window_entry_blocker_field=pre_window_entry_blocker"
+    echo "pre_window_entry_blocker_field_position=after-failed-gate-v1"
+    echo "pre_window_entry_blocker_values=not-reached|ims-wds-prefix|dfs-policy-prefix|post-dfs-settings|none"
+    echo "pre_window_entry_blocker_priority=ims-wds-prefix-then-dfs-policy-prefix-then-post-dfs-settings-v1"
+    echo "pre_window_entry_blocker_report_field_delta=1"
+    echo "pre_window_entry_blocker_qmi_wire_delta=0"
+    echo "pre_window_entry_blocker_schedule_delta=0"
+    echo "pre_window_entry_blocker_owner_lifetime_delta=0"
+    echo "pre_window_entry_blocker_raw_retention=none"
     echo "producer_behavior_delta_from_v18=1"
     echo "qmi_tx_schedule_delta_from_v18=1"
     echo "imsa_rx_indication_contract=registration-0x0023-service-0x0024-v1"
@@ -471,7 +480,7 @@ module_signing_cert_files=()
 module_signing_state_before=""
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ -n "$MODULE_SIGNING_CERTS_STATE_DIR" ] ||
-        die "the v23 IMS diagnostic requires a pinned module-signing state"
+        die "the v25 IMS diagnostic requires a pinned module-signing state"
     case "$MODULE_SIGNING_CERTS_STATE_DIR" in
         /*) ;;
         *) die "MODULE_SIGNING_CERTS_STATE_DIR must be absolute" ;;
@@ -630,6 +639,7 @@ grep -Fqx 'stage0_child_lifecycle_tests=PASS' \
 # @ref LLP 0157#17b-phone-call — malformed, disconnected, reconfiguration,
 # wrong-family, and duplicate indications are non-credit before image build.
 "$HOST_CC" -std=c11 -O2 -Wall -Wextra -Werror \
+    -DEXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1 \
     -o "$tmp_lifecycle_dir/test-qmi-wds-wire" \
     "$QMI_WDS_WIRE_TEST"
 "$tmp_lifecycle_dir/test-qmi-wds-wire" \
@@ -752,6 +762,7 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET=1
         -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1
         -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1
+        -DEXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1
     )
     if [ "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" = "1" ]; then
         qmi_cellular_cppflags+=(
@@ -888,7 +899,7 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
 {
     if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         echo "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic"
-        emit_v23_diagnostic_contract
+        emit_v25_diagnostic_contract
         echo "builtin_initramfs_mtime_epoch=$INITRAMFS_MTIME_EPOCH"
         echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
         echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
@@ -1033,10 +1044,10 @@ jq -cn \
         schema_version: 1
     }' >"$NEW_ROOT/expose-noncredit-image.json"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
-    # @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
-    # — derive embedded typed metadata from the exact v23 identity contract.
+    # @ref LLP 0157#v25-closed-pre-entry-blocker-projection — derive embedded
+    # typed metadata from the exact v25 identity contract.
     diagnostic_contract_json="$(
-        emit_v23_diagnostic_contract |
+        emit_v25_diagnostic_contract |
             jq -Rn 'reduce inputs as $line ({};
                 ($line | capture("^(?<key>[A-Za-z0-9_]+)=(?<value>.*)$")) as $field |
                 .[$field.key] = (

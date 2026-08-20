@@ -45,6 +45,7 @@ EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-quiet-pre-nas-omit-registe
 EXPECTED_NAS_STRATEGY_LEGACY="${EXPECTED_NAS_STRATEGY:-}"
 EXPECTED_NAS_TAIL_STRATEGY="${EXPECTED_NAS_TAIL_STRATEGY:-}"
 HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-detail-closed-v8"
+CELLULAR_DONE_INVALID_PROJECTION="producer-marker-joined-closed-first-gate-pre-entry-blocker-no-raw-v2"
 LOCK_PATH="/home/ccheever/n-clear-phone.lock"
 PYTHON_BIN="/usr/bin/python3"
 PYTHON_LAUNCH=(
@@ -176,6 +177,12 @@ stock_identity_matches() {
     [ "$(adb_value getprop ro.build.fingerprint || true)" = "$FINGERPRINT" ] || return 1
     [ "$(adb_value getprop sys.boot_completed || true)" = 1 ] || return 1
     [ "$(adb_kernel_sha256 || true)" = "$EXPECTED_STOCK_KERNEL_SHA256" ]
+}
+
+# @ref LLP 0157#images-157-and-158-outcomes-and-v24-acm-returned-transport-repair
+# — capture and its parent must use one exact post-boot transport predicate.
+returned_transport_matches() {
+    fastboot_usb_matches || stock_identity_matches
 }
 
 adb_kernel_sha256() {
@@ -403,7 +410,8 @@ STRUCTURED_REDUCER_CODES = {
 REDUCER_CODES = CODE_ONLY_REDUCER_CODES | STRUCTURED_REDUCER_CODES
 V19_DETAIL_FIELDS = {
     "cellular_done_invalid": (
-        "strategy", "failed_gate", "action_state", "action_slots_completed",
+        "strategy", "failed_gate", "pre_window_entry_blocker",
+        "action_state", "action_slots_completed",
         "continuity_state", "continuity_result",
         "readiness_slots_completed", "dms_success",
         "imsa_pre_window_status", "post_general_wds_success",
@@ -775,9 +783,9 @@ def v23_action_invalid_detail_reachable(values):
     return False
 
 
-# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
-# — admit only the v23 marker-joined projection, never raw QMI.
-def v23_cellular_done_invalid_detail_reachable(values):
+# @ref LLP 0157#v25-closed-pre-entry-blocker-projection — admit only the v25
+# marker-joined first-gate/source-blocker projection, never raw QMI.
+def v25_cellular_done_invalid_detail_reachable(values):
     integer_names = (
         "action_slots_completed", "readiness_slots_completed", "dms_success",
         "imsa_pre_window_status", "post_general_wds_success",
@@ -794,6 +802,7 @@ def v23_cellular_done_invalid_detail_reachable(values):
         parsed[name] = int(raw)
     strategy = values.get("strategy")
     failed_gate = values.get("failed_gate")
+    blocker = values.get("pre_window_entry_blocker")
     action_state = values.get("action_state")
     continuity_state = values.get("continuity_state")
     result = values.get("continuity_result")
@@ -803,6 +812,10 @@ def v23_cellular_done_invalid_detail_reachable(values):
         strategy not in NAS_TAIL_STRATEGIES
         or failed_gate not in {
             "dms", "pre-window", "post-general-wds", "cellular-fixed",
+        }
+        or blocker not in {
+            "not-reached", "ims-wds-prefix", "dfs-policy-prefix",
+            "post-dfs-settings", "none",
         }
         or fixed_failure not in fixed_failures
     ):
@@ -828,12 +841,21 @@ def v23_cellular_done_invalid_detail_reachable(values):
             parsed["dms_success"], parsed["imsa_pre_window_status"],
             parsed["post_general_wds_success"],
         )
+        expected_blockers = {
+            "dms": {"not-reached"},
+            "pre-window": {
+                "ims-wds-prefix", "dfs-policy-prefix", "post-dfs-settings",
+            },
+            "post-general-wds": {"none"},
+        }[failed_gate]
         return (
             no_action and observed_prefix == expected_prefix
+            and blocker in expected_blockers
             and fixed_failure == "none"
         )
     if (
         failed_gate != "cellular-fixed"
+        or blocker != "none"
         or fixed_failure != "syshealth"
         or (
             action_state, parsed["action_slots_completed"], continuity_state,
@@ -1414,7 +1436,7 @@ def closed_reducer_status(value, selected_strategy):
             )
             and (
                 code != "cellular_done_invalid"
-                or v23_cellular_done_invalid_detail_reachable(field_values)
+                or v25_cellular_done_invalid_detail_reachable(field_values)
             )
             and (
                 code != "nas_auto_register_continuity_invalid"
@@ -2035,7 +2057,7 @@ try:
             "schema"}:
         fail()
     if (
-        document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v23"
+        document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v25"
         or experiment
         != "ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only"
         or document["experiment"] != experiment
@@ -2062,16 +2084,37 @@ try:
     }.get(nas_tail_strategy)
     if arm is None:
         fail()
-    if (
-        document["host_reduction"] != {
+    expected_host_reduction = {
+            "acm_capture_completion_default_deadline_seconds": 600,
+            "acm_capture_completion_deadline_range_seconds": "240-600",
+            "acm_capture_completion_descriptor_contract":
+                "full-stage0-descriptor-single-tty-v1",
+            "acm_capture_completion_eof_policy":
+                "reader-0-or1-reenumerate-124-child-done-v1",
+            "acm_capture_completion_projection":
+                "returned-transport-after-acm-closed-v9",
+            "acm_capture_completion_modem_qmi_wire_delta": 0,
+            "acm_capture_completion_raw_retention": "none",
+            "acm_capture_completion_requires_acm_observed": 1,
+            "acm_capture_completion_transport_contract":
+                "pinned-fastboot-or-full-exact-stock-after-acm-v1",
+            "acm_capture_completion_treatment_schedule_delta": 0,
             "bootstrap_nas_primary_projection":
                 "first-required-substep-qmi-error-class-detail-closed-v8",
             "cellular_done_invalid_projection":
-                "producer-marker-joined-closed-first-gate-no-raw-v1",
+                "producer-marker-joined-closed-first-gate-pre-entry-blocker-no-raw-v2",
             "producer_wire_delta": 1,
             "raw_retention": "forbidden",
         }
-        or type(document["host_reduction"].get("producer_wire_delta")) is not int
+    host_reduction = document["host_reduction"]
+    if (
+        not isinstance(host_reduction, dict)
+        or set(host_reduction) != set(expected_host_reduction)
+        or any(
+            type(host_reduction[key]) is not type(value)
+            or host_reduction[key] != value
+            for key, value in expected_host_reduction.items()
+        )
     ):
         fail()
     critical = {
@@ -2081,7 +2124,7 @@ try:
         "target": "diagnostic-none",
         "target_credit": "none",
         "nas_action_terminal_failure_projection":
-            "closed-first-gate-no-raw-v1",
+            "closed-first-gate-pre-entry-blocker-no-raw-v2",
         "nas_action_terminal_failure_causal_behavior_delta": 0,
         "nas_action_terminal_failure_report_line_delta": 1,
         "nas_action_terminal_failure_success_report_line_delta": 0,
@@ -2089,10 +2132,23 @@ try:
         "nas_action_terminal_failure_marker_family":
             "nas-auto-register-cellular-done-invalid-v1",
         "nas_action_terminal_failure_field_order":
-            "cellular-done-invalid-17-field-order-v1",
-        "nas_action_terminal_failure_field_count": 17,
+            "cellular-done-invalid-18-field-order-v2",
+        "nas_action_terminal_failure_field_count": 18,
         "nas_action_terminal_failure_emission_cardinality":
             "exactly-one-on-projected-failure-otherwise-zero",
+        "pre_window_entry_blocker_projection":
+            "first-blocking-prefix-closed-enum-v1",
+        "pre_window_entry_blocker_field": "pre_window_entry_blocker",
+        "pre_window_entry_blocker_field_position": "after-failed-gate-v1",
+        "pre_window_entry_blocker_values":
+            "not-reached|ims-wds-prefix|dfs-policy-prefix|post-dfs-settings|none",
+        "pre_window_entry_blocker_priority":
+            "ims-wds-prefix-then-dfs-policy-prefix-then-post-dfs-settings-v1",
+        "pre_window_entry_blocker_report_field_delta": 1,
+        "pre_window_entry_blocker_qmi_wire_delta": 0,
+        "pre_window_entry_blocker_schedule_delta": 0,
+        "pre_window_entry_blocker_owner_lifetime_delta": 0,
+        "pre_window_entry_blocker_raw_retention": "none",
         "producer_behavior_delta_from_v18": 1,
         "qmi_tx_schedule_delta_from_v18": 1,
         "imsa_pre_window_strategy": "quiet-imsa-rx-60x1s",
@@ -2223,6 +2279,10 @@ try:
         "bootstrap_nas_primary_projection="
         + document["host_reduction"]["bootstrap_nas_primary_projection"]
     )
+    print(
+        "cellular_done_invalid_projection="
+        + document["host_reduction"]["cellular_done_invalid_projection"]
+    )
 except (OSError, UnicodeError, ValueError, TypeError, KeyError):
     fail()
 PY
@@ -2246,6 +2306,10 @@ capture_reader_action() {
     esac
 }
 
+acm_capture_completion_matches() {
+    [ "$1" = 1 ] && returned_transport_matches
+}
+
 capture_acm() {
     local deadline device device_path reader_action remaining reader_pid=""
     local reader_status saw_acm=0
@@ -2261,7 +2325,7 @@ capture_acm() {
     trap 'exit 143' TERM HUP
     deadline=$((SECONDS + CAPTURE_SECONDS))
     while [ "$SECONDS" -lt "$deadline" ]; do
-        if [ "$saw_acm" = 1 ] && fastboot_usb_matches; then
+        if acm_capture_completion_matches "$saw_acm"; then
             return 0
         fi
         stage0_usb_matches || { sleep 1; continue; }
@@ -2337,7 +2401,8 @@ STRUCTURED_REDUCER_CODES = {
 REDUCER_CODES = CODE_ONLY_REDUCER_CODES | STRUCTURED_REDUCER_CODES
 V19_DETAIL_FIELDS = {
     "cellular_done_invalid": (
-        "strategy", "failed_gate", "action_state", "action_slots_completed",
+        "strategy", "failed_gate", "pre_window_entry_blocker",
+        "action_state", "action_slots_completed",
         "continuity_state", "continuity_result",
         "readiness_slots_completed", "dms_success",
         "imsa_pre_window_status", "post_general_wds_success",
@@ -2709,9 +2774,9 @@ def v23_action_invalid_detail_reachable(values):
     return False
 
 
-# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
-# — admit only the v23 marker-joined projection, never raw QMI.
-def v23_cellular_done_invalid_detail_reachable(values):
+# @ref LLP 0157#v25-closed-pre-entry-blocker-projection — admit only the v25
+# marker-joined first-gate/source-blocker projection, never raw QMI.
+def v25_cellular_done_invalid_detail_reachable(values):
     integer_names = (
         "action_slots_completed", "readiness_slots_completed", "dms_success",
         "imsa_pre_window_status", "post_general_wds_success",
@@ -2728,6 +2793,7 @@ def v23_cellular_done_invalid_detail_reachable(values):
         parsed[name] = int(raw)
     strategy = values.get("strategy")
     failed_gate = values.get("failed_gate")
+    blocker = values.get("pre_window_entry_blocker")
     action_state = values.get("action_state")
     continuity_state = values.get("continuity_state")
     result = values.get("continuity_result")
@@ -2737,6 +2803,10 @@ def v23_cellular_done_invalid_detail_reachable(values):
         strategy not in NAS_TAIL_STRATEGIES
         or failed_gate not in {
             "dms", "pre-window", "post-general-wds", "cellular-fixed",
+        }
+        or blocker not in {
+            "not-reached", "ims-wds-prefix", "dfs-policy-prefix",
+            "post-dfs-settings", "none",
         }
         or fixed_failure not in fixed_failures
     ):
@@ -2762,12 +2832,21 @@ def v23_cellular_done_invalid_detail_reachable(values):
             parsed["dms_success"], parsed["imsa_pre_window_status"],
             parsed["post_general_wds_success"],
         )
+        expected_blockers = {
+            "dms": {"not-reached"},
+            "pre-window": {
+                "ims-wds-prefix", "dfs-policy-prefix", "post-dfs-settings",
+            },
+            "post-general-wds": {"none"},
+        }[failed_gate]
         return (
             no_action and observed_prefix == expected_prefix
+            and blocker in expected_blockers
             and fixed_failure == "none"
         )
     if (
         failed_gate != "cellular-fixed"
+        or blocker != "none"
         or fixed_failure != "syshealth"
         or (
             action_state, parsed["action_slots_completed"], continuity_state,
@@ -3348,7 +3427,7 @@ def closed_reducer_status(value, selected_strategy):
             )
             and (
                 code != "cellular_done_invalid"
-                or v23_cellular_done_invalid_detail_reachable(field_values)
+                or v25_cellular_done_invalid_detail_reachable(field_values)
             )
             and (
                 code != "nas_auto_register_continuity_invalid"
@@ -3707,7 +3786,7 @@ for artifact in "$BOOT_IMAGE" "$BUILD_IDENTITY" "$INTEGRATION_INPUTS" \
 done
 admission_values="$(verify_admission)" || die "diagnostic artifact admission failed"
 mapfile -t admission_lines <<<"$admission_values"
-[ "${#admission_lines[@]}" -eq 5 ] || die "diagnostic admission output changed"
+[ "${#admission_lines[@]}" -eq 6 ] || die "diagnostic admission output changed"
 [[ "${admission_lines[0]}" =~ ^boot_image=([0-9a-f]{64})$ ]] ||
     die "diagnostic boot admission is malformed"
 ADMITTED_BOOT_SHA256="${BASH_REMATCH[1]}"
@@ -3724,21 +3803,35 @@ ADMITTED_RUNNER_SHA256="${BASH_REMATCH[1]}"
         "bootstrap_nas_primary_projection=$HOST_REDUCTION_CONTRACT" ] ||
     die "diagnostic host-reduction admission is malformed"
 ADMITTED_HOST_REDUCTION_CONTRACT="${admission_lines[4]#*=}"
+[ "${admission_lines[5]}" = \
+        "cellular_done_invalid_projection=$CELLULAR_DONE_INVALID_PROJECTION" ] ||
+    die "diagnostic cellular-done projection admission is malformed"
+ADMITTED_CELLULAR_DONE_INVALID_PROJECTION="${admission_lines[5]#*=}"
 grep -Fqx "diagnostic_experiment=$EXPECTED_EXPERIMENT" "$BUILD_IDENTITY" ||
     die "build identity does not match the selected experiment"
 grep -Fqx "nas_tail_strategy=$EXPECTED_NAS_TAIL_STRATEGY" "$BUILD_IDENTITY" ||
     die "build identity does not match the selected NAS-tail strategy"
 for identity_contract in \
         "target=diagnostic-none" \
-        "nas_action_terminal_failure_projection=closed-first-gate-no-raw-v1" \
+        "nas_action_terminal_failure_projection=closed-first-gate-pre-entry-blocker-no-raw-v2" \
         "nas_action_terminal_failure_causal_behavior_delta=0" \
         "nas_action_terminal_failure_report_line_delta=1" \
         "nas_action_terminal_failure_success_report_line_delta=0" \
         "nas_action_terminal_failure_qmi_wire_delta=0" \
         "nas_action_terminal_failure_marker_family=nas-auto-register-cellular-done-invalid-v1" \
-        "nas_action_terminal_failure_field_order=cellular-done-invalid-17-field-order-v1" \
-        "nas_action_terminal_failure_field_count=17" \
+        "nas_action_terminal_failure_field_order=cellular-done-invalid-18-field-order-v2" \
+        "nas_action_terminal_failure_field_count=18" \
         "nas_action_terminal_failure_emission_cardinality=exactly-one-on-projected-failure-otherwise-zero" \
+        "pre_window_entry_blocker_projection=first-blocking-prefix-closed-enum-v1" \
+        "pre_window_entry_blocker_field=pre_window_entry_blocker" \
+        "pre_window_entry_blocker_field_position=after-failed-gate-v1" \
+        "pre_window_entry_blocker_values=not-reached|ims-wds-prefix|dfs-policy-prefix|post-dfs-settings|none" \
+        "pre_window_entry_blocker_priority=ims-wds-prefix-then-dfs-policy-prefix-then-post-dfs-settings-v1" \
+        "pre_window_entry_blocker_report_field_delta=1" \
+        "pre_window_entry_blocker_qmi_wire_delta=0" \
+        "pre_window_entry_blocker_schedule_delta=0" \
+        "pre_window_entry_blocker_owner_lifetime_delta=0" \
+        "pre_window_entry_blocker_raw_retention=none" \
         "producer_behavior_delta_from_v18=1" \
         "qmi_tx_schedule_delta_from_v18=1" \
         "imsa_pre_window_strategy=quiet-imsa-rx-60x1s" \
@@ -3951,6 +4044,7 @@ trap 'defer_child_signal 130' INT
 trap 'defer_child_signal 143' TERM HUP
 "${PYTHON_LAUNCH[@]}" "$REDUCER_SNAPSHOT" "$EXPECTED_EXPERIMENT" \
     "$EXPECTED_NAS_TAIL_STRATEGY" "$ADMITTED_HOST_REDUCTION_CONTRACT" \
+    "$ADMITTED_CELLULAR_DONE_INVALID_PROJECTION" \
     <"$FIFO_PATH" >"$EVIDENCE_ROOT/ims-summary.txt" \
     2>"$EVIDENCE_ROOT/reducer-status.txt" &
 REDUCER_PID=$!
@@ -3966,7 +4060,7 @@ timeout 180 fastboot -s "$SERIAL" boot "$BOOT_SNAPSHOT" \
 transport_returned=0
 transport_deadline=$((SECONDS + 600))
 while [ "$SECONDS" -lt "$transport_deadline" ]; do
-    if fastboot_usb_matches || stock_identity_matches; then
+    if returned_transport_matches; then
         transport_returned=1
         break
     fi

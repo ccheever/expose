@@ -141,6 +141,14 @@
          defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY))
 #error "v19-v23 require the quiet v18 PRE/final no-dial diagnostic"
 #endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER) && \
+        (!defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE) || \
+         (!defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_POLL24) && \
+          !defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24)) || \
+         defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE) || \
+         defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT))
+#error "v25 PRE-entry blocker projection requires exactly one v23 tail strategy"
+#endif
 
 #ifndef AF_QIPCRTR
 #define AF_QIPCRTR 42
@@ -8905,6 +8913,11 @@ static void report_nas_auto_register_cellular_done_invalid(
     const char *failed_gate =
         expose_qmi_nas_auto_register_cellular_done_gate_name(
             projection->failed_gate);
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+    const char *pre_window_entry_blocker =
+        expose_qmi_nas_auto_register_pre_window_entry_blocker_name(
+            projection->pre_window_entry_blocker);
+#endif
     const char *action_state =
         expose_qmi_nas_auto_register_cellular_done_action_state_name(
             projection->action_state);
@@ -8918,10 +8931,28 @@ static void report_nas_auto_register_cellular_done_invalid(
         expose_qmi_nas_auto_register_cellular_done_fixed_failure_name(
             projection->cellular_fixed_failure);
 
-    if (strategy == NULL || failed_gate == NULL || action_state == NULL ||
+    if (strategy == NULL || failed_gate == NULL ||
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+            pre_window_entry_blocker == NULL ||
+#endif
+            action_state == NULL ||
             continuity_state == NULL || continuity_result == NULL ||
             fixed_failure == NULL)
         return;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+    printf(EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_MARKER
+        " strategy=%s failed_gate=%s pre_window_entry_blocker=%s action_state=%s action_slots_completed=%u continuity_state=%s continuity_result=%s readiness_slots_completed=%u dms_success=%u imsa_pre_window_status=%u post_general_wds_success=%u nas_action_status=%u nas_continuity_status=%u nas_readiness_status=%u nas_serving_observation=%u nas_legacy_registration_one=%u expected_nas_legacy_registration_one=%u cellular_fixed_failure=%s\n",
+        strategy, failed_gate, pre_window_entry_blocker, action_state,
+        projection->action_slots_completed, continuity_state,
+        continuity_result, projection->readiness_slots_completed,
+        projection->dms_success, projection->imsa_pre_window_status,
+        projection->post_general_wds_success,
+        projection->nas_action_status, projection->nas_continuity_status,
+        projection->nas_readiness_status,
+        projection->nas_serving_observation,
+        projection->nas_legacy_registration_one,
+        projection->expected_nas_legacy_registration_one, fixed_failure);
+#else
     printf(EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_MARKER
         " strategy=%s failed_gate=%s action_state=%s action_slots_completed=%u continuity_state=%s continuity_result=%s readiness_slots_completed=%u dms_success=%u imsa_pre_window_status=%u post_general_wds_success=%u nas_action_status=%u nas_continuity_status=%u nas_readiness_status=%u nas_serving_observation=%u nas_legacy_registration_one=%u expected_nas_legacy_registration_one=%u cellular_fixed_failure=%s\n",
         strategy, failed_gate, action_state,
@@ -8934,6 +8965,7 @@ static void report_nas_auto_register_cellular_done_invalid(
         projection->nas_serving_observation,
         projection->nas_legacy_registration_one,
         projection->expected_nas_legacy_registration_one, fixed_failure);
+#endif
 }
 
 static int64_t nas_auto_register_deadline(int64_t origin_ms,
@@ -11526,11 +11558,20 @@ int main(void) {
      * — an earlier causal no-action gate wins over any later teardown failure.
      */
     cellular_done_projection_present =
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+        expose_qmi_nas_auto_register_cellular_done_no_action_with_entry_blocker(
+            dms, imsa_pre_window_status, wds, nas_action_status,
+            nas_continuity_status, nas_readiness_status,
+            nas_serving_observation, nas_legacy_registration_one,
+            ims_wds_prefix_result, dfs_policy_prefix_result,
+            post_dfs_settings_result, &cellular_done_projection);
+#else
         expose_qmi_nas_auto_register_cellular_done_no_action(dms,
             imsa_pre_window_status, wds, nas_action_status,
             nas_continuity_status, nas_readiness_status,
             nas_serving_observation, nas_legacy_registration_one,
             &cellular_done_projection);
+#endif
 #endif
 #ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
     /* Never place a call after a failed bootstrap step. IMSA remains the
@@ -11796,7 +11837,11 @@ int main(void) {
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
     if (cellular_done_projection_present == 0u &&
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+            expose_qmi_nas_auto_register_cellular_done_syshealth_with_entry_blocker(
+#else
             expose_qmi_nas_auto_register_cellular_done_syshealth(
+#endif
                 syshealth_stop_attempted, syshealth,
                 pdc_primary_init == 0 && pdc_secondary_init == 0 &&
                     pdc_qms_init == 0 && time_sync == 0 &&
