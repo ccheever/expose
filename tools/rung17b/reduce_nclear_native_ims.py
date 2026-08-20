@@ -114,7 +114,15 @@ V19_PAYLOAD_DONE = (
 V23_PAYLOAD_DONE = V19_PAYLOAD_DONE
 V25_PAYLOAD_DONE = V23_PAYLOAD_DONE
 V26_PAYLOAD_DONE = V25_PAYLOAD_DONE
+V27_PAYLOAD_DONE = V26_PAYLOAD_DONE
+V28_PAYLOAD_DONE = V27_PAYLOAD_DONE
+V29_PAYLOAD_DONE = V28_PAYLOAD_DONE
 V26_INVALID_VOICE_DIAL_GATE = b"voice_dial_gate prerequisites_ok=0"
+# The targetless public diagnostic uses the same never-reassigned producer
+# variable at the pre-continuity gate and qmi_call_done. Bootstrap succeeds,
+# but target admission is deliberately false, so the exact successful lane is
+# also zero. Keep the semantic names distinct even though the bytes coincide.
+V27_SUCCESS_VOICE_DIAL_GATE = b"voice_dial_gate prerequisites_ok=0"
 V26_INVALID_BUFFERED_RESULT = (
     b"EXPOSE payload event=payload_qmi_cellular_buffered_result status=1 "
     b"signal=0 timed_out=0 group_quiescent=yes replay=exact "
@@ -123,6 +131,50 @@ V26_INVALID_BUFFERED_RESULT = (
 V26_INVALID_WLAN0_ABSENT = (
     b"EXPOSE payload event=payload_stat_optional_missing "
     b"label=wlan0_absent_after_qmi path=/sys/class/net/wlan0"
+)
+# @ref LLP 0157#v28-closed-pid1-payload-completion-tail-projection — validate
+# the pinned PID1 completion sequence while retaining none of its transient
+# process identifiers, elapsed values, directory counts, or tick values.
+_V28_CANONICAL_INT_RE = rb"(?:0|-?[1-9][0-9]{0,9})"
+V28_STAGE0_PAYLOAD_EXIT_PREFIX = b"EXPOSE stage0 event=stage0_payload_exit "
+V28_STAGE0_PAYLOAD_EXIT_RE = re.compile(
+    rb"EXPOSE stage0 event=stage0_payload_exit pid=("
+    + _V28_CANONICAL_INT_RE
+    + rb") timed_out=("
+    + _V28_CANONICAL_INT_RE
+    + rb") status=("
+    + _V28_CANONICAL_INT_RE
+    + rb") elapsed=("
+    + _V28_CANONICAL_INT_RE
+    + rb")"
+)
+V28_STAGE0_PAYLOAD_SNAPSHOT_PREFIX = (
+    b"EXPOSE stage0 event=stage0_control_payload_snapshot "
+)
+V28_STAGE0_PAYLOAD_SNAPSHOT_RE = re.compile(
+    rb"EXPOSE stage0 event=stage0_control_payload_snapshot by_name=("
+    + _V28_CANONICAL_INT_RE
+    + rb") metadata_entries=("
+    + _V28_CANONICAL_INT_RE
+    + rb") tmp_entries=("
+    + _V28_CANONICAL_INT_RE
+    + rb")"
+)
+V28_STAGE0_CONTROL_DONE_PREFIX = (
+    b"EXPOSE stage0 event=stage0_control_done "
+)
+V28_STAGE0_CONTROL_DONE_RE = re.compile(
+    rb"EXPOSE stage0 event=stage0_control_done seconds=("
+    + _V28_CANONICAL_INT_RE
+    + rb") metadata=("
+    + _V28_CANONICAL_INT_RE
+    + rb")"
+)
+V28_STAGE0_TICK_PREFIX = b"EXPOSE stage0 tick="
+V28_STAGE0_TICK_RE = re.compile(
+    rb"EXPOSE stage0 tick=("
+    + _V28_CANONICAL_INT_RE
+    + rb") command=status\|reboot\|panic"
 )
 IMS_WDS_CONTINUITY_INVALID_RE = re.compile(
     rb"ims_wds result=connection-continuity-invalid "
@@ -205,8 +257,12 @@ _V18_FINAL_OBSERVATION_EXPERIMENT = (
 _V25_FINAL_OBSERVATION_EXPERIMENT = (
     "ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only"
 )
-FINAL_OBSERVATION_EXPERIMENT = (
+_V26_FINAL_OBSERVATION_EXPERIMENT = (
     "ims-owner-quiet-pre-nas-reserve-tail-late-ims-rs-110s-quiet-final-read-only"
+)
+FINAL_OBSERVATION_EXPERIMENT = (
+    "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-"
+    "nas-owner-lifetime-quiet-final-read-only"
 )
 _V18_HOST_REDUCTION_CONTRACT = (
     "first-required-substep-qmi-error-class-detail-closed-v3"
@@ -217,12 +273,27 @@ HOST_REDUCTION_CONTRACT = (
 V25_CELLULAR_DONE_INVALID_PROJECTION = (
     "producer-marker-joined-closed-first-gate-pre-entry-blocker-no-raw-v2"
 )
-CELLULAR_DONE_INVALID_PROJECTION = (
+V26_CELLULAR_DONE_INVALID_PROJECTION = (
     "producer-marker-joined-closed-first-gate-pre-entry-blocker-"
     "ims-link-liveness-no-raw-v3"
 )
+CELLULAR_DONE_INVALID_PROJECTION = (
+    "producer-marker-joined-closed-first-gate-pre-entry-blocker-"
+    "ims-link-liveness-nas-owner-lifetime-no-raw-v4"
+)
 IMS_LINK_LIVENESS_PROJECTION = (
     "producer-c0-plus110-slot4-single-rs-no-raw-closed-v1"
+)
+NAS_AUTO_REGISTER_ORDER_PROJECTION = (
+    "closed-checkpoint-subordinate-error-code-no-raw-v1"
+)
+STAGE0_PAYLOAD_COMPLETION_PROJECTION = (
+    "pid1-exit-snapshot-control-done-consecutive-ticks-through10-eof-"
+    "no-raw-v1"
+)
+NAS_OWNER_LIFETIME_PROJECTION = (
+    "producer-a0-plus63000-clean-wds-close-vs-retain-through-continuity-"
+    "no-raw-closed-v1"
 )
 POLL_NAS_TAIL_STRATEGY = "poll-nas-tail-24"
 RESERVE_NAS_TAIL_STRATEGY = "reserve-nas-tail-24"
@@ -270,6 +341,302 @@ IMS_LINK_LIVENESS_STRATEGIES = {
         "send_successes": 1,
     },
 }
+CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY = "close-nas-owner-at-cutoff"
+RETAIN_NAS_OWNER_THROUGH_CONTINUITY_STRATEGY = (
+    "retain-nas-owner-through-continuity"
+)
+NAS_OWNER_LIFETIME_STRATEGIES = {
+    CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY: {
+        "close_at_cutoff": 1,
+        "retain_through_continuity": 0,
+        "owner_closed_at_cutoff": 1,
+        "owner_retained_at_cutoff": 0,
+        "owner_released_after_continuity": 0,
+    },
+    RETAIN_NAS_OWNER_THROUGH_CONTINUITY_STRATEGY: {
+        "close_at_cutoff": 0,
+        "retain_through_continuity": 1,
+        "owner_closed_at_cutoff": 0,
+        "owner_retained_at_cutoff": 1,
+        "owner_released_after_continuity": 1,
+    },
+}
+
+# The bounded syshealth responder is a forked child that shares the producer's
+# stdout.  Its records can therefore cross a parent-side owner-release or
+# readiness boundary, but the child itself still has one closed lifecycle.
+# Parse and discard every dynamic value so such scheduling cannot become a
+# public discriminator.
+#
+# @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — a valid
+# asynchronous syshealth suffix may delay the next parent record, but cannot
+# discharge or reorder the owner-release/readiness obligation.
+_V29_CANONICAL_UINT_RE = rb"(?:0|[1-9][0-9]{0,9})"
+_V29_CANONICAL_POSITIVE_RE = rb"(?:[1-9][0-9]{0,9})"
+V29_SYSHEALTH_PREFIX = b"syshealth "
+V29_SYSHEALTH_LAUNCHED_RE = re.compile(
+    rb"syshealth result=launched pid=(" + _V29_CANONICAL_POSITIVE_RE + rb")"
+)
+V29_SYSHEALTH_FORK_FAILURE_RE = re.compile(
+    rb"syshealth result=fork-failed errno=("
+    + _V29_CANONICAL_POSITIVE_RE
+    + rb")"
+)
+V29_SYSHEALTH_SETUP_FAILURE_RE = re.compile(
+    rb"syshealth result=(socket-failed|getname-failed|publish-failed) "
+    rb"errno=(" + _V29_CANONICAL_POSITIVE_RE + rb")"
+)
+V29_SYSHEALTH_PUBLISHED_RE = re.compile(
+    rb"syshealth result=published service=60 version=1 instance=0 node=("
+    + _V29_CANONICAL_UINT_RE
+    + rb") port=("
+    + _V29_CANONICAL_UINT_RE
+    + rb")"
+)
+V29_SYSHEALTH_RECEIVE_FAILURE_RE = re.compile(
+    rb"syshealth result=receive-failed errno=("
+    + _V29_CANONICAL_POSITIVE_RE
+    + rb") handled=("
+    + _V29_CANONICAL_UINT_RE
+    + rb")"
+)
+V29_SYSHEALTH_REPLY_FAILURE_RE = re.compile(
+    rb"syshealth message=0x([0-9a-f]{4}) request_bytes=("
+    + _V29_CANONICAL_UINT_RE
+    + rb") result=reply-failed errno=("
+    + _V29_CANONICAL_POSITIVE_RE
+    + rb")"
+)
+V29_SYSHEALTH_ACKNOWLEDGED_RE = re.compile(
+    rb"syshealth message=0x([0-9a-f]{4}) request_bytes=("
+    + _V29_CANONICAL_UINT_RE
+    + rb") result=acknowledged node=("
+    + _V29_CANONICAL_UINT_RE
+    + rb") port=("
+    + _V29_CANONICAL_UINT_RE
+    + rb") handled=("
+    + _V29_CANONICAL_UINT_RE
+    + rb")"
+)
+V29_SYSHEALTH_DONE_RE = re.compile(
+    rb"syshealth result=done handled=("
+    + _V29_CANONICAL_UINT_RE
+    + rb") idle=("
+    + _V29_CANONICAL_UINT_RE
+    + rb")"
+)
+
+# @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — project
+# only the fixed owner action and eventual close relation; descriptor values,
+# queued indications, errno, and absolute timestamps never enter evidence.
+NAS_OWNER_LIFETIME_CUTOFF_TERMINAL_RE = re.compile(
+    rb"nas_owner_lifetime phase=cutoff-terminal "
+    rb"strategy=(close-nas-owner-at-cutoff|retain-nas-owner-through-continuity) "
+    rb"slot=7 boundary=cutoff-action result=complete "
+    rb"cutoff_status=0 nas_requests_sent=5 nas_responses=5 "
+    rb"nas_transactions_reserved=25 nas_slots_completed=7 "
+    rb"nas_drain_checkpoints=15 nas_next_transaction=31 "
+    rb"ims_wds_next_transaction=8 imsa_next_transaction=3 "
+    rb"action_origin_age_ms=63000 action_deadline_ms=100 deadline_met=1 "
+    rb"entry_wds_drains=1 owner_closed_at_cutoff=([01]) "
+    rb"owner_retained_at_cutoff=([01])"
+)
+NAS_OWNER_LIFETIME_CUTOFF_TERMINAL_FIELD_NAMES = (
+    "strategy",
+    "slot",
+    "boundary",
+    "result",
+    "cutoff_status",
+    "nas_requests_sent",
+    "nas_responses",
+    "nas_transactions_reserved",
+    "nas_slots_completed",
+    "nas_drain_checkpoints",
+    "nas_next_transaction",
+    "ims_wds_next_transaction",
+    "imsa_next_transaction",
+    "action_origin_age_ms",
+    "action_deadline_ms",
+    "deadline_met",
+    "entry_wds_drains",
+    "owner_closed_at_cutoff",
+    "owner_retained_at_cutoff",
+)
+NAS_OWNER_LIFETIME_CONTINUITY_RELEASE_RE = re.compile(
+    rb"nas_owner_lifetime phase=continuity-release "
+    rb"strategy=(close-nas-owner-at-cutoff|retain-nas-owner-through-continuity) "
+    rb"boundary=continuity-release result=complete owner_lifetime_status=0 "
+    rb"owner_released_after_continuity=([01]) total_close_calls=1"
+)
+NAS_OWNER_LIFETIME_CONTINUITY_RELEASE_FIELD_NAMES = (
+    "strategy",
+    "boundary",
+    "result",
+    "owner_lifetime_status",
+    "owner_released_after_continuity",
+    "total_close_calls",
+)
+NAS_OWNER_LIFETIME_INVALID_RE = re.compile(
+    rb"nas_owner_lifetime phase=invalid "
+    rb"strategy=(close-nas-owner-at-cutoff|retain-nas-owner-through-continuity) "
+    rb"slot=(-1|7) boundary=(cutoff-action|continuity-release) "
+    rb"reason=(internal-contract|clock-invalid|deadline-missed|wds-drain-invalid|wds-continuity-loss|owner-close-failed) "
+    rb"failed_check=(terminal-progress|action-origin|action-deadline|entry-wds-drain|entry-wds-continuity|owner-action|continuity-release) "
+    rb"owner_lifetime_status=([12]) "
+    rb"nas_requests_sent=5 nas_responses=5 "
+    rb"nas_transactions_reserved=25 nas_slots_completed=7 "
+    rb"nas_drain_checkpoints=15 nas_next_transaction=31 "
+    rb"ims_wds_next_transaction=8 imsa_next_transaction=3 "
+    rb"action_origin_age_ms=63000 action_deadline_ms=100 "
+    rb"deadline_met=([01]) entry_wds_drains=([01]) "
+    rb"owner_closed_at_cutoff=([01]) owner_retained_at_cutoff=([01]) "
+    rb"owner_released_after_continuity=([01]) total_close_calls=([01])"
+)
+NAS_OWNER_LIFETIME_INVALID_FIELD_NAMES = (
+    "strategy",
+    "slot",
+    "boundary",
+    "reason",
+    "failed_check",
+    "owner_lifetime_status",
+    "nas_requests_sent",
+    "nas_responses",
+    "nas_transactions_reserved",
+    "nas_slots_completed",
+    "nas_drain_checkpoints",
+    "nas_next_transaction",
+    "ims_wds_next_transaction",
+    "imsa_next_transaction",
+    "action_origin_age_ms",
+    "action_deadline_ms",
+    "deadline_met",
+    "entry_wds_drains",
+    "owner_closed_at_cutoff",
+    "owner_retained_at_cutoff",
+    "owner_released_after_continuity",
+    "total_close_calls",
+)
+NAS_OWNER_LIFETIME_INVALID_ALLOWLIST = (
+    (
+        "cutoff-action",
+        (
+            ("internal-contract", "terminal-progress"),
+            ("clock-invalid", "action-origin"),
+            ("deadline-missed", "action-deadline"),
+            ("wds-drain-invalid", "entry-wds-drain"),
+            ("wds-continuity-loss", "entry-wds-continuity"),
+            ("internal-contract", "owner-action"),
+            ("owner-close-failed", "owner-action"),
+        ),
+    ),
+    (
+        "continuity-release",
+        (
+            ("internal-contract", "continuity-release"),
+            ("owner-close-failed", "continuity-release"),
+        ),
+    ),
+)
+_V29_NAS_OWNER_LIFETIME_INVALID_ALLOWED = {
+    boundary: frozenset(pairs)
+    for boundary, pairs in NAS_OWNER_LIFETIME_INVALID_ALLOWLIST
+}
+NAS_OWNER_LIFETIME_INVALID_DETAIL_FIELDS = (
+    "boundary",
+    "reason",
+    "failed_check",
+)
+
+# Exact source-call-site rows.  The final six-tuple is, in order,
+# deadline_met, entry_wds_drains, closed_at_cutoff, retained_at_cutoff,
+# released_after_continuity, and total_close_calls.
+_V29_NAS_OWNER_LIFETIME_INVALID_ROWS = frozenset(
+    {
+        # Common cutoff failures before the treatment is credited.
+        *(
+            (strategy, "cutoff-action", reason, check, status, progress)
+            for strategy in NAS_OWNER_LIFETIME_STRATEGIES
+            for reason, check, status, progress in (
+                ("internal-contract", "terminal-progress", 1, (0, 0, 0, 0, 0, 0)),
+                ("clock-invalid", "action-origin", 1, (0, 0, 0, 0, 0, 0)),
+                ("deadline-missed", "action-deadline", 1, (0, 0, 0, 0, 0, 0)),
+                ("wds-drain-invalid", "entry-wds-drain", 1, (0, 0, 0, 0, 0, 0)),
+                ("wds-continuity-loss", "entry-wds-continuity", 2, (0, 1, 0, 0, 0, 0)),
+                ("deadline-missed", "action-deadline", 1, (0, 1, 0, 0, 0, 0)),
+            )
+        ),
+        (
+            RETAIN_NAS_OWNER_THROUGH_CONTINUITY_STRATEGY,
+            "cutoff-action",
+            "internal-contract",
+            "owner-action",
+            1,
+            (0, 1, 0, 0, 0, 0),
+        ),
+        (
+            CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+            "cutoff-action",
+            "owner-close-failed",
+            "owner-action",
+            1,
+            (0, 1, 0, 0, 0, 1),
+        ),
+        (
+            CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+            "cutoff-action",
+            "deadline-missed",
+            "action-deadline",
+            1,
+            (0, 1, 1, 0, 0, 1),
+        ),
+        (
+            RETAIN_NAS_OWNER_THROUGH_CONTINUITY_STRATEGY,
+            "cutoff-action",
+            "deadline-missed",
+            "action-deadline",
+            1,
+            (0, 1, 0, 1, 0, 0),
+        ),
+        (
+            CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+            "continuity-release",
+            "internal-contract",
+            "continuity-release",
+            1,
+            (1, 1, 1, 0, 0, 1),
+        ),
+        (
+            RETAIN_NAS_OWNER_THROUGH_CONTINUITY_STRATEGY,
+            "continuity-release",
+            "internal-contract",
+            "continuity-release",
+            1,
+            (1, 1, 0, 1, 0, 0),
+        ),
+        (
+            RETAIN_NAS_OWNER_THROUGH_CONTINUITY_STRATEGY,
+            "continuity-release",
+            "owner-close-failed",
+            "continuity-release",
+            1,
+            (1, 1, 0, 1, 0, 1),
+        ),
+    }
+)
+
+IMS_WDS_OWNER_LIFETIME_CONTINUITY_INVALID_RE = re.compile(
+    rb"ims_wds result=connection-continuity-invalid "
+    rb"phase=nas-owner-lifetime attempt=7 boundary=cutoff-action "
+    rb"status=(none|connected|unknown|disconnected|suspended|authenticating|reserved|mixed) "
+    rb"reconfiguration=([01]) wrong_family=([01]) recovered=([01]) "
+    rb"current_connected=([01]) malformed=([01]) drain=([01]) "
+    rb"cause_shape=(none|basic|verbose|both) "
+    rb"basic_end=(absent|client-end|network-end|regular-deactivation|filter-tft|other) "
+    rb"verbose_type=(absent|mip|internal|cm|3gpp|ppp|ehrpd|ipv6|other) "
+    rb"verbose_end=(absent|pdn-inactivity-timer|mpit-expired|network-initiated|app-preempted|regular-deactivation|data-policy|radio-mobility|resource-interface|filter-tft|auth-profile|protocol|protocol-timeout|client-end|explicit-deactivation|other) "
+    rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus) "
+    rb"final_age_3s_bucket=absent"
+)
 
 # @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator — the producer
 # reports only a closed, source-local C0+110 s action projection.  No address,
@@ -448,6 +815,17 @@ NAS_AUTO_REGISTER_CUTOFF_RE = re.compile(
     rb"nas_drain_checkpoints=15 "
     rb"nas_indications_consumed=(0|[1-9]|[1-5][0-9]|6[0-4]) "
     rb"nas_next_transaction=31 owner_closed=1 "
+    rb"ims_wds_next_transaction=8 imsa_next_transaction=3"
+)
+NAS_AUTO_REGISTER_CUTOFF_V29_RE = re.compile(
+    rb"nas_auto_register phase=cutoff "
+    rb"strategy=(reserve-nas-tail-24) "
+    rb"slot=7 boundary=window-end result=complete action_window_status=0 "
+    rb"nas_requests_sent=5 nas_responses=5 "
+    rb"nas_transactions_reserved=25 nas_slots_completed=7 "
+    rb"nas_drain_checkpoints=15 "
+    rb"nas_indications_consumed=(0|[1-9]|[1-5][0-9]|6[0-4]) "
+    rb"nas_next_transaction=31 owner_closed=([01]) "
     rb"ims_wds_next_transaction=8 imsa_next_transaction=3"
 )
 _NAS_AUTO_REGISTER_INVALID_BOUNDARY_RE = (
@@ -1315,6 +1693,27 @@ V26_OUTPUT_ORDER = (
     *V26_IMS_LINK_LIVENESS_OUTPUT_FIELDS,
     *V25_OUTPUT_ORDER[_V26_IMS_LINK_LIVENESS_OUTPUT_INDEX:],
 )
+V27_OUTPUT_ORDER = V26_OUTPUT_ORDER
+V28_OUTPUT_ORDER = V27_OUTPUT_ORDER
+V29_NAS_OWNER_LIFETIME_OUTPUT_FIELDS = (
+    "nas_owner_lifetime_close_at_cutoff_strategy",
+    "nas_owner_lifetime_retain_through_continuity_strategy",
+    "nas_owner_lifetime_cutoff_terminal",
+    "nas_owner_lifetime_deadline_met",
+    "nas_owner_lifetime_entry_wds_drains",
+    "nas_owner_lifetime_owner_closed_at_cutoff",
+    "nas_owner_lifetime_owner_retained_at_cutoff",
+    "nas_owner_lifetime_owner_released_after_continuity",
+    "nas_owner_lifetime_total_close_calls",
+)
+_V29_NAS_OWNER_LIFETIME_OUTPUT_INDEX = V28_OUTPUT_ORDER.index(
+    "imsa_final_paired_strategy"
+)
+V29_OUTPUT_ORDER = (
+    *V28_OUTPUT_ORDER[:_V29_NAS_OWNER_LIFETIME_OUTPUT_INDEX],
+    *V29_NAS_OWNER_LIFETIME_OUTPUT_FIELDS,
+    *V28_OUTPUT_ORDER[_V29_NAS_OWNER_LIFETIME_OUTPUT_INDEX:],
+)
 
 QMI_CALL_DONE_KEYS = (
     "imss_primary",
@@ -1411,6 +1810,15 @@ QMI_CELLULAR_DONE_V26_KEYS = (
         QMI_CELLULAR_DONE_V19_KEYS.index("nas_action_status") + 1 :
     ],
 )
+QMI_CELLULAR_DONE_V29_KEYS = (
+    *QMI_CELLULAR_DONE_V26_KEYS[
+        : QMI_CELLULAR_DONE_V26_KEYS.index("ims_link_liveness_status") + 1
+    ],
+    "nas_owner_lifetime_status",
+    *QMI_CELLULAR_DONE_V26_KEYS[
+        QMI_CELLULAR_DONE_V26_KEYS.index("ims_link_liveness_status") + 1 :
+    ],
+)
 IMS_UPSTREAM_KEYS = (
     "imss_primary",
     "imss_secondary",
@@ -1440,6 +1848,10 @@ class ErrorCode(str, Enum):
     IMS_LINK_LIVENESS_SHAPE = "ims_link_liveness_shape"
     IMS_LINK_LIVENESS_ORDER = "ims_link_liveness_order"
     IMS_LINK_LIVENESS_INVALID = "ims_link_liveness_invalid"
+    NAS_OWNER_LIFETIME_SHAPE = "nas_owner_lifetime_shape"
+    NAS_OWNER_LIFETIME_ORDER = "nas_owner_lifetime_order"
+    NAS_OWNER_LIFETIME_INVALID = "nas_owner_lifetime_invalid"
+    STAGE0_PAYLOAD_COMPLETION_INVALID = "stage0_payload_completion_invalid"
     NAS_AUTO_REGISTER_SHAPE = "nas_auto_register_shape"
     NAS_AUTO_REGISTER_ORDER = "nas_auto_register_order"
     NAS_AUTO_REGISTER_INVALID = "nas_auto_register_invalid"
@@ -1553,6 +1965,219 @@ class V19ProjectionError(ReduceError):
         super().__init__(code)
 
 
+# @ref LLP 0157#v27-closed-nas-order-checkpoint-projection — expose only the
+# frozen throw site and a subordinate closed ErrorCode; never exception detail.
+class NasAutoRegisterOrderError(ReduceError):
+    """One v27 closed throw-site receipt with no source text or raw value."""
+
+    def __init__(self, checkpoint: str, subordinate_code: ErrorCode):
+        allowed = _V27_NAS_AUTO_REGISTER_ORDER_ALLOWED.get(checkpoint)
+        if allowed is None or subordinate_code not in allowed:
+            raise TypeError("invalid v27 NAS order checkpoint/subordinate pair")
+        self.checkpoint = checkpoint
+        self.subordinate_code = subordinate_code
+        self.detail = (
+            f"checkpoint={checkpoint} subordinate_code={subordinate_code.value}"
+        )
+        super().__init__(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+
+
+V28_STAGE0_PAYLOAD_COMPLETION_ALLOWLIST = (
+    ("payload-exit", ("shape", "order", "relation")),
+    ("payload-snapshot", ("shape", "order", "relation")),
+    ("control-done", ("shape", "order", "relation")),
+    ("tail-ticks", ("shape", "order", "relation")),
+    ("terminal-eof", ("order",)),
+)
+_V28_STAGE0_PAYLOAD_COMPLETION_ALLOWED = {
+    checkpoint: frozenset(reasons)
+    for checkpoint, reasons in V28_STAGE0_PAYLOAD_COMPLETION_ALLOWLIST
+}
+V28_STAGE0_PAYLOAD_COMPLETION_DETAIL_FIELDS = (
+    "checkpoint",
+    "reason",
+)
+
+
+# @ref LLP 0157#v28-closed-pid1-payload-completion-tail-projection — expose
+# only the closed tail checkpoint and failure class; all parsed values vanish.
+class Stage0PayloadCompletionError(ReduceError):
+    """One v28 closed PID1 completion-tail receipt with no raw value."""
+
+    def __init__(self, checkpoint: str, reason: str):
+        allowed = _V28_STAGE0_PAYLOAD_COMPLETION_ALLOWED.get(checkpoint)
+        if allowed is None or reason not in allowed:
+            raise TypeError("invalid v28 payload completion checkpoint/reason")
+        self.checkpoint = checkpoint
+        self.reason = reason
+        self.detail = f"checkpoint={checkpoint} reason={reason}"
+        super().__init__(ErrorCode.STAGE0_PAYLOAD_COMPLETION_INVALID)
+
+
+# @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — expose
+# only the frozen owner-action boundary and source-local failure class.
+class NasOwnerLifetimeError(ReduceError):
+    """One v29 closed owner-lifetime failure with no descriptor or raw value."""
+
+    def __init__(self, boundary: str, reason: str, failed_check: str):
+        allowed = _V29_NAS_OWNER_LIFETIME_INVALID_ALLOWED.get(boundary)
+        if allowed is None or (reason, failed_check) not in allowed:
+            raise TypeError("invalid v29 owner-lifetime failure tuple")
+        self.boundary = boundary
+        self.reason = reason
+        self.failed_check = failed_check
+        self.detail = (
+            f"boundary={boundary} reason={reason} failed_check={failed_check}"
+        )
+        super().__init__(ErrorCode.NAS_OWNER_LIFETIME_INVALID)
+
+
+# The three private-v18 adapters may retain only the caught closed ErrorCode;
+# all private exception detail is deliberately discarded.  This is the exact
+# source-static error domain of the sealed v18 reducer call graph, including
+# its four structured exception classes.  The three argument-contract codes
+# stay admitted because the private core also emits them for transformed
+# schedule, final-strategy, and NAS-projection state.
+V27_PRIVATE_ADAPTER_SUBORDINATE_CODES = (
+    ErrorCode.BEGIN_CONTRACT,
+    ErrorCode.CALL_DONE_ORDER,
+    ErrorCode.CALL_DONE_SHAPE,
+    ErrorCode.CELLULAR_DONE_ORDER,
+    ErrorCode.CELLULAR_DONE_SHAPE,
+    ErrorCode.DFS_POLICY_CONTRACT,
+    ErrorCode.DFS_SOCKET_CONTRACT,
+    ErrorCode.DIAL_DISABLED_CONTRACT,
+    ErrorCode.EXPERIMENT_CONTRACT,
+    ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT,
+    ErrorCode.IMSA_FINAL_ENTRY_CONTRACT,
+    ErrorCode.IMSA_FINAL_INVALID_ORDER,
+    ErrorCode.IMSA_FINAL_INVALID_SHAPE,
+    ErrorCode.IMSA_FINAL_OBSERVATION_INVALID,
+    ErrorCode.IMSA_FINAL_SLOT_CONTRACT,
+    ErrorCode.IMSA_FINAL_TERMINAL_CONTRACT,
+    ErrorCode.IMSA_PAIR_EOF,
+    ErrorCode.IMSA_PRE_DOMAIN,
+    ErrorCode.IMSA_PRE_NO_REGISTRATION,
+    ErrorCode.IMSA_PRE_ORDER,
+    ErrorCode.IMSA_PRE_SHAPE,
+    ErrorCode.IMSA_PRE_TUPLE,
+    ErrorCode.IMSA_PRE_WINDOW_INVALID,
+    ErrorCode.IMSA_PRE_WINDOW_ORDER,
+    ErrorCode.IMSA_PRE_WINDOW_SHAPE,
+    ErrorCode.IMSA_REGISTRATION_AFTER_TERMINAL,
+    ErrorCode.IMSA_REGISTRATION_ATTEMPT_SEQUENCE,
+    ErrorCode.IMSA_REGISTRATION_BEFORE_DFS,
+    ErrorCode.IMSA_REGISTRATION_DOMAIN,
+    ErrorCode.IMSA_REGISTRATION_NO_STATUS,
+    ErrorCode.IMSA_REGISTRATION_PREVIOUS_VOICE,
+    ErrorCode.IMSA_REGISTRATION_SHAPE,
+    ErrorCode.IMSA_REGISTRATION_TUPLE,
+    ErrorCode.IMSA_REGISTRATION_WITHOUT_PRE,
+    ErrorCode.IMSA_TERMINAL_CONTRACT,
+    ErrorCode.IMSA_VOICE_DOMAIN,
+    ErrorCode.IMSA_VOICE_ORDER,
+    ErrorCode.IMSA_VOICE_SHAPE,
+    ErrorCode.IMSA_VOICE_TUPLE,
+    ErrorCode.IMS_OWNER_CONNECTION_CONTRACT,
+    ErrorCode.IMS_OWNER_IMMEDIATE_SETTINGS_CONTRACT,
+    ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID,
+    ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID_ORDER,
+    ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID_SHAPE,
+    ErrorCode.IMS_OWNER_POST_DFS_LINK_CONTRACT,
+    ErrorCode.IMS_OWNER_POST_DFS_SETTINGS_CONTRACT,
+    ErrorCode.IMS_OWNER_READY_CONTRACT,
+    ErrorCode.IMS_OWNER_SETTINGS_DEFERRED_CONTRACT,
+    ErrorCode.IMS_WDS_CONTINUITY_INVALID,
+    ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE,
+    ErrorCode.IMS_WDS_CONTINUITY_ORDER,
+    ErrorCode.INPUT_BYTES_BOUND,
+    ErrorCode.INPUT_LINE_BOUND,
+    ErrorCode.INTERNAL,
+    ErrorCode.LEGACY_NAS_TERMINAL_ORDER,
+    ErrorCode.MODE_CONTRACT,
+    ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
+    ErrorCode.PAYLOAD_DONE_DUPLICATE,
+    ErrorCode.PAYLOAD_DONE_FAILURES,
+    ErrorCode.PAYLOAD_DONE_ORDER,
+    ErrorCode.PAYLOAD_DONE_SHAPE,
+    ErrorCode.WDS_READY_CONTRACT,
+    ErrorCode.WDS_SETTINGS_CONTRACT,
+)
+_V27_PRE_WINDOW_ADAPTER_SUBORDINATE_CODES = tuple(
+    code
+    for code in V27_PRIVATE_ADAPTER_SUBORDINATE_CODES
+    if code
+    not in {
+        ErrorCode.IMSA_PRE_WINDOW_ORDER,
+        ErrorCode.IMSA_PRE_WINDOW_SHAPE,
+    }
+)
+_V27_DIRECT_NAS_ORDER_CHECKPOINTS = (
+    "cellular-before-prefix-state",
+    "cellular-dms-relation",
+    "cellular-pre-window-relation",
+    "cellular-cutoff-state",
+    "cellular-terminal-status-relation",
+    "cellular-success-marker-forbidden",
+    "cellular-generic-failure-domain",
+    "cellular-action-state",
+    "cellular-invalid-marker-required",
+    "cellular-pre-window-blocker-domain",
+    "cellular-blocker-relation",
+    "cellular-marker-relation",
+    "cellular-liveness-pre-status",
+    "cellular-liveness-marker-fsm",
+    "cellular-liveness-status-relation",
+    "action-entry-wds-adjacency",
+    "cellular-invalid-marker-state",
+    "prefix-terminal-state",
+    "action-entry-state",
+    "action-slot-state",
+    "action-cutoff-state",
+    "action-invalid-reachability",
+    "action-invalid-wds-relation",
+    "action-invalid-wds-unexpected",
+    "cellular-done-duplicate",
+    "cellular-liveness-done-status",
+    "call-without-cellular",
+    "call-without-continuity",
+    "terminal-eof-state",
+)
+V27_NAS_AUTO_REGISTER_ORDER_SUBORDINATE_ALLOWLIST = (
+    ("upstream-success-adapter", V27_PRIVATE_ADAPTER_SUBORDINATE_CODES),
+    ("completed-action-prefix-adapter", V27_PRIVATE_ADAPTER_SUBORDINATE_CODES),
+    *((checkpoint, (ErrorCode.NAS_AUTO_REGISTER_ORDER,))
+      for checkpoint in _V27_DIRECT_NAS_ORDER_CHECKPOINTS),
+    ("post-payload", (ErrorCode.PAYLOAD_DONE_DUPLICATE,)),
+    ("cellular-invalid-marker-adjacency", (ErrorCode.CELLULAR_DONE_ORDER,)),
+    ("cellular-done-adjacency", (ErrorCode.CALL_DONE_ORDER,)),
+    ("legacy-terminal-forbidden", (ErrorCode.LEGACY_NAS_TERMINAL_ORDER,)),
+    ("pre-window-state", (ErrorCode.IMSA_PRE_WINDOW_ORDER,)),
+    ("pre-window-adapter", _V27_PRE_WINDOW_ADAPTER_SUBORDINATE_CODES),
+)
+_V27_NAS_AUTO_REGISTER_ORDER_ALLOWED = {
+    checkpoint: frozenset(codes)
+    for checkpoint, codes in V27_NAS_AUTO_REGISTER_ORDER_SUBORDINATE_ALLOWLIST
+}
+V27_NAS_AUTO_REGISTER_ORDER_DETAIL_FIELDS = (
+    "checkpoint",
+    "subordinate_code",
+)
+
+
+def _nas_auto_register_order_error(
+    projection: str | None,
+    checkpoint: str,
+    subordinate_code: ErrorCode = ErrorCode.NAS_AUTO_REGISTER_ORDER,
+) -> ReduceError:
+    """Keep v26 code-only behavior; structure only the admitted v27 lane."""
+    if projection is None:
+        return ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+    if projection != NAS_AUTO_REGISTER_ORDER_PROJECTION:
+        return ReduceError(ErrorCode.INTERNAL)
+    return NasAutoRegisterOrderError(checkpoint, subordinate_code)
+
+
 # Public v19 never exposes a private v18 detailed exception.  Keep this small
 # allowlist explicit so the runner cannot silently re-admit a historical code
 # when the private adapter evolves.
@@ -1601,6 +2226,34 @@ PUBLIC_V26_STRUCTURED_ERROR_CODES = frozenset(
     {
         *PUBLIC_V25_STRUCTURED_ERROR_CODES,
         ErrorCode.IMS_LINK_LIVENESS_INVALID,
+    }
+)
+PUBLIC_V27_CODE_ONLY_ERROR_CODES = frozenset(
+    code
+    for code in PUBLIC_V26_CODE_ONLY_ERROR_CODES
+    if code != ErrorCode.NAS_AUTO_REGISTER_ORDER
+)
+PUBLIC_V27_STRUCTURED_ERROR_CODES = frozenset(
+    {*PUBLIC_V26_STRUCTURED_ERROR_CODES, ErrorCode.NAS_AUTO_REGISTER_ORDER}
+)
+PUBLIC_V28_CODE_ONLY_ERROR_CODES = PUBLIC_V27_CODE_ONLY_ERROR_CODES
+PUBLIC_V28_STRUCTURED_ERROR_CODES = frozenset(
+    {
+        *PUBLIC_V27_STRUCTURED_ERROR_CODES,
+        ErrorCode.STAGE0_PAYLOAD_COMPLETION_INVALID,
+    }
+)
+PUBLIC_V29_CODE_ONLY_ERROR_CODES = frozenset(
+    {
+        *PUBLIC_V28_CODE_ONLY_ERROR_CODES,
+        ErrorCode.NAS_OWNER_LIFETIME_SHAPE,
+        ErrorCode.NAS_OWNER_LIFETIME_ORDER,
+    }
+)
+PUBLIC_V29_STRUCTURED_ERROR_CODES = frozenset(
+    {
+        *PUBLIC_V28_STRUCTURED_ERROR_CODES,
+        ErrorCode.NAS_OWNER_LIFETIME_INVALID,
     }
 )
 
@@ -6004,7 +6657,8 @@ def _private_v18_success_suffix(legacy_one: int) -> list[bytes]:
 
 
 def _require_v19_upstream_success(
-    transformed: list[bytes], legacy_one: int = 0
+    transformed: list[bytes], legacy_one: int = 0,
+    nas_auto_register_order_projection: str | None = None,
 ) -> None:
     private = io.BytesIO(
         b"".join((*transformed, *_private_v18_success_suffix(legacy_one)))
@@ -6017,11 +6671,16 @@ def _require_v19_upstream_success(
             _V18_HOST_REDUCTION_CONTRACT,
         )
     except ReduceError as error:
-        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER) from error
+        raise _nas_auto_register_order_error(
+            nas_auto_register_order_projection,
+            "upstream-success-adapter",
+            error.code,
+        ) from error
 
 
 def _require_v19_completed_action_prefix(
-    transformed: list[bytes], legacy_one: int
+    transformed: list[bytes], legacy_one: int,
+    nas_auto_register_order_projection: str | None = None,
 ) -> None:
     """Seal the private common/PRE/action adapter before final observation."""
     private = io.BytesIO(
@@ -6041,7 +6700,11 @@ def _require_v19_completed_action_prefix(
             _V18_HOST_REDUCTION_CONTRACT,
         )
     except ReduceError as error:
-        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER) from error
+        raise _nas_auto_register_order_error(
+            nas_auto_register_order_projection,
+            "completed-action-prefix-adapter",
+            error.code,
+        ) from error
 
 
 def _v19_continuity_position(
@@ -7032,7 +7695,6 @@ V26_CELLULAR_DONE_INVALID_FIELD_COUNT = 19
 V26_CELLULAR_DONE_INVALID_CARDINALITY = (
     V25_CELLULAR_DONE_INVALID_CARDINALITY
 )
-V26_CELLULAR_DONE_INVALID_PROJECTION = CELLULAR_DONE_INVALID_PROJECTION
 V26_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_RE = re.compile(
     V26_CELLULAR_DONE_INVALID_MARKER_PREFIX
     + rb"strategy=(reserve-nas-tail-24) "
@@ -7047,6 +7709,61 @@ V26_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_RE = re.compile(
     rb"post_general_wds_success=([01]) nas_action_status=([0-3]) "
     rb"ims_link_liveness_status=([0-3]) "
     rb"nas_continuity_status=(0|2|3|4) "
+    rb"nas_readiness_status=(0|2) nas_serving_observation=([01]) "
+    rb"nas_legacy_registration_one=([01]) "
+    rb"expected_nas_legacy_registration_one=([01]) "
+    rb"cellular_fixed_failure=(none|syshealth)"
+)
+# @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — one
+# source-local owner status extends the marker/done join without admitting a
+# descriptor, close result, queued packet, or raw timing value.
+V29_CELLULAR_DONE_INVALID_MARKER_PREFIX = (
+    V26_CELLULAR_DONE_INVALID_MARKER_PREFIX
+)
+V29_CELLULAR_DONE_INVALID_MARKER_FAMILY = (
+    V26_CELLULAR_DONE_INVALID_MARKER_FAMILY
+)
+V29_CELLULAR_DONE_INVALID_FIELD_NAMES = (
+    *V26_CELLULAR_DONE_INVALID_FIELD_NAMES[
+        : V26_CELLULAR_DONE_INVALID_FIELD_NAMES.index(
+            "ims_link_liveness_status"
+        ) + 1
+    ],
+    "nas_owner_lifetime_status",
+    *V26_CELLULAR_DONE_INVALID_FIELD_NAMES[
+        V26_CELLULAR_DONE_INVALID_FIELD_NAMES.index(
+            "ims_link_liveness_status"
+        ) + 1 :
+    ],
+)
+V29_CELLULAR_DONE_INVALID_FAILED_GATES = frozenset(
+    {*V26_CELLULAR_DONE_INVALID_FAILED_GATES, "nas-owner-lifetime"}
+)
+V29_CELLULAR_DONE_INVALID_PRE_WINDOW_ENTRY_BLOCKERS = (
+    V26_CELLULAR_DONE_INVALID_PRE_WINDOW_ENTRY_BLOCKERS
+)
+V29_CELLULAR_DONE_INVALID_FIELD_ORDER = (
+    "cellular-done-invalid-20-field-order-v4"
+)
+V29_CELLULAR_DONE_INVALID_FIELD_COUNT = 20
+V29_CELLULAR_DONE_INVALID_CARDINALITY = (
+    V26_CELLULAR_DONE_INVALID_CARDINALITY
+)
+V29_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_RE = re.compile(
+    V29_CELLULAR_DONE_INVALID_MARKER_PREFIX
+    + rb"strategy=(reserve-nas-tail-24) "
+    rb"failed_gate=(dms|pre-window|post-general-wds|ims-link-liveness|nas-owner-lifetime|cellular-fixed) "
+    rb"pre_window_entry_blocker=(not-reached|ims-wds-prefix|dfs-policy-prefix|post-dfs-settings|none) "
+    rb"action_state=(before-prefix|liveness-prepare|liveness-slot4|owner-cutoff|owner-release|cutoff) "
+    rb"action_slots_completed=(0|4|7) "
+    rb"continuity_state=(before-entry|terminal) "
+    rb"continuity_result=(absent|survived|target-disconnected|non-target|infrastructure-invalid) "
+    rb"readiness_slots_completed=(0|2) "
+    rb"dms_success=([01]) imsa_pre_window_status=(0|3) "
+    rb"post_general_wds_success=([01]) nas_action_status=([0-3]) "
+    rb"ims_link_liveness_status=([0-3]) "
+    rb"nas_owner_lifetime_status=([0-3]) "
+    rb"nas_continuity_status=([0-4]) "
     rb"nas_readiness_status=(0|2) nas_serving_observation=([01]) "
     rb"nas_legacy_registration_one=([01]) "
     rb"expected_nas_legacy_registration_one=([01]) "
@@ -7141,6 +7858,27 @@ def _parse_v26_cellular_done_invalid_marker(
         match.group(19).decode("ascii"),
     )
     return _v19_failure_fields(V26_CELLULAR_DONE_INVALID_FIELD_NAMES, values)
+
+
+def _parse_v29_cellular_done_invalid_marker(
+    body: bytes,
+) -> tuple[tuple[str, object], ...]:
+    match = V29_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_RE.fullmatch(body)
+    if match is None:
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_SHAPE)
+    values: tuple[object, ...] = (
+        match.group(1).decode("ascii"),
+        match.group(2).decode("ascii"),
+        match.group(3).decode("ascii"),
+        match.group(4).decode("ascii"),
+        int(match.group(5)),
+        match.group(6).decode("ascii"),
+        match.group(7).decode("ascii"),
+        int(match.group(8)),
+        *(int(match.group(index)) for index in range(9, 20)),
+        match.group(20).decode("ascii"),
+    )
+    return _v19_failure_fields(V29_CELLULAR_DONE_INVALID_FIELD_NAMES, values)
 
 
 def _v25_cellular_done_marker_matches_fsm(
@@ -7256,6 +7994,7 @@ def _v25_cellular_done_invalid_fields(
     legacy_one: int,
     cellular: dict[str, int],
     call: dict[str, int],
+    nas_auto_register_order_projection: str | None = None,
 ) -> tuple[tuple[str, object], ...] | None:
     """Join one authoritative producer marker to its exact done pair."""
     _v19_done_numeric_domains_reachable(cellular, call)
@@ -7303,14 +8042,23 @@ def _v25_cellular_done_invalid_fields(
             or call["imsa_status"] != 2
             or cellular["wds"] == 0
         ):
-            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            raise _nas_auto_register_order_error(
+                nas_auto_register_order_projection,
+                "cellular-before-prefix-state",
+            )
         if cellular["dms"] != 0:
             if pre_status != 3 or cellular["wds"] != 1:
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+                raise _nas_auto_register_order_error(
+                    nas_auto_register_order_projection,
+                    "cellular-dms-relation",
+                )
             failed_gate = "dms"
         elif pre_status == 3:
             if cellular["wds"] != 1:
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+                raise _nas_auto_register_order_error(
+                    nas_auto_register_order_projection,
+                    "cellular-pre-window-relation",
+                )
             failed_gate = "pre-window"
         elif pre_status == 0:
             failed_gate = "post-general-wds"
@@ -7327,7 +8075,10 @@ def _v25_cellular_done_invalid_fields(
             or cellular["wds"] != 0
             or any(call[key] != 0 for key in IMS_UPSTREAM_KEYS)
         ):
-            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            raise _nas_auto_register_order_error(
+                nas_auto_register_order_projection,
+                "cellular-cutoff-state",
+            )
         result = str(continuity["result"])
         expected_continuity, expected_readiness, expected_imsa = {
             "survived": (0, 0, 4),
@@ -7350,20 +8101,35 @@ def _v25_cellular_done_invalid_fields(
                 and (readiness_slots != 0 or readiness_terminal)
             )
         ):
-            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            raise _nas_auto_register_order_error(
+                nas_auto_register_order_projection,
+                "cellular-terminal-status-relation",
+            )
         if not generic_failures:
             if marker_fields is not None:
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+                raise _nas_auto_register_order_error(
+                    nas_auto_register_order_projection,
+                    "cellular-success-marker-forbidden",
+                )
             return None
         if generic_failures != ("syshealth",):
-            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            raise _nas_auto_register_order_error(
+                nas_auto_register_order_projection,
+                "cellular-generic-failure-domain",
+            )
         failed_gate = "cellular-fixed"
         fixed_failure = "syshealth"
     else:
-        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+        raise _nas_auto_register_order_error(
+            nas_auto_register_order_projection,
+            "cellular-action-state",
+        )
 
     if marker_fields is None:
-        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+        raise _nas_auto_register_order_error(
+            nas_auto_register_order_projection,
+            "cellular-invalid-marker-required",
+        )
     marker = dict(marker_fields)
     blocker = marker.get("pre_window_entry_blocker")
     if failed_gate == "pre-window":
@@ -7372,13 +8138,19 @@ def _v25_cellular_done_invalid_fields(
             "dfs-policy-prefix",
             "post-dfs-settings",
         }:
-            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            raise _nas_auto_register_order_error(
+                nas_auto_register_order_projection,
+                "cellular-pre-window-blocker-domain",
+            )
     elif blocker != {
         "dms": "not-reached",
         "post-general-wds": "none",
         "cellular-fixed": "none",
     }[failed_gate]:
-        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+        raise _nas_auto_register_order_error(
+            nas_auto_register_order_projection,
+            "cellular-blocker-relation",
+        )
 
     # @ref LLP 0157#v25-closed-pre-entry-blocker-projection — preserve the
     # producer's closed source-local class; never infer it from raw prefix.
@@ -7397,7 +8169,10 @@ def _v25_cellular_done_invalid_fields(
         ),
     )
     if marker_fields != expected_fields:
-        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+        raise _nas_auto_register_order_error(
+            nas_auto_register_order_projection,
+            "cellular-marker-relation",
+        )
     return marker_fields
 
 
@@ -7488,6 +8263,151 @@ def _v26_cellular_done_marker_matches_fsm(
     )
 
 
+def _v29_cellular_done_marker_matches_fsm(
+    fields: tuple[tuple[str, object], ...],
+    nas_strategy: str,
+    action_state: str,
+    action_slots: int,
+    continuity_state: str,
+    continuity: dict[str, int | str] | None,
+    readiness_slots: int,
+    readiness_terminal: bool,
+    legacy_one: int,
+    ims_link_liveness_state: str,
+    ims_link_liveness_invalid_fields: (
+        tuple[tuple[str, object], ...] | None
+    ),
+    nas_owner_lifetime_state: str,
+    nas_owner_lifetime_invalid_fields: (
+        tuple[tuple[str, object], ...] | None
+    ),
+) -> bool:
+    marker = dict(fields)
+    gate = marker["failed_gate"]
+    if gate != "nas-owner-lifetime":
+        legacy_fields = tuple(
+            (
+                name,
+                "cutoff"
+                if gate == "cellular-fixed"
+                and name == "action_state"
+                and value == "owner-release"
+                else value,
+            )
+            for name, value in fields
+            if name != "nas_owner_lifetime_status"
+        )
+        expected_owner_status = (
+            0 if nas_owner_lifetime_state == "released" else 3
+        )
+        return (
+            marker["nas_owner_lifetime_status"] == expected_owner_status
+            and nas_owner_lifetime_state
+            == ("released" if expected_owner_status == 0 else "before")
+            and _v26_cellular_done_marker_matches_fsm(
+                legacy_fields,
+                nas_strategy,
+                action_state,
+                action_slots,
+                continuity_state,
+                continuity,
+                readiness_slots,
+                readiness_terminal,
+                legacy_one,
+                ims_link_liveness_state,
+                ims_link_liveness_invalid_fields,
+            )
+        )
+
+    if nas_owner_lifetime_invalid_fields is None:
+        return False
+    invalid = dict(nas_owner_lifetime_invalid_fields)
+    boundary = str(invalid["boundary"])
+    status = int(invalid["owner_lifetime_status"])
+    if boundary == "cutoff-action":
+        expected = (
+            "nas-owner-lifetime",
+            "none",
+            "owner-cutoff",
+            7,
+            "before-entry",
+            "absent",
+            0,
+            1,
+            0,
+            1,
+            status,
+            0,
+            status,
+            4,
+            2,
+            0,
+            0,
+            0,
+            "none",
+        )
+        state_reachable = (
+            action_state == "active"
+            and action_slots == 7
+            and continuity_state == "before-entry"
+            and continuity is None
+        )
+    else:
+        if continuity is None:
+            return False
+        result = str(continuity["result"])
+        continuity_status = {
+            "survived": 0,
+            "infrastructure-invalid": 1,
+            "target-disconnected": 2,
+            "non-target": 3,
+        }.get(result)
+        if continuity_status is None:
+            return False
+        expected = (
+            "nas-owner-lifetime",
+            "none",
+            "owner-release",
+            7,
+            "terminal",
+            result,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            1,
+            continuity_status,
+            2,
+            0,
+            0,
+            0,
+            "none",
+        )
+        state_reachable = (
+            action_state == "cutoff"
+            and action_slots == 7
+            and continuity_state == "terminal"
+            and status == 1
+        )
+    return (
+        nas_strategy == RESERVE_NAS_TAIL_STRATEGY
+        and marker["strategy"] == nas_strategy
+        and nas_owner_lifetime_state == "invalid"
+        and ims_link_liveness_state == "terminal"
+        and readiness_slots == 0
+        and not readiness_terminal
+        and legacy_one == 0
+        and state_reachable
+        and tuple(
+            marker[name]
+            for name in V29_CELLULAR_DONE_INVALID_FIELD_NAMES[1:]
+        )
+        == expected
+    )
+
+
 def _v26_cellular_done_invalid_fields(
     marker_fields: tuple[tuple[str, object], ...] | None,
     nas_strategy: str,
@@ -7504,6 +8424,7 @@ def _v26_cellular_done_invalid_fields(
     ),
     cellular: dict[str, int],
     call: dict[str, int],
+    nas_auto_register_order_projection: str | None = None,
 ) -> tuple[tuple[str, object], ...] | None:
     liveness_status = cellular["ims_link_liveness_status"]
     legacy_cellular = {
@@ -7533,10 +8454,14 @@ def _v26_cellular_done_invalid_fields(
             legacy_one,
             legacy_cellular,
             call,
+            nas_auto_register_order_projection,
         )
         expected_status = 0 if action_state == "cutoff" else 3
         if liveness_status != expected_status:
-            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            raise _nas_auto_register_order_error(
+                nas_auto_register_order_projection,
+                "cellular-liveness-pre-status",
+            )
         return marker_fields if result is not None else None
 
     if (
@@ -7556,7 +8481,10 @@ def _v26_cellular_done_invalid_fields(
             ims_link_liveness_invalid_fields,
         )
     ):
-        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+        raise _nas_auto_register_order_error(
+            nas_auto_register_order_projection,
+            "cellular-liveness-marker-fsm",
+        )
     _v19_done_numeric_domains_reachable(legacy_cellular, call)
     if any(
         cellular[key] != call[key]
@@ -7593,7 +8521,175 @@ def _v26_cellular_done_invalid_fields(
         or liveness_status
         != dict(ims_link_liveness_invalid_fields)["liveness_status"]
     ):
-        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+        raise _nas_auto_register_order_error(
+            nas_auto_register_order_projection,
+            "cellular-liveness-status-relation",
+        )
+    return marker_fields
+
+
+def _v29_cellular_done_invalid_fields(
+    marker_fields: tuple[tuple[str, object], ...] | None,
+    nas_strategy: str,
+    action_state: str,
+    action_slots: int,
+    continuity_state: str,
+    continuity: dict[str, int | str] | None,
+    readiness_slots: int,
+    readiness_terminal: bool,
+    legacy_one: int,
+    ims_link_liveness_state: str,
+    ims_link_liveness_invalid_fields: (
+        tuple[tuple[str, object], ...] | None
+    ),
+    nas_owner_lifetime_state: str,
+    nas_owner_lifetime_invalid_fields: (
+        tuple[tuple[str, object], ...] | None
+    ),
+    cellular: dict[str, int],
+    call: dict[str, int],
+    nas_auto_register_order_projection: str | None = None,
+) -> tuple[tuple[str, object], ...] | None:
+    owner_status = cellular["nas_owner_lifetime_status"]
+    legacy_cellular = {
+        name: value
+        for name, value in cellular.items()
+        if name != "nas_owner_lifetime_status"
+    }
+    owner_invalid = (
+        nas_owner_lifetime_state == "invalid"
+        or (
+            marker_fields is not None
+            and dict(marker_fields)["failed_gate"] == "nas-owner-lifetime"
+        )
+    )
+    if not owner_invalid:
+        legacy_marker = (
+            tuple(
+                (
+                    name,
+                    "cutoff"
+                    if dict(marker_fields)["failed_gate"] == "cellular-fixed"
+                    and name == "action_state"
+                    and value == "owner-release"
+                    else value,
+                )
+                for name, value in marker_fields
+                if name != "nas_owner_lifetime_status"
+            )
+            if marker_fields is not None
+            else None
+        )
+        result = _v26_cellular_done_invalid_fields(
+            legacy_marker,
+            nas_strategy,
+            action_state,
+            action_slots,
+            continuity_state,
+            continuity,
+            readiness_slots,
+            readiness_terminal,
+            legacy_one,
+            ims_link_liveness_state,
+            ims_link_liveness_invalid_fields,
+            legacy_cellular,
+            call,
+            nas_auto_register_order_projection,
+        )
+        expected_owner_status = (
+            0 if nas_owner_lifetime_state == "released" else 3
+        )
+        if owner_status != expected_owner_status:
+            raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+        return marker_fields if result is not None else None
+
+    if (
+        marker_fields is None
+        or nas_owner_lifetime_invalid_fields is None
+        or not _v29_cellular_done_marker_matches_fsm(
+            marker_fields,
+            nas_strategy,
+            action_state,
+            action_slots,
+            continuity_state,
+            continuity,
+            readiness_slots,
+            readiness_terminal,
+            legacy_one,
+            ims_link_liveness_state,
+            ims_link_liveness_invalid_fields,
+            nas_owner_lifetime_state,
+            nas_owner_lifetime_invalid_fields,
+        )
+    ):
+        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+    _v19_done_numeric_domains_reachable(legacy_cellular, call)
+    invalid = dict(nas_owner_lifetime_invalid_fields)
+    boundary = str(invalid["boundary"])
+    invalid_status = int(invalid["owner_lifetime_status"])
+    if boundary == "cutoff-action":
+        expected_nas_action = invalid_status
+        expected_continuity = 4
+        expected_imsa = 2
+        expected_prerequisites = 0
+    else:
+        if continuity is None:
+            raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+        expected_nas_action = 0
+        expected_continuity = {
+            "survived": 0,
+            "infrastructure-invalid": 1,
+            "target-disconnected": 2,
+            "non-target": 3,
+        }[str(continuity["result"])]
+        expected_imsa = {
+            "survived": 4,
+            "infrastructure-invalid": 2,
+            "target-disconnected": 5,
+            "non-target": 6,
+        }[str(continuity["result"])]
+        # qmi_call_done retains exactly the same targetless diagnostic
+        # no-dial projection (0) as the earlier producer-local gate.
+        expected_prerequisites = 0
+    generic_failures = tuple(
+        key
+        for key in _V19_CELLULAR_DONE_GENERIC_KEYS
+        if legacy_cellular[key] != 0
+    )
+    if (
+        any(
+            cellular[key] != call[key]
+            for key in (
+                "nas_action_status",
+                "nas_continuity_status",
+                "nas_readiness_status",
+            )
+        )
+        or any(call[key] != 0 for key in IMS_UPSTREAM_KEYS)
+        or generic_failures not in {(), ("syshealth",)}
+        or legacy_cellular["dms"] != 0
+        or legacy_cellular["wds"] != 0
+        or legacy_cellular["nas_serving_observation"] != 0
+        or legacy_cellular["nas_legacy_registration_one"] != 0
+        or legacy_cellular["ims_link_liveness_status"] != 0
+        or owner_status != invalid_status
+        or cellular["nas_action_status"] != expected_nas_action
+        or cellular["nas_continuity_status"] != expected_continuity
+        or cellular["nas_readiness_status"] != 2
+        or any(
+            call[key] != expected
+            for key, expected in {
+                "dfs_socket_prepare": 1,
+                "dfs_sockets": 1,
+                "prerequisites_ok": expected_prerequisites,
+                "imsa_status": expected_imsa,
+                "dial_authorization": 1,
+                "outgoing_call": 1,
+                "incoming_call": 1,
+            }.items()
+        )
+    ):
+        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
     return marker_fields
 
 
@@ -7685,6 +8781,27 @@ def _parse_v26_ims_link_liveness_wds_invalid(body: bytes) -> str:
         or not (semantic or infrastructure)
     ):
         raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+    return "infrastructure" if infrastructure else "semantic"
+
+
+def _parse_v29_nas_owner_lifetime_wds_invalid(body: bytes) -> str:
+    """Classify the sole raw predecessor admitted by two owner rows."""
+    match = IMS_WDS_OWNER_LIFETIME_CONTINUITY_INVALID_RE.fullmatch(body)
+    if match is None:
+        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_SHAPE)
+    status = match.group(1).decode("ascii")
+    flags = tuple(int(match.group(index)) for index in range(2, 8))
+    cause = tuple(
+        match.group(index).decode("ascii") for index in range(8, 13)
+    )
+    semantic = _final_continuity_has_semantic_failure(status, flags)
+    infrastructure = flags[4] == 1 or flags[5] == 1
+    if (
+        (flags[2] and status in {"none", "connected"})
+        or not _continuity_cause_state_reachable(status, *cause)
+        or not (semantic or infrastructure)
+    ):
+        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
     return "infrastructure" if infrastructure else "semantic"
 
 
@@ -7812,14 +8929,344 @@ def _parse_v26_ims_link_liveness_invalid(
     )
 
 
+def _parse_v29_nas_owner_lifetime_cutoff_terminal(
+    body: bytes, expected_strategy: str
+) -> dict[str, int | str]:
+    match = NAS_OWNER_LIFETIME_CUTOFF_TERMINAL_RE.fullmatch(body)
+    if match is None:
+        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_SHAPE)
+    fields: dict[str, int | str] = {
+        "strategy": match.group(1).decode("ascii"),
+        "slot": 7,
+        "boundary": "cutoff-action",
+        "result": "complete",
+        "cutoff_status": 0,
+        "nas_requests_sent": 5,
+        "nas_responses": 5,
+        "nas_transactions_reserved": 25,
+        "nas_slots_completed": 7,
+        "nas_drain_checkpoints": 15,
+        "nas_next_transaction": 31,
+        "ims_wds_next_transaction": 8,
+        "imsa_next_transaction": 3,
+        "action_origin_age_ms": 63000,
+        "action_deadline_ms": 100,
+        "deadline_met": 1,
+        "entry_wds_drains": 1,
+        "owner_closed_at_cutoff": int(match.group(2)),
+        "owner_retained_at_cutoff": int(match.group(3)),
+    }
+    contract = NAS_OWNER_LIFETIME_STRATEGIES.get(expected_strategy)
+    if (
+        contract is None
+        or fields["strategy"] != expected_strategy
+        or fields["owner_closed_at_cutoff"]
+        != contract["owner_closed_at_cutoff"]
+        or fields["owner_retained_at_cutoff"]
+        != contract["owner_retained_at_cutoff"]
+    ):
+        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+    return fields
+
+
+def _parse_v29_nas_owner_lifetime_continuity_release(
+    body: bytes, expected_strategy: str
+) -> dict[str, int | str]:
+    match = NAS_OWNER_LIFETIME_CONTINUITY_RELEASE_RE.fullmatch(body)
+    if match is None:
+        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_SHAPE)
+    fields: dict[str, int | str] = {
+        "strategy": match.group(1).decode("ascii"),
+        "boundary": "continuity-release",
+        "result": "complete",
+        "owner_lifetime_status": 0,
+        "owner_released_after_continuity": int(match.group(2)),
+        "total_close_calls": 1,
+    }
+    contract = NAS_OWNER_LIFETIME_STRATEGIES.get(expected_strategy)
+    if (
+        contract is None
+        or fields["strategy"] != expected_strategy
+        or fields["owner_released_after_continuity"]
+        != contract["owner_released_after_continuity"]
+    ):
+        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+    return fields
+
+
+def _parse_v29_nas_owner_lifetime_invalid(
+    body: bytes, expected_strategy: str
+) -> tuple[tuple[str, object], ...]:
+    match = NAS_OWNER_LIFETIME_INVALID_RE.fullmatch(body)
+    if match is None:
+        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_SHAPE)
+    strategy = match.group(1).decode("ascii")
+    slot = int(match.group(2))
+    boundary = match.group(3).decode("ascii")
+    reason = match.group(4).decode("ascii")
+    failed_check = match.group(5).decode("ascii")
+    status = int(match.group(6))
+    progress = tuple(int(match.group(index)) for index in range(7, 13))
+    if (
+        strategy != expected_strategy
+        or slot != {"cutoff-action": 7, "continuity-release": -1}[
+            boundary
+        ]
+        or (
+            strategy,
+            boundary,
+            reason,
+            failed_check,
+            status,
+            progress,
+        )
+        not in _V29_NAS_OWNER_LIFETIME_INVALID_ROWS
+    ):
+        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+    values: tuple[object, ...] = (
+        strategy,
+        slot,
+        boundary,
+        reason,
+        failed_check,
+        status,
+        5,
+        5,
+        25,
+        7,
+        15,
+        31,
+        8,
+        3,
+        63000,
+        100,
+        *progress,
+    )
+    return _v19_failure_fields(
+        NAS_OWNER_LIFETIME_INVALID_FIELD_NAMES, values
+    )
+
+
+def _consume_v29_syshealth_record(
+    body: bytes,
+    parent_state: str,
+    child_state: str,
+    last_handled: int,
+) -> tuple[str, str, int]:
+    """Consume one source-valid private syshealth record.
+
+    Parent launch and child setup are independent because the forked child can
+    win the stdout race.  All parsed values remain FSM-local and are discarded.
+    """
+    launched = V29_SYSHEALTH_LAUNCHED_RE.fullmatch(body)
+    if launched is not None:
+        pid = int(launched.group(1))
+        if parent_state != "before" or not 2 <= pid <= INT32_MAX:
+            raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+        return "launched", child_state, last_handled
+
+    fork_failure = V29_SYSHEALTH_FORK_FAILURE_RE.fullmatch(body)
+    if fork_failure is not None:
+        errno_value = int(fork_failure.group(1))
+        if (
+            parent_state != "before"
+            or child_state != "before-setup"
+            or not 1 <= errno_value <= 4095
+        ):
+            raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+        return "fork-failed", child_state, last_handled
+
+    if parent_state == "fork-failed":
+        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+
+    if child_state in {"setup-failed", "receive-failed", "done"}:
+        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+
+    setup_failure = V29_SYSHEALTH_SETUP_FAILURE_RE.fullmatch(body)
+    if setup_failure is not None:
+        errno_value = int(setup_failure.group(2))
+        if child_state != "before-setup" or not 1 <= errno_value <= 4095:
+            raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+        return parent_state, "setup-failed", last_handled
+
+    published = V29_SYSHEALTH_PUBLISHED_RE.fullmatch(body)
+    if published is not None:
+        node, port = (int(value) for value in published.groups())
+        if (
+            child_state != "before-setup"
+            or node > UINT32_MAX
+            or port > UINT32_MAX
+        ):
+            raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+        return parent_state, "published", last_handled
+
+    receive_failure = V29_SYSHEALTH_RECEIVE_FAILURE_RE.fullmatch(body)
+    if receive_failure is not None:
+        errno_value, handled = (
+            int(value) for value in receive_failure.groups()
+        )
+        if (
+            child_state != "published"
+            or not 1 <= errno_value <= 4095
+            or not 0 <= handled <= 7
+            or handled != last_handled
+        ):
+            raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+        return parent_state, "receive-failed", last_handled
+
+    reply_failure = V29_SYSHEALTH_REPLY_FAILURE_RE.fullmatch(body)
+    if reply_failure is not None:
+        request_bytes = int(reply_failure.group(2))
+        errno_value = int(reply_failure.group(3))
+        if (
+            child_state != "published"
+            or not 7 <= request_bytes <= 256
+            or not 1 <= errno_value <= 4095
+        ):
+            raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+        return parent_state, child_state, last_handled
+
+    acknowledged = V29_SYSHEALTH_ACKNOWLEDGED_RE.fullmatch(body)
+    if acknowledged is not None:
+        request_bytes = int(acknowledged.group(2))
+        node = int(acknowledged.group(3))
+        port = int(acknowledged.group(4))
+        handled = int(acknowledged.group(5))
+        if (
+            child_state != "published"
+            or not 7 <= request_bytes <= 256
+            or node > UINT32_MAX
+            or port > UINT32_MAX
+            or handled != last_handled + 1
+            or not 1 <= handled <= 8
+        ):
+            raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+        return parent_state, child_state, handled
+
+    done = V29_SYSHEALTH_DONE_RE.fullmatch(body)
+    if done is not None:
+        handled, idle = (int(value) for value in done.groups())
+        relation = (
+            (handled == 8 and idle == 0)
+            or (0 <= handled <= 7 and 0 <= idle <= 3)
+        )
+        if (
+            child_state != "published"
+            or handled != last_handled
+            or not relation
+        ):
+            raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+        return parent_state, "done", last_handled
+
+    raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+
+
+_V28_STAGE0_PAYLOAD_COMPLETION_PREFIXES = (
+    V28_STAGE0_PAYLOAD_EXIT_PREFIX,
+    V28_STAGE0_PAYLOAD_SNAPSHOT_PREFIX,
+    V28_STAGE0_CONTROL_DONE_PREFIX,
+)
+_V28_STAGE0_PAYLOAD_COMPLETION_EXPECTED_PREFIX = {
+    "payload-exit": V28_STAGE0_PAYLOAD_EXIT_PREFIX,
+    "payload-snapshot": V28_STAGE0_PAYLOAD_SNAPSHOT_PREFIX,
+    "control-done": V28_STAGE0_CONTROL_DONE_PREFIX,
+    "tail-ticks": V28_STAGE0_TICK_PREFIX,
+}
+
+
+def _consume_v28_stage0_payload_completion(
+    body: bytes,
+    state: str,
+    metadata_entries: int | None,
+    next_tick: int | None,
+) -> tuple[str, int | None, int | None]:
+    """Consume one exact PID1 tail record and retain only FSM-local values."""
+    if state == "terminal-eof":
+        raise Stage0PayloadCompletionError("terminal-eof", "order")
+    expected_prefix = _V28_STAGE0_PAYLOAD_COMPLETION_EXPECTED_PREFIX.get(state)
+    if expected_prefix is None:
+        raise ReduceError(ErrorCode.INTERNAL)
+    if not body.startswith(expected_prefix):
+        raise Stage0PayloadCompletionError(state, "order")
+
+    if state == "payload-exit":
+        match = V28_STAGE0_PAYLOAD_EXIT_RE.fullmatch(body)
+        if match is None:
+            raise Stage0PayloadCompletionError(state, "shape")
+        pid, timed_out, status, elapsed = (
+            int(value) for value in match.groups()
+        )
+        if not (
+            1 <= pid <= INT32_MAX
+            and timed_out == 0
+            and status == 0
+            and 0 <= elapsed <= 420
+        ):
+            raise Stage0PayloadCompletionError(state, "relation")
+        return "payload-snapshot", None, None
+
+    if state == "payload-snapshot":
+        match = V28_STAGE0_PAYLOAD_SNAPSHOT_RE.fullmatch(body)
+        if match is None:
+            raise Stage0PayloadCompletionError(state, "shape")
+        by_name, parsed_metadata_entries, tmp_entries = (
+            int(value) for value in match.groups()
+        )
+        if any(
+            value < -1 or value > INT32_MAX
+            for value in (by_name, parsed_metadata_entries, tmp_entries)
+        ):
+            raise Stage0PayloadCompletionError(state, "relation")
+        return "control-done", parsed_metadata_entries, None
+
+    if state == "control-done":
+        match = V28_STAGE0_CONTROL_DONE_RE.fullmatch(body)
+        if match is None:
+            raise Stage0PayloadCompletionError(state, "shape")
+        seconds, metadata = (int(value) for value in match.groups())
+        if (
+            seconds != 420
+            or metadata not in {0, 1}
+            or metadata_entries is None
+            or (metadata == 0 and metadata_entries != -1)
+            or (metadata == 1 and not -1 <= metadata_entries <= INT32_MAX)
+        ):
+            raise Stage0PayloadCompletionError(state, "relation")
+        return "tail-ticks", None, None
+
+    if state == "tail-ticks":
+        match = V28_STAGE0_TICK_RE.fullmatch(body)
+        if match is None:
+            raise Stage0PayloadCompletionError(state, "shape")
+        tick = int(match.group(1))
+        if next_tick is None:
+            if tick not in {1, 2, 3}:
+                raise Stage0PayloadCompletionError(state, "relation")
+        elif tick != next_tick:
+            raise Stage0PayloadCompletionError(state, "relation")
+        if tick == 10:
+            return "terminal-eof", None, None
+        return "tail-ticks", None, tick + 1
+
+    raise ReduceError(ErrorCode.INTERNAL)
+
+
 def _prepare_v19_stream(
     source: BinaryIO,
     nas_strategy: str,
     ims_link_liveness_strategy: str | None = None,
+    nas_auto_register_order_projection: str | None = None,
+    stage0_payload_completion_projection: str | None = None,
+    nas_owner_lifetime_strategy: str | None = None,
+    nas_owner_lifetime_projection: str | None = None,
 ) -> tuple[io.BytesIO, io.BytesIO | None, dict[str, int], dict[str, int | str]]:
     contract = NAS_STRATEGIES[nas_strategy]
     v26 = ims_link_liveness_strategy is not None
+    v28 = stage0_payload_completion_projection is not None
+    v29 = nas_owner_lifetime_projection is not None
     if v26 and ims_link_liveness_strategy not in IMS_LINK_LIVENESS_STRATEGIES:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if v29 and nas_owner_lifetime_strategy not in NAS_OWNER_LIFETIME_STRATEGIES:
         raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
     transformed: list[bytes] = []
     consumed = 0
@@ -7853,6 +9300,13 @@ def _prepare_v19_stream(
     ) = None
     pending_cellular_fields: dict[str, int] | None = None
     payload_done_seen = False
+    voice_dial_gate_required = False
+    voice_dial_gate_seen = False
+    voice_dial_gate_pending = False
+    nas_owner_lifetime_voice_gate_seen = False
+    stage0_payload_completion_state = "before"
+    stage0_payload_completion_metadata_entries: int | None = None
+    stage0_payload_completion_next_tick: int | None = None
     ims_link_liveness_state = "before" if v26 else "not-applicable"
     ims_link_liveness_terminal_pending = False
     ims_link_liveness_invalid_fields: (
@@ -7864,6 +9318,24 @@ def _prepare_v19_stream(
     ims_link_liveness_invalid_buffered_result_seen = False
     ims_link_liveness_invalid_wlan0_absent_seen = False
     ims_link_liveness_predecessor: str | None = None
+    nas_owner_lifetime_state = "before" if v29 else "not-applicable"
+    nas_owner_lifetime_cutoff_fields: dict[str, int | str] | None = None
+    nas_owner_lifetime_release_fields: dict[str, int | str] | None = None
+    nas_owner_lifetime_invalid_fields: (
+        tuple[tuple[str, object], ...] | None
+    ) = None
+    nas_owner_lifetime_invalid_done = False
+    nas_owner_lifetime_invalid_voice_gate_seen = False
+    nas_owner_lifetime_invalid_buffered_result_seen = False
+    nas_owner_lifetime_invalid_wlan0_absent_seen = False
+    nas_owner_lifetime_wds_invalid: str | None = None
+    nas_owner_lifetime_release_pending = False
+    nas_owner_lifetime_post_release_expected: str | None = None
+    v29_syshealth_parent_state = "before"
+    v29_syshealth_child_state = "before-setup"
+    v29_syshealth_last_handled = 0
+    v29_syshealth_reaped = False
+    pending_continuity_invalid_error: V19ProjectionError | None = None
     projection = {
         "nas_tail_poll24_strategy": contract["poll"],
         "nas_tail_reserve24_strategy": contract["reserve"],
@@ -7912,6 +9384,27 @@ def _prepare_v19_stream(
                 "ims_link_liveness_send_successes": 0,
             }
         )
+    if v29:
+        owner_contract = NAS_OWNER_LIFETIME_STRATEGIES[
+            str(nas_owner_lifetime_strategy)
+        ]
+        projection.update(
+            {
+                "nas_owner_lifetime_close_at_cutoff_strategy": owner_contract[
+                    "close_at_cutoff"
+                ],
+                "nas_owner_lifetime_retain_through_continuity_strategy": (
+                    owner_contract["retain_through_continuity"]
+                ),
+                "nas_owner_lifetime_cutoff_terminal": 0,
+                "nas_owner_lifetime_deadline_met": 0,
+                "nas_owner_lifetime_entry_wds_drains": 0,
+                "nas_owner_lifetime_owner_closed_at_cutoff": 0,
+                "nas_owner_lifetime_owner_retained_at_cutoff": 0,
+                "nas_owner_lifetime_owner_released_after_continuity": 0,
+                "nas_owner_lifetime_total_close_calls": 0,
+            }
+        )
 
     while True:
         line = source.readline(MAX_LINE_BYTES + 1)
@@ -7924,8 +9417,26 @@ def _prepare_v19_stream(
             raise ReduceError(ErrorCode.INPUT_LINE_BOUND)
         body = _exact_record_body(line)
         if body is None:
+            if v28 and payload_done_seen:
+                checkpoint = stage0_payload_completion_state
+                if checkpoint == "terminal-eof":
+                    raise Stage0PayloadCompletionError(checkpoint, "order")
+                expected_prefix = (
+                    _V28_STAGE0_PAYLOAD_COMPLETION_EXPECTED_PREFIX.get(
+                        checkpoint
+                    )
+                )
+                reason = (
+                    "shape"
+                    if expected_prefix is not None
+                    and line.startswith(expected_prefix)
+                    else "order"
+                )
+                raise Stage0PayloadCompletionError(checkpoint, reason)
             if line.startswith(b"ims_link_liveness "):
                 raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
+            if line.startswith(b"nas_owner_lifetime "):
+                raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_SHAPE)
             if line.startswith(b"nas_auto_register_readiness "):
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_READINESS_SHAPE)
             if line.startswith(b"nas_auto_register_continuity "):
@@ -7934,13 +9445,62 @@ def _prepare_v19_stream(
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_SHAPE)
             raise ReduceError(ErrorCode.INPUT_LINE_BOUND)
 
+        if v29 and body.startswith(b"syshealth"):
+            if (
+                v29_syshealth_reaped
+                or (
+                    (
+                        V29_SYSHEALTH_LAUNCHED_RE.fullmatch(body) is not None
+                        or V29_SYSHEALTH_FORK_FAILURE_RE.fullmatch(body)
+                        is not None
+                    )
+                    and nas_owner_lifetime_state != "before"
+                )
+            ):
+                raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+            (
+                v29_syshealth_parent_state,
+                v29_syshealth_child_state,
+                v29_syshealth_last_handled,
+            ) = _consume_v29_syshealth_record(
+                body,
+                v29_syshealth_parent_state,
+                v29_syshealth_child_state,
+                v29_syshealth_last_handled,
+            )
+            continue
+
         previous_ims_link_liveness_predecessor = (
             ims_link_liveness_predecessor
         )
         ims_link_liveness_predecessor = None
 
+        if payload_done_seen and v28:
+            (
+                stage0_payload_completion_state,
+                stage0_payload_completion_metadata_entries,
+                stage0_payload_completion_next_tick,
+            ) = _consume_v28_stage0_payload_completion(
+                body,
+                stage0_payload_completion_state,
+                stage0_payload_completion_metadata_entries,
+                stage0_payload_completion_next_tick,
+            )
+            continue
+
+        if (
+            v28
+            and not payload_done_seen
+            and body.startswith(_V28_STAGE0_PAYLOAD_COMPLETION_PREFIXES)
+        ):
+            raise Stage0PayloadCompletionError("payload-exit", "order")
+
         if payload_done_seen and v26:
-            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            raise _nas_auto_register_order_error(
+                nas_auto_register_order_projection,
+                "post-payload",
+                ErrorCode.PAYLOAD_DONE_DUPLICATE,
+            )
 
         if ims_link_liveness_terminal_pending and not body.startswith(
             b"nas_auto_register phase=slot "
@@ -7948,10 +9508,91 @@ def _prepare_v19_stream(
             raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
 
         if (
+            v29
+            and nas_owner_lifetime_state == "cutoff-terminal"
+            and not body.startswith(b"nas_auto_register phase=cutoff ")
+        ):
+            raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+
+        if (
+            v29
+            and nas_owner_lifetime_release_pending
+            and not body.startswith(b"nas_owner_lifetime ")
+        ):
+            raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+
+        if voice_dial_gate_pending and not body.startswith(
+            b"nas_auto_register_continuity phase=entry "
+        ):
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+
+        if voice_dial_gate_required and not body.startswith(
+            b"voice_dial_gate "
+        ):
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+
+        if nas_owner_lifetime_post_release_expected is not None:
+            expected_prefixes = {
+                "readiness-slot-0": (
+                    b"nas_auto_register_readiness phase=slot "
+                    b"strategy=reserve-nas-tail-24 slot=0 ",
+                    b"nas_auto_register_readiness phase=invalid "
+                    b"strategy=reserve-nas-tail-24 slot=0 ",
+                    b"nas_auto_register_readiness phase=invalid "
+                    b"strategy=reserve-nas-tail-24 slot=-1 ",
+                ),
+                "readiness-slot-1": (
+                    b"nas_auto_register_readiness phase=slot "
+                    b"strategy=reserve-nas-tail-24 slot=1 ",
+                    b"nas_auto_register_readiness phase=invalid "
+                    b"strategy=reserve-nas-tail-24 slot=1 ",
+                ),
+                "readiness-terminal": (
+                    b"nas_auto_register_readiness phase=terminal "
+                    b"strategy=reserve-nas-tail-24 ",
+                    b"nas_auto_register_readiness phase=invalid "
+                    b"strategy=reserve-nas-tail-24 slot=2 ",
+                ),
+                "terminal-cellular": (
+                    b"qmi_cellular_done ",
+                    V29_CELLULAR_DONE_INVALID_MARKER_PREFIX,
+                ),
+                "marker-cellular": (b"qmi_cellular_done ",),
+            }.get(nas_owner_lifetime_post_release_expected)
+            if expected_prefixes is None or not body.startswith(
+                expected_prefixes
+            ):
+                raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+
+        if (
             ims_link_liveness_wds_invalid is not None
             and not body.startswith(b"ims_link_liveness phase=invalid ")
         ):
             raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+
+        if (
+            nas_owner_lifetime_wds_invalid is not None
+            and not body.startswith(b"nas_owner_lifetime phase=invalid ")
+        ):
+            raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+
+        if (
+            v29
+            and action_state == "active"
+            and action_slots == 7
+            and nas_owner_lifetime_state == "before"
+            and nas_owner_lifetime_wds_invalid is None
+            and not body.startswith(
+                (
+                    b"nas_owner_lifetime phase=cutoff-terminal ",
+                    b"nas_owner_lifetime phase=invalid ",
+                    b"ims_wds result=connection-continuity-invalid "
+                    b"phase=nas-owner-lifetime ",
+                    b"nas_auto_register phase=invalid ",
+                )
+            )
+        ):
+            raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
 
         # The action failure is retained until the producer's exact common
         # no-dial gate, joined cellular marker/done pair, payload completion,
@@ -7986,16 +9627,55 @@ def _prepare_v19_stream(
                 ):
                     raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
 
+        # Owner failures are retained through the exact native/wrapper/PID1
+        # completion chain.  Cutoff failures alone precede the already-fixed
+        # no-dial gate; release failures occur after that gate and therefore
+        # proceed directly to the delayed marker/done pair.
+        if v29 and nas_owner_lifetime_state == "invalid":
+            if not nas_owner_lifetime_invalid_voice_gate_seen:
+                if body != V26_INVALID_VOICE_DIAL_GATE:
+                    raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+                nas_owner_lifetime_invalid_voice_gate_seen = True
+                continue
+            if (
+                not cellular_invalid_marker_seen
+                and not body.startswith(b"nas_auto_register_cellular_done ")
+            ):
+                raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+            if nas_owner_lifetime_invalid_done:
+                if not nas_owner_lifetime_invalid_buffered_result_seen:
+                    if body != V26_INVALID_BUFFERED_RESULT:
+                        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+                    nas_owner_lifetime_invalid_buffered_result_seen = True
+                    continue
+                if not nas_owner_lifetime_invalid_wlan0_absent_seen:
+                    if body != V26_INVALID_WLAN0_ABSENT:
+                        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+                    nas_owner_lifetime_invalid_wlan0_absent_seen = True
+                    continue
+                if not payload_done_seen and not body.startswith(
+                    b"EXPOSE payload event=payload_done"
+                ):
+                    raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+
         if (
             pending_cellular_invalid_fields is not None
             and pending_cellular_fields is None
             and not body.startswith(b"qmi_cellular_done ")
         ):
-            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            raise _nas_auto_register_order_error(
+                nas_auto_register_order_projection,
+                "cellular-invalid-marker-adjacency",
+                ErrorCode.CELLULAR_DONE_ORDER,
+            )
         if pending_cellular_fields is not None and not body.startswith(
             b"qmi_call_done "
         ):
-            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            raise _nas_auto_register_order_error(
+                nas_auto_register_order_projection,
+                "cellular-done-adjacency",
+                ErrorCode.CALL_DONE_ORDER,
+            )
 
         if (
             continuity_wds is not None
@@ -8009,10 +9689,17 @@ def _prepare_v19_stream(
         if action_entry_wds is not None and not body.startswith(
             b"nas_auto_register phase=invalid "
         ):
-            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            raise _nas_auto_register_order_error(
+                nas_auto_register_order_projection,
+                "action-entry-wds-adjacency",
+            )
 
         if body.startswith(b"legacy_nas_terminal "):
-            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            raise _nas_auto_register_order_error(
+                nas_auto_register_order_projection,
+                "legacy-terminal-forbidden",
+                ErrorCode.LEGACY_NAS_TERMINAL_ORDER,
+            )
 
         if body.startswith(
             b"ims_wds result=connection-continuity-invalid "
@@ -8110,15 +9797,176 @@ def _prepare_v19_stream(
             ims_link_liveness_wds_invalid = None
             ims_link_liveness_state = "invalid"
             ims_link_liveness_invalid_fields = fields
-            _require_v19_upstream_success(transformed)
+            _require_v19_upstream_success(
+                transformed,
+                nas_auto_register_order_projection=(
+                    nas_auto_register_order_projection
+                ),
+            )
             continue
 
         if body.startswith(b"ims_link_liveness "):
             raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
 
+        if body.startswith(
+            b"ims_wds result=connection-continuity-invalid "
+            b"phase=nas-owner-lifetime "
+        ):
+            if (
+                not v29
+                or nas_owner_lifetime_state != "before"
+                or nas_owner_lifetime_wds_invalid is not None
+                or action_state != "active"
+                or action_slots != 7
+                or continuity_state != "before-entry"
+                or ims_link_liveness_state != "terminal"
+                or v29_syshealth_parent_state == "before"
+            ):
+                raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+            nas_owner_lifetime_wds_invalid = (
+                _parse_v29_nas_owner_lifetime_wds_invalid(body)
+            )
+            continue
+
+        if body.startswith(b"nas_owner_lifetime phase=cutoff-terminal "):
+            if (
+                not v29
+                or nas_owner_lifetime_strategy is None
+                or nas_owner_lifetime_state != "before"
+                or action_state != "active"
+                or action_slots != 7
+                or continuity_state != "before-entry"
+                or ims_link_liveness_state != "terminal"
+                or v29_syshealth_parent_state == "before"
+            ):
+                raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+            fields = _parse_v29_nas_owner_lifetime_cutoff_terminal(
+                body, nas_owner_lifetime_strategy
+            )
+            nas_owner_lifetime_cutoff_fields = fields
+            nas_owner_lifetime_state = "cutoff-terminal"
+            projection.update(
+                {
+                    "nas_owner_lifetime_cutoff_terminal": 1,
+                    "nas_owner_lifetime_deadline_met": int(
+                        fields["deadline_met"]
+                    ),
+                    "nas_owner_lifetime_entry_wds_drains": int(
+                        fields["entry_wds_drains"]
+                    ),
+                    "nas_owner_lifetime_owner_closed_at_cutoff": int(
+                        fields["owner_closed_at_cutoff"]
+                    ),
+                    "nas_owner_lifetime_owner_retained_at_cutoff": int(
+                        fields["owner_retained_at_cutoff"]
+                    ),
+                }
+            )
+            continue
+
+        if body.startswith(b"nas_owner_lifetime phase=continuity-release "):
+            if (
+                not v29
+                or nas_owner_lifetime_strategy is None
+                or not nas_owner_lifetime_release_pending
+                or nas_owner_lifetime_state != "cutoff"
+                or continuity_state != "terminal"
+                or continuity is None
+            ):
+                raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+            fields = _parse_v29_nas_owner_lifetime_continuity_release(
+                body, nas_owner_lifetime_strategy
+            )
+            nas_owner_lifetime_release_fields = fields
+            nas_owner_lifetime_state = "released"
+            nas_owner_lifetime_release_pending = False
+            nas_owner_lifetime_post_release_expected = (
+                "readiness-slot-0"
+                if continuity["result"] == "survived"
+                else "terminal-cellular"
+            )
+            projection.update(
+                {
+                    "nas_owner_lifetime_owner_released_after_continuity": int(
+                        fields["owner_released_after_continuity"]
+                    ),
+                    "nas_owner_lifetime_total_close_calls": int(
+                        fields["total_close_calls"]
+                    ),
+                }
+            )
+            if pending_continuity_invalid_error is not None:
+                raise pending_continuity_invalid_error
+            continue
+
+        if body.startswith(b"nas_owner_lifetime phase=invalid "):
+            if (
+                not v29
+                or nas_owner_lifetime_strategy is None
+                or nas_owner_lifetime_invalid_fields is not None
+            ):
+                raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+            fields = _parse_v29_nas_owner_lifetime_invalid(
+                body, nas_owner_lifetime_strategy
+            )
+            invalid = dict(fields)
+            boundary = str(invalid["boundary"])
+            failed_check = str(invalid["failed_check"])
+            expected_wds = {
+                "entry-wds-drain": "infrastructure",
+                "entry-wds-continuity": "semantic",
+            }.get(failed_check)
+            cutoff_reachable = (
+                boundary == "cutoff-action"
+                and nas_owner_lifetime_state == "before"
+                and action_state == "active"
+                and action_slots == 7
+                and continuity_state == "before-entry"
+                and continuity is None
+                and not nas_owner_lifetime_release_pending
+                and v29_syshealth_parent_state != "before"
+            )
+            release_reachable = (
+                boundary == "continuity-release"
+                and nas_owner_lifetime_state == "cutoff"
+                and action_state == "cutoff"
+                and continuity_state == "terminal"
+                and continuity is not None
+                and nas_owner_lifetime_release_pending
+                and nas_owner_lifetime_voice_gate_seen
+                and not voice_dial_gate_pending
+            )
+            if (
+                not (cutoff_reachable or release_reachable)
+                or nas_owner_lifetime_wds_invalid != expected_wds
+            ):
+                raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+            nas_owner_lifetime_wds_invalid = None
+            nas_owner_lifetime_state = "invalid"
+            nas_owner_lifetime_release_pending = False
+            nas_owner_lifetime_invalid_fields = fields
+            nas_owner_lifetime_invalid_voice_gate_seen = (
+                boundary == "continuity-release"
+                and nas_owner_lifetime_voice_gate_seen
+                and not voice_dial_gate_pending
+            )
+            if cutoff_reachable:
+                _require_v19_upstream_success(
+                    transformed,
+                    nas_auto_register_order_projection=(
+                        nas_auto_register_order_projection
+                    ),
+                )
+            continue
+
+        if body.startswith(b"nas_owner_lifetime "):
+            raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_SHAPE)
+
         if body.startswith(b"nas_auto_register_cellular_done "):
             fields = (
-                _parse_v26_cellular_done_invalid_marker(body)
+                _parse_v29_cellular_done_invalid_marker(body)
+                if v29
+                else _parse_v26_cellular_done_invalid_marker(body)
                 if v26
                 else _parse_v25_cellular_done_invalid_marker(body)
             )
@@ -8129,7 +9977,23 @@ def _prepare_v19_stream(
                 or cellular_done_seen
                 or call_done_seen
                 or not (
-                    _v26_cellular_done_marker_matches_fsm(
+                    _v29_cellular_done_marker_matches_fsm(
+                        fields,
+                        nas_strategy,
+                        action_state,
+                        action_slots,
+                        continuity_state,
+                        continuity,
+                        readiness_slots,
+                        readiness_terminal,
+                        legacy_one,
+                        ims_link_liveness_state,
+                        ims_link_liveness_invalid_fields,
+                        nas_owner_lifetime_state,
+                        nas_owner_lifetime_invalid_fields,
+                    )
+                    if v29
+                    else _v26_cellular_done_marker_matches_fsm(
                         fields,
                         nas_strategy,
                         action_state,
@@ -8156,14 +10020,46 @@ def _prepare_v19_stream(
                     )
                 )
             ):
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+                raise _nas_auto_register_order_error(
+                    nas_auto_register_order_projection,
+                    "cellular-invalid-marker-state",
+                )
+            if v29:
+                marker = dict(fields)
+                fixed_failure = str(marker["cellular_fixed_failure"])
+                failed_gate = str(marker["failed_gate"])
+                if (
+                    v29_syshealth_parent_state in {"before", "fork-failed"}
+                    or (
+                        failed_gate == "cellular-fixed"
+                        and (
+                            fixed_failure != "syshealth"
+                            or v29_syshealth_child_state == "done"
+                        )
+                    )
+                ):
+                    raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+                if nas_owner_lifetime_post_release_expected is not None:
+                    if (
+                        nas_owner_lifetime_post_release_expected
+                        != "terminal-cellular"
+                    ):
+                        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+                    nas_owner_lifetime_post_release_expected = (
+                        "marker-cellular"
+                    )
+                v29_syshealth_reaped = True
             cellular_invalid_marker_seen = True
             pending_cellular_invalid_fields = fields
             continue
 
         if body.startswith(b"imsa_pre_window phase=invalid "):
             if action_state != "before-prefix" or continuity_state != "before-entry":
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+                raise _nas_auto_register_order_error(
+                    nas_auto_register_order_projection,
+                    "pre-window-state",
+                    ErrorCode.IMSA_PRE_WINDOW_ORDER,
+                )
             private = io.BytesIO(b"".join((*transformed, body + b"\n")))
             try:
                 _reduce_v18_stream(
@@ -8182,7 +10078,11 @@ def _prepare_v19_stream(
                     ErrorCode.IMSA_PRE_WINDOW_ORDER,
                 }:
                     raise
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER) from error
+                raise _nas_auto_register_order_error(
+                    nas_auto_register_order_projection,
+                    "pre-window-adapter",
+                    error.code,
+                ) from error
             raise ReduceError(ErrorCode.IMSA_PRE_WINDOW_ORDER)
 
         if body.startswith(
@@ -8226,7 +10126,10 @@ def _prepare_v19_stream(
                 action_state != "before-prefix"
                 or match.group(1).decode("ascii") != nas_strategy
             ):
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+                raise _nas_auto_register_order_error(
+                    nas_auto_register_order_projection,
+                    "prefix-terminal-state",
+                )
             action_indications = int(match.group(2))
             action_state = "prefix"
             projection["nas_auto_register_prefix_terminal"] = 1
@@ -8243,7 +10146,10 @@ def _prepare_v19_stream(
                 or match.group(1).decode("ascii") != nas_strategy
                 or int(match.group(2)) != action_indications
             ):
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+                raise _nas_auto_register_order_error(
+                    nas_auto_register_order_projection,
+                    "action-entry-state",
+                )
             action_state = "active"
             if v26:
                 ims_link_liveness_predecessor = "prepare"
@@ -8326,7 +10232,10 @@ def _prepare_v19_stream(
                     )
                 )
             ):
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+                raise _nas_auto_register_order_error(
+                    nas_auto_register_order_projection,
+                    "action-slot-state",
+                )
             if slot == 4 and v26:
                 ims_link_liveness_terminal_pending = False
             action_slots += 1
@@ -8355,12 +10264,29 @@ def _prepare_v19_stream(
             continue
 
         if body.startswith(b"nas_auto_register phase=cutoff "):
-            match = NAS_AUTO_REGISTER_CUTOFF_RE.fullmatch(body)
+            match = (
+                NAS_AUTO_REGISTER_CUTOFF_V29_RE.fullmatch(body)
+                if v29
+                else NAS_AUTO_REGISTER_CUTOFF_RE.fullmatch(body)
+            )
             if match is None:
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_SHAPE)
             strategy = match.group(1).decode("ascii")
-            sent, responses, reserved, indications = (
-                int(match.group(index)) for index in range(2, 6)
+            if v29:
+                sent, responses, reserved = 5, 5, 25
+                indications = int(match.group(2))
+                observed_owner_closed = int(match.group(3))
+            else:
+                sent, responses, reserved, indications = (
+                    int(match.group(index)) for index in range(2, 6)
+                )
+                observed_owner_closed = 1
+            owner_contract = (
+                NAS_OWNER_LIFETIME_STRATEGIES.get(
+                    str(nas_owner_lifetime_strategy)
+                )
+                if v29
+                else None
             )
             if (
                 action_state != "active"
@@ -8371,16 +10297,37 @@ def _prepare_v19_stream(
                 or reserved != contract["total_reserved"]
                 or indications < action_indications
                 or (v26 and ims_link_liveness_state != "terminal")
+                or (
+                    v29
+                    and (
+                        nas_owner_lifetime_state != "cutoff-terminal"
+                        or nas_owner_lifetime_cutoff_fields is None
+                        or owner_contract is None
+                        or observed_owner_closed
+                        != owner_contract["owner_closed_at_cutoff"]
+                        or observed_owner_closed
+                        != nas_owner_lifetime_cutoff_fields[
+                            "owner_closed_at_cutoff"
+                        ]
+                    )
+                )
             ):
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+                raise _nas_auto_register_order_error(
+                    nas_auto_register_order_projection,
+                    "action-cutoff-state",
+                )
             action_indications = indications
             action_state = "cutoff"
             projection["nas_auto_register_cutoff"] = 1
             projection["nas_auto_register_window_status"] = 0
             projection["nas_auto_register_drain_checkpoints"] = 15
             projection["nas_auto_register_indications_consumed"] = indications
-            projection["nas_auto_register_owner_closed"] = 1
+            projection["nas_auto_register_owner_closed"] = observed_owner_closed
             projection["nas_auto_register_final_transaction"] = 31
+            if v29:
+                nas_owner_lifetime_state = "cutoff"
+            if nas_auto_register_order_projection is not None:
+                voice_dial_gate_required = True
             transformed.append(
                 b"legacy_nas_terminal phase=serving outcome=success attempts=7 "
                 b"nas_serving_observation=0 nas_legacy_registration_one="
@@ -8409,7 +10356,10 @@ def _prepare_v19_stream(
                 legacy_one,
                 raw_values,
             ):
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+                raise _nas_auto_register_order_error(
+                    nas_auto_register_order_projection,
+                    "action-invalid-reachability",
+                )
             failed_check = str(raw_values[3])
             action_status = int(raw_values[4])
             if failed_check in {"entry-wds-drain", "entry-wds-continuity"}:
@@ -8423,9 +10373,15 @@ def _prepare_v19_stream(
                     or action_entry_wds[0] != expected_kind
                     or action_status != (2 if expected_kind == "semantic" else 1)
                 ):
-                    raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+                    raise _nas_auto_register_order_error(
+                        nas_auto_register_order_projection,
+                        "action-invalid-wds-relation",
+                    )
             elif action_entry_wds is not None:
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+                raise _nas_auto_register_order_error(
+                    nas_auto_register_order_projection,
+                    "action-invalid-wds-unexpected",
+                )
             names = (
                 "strategy", "slot", "boundary", "reason", "failed_check",
                 "action_window_status", "nas_requests_sent", "nas_responses",
@@ -8441,11 +10397,37 @@ def _prepare_v19_stream(
                 8,
                 3,
             )
-            _require_v19_upstream_success(transformed)
+            _require_v19_upstream_success(
+                transformed,
+                nas_auto_register_order_projection=(
+                    nas_auto_register_order_projection
+                ),
+            )
             raise V19ProjectionError(
                 ErrorCode.NAS_AUTO_REGISTER_INVALID,
                 _v19_failure_fields(names, values),
             )
+
+        if body.startswith(b"voice_dial_gate "):
+            if (
+                nas_auto_register_order_projection is None
+                or body != V27_SUCCESS_VOICE_DIAL_GATE
+                or not voice_dial_gate_required
+                or voice_dial_gate_seen
+                or voice_dial_gate_pending
+                or action_state != "cutoff"
+                or continuity_state != "before-entry"
+            ):
+                raise ReduceError(
+                    ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+                )
+            voice_dial_gate_required = False
+            voice_dial_gate_seen = True
+            voice_dial_gate_pending = True
+            if v29:
+                nas_owner_lifetime_voice_gate_seen = True
+            transformed.append(body + b"\n")
+            continue
 
         if body.startswith(b"nas_auto_register_continuity phase=entry "):
             match = NAS_AUTO_REGISTER_CONTINUITY_ENTRY_RE.fullmatch(body)
@@ -8455,9 +10437,22 @@ def _prepare_v19_stream(
                 action_state != "cutoff"
                 or continuity_state != "before-entry"
                 or match.group(1).decode("ascii") != nas_strategy
+                or (v29 and nas_owner_lifetime_state != "cutoff")
+                or (
+                    nas_auto_register_order_projection is not None
+                    and (
+                        not voice_dial_gate_seen
+                        or not voice_dial_gate_pending
+                    )
+                )
             ):
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
-            _require_v19_completed_action_prefix(transformed, legacy_one)
+            voice_dial_gate_pending = False
+            _require_v19_completed_action_prefix(
+                transformed,
+                legacy_one,
+                nas_auto_register_order_projection,
+            )
             continuity_state = "active"
             private_final_start = len(transformed)
             continue
@@ -8546,6 +10541,8 @@ def _prepare_v19_stream(
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
             continuity_state = "terminal"
             private_final_end = len(transformed)
+            if v29:
+                nas_owner_lifetime_release_pending = True
             continue
 
         if body.startswith(b"nas_auto_register_continuity phase=invalid "):
@@ -8603,10 +10600,21 @@ def _prepare_v19_stream(
                 *(match.group(index).decode("ascii") for index in range(12, 18)),
                 31, 8, 3,
             )
-            raise V19ProjectionError(
+            continuity_invalid_error = V19ProjectionError(
                 ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_INVALID,
                 _v19_failure_fields(names, values),
             )
+            if v29:
+                continuity = {
+                    "result": "infrastructure-invalid",
+                    "continuity_status": 1,
+                }
+                continuity_state = "terminal"
+                private_final_end = len(transformed)
+                pending_continuity_invalid_error = continuity_invalid_error
+                nas_owner_lifetime_release_pending = True
+                continue
+            raise continuity_invalid_error
 
         if body.startswith(b"nas_auto_register_readiness phase=slot "):
             match = NAS_AUTO_REGISTER_READINESS_SLOT_RE.fullmatch(body)
@@ -8624,6 +10632,7 @@ def _prepare_v19_stream(
                 continuity_state != "terminal"
                 or continuity is None
                 or continuity["result"] != "survived"
+                or (v29 and nas_owner_lifetime_state != "released")
                 or strategy != nas_strategy
                 or slot != readiness_slots
                 or query != expected_query
@@ -8636,6 +10645,16 @@ def _prepare_v19_stream(
                 )
             ):
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_READINESS_ORDER)
+            if v29:
+                expected_parent = f"readiness-slot-{slot}"
+                if (
+                    nas_owner_lifetime_post_release_expected
+                    != expected_parent
+                ):
+                    raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+                nas_owner_lifetime_post_release_expected = (
+                    "readiness-slot-1" if slot == 0 else "readiness-terminal"
+                )
             readiness_slots += 1
             readiness_registration_ready = registration_ready
             readiness_voice_ready = voice_ready
@@ -8649,6 +10668,7 @@ def _prepare_v19_stream(
                 continuity_state != "terminal"
                 or continuity is None
                 or continuity["result"] != "survived"
+                or (v29 and nas_owner_lifetime_state != "released")
                 or match.group(1).decode("ascii") != nas_strategy
                 or readiness_slots != 2
                 or int(match.group(2)) != readiness_registration_ready
@@ -8656,7 +10676,15 @@ def _prepare_v19_stream(
                 or readiness_terminal
             ):
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_READINESS_ORDER)
+            if (
+                v29
+                and nas_owner_lifetime_post_release_expected
+                != "readiness-terminal"
+            ):
+                raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
             readiness_terminal = True
+            if v29:
+                nas_owner_lifetime_post_release_expected = "terminal-cellular"
             continue
 
         if body.startswith(b"nas_auto_register_readiness phase=invalid "):
@@ -8675,6 +10703,7 @@ def _prepare_v19_stream(
                 continuity_state != "terminal"
                 or continuity is None
                 or continuity["result"] != "survived"
+                or (v29 and nas_owner_lifetime_state != "released")
                 or strategy != nas_strategy
                 or not _v19_readiness_invalid_reachable(
                     values,
@@ -8722,7 +10751,11 @@ def _prepare_v19_stream(
             fields = _parse_fixed_int_record(
                 body,
                 b"qmi_cellular_done ",
-                QMI_CELLULAR_DONE_V26_KEYS if v26 else QMI_CELLULAR_DONE_V19_KEYS,
+                QMI_CELLULAR_DONE_V29_KEYS
+                if v29
+                else QMI_CELLULAR_DONE_V26_KEYS
+                if v26
+                else QMI_CELLULAR_DONE_V19_KEYS,
                 canonical_decimal=True,
             )
             if fields is None:
@@ -8732,7 +10765,40 @@ def _prepare_v19_stream(
                 or cellular_done_seen
                 or call_done_seen
             ):
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+                raise _nas_auto_register_order_error(
+                    nas_auto_register_order_projection,
+                    "cellular-done-duplicate",
+                )
+            if v29:
+                if v29_syshealth_parent_state == "fork-failed":
+                    raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+                if nas_owner_lifetime_post_release_expected is not None:
+                    if nas_owner_lifetime_post_release_expected not in {
+                        "terminal-cellular",
+                        "marker-cellular",
+                    }:
+                        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+                    nas_owner_lifetime_post_release_expected = None
+                if (
+                    v29_syshealth_parent_state == "before"
+                    or (
+                        fields["syshealth"] == 0
+                        and (
+                            v29_syshealth_parent_state != "launched"
+                            or v29_syshealth_child_state != "done"
+                        )
+                    )
+                    or (
+                        fields["syshealth"] == 1
+                        and v29_syshealth_child_state == "done"
+                    )
+                    or (
+                        fields["syshealth"] == 1
+                        and pending_cellular_invalid_fields is None
+                    )
+                ):
+                    raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+                v29_syshealth_reaped = True
             if v26:
                 expected_liveness_status = {
                     "before": 3,
@@ -8744,7 +10810,26 @@ def _prepare_v19_stream(
                     ),
                 }.get(ims_link_liveness_state, -1)
                 if fields["ims_link_liveness_status"] != expected_liveness_status:
-                    raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+                    raise _nas_auto_register_order_error(
+                        nas_auto_register_order_projection,
+                        "cellular-liveness-done-status",
+                    )
+            if v29:
+                expected_owner_status = {
+                    "before": 3,
+                    "released": 0,
+                    "invalid": (
+                        int(
+                            dict(nas_owner_lifetime_invalid_fields)[
+                                "owner_lifetime_status"
+                            ]
+                        )
+                        if nas_owner_lifetime_invalid_fields is not None
+                        else -1
+                    ),
+                }.get(nas_owner_lifetime_state, -1)
+                if fields["nas_owner_lifetime_status"] != expected_owner_status:
+                    raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
             # qmi_call_done is the first public record that carries the PRE
             # status.  Hold this exact parsed record for one adjacent line so
             # a no-action producer path can name its first failed gate.
@@ -8762,9 +10847,31 @@ def _prepare_v19_stream(
             if call_fields is None:
                 raise ReduceError(ErrorCode.CALL_DONE_SHAPE)
             if pending_cellular_fields is None:
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+                raise _nas_auto_register_order_error(
+                    nas_auto_register_order_projection,
+                    "call-without-cellular",
+                )
             cellular_invalid = (
-                _v26_cellular_done_invalid_fields(
+                _v29_cellular_done_invalid_fields(
+                    pending_cellular_invalid_fields,
+                    nas_strategy,
+                    action_state,
+                    action_slots,
+                    continuity_state,
+                    continuity,
+                    readiness_slots,
+                    readiness_terminal,
+                    legacy_one,
+                    ims_link_liveness_state,
+                    ims_link_liveness_invalid_fields,
+                    nas_owner_lifetime_state,
+                    nas_owner_lifetime_invalid_fields,
+                    pending_cellular_fields,
+                    call_fields,
+                    nas_auto_register_order_projection,
+                )
+                if v29
+                else _v26_cellular_done_invalid_fields(
                     pending_cellular_invalid_fields,
                     nas_strategy,
                     action_state,
@@ -8778,6 +10885,7 @@ def _prepare_v19_stream(
                     ims_link_liveness_invalid_fields,
                     pending_cellular_fields,
                     call_fields,
+                    nas_auto_register_order_projection,
                 )
                 if v26
                 else _v25_cellular_done_invalid_fields(
@@ -8792,9 +10900,17 @@ def _prepare_v19_stream(
                     legacy_one,
                     pending_cellular_fields,
                     call_fields,
+                    nas_auto_register_order_projection,
                 )
             )
             if cellular_invalid is not None:
+                if v29 and nas_owner_lifetime_state == "invalid":
+                    pending_cellular_invalid_fields = None
+                    pending_cellular_fields = None
+                    cellular_done_seen = True
+                    call_done_seen = True
+                    nas_owner_lifetime_invalid_done = True
+                    continue
                 if v26 and ims_link_liveness_state == "invalid":
                     pending_cellular_invalid_fields = None
                     pending_cellular_fields = None
@@ -8807,7 +10923,10 @@ def _prepare_v19_stream(
                 )
             pending_cellular_invalid_fields = None
             if continuity is None:
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+                raise _nas_auto_register_order_error(
+                    nas_auto_register_order_projection,
+                    "call-without-continuity",
+                )
             old_cellular_fields = {
                 key: value
                 for key, value in pending_cellular_fields.items()
@@ -8817,6 +10936,7 @@ def _prepare_v19_stream(
                     "nas_continuity_status",
                     "nas_readiness_status",
                     "ims_link_liveness_status",
+                    "nas_owner_lifetime_status",
                 }
             }
             transformed.append(
@@ -8873,9 +10993,43 @@ def _prepare_v19_stream(
                 )
             transformed.append(PAYLOAD_DONE + b"\n")
             payload_done_seen = True
+            if v28:
+                stage0_payload_completion_state = "payload-exit"
             continue
 
         transformed.append(body + b"\n")
+
+    if (
+        v28
+        and payload_done_seen
+        and stage0_payload_completion_state != "terminal-eof"
+    ):
+        raise Stage0PayloadCompletionError(
+            stage0_payload_completion_state, "order"
+        )
+
+    if v29 and nas_owner_lifetime_state == "invalid":
+        if (
+            nas_owner_lifetime_invalid_fields is None
+            or not nas_owner_lifetime_invalid_done
+            or not nas_owner_lifetime_invalid_voice_gate_seen
+            or not nas_owner_lifetime_invalid_buffered_result_seen
+            or not nas_owner_lifetime_invalid_wlan0_absent_seen
+            or not cellular_invalid_marker_seen
+            or not cellular_done_seen
+            or not call_done_seen
+            or not payload_done_seen
+            or pending_cellular_invalid_fields is not None
+            or pending_cellular_fields is not None
+            or nas_owner_lifetime_wds_invalid is not None
+        ):
+            raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+        invalid = dict(nas_owner_lifetime_invalid_fields)
+        raise NasOwnerLifetimeError(
+            str(invalid["boundary"]),
+            str(invalid["reason"]),
+            str(invalid["failed_check"]),
+        )
 
     if v26 and ims_link_liveness_state == "invalid":
         if (
@@ -8902,6 +11056,9 @@ def _prepare_v19_stream(
             ims_link_liveness_invalid_fields,
         )
 
+    if v29 and nas_owner_lifetime_post_release_expected is not None:
+        raise ReduceError(ErrorCode.NAS_OWNER_LIFETIME_ORDER)
+
     if (
         action_state != "cutoff"
         or continuity_state != "terminal"
@@ -8911,7 +11068,19 @@ def _prepare_v19_stream(
         or not cellular_done_seen
         or not call_done_seen
         or (v26 and ims_link_liveness_state != "terminal")
+        or (v29 and nas_owner_lifetime_state != "released")
+        or (v29 and not nas_owner_lifetime_voice_gate_seen)
+        or nas_owner_lifetime_release_pending
+        or nas_owner_lifetime_post_release_expected is not None
         or ims_link_liveness_terminal_pending
+        or (
+            nas_auto_register_order_projection is not None
+            and (
+                voice_dial_gate_required
+                or not voice_dial_gate_seen
+                or voice_dial_gate_pending
+            )
+        )
         or (
             continuity["result"] == "survived"
             and (readiness_slots != 2 or not readiness_terminal)
@@ -8921,7 +11090,10 @@ def _prepare_v19_stream(
             and (readiness_slots != 0 or readiness_terminal)
         )
     ):
-        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+        raise _nas_auto_register_order_error(
+            nas_auto_register_order_projection,
+            "terminal-eof-state",
+        )
 
     actual = io.BytesIO(b"".join(transformed))
     synthetic: io.BytesIO | None = None
@@ -9129,7 +11301,7 @@ def _reduce_v25_stream(
     )
 
 
-def reduce_stream(
+def _reduce_v26_stream(
     source: BinaryIO,
     expected_experiment: str | None = None,
     expected_nas_tail_strategy: str | None = None,
@@ -9138,8 +11310,8 @@ def reduce_stream(
     expected_cellular_done_invalid_projection: str | None = None,
     expected_ims_link_liveness_projection: str | None = None,
 ) -> bytes:
-    """Reduce only the exact v26 C0+110 s IMS-link-liveness contract."""
-    if expected_experiment != FINAL_OBSERVATION_EXPERIMENT:
+    """Retain the sealed v26 code-only NAS-order adapter for regression."""
+    if expected_experiment != _V26_FINAL_OBSERVATION_EXPERIMENT:
         raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
     if expected_nas_tail_strategy != RESERVE_NAS_TAIL_STRATEGY:
         raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
@@ -9149,7 +11321,7 @@ def reduce_stream(
         raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
     if (
         expected_cellular_done_invalid_projection
-        != CELLULAR_DONE_INVALID_PROJECTION
+        != V26_CELLULAR_DONE_INVALID_PROJECTION
     ):
         raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
     if expected_ims_link_liveness_projection != IMS_LINK_LIVENESS_PROJECTION:
@@ -9164,20 +11336,179 @@ def reduce_stream(
     )
 
 
+def _reduce_v27_stream(
+    source: BinaryIO,
+    expected_experiment: str | None = None,
+    expected_nas_tail_strategy: str | None = None,
+    expected_ims_link_liveness_strategy: str | None = None,
+    expected_host_contract: str | None = None,
+    expected_cellular_done_invalid_projection: str | None = None,
+    expected_ims_link_liveness_projection: str | None = None,
+    expected_nas_auto_register_order_projection: str | None = None,
+) -> bytes:
+    """Retain the sealed v27 adapter for private regression fixtures."""
+    if expected_experiment != _V26_FINAL_OBSERVATION_EXPERIMENT:
+        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    if expected_nas_tail_strategy != RESERVE_NAS_TAIL_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_ims_link_liveness_strategy not in IMS_LINK_LIVENESS_STRATEGIES:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_host_contract != HOST_REDUCTION_CONTRACT:
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_cellular_done_invalid_projection
+        != V26_CELLULAR_DONE_INVALID_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
+    if expected_ims_link_liveness_projection != IMS_LINK_LIVENESS_PROJECTION:
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
+    if (
+        expected_nas_auto_register_order_projection
+        != NAS_AUTO_REGISTER_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    return _finish_v19_projection(
+        *_prepare_v19_stream(
+            source,
+            expected_nas_tail_strategy,
+            expected_ims_link_liveness_strategy,
+            expected_nas_auto_register_order_projection,
+        ),
+        V27_OUTPUT_ORDER,
+    )
+
+
+def _reduce_v28_stream(
+    source: BinaryIO,
+    expected_experiment: str | None = None,
+    expected_nas_tail_strategy: str | None = None,
+    expected_ims_link_liveness_strategy: str | None = None,
+    expected_host_contract: str | None = None,
+    expected_cellular_done_invalid_projection: str | None = None,
+    expected_ims_link_liveness_projection: str | None = None,
+    expected_nas_auto_register_order_projection: str | None = None,
+    expected_stage0_payload_completion_projection: str | None = None,
+) -> bytes:
+    """Reduce v28's v27 stream plus the exact PID1 completion tail."""
+    if expected_experiment != _V26_FINAL_OBSERVATION_EXPERIMENT:
+        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    if expected_nas_tail_strategy != RESERVE_NAS_TAIL_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_ims_link_liveness_strategy not in IMS_LINK_LIVENESS_STRATEGIES:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_host_contract != HOST_REDUCTION_CONTRACT:
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_cellular_done_invalid_projection
+        != V26_CELLULAR_DONE_INVALID_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
+    if expected_ims_link_liveness_projection != IMS_LINK_LIVENESS_PROJECTION:
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
+    if (
+        expected_nas_auto_register_order_projection
+        != NAS_AUTO_REGISTER_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_stage0_payload_completion_projection
+        != STAGE0_PAYLOAD_COMPLETION_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    return _finish_v19_projection(
+        *_prepare_v19_stream(
+            source,
+            expected_nas_tail_strategy,
+            expected_ims_link_liveness_strategy,
+            expected_nas_auto_register_order_projection,
+            expected_stage0_payload_completion_projection,
+        ),
+        V28_OUTPUT_ORDER,
+    )
+
+
+def reduce_stream(
+    source: BinaryIO,
+    expected_experiment: str | None = None,
+    expected_nas_tail_strategy: str | None = None,
+    expected_ims_link_liveness_strategy: str | None = None,
+    expected_nas_owner_lifetime_strategy: str | None = None,
+    expected_host_contract: str | None = None,
+    expected_cellular_done_invalid_projection: str | None = None,
+    expected_ims_link_liveness_projection: str | None = None,
+    expected_nas_auto_register_order_projection: str | None = None,
+    expected_stage0_payload_completion_projection: str | None = None,
+    expected_nas_owner_lifetime_projection: str | None = None,
+) -> bytes:
+    """Reduce v29's exact NAS-owner lifetime treatment and v28 envelope."""
+    if expected_experiment != FINAL_OBSERVATION_EXPERIMENT:
+        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    if expected_nas_tail_strategy != RESERVE_NAS_TAIL_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_ims_link_liveness_strategy != RESERVE_LATE_IMS_RS_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_nas_owner_lifetime_strategy not in NAS_OWNER_LIFETIME_STRATEGIES:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_host_contract != HOST_REDUCTION_CONTRACT:
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_cellular_done_invalid_projection
+        != CELLULAR_DONE_INVALID_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
+    if expected_ims_link_liveness_projection != IMS_LINK_LIVENESS_PROJECTION:
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
+    if (
+        expected_nas_auto_register_order_projection
+        != NAS_AUTO_REGISTER_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_stage0_payload_completion_projection
+        != STAGE0_PAYLOAD_COMPLETION_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_nas_owner_lifetime_projection
+        != NAS_OWNER_LIFETIME_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    return _finish_v19_projection(
+        *_prepare_v19_stream(
+            source,
+            expected_nas_tail_strategy,
+            expected_ims_link_liveness_strategy,
+            expected_nas_auto_register_order_projection,
+            expected_stage0_payload_completion_projection,
+            expected_nas_owner_lifetime_strategy,
+            expected_nas_owner_lifetime_projection,
+        ),
+        V29_OUTPUT_ORDER,
+    )
+
+
 def main() -> int:
     try:
-        if len(sys.argv) != 7 or sys.argv[1] != FINAL_OBSERVATION_EXPERIMENT:
+        if len(sys.argv) != 11 or sys.argv[1] != FINAL_OBSERVATION_EXPERIMENT:
             raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
         if sys.argv[2] != RESERVE_NAS_TAIL_STRATEGY:
             raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
-        if sys.argv[3] not in IMS_LINK_LIVENESS_STRATEGIES:
+        if sys.argv[3] != RESERVE_LATE_IMS_RS_STRATEGY:
             raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
-        if sys.argv[4] != HOST_REDUCTION_CONTRACT:
+        if sys.argv[4] not in NAS_OWNER_LIFETIME_STRATEGIES:
+            raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+        if sys.argv[5] != HOST_REDUCTION_CONTRACT:
             raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
-        if sys.argv[5] != CELLULAR_DONE_INVALID_PROJECTION:
+        if sys.argv[6] != CELLULAR_DONE_INVALID_PROJECTION:
             raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
-        if sys.argv[6] != IMS_LINK_LIVENESS_PROJECTION:
+        if sys.argv[7] != IMS_LINK_LIVENESS_PROJECTION:
             raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
+        if sys.argv[8] != NAS_AUTO_REGISTER_ORDER_PROJECTION:
+            raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+        if sys.argv[9] != STAGE0_PAYLOAD_COMPLETION_PROJECTION:
+            raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+        if sys.argv[10] != NAS_OWNER_LIFETIME_PROJECTION:
+            raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
         sys.stdout.buffer.write(
             reduce_stream(
                 sys.stdin.buffer,
@@ -9187,6 +11518,10 @@ def main() -> int:
                 sys.argv[4],
                 sys.argv[5],
                 sys.argv[6],
+                sys.argv[7],
+                sys.argv[8],
+                sys.argv[9],
+                sys.argv[10],
             )
         )
         sys.stdout.buffer.flush()
@@ -9205,11 +11540,20 @@ def main() -> int:
                 ErrorCode.IMS_LINK_LIVENESS_INVALID,
             }
             and isinstance(error, V19ProjectionError)
+        ) or (
+            error.code == ErrorCode.NAS_AUTO_REGISTER_ORDER
+            and isinstance(error, NasAutoRegisterOrderError)
+        ) or (
+            error.code == ErrorCode.STAGE0_PAYLOAD_COMPLETION_INVALID
+            and isinstance(error, Stage0PayloadCompletionError)
+        ) or (
+            error.code == ErrorCode.NAS_OWNER_LIFETIME_INVALID
+            and isinstance(error, NasOwnerLifetimeError)
         )
-        if error.code in PUBLIC_V26_STRUCTURED_ERROR_CODES and not structured:
+        if error.code in PUBLIC_V29_STRUCTURED_ERROR_CODES and not structured:
             error = ReduceError(ErrorCode.INTERNAL)
         elif error.code not in (
-            PUBLIC_V26_CODE_ONLY_ERROR_CODES | PUBLIC_V26_STRUCTURED_ERROR_CODES
+            PUBLIC_V29_CODE_ONLY_ERROR_CODES | PUBLIC_V29_STRUCTURED_ERROR_CODES
         ):
             error = ReduceError(ErrorCode.INTERNAL)
         detail = f" {error.detail}" if structured else ""

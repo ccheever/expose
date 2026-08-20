@@ -65,14 +65,17 @@ RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS="${RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS
 RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED="${RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS:-}"
-# V26 fixes the repaired quiet PRE and reserve-only NAS tail internally. A
-# historical PRE or NAS selector is rejected instead of creating a mixed image.
+# V29 fixes the repaired quiet PRE, reserve-only NAS tail, and reserve/no-send
+# liveness package internally. Historical selectors are rejected instead of
+# creating a mixed image.
 RUNG17B_DIAGNOSTIC_PRE_STRATEGY="${RUNG17B_DIAGNOSTIC_PRE_STRATEGY:-}"
 RUNG17B_DIAGNOSTIC_NAS_STRATEGY_LEGACY="${RUNG17B_DIAGNOSTIC_NAS_STRATEGY:-}"
 RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_LEGACY="${RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY:-}"
 RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY="reserve-nas-tail-24"
-RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY_ENV="${RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY:-}"
-RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY="$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY_ENV"
+RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY_LEGACY="${RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY:-}"
+RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY="reserve-late-ims-rs-once"
+RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY_ENV="${RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY:-}"
+RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY="$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY_ENV"
 # A nonempty inherited final selector is itself invalid; it must never
 # silently select or label v18's common final RX-only window.
 RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY="${RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY:-}"
@@ -138,23 +141,27 @@ require_git_blob_sha256() {
         die "SHA-256 mismatch for $commit:$path: expected $expected, got $actual"
 }
 
-# @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator —
-# the late RS axis has one externally reviewed selector. Require the admitted
-# invocation to spell it exactly once; an inherited value may only confirm it.
-diagnostic_ims_link_liveness_strategy_argument=""
-diagnostic_ims_link_liveness_strategy_argument_count=0
+# @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — the NAS
+# owner lifetime axis has one externally reviewed selector. Require the
+# admitted invocation to spell it exactly once; an inherited value may only
+# confirm it.
+diagnostic_nas_owner_lifetime_strategy_argument=""
+diagnostic_nas_owner_lifetime_strategy_argument_count=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
-        --ims-link-liveness-strategy)
+        --nas-owner-lifetime-strategy)
             [ "$#" -ge 2 ] ||
-                die "--ims-link-liveness-strategy requires a value"
-            diagnostic_ims_link_liveness_strategy_argument_count=$((
-                diagnostic_ims_link_liveness_strategy_argument_count + 1
+                die "--nas-owner-lifetime-strategy requires a value"
+            diagnostic_nas_owner_lifetime_strategy_argument_count=$((
+                diagnostic_nas_owner_lifetime_strategy_argument_count + 1
             ))
-            [ "$diagnostic_ims_link_liveness_strategy_argument_count" -eq 1 ] ||
-                die "--ims-link-liveness-strategy must be passed exactly once"
-            diagnostic_ims_link_liveness_strategy_argument="$2"
+            [ "$diagnostic_nas_owner_lifetime_strategy_argument_count" -eq 1 ] ||
+                die "--nas-owner-lifetime-strategy must be passed exactly once"
+            diagnostic_nas_owner_lifetime_strategy_argument="$2"
             shift 2
+            ;;
+        --ims-link-liveness-strategy)
+            die "--ims-link-liveness-strategy is a rejected v26-v28 selector"
             ;;
         --nas-tail-strategy)
             die "--nas-tail-strategy is a rejected v23-v25 selector"
@@ -168,26 +175,29 @@ fi
 if [ -n "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_LEGACY" ]; then
     die "RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY is a rejected v23-v25 selector"
 fi
-if [ -n "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY_ENV" ] &&
-        [ "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY_ENV" != "$diagnostic_ims_link_liveness_strategy_argument" ]; then
-    die "--ims-link-liveness-strategy conflicts with the inherited selector"
+if [ -n "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY_LEGACY" ]; then
+    die "RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY is a rejected v26-v28 selector"
 fi
-if [ "$diagnostic_ims_link_liveness_strategy_argument_count" -eq 1 ]; then
-    case "$diagnostic_ims_link_liveness_strategy_argument" in
-        reserve-late-ims-rs-once|send-late-ims-rs-once) ;;
-        *) die "--ims-link-liveness-strategy is invalid" ;;
+if [ -n "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY_ENV" ] &&
+        [ "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY_ENV" != "$diagnostic_nas_owner_lifetime_strategy_argument" ]; then
+    die "--nas-owner-lifetime-strategy conflicts with the inherited selector"
+fi
+if [ "$diagnostic_nas_owner_lifetime_strategy_argument_count" -eq 1 ]; then
+    case "$diagnostic_nas_owner_lifetime_strategy_argument" in
+        close-nas-owner-at-cutoff|retain-nas-owner-through-continuity) ;;
+        *) die "--nas-owner-lifetime-strategy is invalid" ;;
     esac
-    RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY="$diagnostic_ims_link_liveness_strategy_argument"
+    RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY="$diagnostic_nas_owner_lifetime_strategy_argument"
 fi
 case "$RUNG17B_IMS_DIAGNOSTIC" in
     1)
-        [ "$diagnostic_ims_link_liveness_strategy_argument_count" -eq 1 ] ||
-            die "the v26 IMS diagnostic requires --ims-link-liveness-strategy exactly once"
+        [ "$diagnostic_nas_owner_lifetime_strategy_argument_count" -eq 1 ] ||
+            die "the v29 IMS diagnostic requires --nas-owner-lifetime-strategy exactly once"
         ;;
     "")
-        [ "$diagnostic_ims_link_liveness_strategy_argument_count" -eq 0 ] &&
-            [ -z "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY_ENV" ] ||
-            die "--ims-link-liveness-strategy is valid only in IMS diagnostic mode"
+        [ "$diagnostic_nas_owner_lifetime_strategy_argument_count" -eq 0 ] &&
+            [ -z "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY_ENV" ] ||
+            die "--nas-owner-lifetime-strategy is valid only in IMS diagnostic mode"
         ;;
     *) die "RUNG17B_IMS_DIAGNOSTIC must be empty or 1" ;;
 esac
@@ -241,68 +251,79 @@ diagnostic_hypothesis_count=0
 if [ "$diagnostic_hypothesis_count" -gt 1 ]; then
     die "diagnostic Current Settings hypotheses are mutually exclusive"
 fi
-# @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator —
-# quiet PRE, the full reserve-only NAS tail, and final observation are fixed;
-# only the late RS package is selected.
+# @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — quiet PRE,
+# the full reserve-only NAS tail, reserve/no-send liveness package, and final
+# observation are fixed; only the NAS owner close boundary is selected.
 case "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" in
     "") ;;
     *) die "RUNG17B_DIAGNOSTIC_PRE_STRATEGY is invalid" ;;
 esac
 case "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" in
-    ""|reserve-late-ims-rs-once|send-late-ims-rs-once) ;;
+    reserve-late-ims-rs-once) ;;
     *) die "RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY is invalid" ;;
 esac
 [ -z "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
-    die "the v26 IMS diagnostic rejects the inherited final-observation selector"
+    die "the v29 IMS diagnostic rejects the inherited final-observation selector"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ] ||
-        die "the v26 IMS diagnostic requires the sole post-DFS owner schedule"
+        die "the v29 IMS diagnostic requires the sole post-DFS owner schedule"
     [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" ] ||
-        die "the v26 IMS diagnostic rejects historical schedule selectors"
+        die "the v29 IMS diagnostic rejects historical schedule selectors"
     [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] ||
-        die "the v26 IMS diagnostic fixes the quiet PRE internally"
-    [ -n "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" ] ||
-        die "the v26 IMS diagnostic requires an IMS link liveness strategy"
+        die "the v29 IMS diagnostic fixes the quiet PRE internally"
+    case "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" in
+        close-nas-owner-at-cutoff|retain-nas-owner-through-continuity) ;;
+        *) die "the v29 IMS diagnostic requires a NAS owner lifetime strategy" ;;
+    esac
     [ -z "$QMI_TRACE_PATCH" ] ||
-        die "the v26 IMS diagnostic forbids an unadmitted QMI trace patch"
+        die "the v29 IMS diagnostic forbids an unadmitted QMI trace patch"
 else
     [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] &&
-        [ -z "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" ] ||
+        [ -z "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" ] ||
         die "diagnostic strategy selectors are valid only in IMS diagnostic mode"
 fi
-diagnostic_experiment="ims-owner-quiet-pre-nas-reserve-tail-late-ims-rs-110s-quiet-final-read-only"
+diagnostic_experiment="ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-nas-owner-lifetime-quiet-final-read-only"
 diagnostic_ims_link_liveness_packets_reserved=1
 diagnostic_ims_link_liveness_packets_sent=0
 diagnostic_ims_link_liveness_send_successes=0
-case "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" in
-    reserve-late-ims-rs-once) ;;
-    send-late-ims-rs-once)
-        diagnostic_ims_link_liveness_packets_reserved=0
-        diagnostic_ims_link_liveness_packets_sent=1
-        diagnostic_ims_link_liveness_send_successes=1
+diagnostic_nas_owner_lifetime_close_at_cutoff_strategy=0
+diagnostic_nas_owner_lifetime_retain_through_continuity_strategy=0
+diagnostic_nas_owner_lifetime_owner_closed_at_cutoff=0
+diagnostic_nas_owner_lifetime_owner_retained_at_cutoff=0
+diagnostic_nas_owner_lifetime_owner_released_after_continuity=0
+case "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" in
+    close-nas-owner-at-cutoff)
+        diagnostic_nas_owner_lifetime_close_at_cutoff_strategy=1
+        diagnostic_nas_owner_lifetime_owner_closed_at_cutoff=1
+        ;;
+    retain-nas-owner-through-continuity)
+        diagnostic_nas_owner_lifetime_retain_through_continuity_strategy=1
+        diagnostic_nas_owner_lifetime_owner_retained_at_cutoff=1
+        diagnostic_nas_owner_lifetime_owner_released_after_continuity=1
         ;;
 esac
 
-# @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator —
-# publish the reserve-only NAS schedule and late RS axis on one typed contract.
-emit_v26_diagnostic_contract() {
+# @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — publish
+# the fixed reserve/no-send schedule and owner-close axis on one typed contract.
+emit_v29_diagnostic_contract() {
     echo "nas_tail_strategy=$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY"
     echo "ims_link_liveness_strategy=$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY"
+    echo "nas_owner_lifetime_strategy=$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY"
     echo "call_action=compile-time-disabled"
     echo "cellular_ui_publication=disabled-diagnostic"
     echo "diagnostic_purpose=ims-bootstrap-runtime-mutation-no-dial"
     echo "dial_literal=invalid-diagnostic-sentinel"
     echo "target=diagnostic-none"
-    echo "nas_action_terminal_failure_projection=closed-first-gate-pre-entry-blocker-ims-link-liveness-no-raw-v3"
+    echo "nas_action_terminal_failure_projection=closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-no-raw-v4"
     echo "nas_action_terminal_failure_causal_behavior_delta=0"
     echo "nas_action_terminal_failure_report_line_delta=1"
     echo "nas_action_terminal_failure_success_report_line_delta=0"
     echo "nas_action_terminal_failure_qmi_wire_delta=0"
     echo "nas_action_terminal_failure_marker_family=nas-auto-register-cellular-done-invalid-v1"
-    echo "nas_action_terminal_failure_field_order=cellular-done-invalid-19-field-order-v3"
-    echo "nas_action_terminal_failure_field_count=19"
+    echo "nas_action_terminal_failure_field_order=cellular-done-invalid-20-field-order-v4"
+    echo "nas_action_terminal_failure_field_count=20"
     echo "nas_action_terminal_failure_emission_cardinality=exactly-one-on-projected-failure-otherwise-zero"
     echo "pre_window_entry_blocker_projection=first-blocking-prefix-closed-enum-v1"
     echo "pre_window_entry_blocker_field=pre_window_entry_blocker"
@@ -371,12 +392,11 @@ emit_v26_diagnostic_contract() {
     echo "nas_tail_fixed_transaction_6_reserved=1"
     echo "nas_tail_fixed_transactions_7_30_reserved=24"
     echo "nas_tail_reserved_transaction_count=25"
-    echo "nas_tail_pair_request_wire_delta=0"
-    echo "nas_tail_pair_response_wire_delta=0"
+    echo "nas_tail_fixed_request_wire_delta=0"
+    echo "nas_tail_fixed_response_wire_delta=0"
     echo "nas_tail_cursor_delta=0"
     echo "nas_tail_schedule_delta=0"
     echo "nas_tail_receive_pump_delta=0"
-    echo "nas_tail_owner_lifetime_delta=0"
     echo "nas_tail_final_qmi_wire_delta=0"
     echo "nas_tail_raw_retention=none"
     echo "nas_action_requests_sent=0"
@@ -412,9 +432,27 @@ emit_v26_diagnostic_contract() {
     echo "nas_action_entry_imsa_drain_count=1"
     echo "nas_action_entry_drains_required_clean=1"
     echo "nas_action_ims_wds_imsa_receive_contract=clean-entry-unread-through-tail-cutoff-v1"
-    echo "nas_action_owner_close_offset_ms=63000"
-    echo "ims_link_liveness_causal_target=strict-persistent-ims-wds-disconnect-after-c0-plus110s-through-fixed-final-cutoff-v1"
-    echo "ims_link_liveness_treatment=one-additional-late-kernel-accepted-icmpv6-router-solicitation-package-v1"
+    echo "nas_owner_lifetime_causal_target=strict-persistent-ims-wds-disconnect-after-a0-plus63000-through-fixed-final-continuity-v1"
+    echo "nas_owner_lifetime_treatment=retain-already-bound-secondary-nas-owner-through-continuity-v1"
+    echo "nas_owner_lifetime_action_offset_ms=63000"
+    echo "nas_owner_lifetime_action_deadline_ms=100"
+    echo "nas_owner_lifetime_entry_wds_drains=1"
+    echo "nas_owner_lifetime_entry_wds_required_clean=1"
+    echo "nas_owner_lifetime_explicit_nas_request_delta=0"
+    echo "nas_owner_lifetime_explicit_nas_response_delta=0"
+    echo "nas_owner_lifetime_nas_receive_pump_delta=0"
+    echo "nas_owner_lifetime_nas_transaction_delta=0"
+    echo "nas_owner_lifetime_ims_link_liveness_packet_delta=0"
+    echo "nas_owner_lifetime_final_observer_role=fixed-common-primary-endpoint-observer-v1"
+    echo "nas_owner_lifetime_readiness_role=post-primary-conditional-after-common-owner-release-v1"
+    echo "nas_owner_lifetime_total_close_call_delta=0"
+    echo "nas_owner_lifetime_close_boundary_delta=1"
+    echo "nas_owner_lifetime_status_contract=complete0-infrastructure-invalid1-pretreatment-semantic-loss2-not-attempted3-v1"
+    echo "nas_owner_lifetime_status_field_position=after-ims-link-liveness-status-v1"
+    echo "nas_owner_lifetime_private_queue_contract=unread-unpumped-unprojected-kernel-qrtr-queue-part-of-treatment-v1"
+    echo "nas_owner_lifetime_raw_retention=none"
+    echo "ims_link_liveness_causal_target=fixed-reserve-no-send-supporting-owner-lifetime-schedule-v1"
+    echo "ims_link_liveness_treatment=packet-reservation-no-send-common-v1"
     echo "ims_link_liveness_packet_contract=icmpv6-type133-code0-reserved0-no-options-kernel-checksum-v1"
     echo "ims_link_liveness_transport_contract=raw-icmpv6-rmnet-data1-link-local-scoped-ff02-hoplimit255-v1"
     echo "ims_link_liveness_prior_rs_contract=ordinary-kernel-link-up-rs-common-not-first-traffic-v1"
@@ -434,12 +472,12 @@ emit_v26_diagnostic_contract() {
     echo "ims_link_liveness_terminal=1"
     echo "ims_link_liveness_deadline_met=1"
     echo "ims_link_liveness_entry_wds_drains=1"
-    echo "ims_link_liveness_packet_submission_delta=1"
+    echo "ims_link_liveness_packet_submission_delta=0"
     echo "ims_link_liveness_qmi_wire_delta=0"
     echo "ims_link_liveness_nas_wire_delta=0"
     echo "ims_link_liveness_schedule_delta=0"
     echo "ims_link_liveness_nas_receive_pump_delta=0"
-    echo "ims_link_liveness_owner_lifetime_delta=0"
+    echo "ims_link_liveness_owner_lifetime_role=fixed-common-before-owner-treatment-v1"
     echo "ims_link_liveness_final_observer_delta=0"
     echo "ims_link_liveness_entry_wds_drain_delta=0"
     echo "ims_link_liveness_application_receive_delta=0"
@@ -493,7 +531,13 @@ emit_v26_diagnostic_contract() {
     echo "post_outcome_readiness_final_imsa_transaction=5"
     echo "post_outcome_readiness_retention=registration-ready-and-voice-ready-wwan-booleans-only-v1"
     echo "pdc_qms_contract=bootstrap-vs-call-admission-v1"
+    echo "pdc_target_selector_contract=compile-time-minus1-call-admission-blocked-v1"
     echo "runner_child_status_contract=closed-reducer-primary-v3"
+    echo "runner_launch_receipt_schema=nclear-rung17b-ims-diagnostic-launch-v9"
+    echo "runner_failure_receipt_schema=nclear-rung17b-ims-diagnostic-failure-v9"
+    echo "runner_result_receipt_schema=nclear-rung17b-ims-diagnostic-result-v12"
+    echo "runner_success_summary_field_count=123"
+    echo "nas_owner_lifetime_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1"
     echo "payload_done_public_physical_lines=81"
     echo "payload_done_private_v18_physical_lines=80"
     echo "payload_done_normalization=public-v19-to-private-v18-v1"
@@ -515,6 +559,14 @@ emit_v26_diagnostic_contract() {
     echo "ims_link_liveness_packets_reserved=$diagnostic_ims_link_liveness_packets_reserved"
     echo "ims_link_liveness_packets_sent=$diagnostic_ims_link_liveness_packets_sent"
     echo "ims_link_liveness_send_successes=$diagnostic_ims_link_liveness_send_successes"
+    echo "nas_owner_lifetime_close_at_cutoff_strategy=$diagnostic_nas_owner_lifetime_close_at_cutoff_strategy"
+    echo "nas_owner_lifetime_retain_through_continuity_strategy=$diagnostic_nas_owner_lifetime_retain_through_continuity_strategy"
+    echo "nas_owner_lifetime_cutoff_terminal=1"
+    echo "nas_owner_lifetime_deadline_met=1"
+    echo "nas_owner_lifetime_owner_closed_at_cutoff=$diagnostic_nas_owner_lifetime_owner_closed_at_cutoff"
+    echo "nas_owner_lifetime_owner_retained_at_cutoff=$diagnostic_nas_owner_lifetime_owner_retained_at_cutoff"
+    echo "nas_owner_lifetime_owner_released_after_continuity=$diagnostic_nas_owner_lifetime_owner_released_after_continuity"
+    echo "nas_owner_lifetime_total_close_calls=1"
     echo "diagnostic_experiment=$diagnostic_experiment"
 }
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ] &&
@@ -529,7 +581,7 @@ module_signing_cert_files=()
 module_signing_state_before=""
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ -n "$MODULE_SIGNING_CERTS_STATE_DIR" ] ||
-        die "the v26 IMS diagnostic requires a pinned module-signing state"
+        die "the v29 IMS diagnostic requires a pinned module-signing state"
     case "$MODULE_SIGNING_CERTS_STATE_DIR" in
         /*) ;;
         *) die "MODULE_SIGNING_CERTS_STATE_DIR must be absolute" ;;
@@ -701,16 +753,18 @@ qmi_wds_wire_cppflags=(
     -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1
     -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1
     -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE=1
+    -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE=1
+    -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE=1
 )
-case "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" in
-    reserve-late-ims-rs-once)
+case "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" in
+    close-nas-owner-at-cutoff)
         qmi_wds_wire_cppflags+=(
-            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF=1
         )
         ;;
-    send-late-ims-rs-once)
+    retain-nas-owner-through-continuity)
         qmi_wds_wire_cppflags+=(
-            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY=1
         )
         ;;
 esac
@@ -841,6 +895,8 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1
         -DEXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1
         -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE=1
+        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE=1
+        -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE=1
     )
     if [ "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" = "1" ]; then
         qmi_cellular_cppflags+=(
@@ -865,23 +921,23 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
             -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS=1
         )
     fi
-    case "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" in
-        reserve-late-ims-rs-once)
+    case "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" in
+        close-nas-owner-at-cutoff)
             qmi_cellular_cppflags+=(
-                -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE=1
+                -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF=1
             )
             ;;
-        send-late-ims-rs-once)
+        retain-nas-owner-through-continuity)
             qmi_cellular_cppflags+=(
-                -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE=1
+                -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY=1
             )
             ;;
     esac
 fi
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
-    # @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator
-    # — prove the compile-time no-send arm on the exact production TU before
-    # retaining the established final compile/link command.
+    # @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — prove
+    # that both owner-lifetime arms retain the fixed compile-time no-send
+    # liveness package on the exact production TU before final linking.
     qmi_cellular_preprocessed="$tmp_lifecycle_dir/expose-qmi-cellular.i"
     qmi_cellular_object="$tmp_lifecycle_dir/expose-qmi-cellular.o"
     "$AARCH64_CC" -E -P -Os -Wall -Wextra -Werror \
@@ -889,26 +945,37 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         -o "$qmi_cellular_preprocessed" "$QMI_CELLULAR_SOURCE"
     python3 -B -I -S - "$qmi_cellular_preprocessed" \
         "$QMI_CELLULAR_SOURCE" \
-        "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" <<'PYEOF' || \
-        die "production QMI liveness branch preprocessing changed"
+        "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" \
+        "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" <<'PYEOF' || \
+        die "production QMI liveness/owner branch preprocessing changed"
 import sys
 
-preprocessed_path, source_path, strategy = sys.argv[1:]
+preprocessed_path, source_path, liveness_strategy, owner_strategy = sys.argv[1:]
 with open(preprocessed_path, "rb") as handle:
     source = handle.read()
 with open(source_path, "rb") as handle:
     source_input = handle.read()
-counts = (
+liveness_counts = (
     source.count(b"send_ims_link_liveness_router_solicitation"),
     source.count(b"expose_qmi_ims_link_liveness_send_exact_packet_once"),
     source.count(b"return (int)sendmsg("),
 )
-expected = {
-    "reserve-late-ims-rs-once": (0, 0, 0),
-    "send-late-ims-rs-once": (2, 2, 1),
+owner_needles = (
+    b"close_nas_owner_at_cutoff_once",
+    b"retain_nas_owner_through_continuity",
+    b"release_retained_nas_owner_after_continuity_once",
+)
+owner_counts = tuple(source.count(needle) for needle in owner_needles)
+expected_liveness = {"reserve-late-ims-rs-once": (0, 0, 0)}
+expected_owner = {
+    "close-nas-owner-at-cutoff": (2, 0, 0),
+    "retain-nas-owner-through-continuity": (0, 2, 2),
 }
 if source_input.count(b"return (int)sendmsg(") != 1 or \
-        counts != expected.get(strategy):
+        tuple(source_input.count(needle) for needle in owner_needles) \
+        != (2, 2, 2) or \
+        liveness_counts != expected_liveness.get(liveness_strategy) or \
+        owner_counts != expected_owner.get(owner_strategy):
     raise SystemExit(1)
 PYEOF
     "$AARCH64_CC" -static -c -Os -Wall -Wextra -Werror \
@@ -919,7 +986,7 @@ PYEOF
             awk '$NF == "sendmsg" { count++ } END { print count + 0 }'
     )"
     case "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY:$qmi_cellular_sendmsg_undefined_count" in
-        reserve-late-ims-rs-once:0|send-late-ims-rs-once:1) ;;
+        reserve-late-ims-rs-once:0) ;;
         *) die "production QMI liveness sendmsg object contract changed" ;;
     esac
     "$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror \
@@ -1026,7 +1093,7 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
 {
     if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         echo "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic"
-        emit_v26_diagnostic_contract
+        emit_v29_diagnostic_contract
         echo "builtin_initramfs_mtime_epoch=$INITRAMFS_MTIME_EPOCH"
         echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
         echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
@@ -1171,10 +1238,10 @@ jq -cn \
         schema_version: 1
     }' >"$NEW_ROOT/expose-noncredit-image.json"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
-    # @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator —
-    # derive embedded typed metadata from the exact v26 identity contract.
+    # @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — derive
+    # embedded typed metadata from the exact v29 identity contract.
     diagnostic_contract_json="$(
-        emit_v26_diagnostic_contract |
+        emit_v29_diagnostic_contract |
             jq -Rn 'reduce inputs as $line ({};
                 ($line | capture("^(?<key>[A-Za-z0-9_]+)=(?<value>.*)$")) as $field |
                 .[$field.key] = (

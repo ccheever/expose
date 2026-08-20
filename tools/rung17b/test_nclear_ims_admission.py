@@ -57,7 +57,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
         self,
         root: Path,
         experiment: str = admission.EXPERIMENT,
-        ims_link_liveness_strategy: str = "reserve-late-ims-rs-once",
+        nas_owner_lifetime_strategy: str = "close-nas-owner-at-cutoff",
     ) -> argparse.Namespace:
         paths = {role: root / role for role in admission.ROLES}
         contents = {
@@ -80,11 +80,14 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     *(
                         f"{key}={value}"
                         for key, value in admission._safety_values(
-                            ims_link_liveness_strategy
+                            nas_owner_lifetime_strategy
                         ).items()
                     ),
                     f"nas_tail_strategy={admission.NAS_TAIL_STRATEGY}",
-                    f"ims_link_liveness_strategy={ims_link_liveness_strategy}",
+                    "ims_link_liveness_strategy="
+                    + admission.IMS_LINK_LIVENESS_STRATEGY,
+                    "nas_owner_lifetime_strategy="
+                    + nas_owner_lifetime_strategy,
                     "builtin_initramfs_mtime_epoch=1755302689",
                     "builtin_initramfs_entry_count=207",
                     "builtin_initramfs_regular_file_count=197",
@@ -253,7 +256,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
         arguments = argparse.Namespace(
             command="create",
             experiment=experiment,
-            ims_link_liveness_strategy=ims_link_liveness_strategy,
+            nas_owner_lifetime_strategy=nas_owner_lifetime_strategy,
             output=str(root / "admission.json"),
             input=str(root / "admission.json"),
             expected_sha256="",
@@ -263,16 +266,14 @@ class NclearImsAdmissionTest(unittest.TestCase):
         return arguments
 
     def test_create_and_verify_each_strategy_binds_every_role(self) -> None:
-        for ims_link_liveness_strategy, expected_arm in (
-            admission.IMS_LINK_LIVENESS_STRATEGIES.items()
+        for nas_owner_lifetime_strategy, expected_arm in (
+            admission.NAS_OWNER_LIFETIME_STRATEGIES.items()
         ):
-            with self.subTest(
-                ims_link_liveness_strategy=ims_link_liveness_strategy
-            ):
+            with self.subTest(nas_owner_lifetime_strategy=nas_owner_lifetime_strategy):
                 with tempfile.TemporaryDirectory() as temporary:
                     arguments = self.fixture(
                         Path(temporary),
-                        ims_link_liveness_strategy=ims_link_liveness_strategy,
+                        nas_owner_lifetime_strategy=nas_owner_lifetime_strategy,
                     )
                     admission.create(arguments)
                     raw = Path(arguments.output).read_bytes()
@@ -283,7 +284,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     self.assertEqual(document["schema"], admission.SCHEMA)
                     self.assertEqual(
                         document["schema"],
-                        "nclear-rung17b-ims-diagnostic-admission-v26",
+                        "nclear-rung17b-ims-diagnostic-admission-v29",
                     )
                     self.assertEqual(document["experiment"], admission.EXPERIMENT)
                     self.assertEqual(
@@ -291,7 +292,11 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     )
                     self.assertEqual(
                         document["ims_link_liveness_strategy"],
-                        ims_link_liveness_strategy,
+                        admission.IMS_LINK_LIVENESS_STRATEGY,
+                    )
+                    self.assertEqual(
+                        document["nas_owner_lifetime_strategy"],
+                        nas_owner_lifetime_strategy,
                     )
                     self.assertEqual(document["host_reduction"], admission.HOST_REDUCTION)
                     self.assertEqual(
@@ -311,7 +316,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                             "cellular_done_invalid_projection"
                         ],
                         "producer-marker-joined-closed-first-gate-pre-entry-"
-                        "blocker-ims-link-liveness-no-raw-v3",
+                        "blocker-ims-link-liveness-nas-owner-lifetime-no-raw-v4",
                     )
                     self.assertEqual(
                         document["host_reduction"][
@@ -319,15 +324,34 @@ class NclearImsAdmissionTest(unittest.TestCase):
                         ],
                         "producer-c0-plus110-slot4-single-rs-no-raw-closed-v1",
                     )
+                    self.assertEqual(
+                        document["host_reduction"][
+                            "nas_auto_register_order_projection"
+                        ],
+                        "closed-checkpoint-subordinate-error-code-no-raw-v1",
+                    )
+                    self.assertEqual(
+                        document["host_reduction"][
+                            "stage0_payload_completion_projection"
+                        ],
+                        "pid1-exit-snapshot-control-done-consecutive-ticks-"
+                        "through10-eof-no-raw-v1",
+                    )
+                    self.assertEqual(
+                        document["host_reduction"][
+                            "nas_owner_lifetime_projection"
+                        ],
+                        admission.NAS_OWNER_LIFETIME_PROJECTION,
+                    )
                     self.assertIs(
                         type(document["host_reduction"][
                             "cellular_done_invalid_projection"
                         ]),
                         str,
                     )
-                    self.assertIs(
-                        type(document["host_reduction"]["producer_wire_delta"]),
-                        int,
+                    self.assertEqual(
+                        document["host_reduction"]["producer_total_wire_delta"],
+                        "not-claimed-owner-release-timing-is-treatment-v1",
                     )
                     self.assertEqual(set(document["files"]), set(admission.ROLES))
                     for key, value in expected_arm.items():
@@ -339,45 +363,77 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.verify(arguments)
 
-    def test_late_rs_axis_and_common_schedule_are_exact_and_typed(self) -> None:
-        reserve = admission._safety_values("reserve-late-ims-rs-once")
-        send = admission._safety_values("send-late-ims-rs-once")
-        differing = {key for key in reserve if reserve[key] != send[key]}
+    def test_owner_lifetime_axis_and_common_schedule_are_exact_and_typed(self) -> None:
+        close = admission._safety_values("close-nas-owner-at-cutoff")
+        retain = admission._safety_values("retain-nas-owner-through-continuity")
+        differing = {key for key in close if close[key] != retain[key]}
         self.assertEqual(
-            differing, set(admission.IMS_LINK_LIVENESS_STRATEGY_KEYS)
+            differing,
+            {
+                "nas_owner_lifetime_close_at_cutoff_strategy",
+                "nas_owner_lifetime_retain_through_continuity_strategy",
+                "nas_owner_lifetime_owner_closed_at_cutoff",
+                "nas_owner_lifetime_owner_retained_at_cutoff",
+                "nas_owner_lifetime_owner_released_after_continuity",
+            },
         )
         self.assertEqual(
-            {key: reserve[key] for key in differing},
-            admission.IMS_LINK_LIVENESS_STRATEGIES[
-                "reserve-late-ims-rs-once"
+            {key: close[key] for key in admission.NAS_OWNER_LIFETIME_STRATEGY_KEYS},
+            admission.NAS_OWNER_LIFETIME_STRATEGIES[
+                "close-nas-owner-at-cutoff"
             ],
         )
         self.assertEqual(
-            {key: send[key] for key in differing},
-            admission.IMS_LINK_LIVENESS_STRATEGIES["send-late-ims-rs-once"],
+            {key: retain[key] for key in admission.NAS_OWNER_LIFETIME_STRATEGY_KEYS},
+            admission.NAS_OWNER_LIFETIME_STRATEGIES[
+                "retain-nas-owner-through-continuity"
+            ],
         )
-        self.assertEqual(reserve["nas_total_requests_sent"], 5)
-        self.assertEqual(send["nas_total_requests_sent"], 5)
-        self.assertEqual(reserve["nas_total_responses"], 5)
-        self.assertEqual(send["nas_total_responses"], 5)
-        self.assertEqual(reserve["nas_tail_transactions_reserved"], 25)
-        self.assertEqual(send["nas_tail_transactions_reserved"], 25)
-        self.assertEqual(reserve["nas_tail_requests"], 0)
-        self.assertEqual(send["nas_tail_requests"], 0)
-        self.assertEqual(reserve["nas_tail_responses"], 0)
-        self.assertEqual(send["nas_tail_responses"], 0)
-        self.assertNotIn("cellular_done_invalid_projection", reserve)
-        self.assertNotIn("cellular_done_invalid_projection", send)
+        for values in (close, retain):
+            self.assertEqual(values["nas_total_requests_sent"], 5)
+            self.assertEqual(values["nas_total_responses"], 5)
+            self.assertEqual(values["nas_tail_transactions_reserved"], 25)
+            self.assertEqual(values["nas_tail_requests"], 0)
+            self.assertEqual(values["nas_tail_responses"], 0)
+            self.assertEqual(values["ims_link_liveness_packets_reserved"], 1)
+            self.assertEqual(values["ims_link_liveness_packets_sent"], 0)
+            self.assertEqual(values["ims_link_liveness_send_successes"], 0)
+            self.assertNotIn("cellular_done_invalid_projection", values)
         self.assertEqual(
             admission.HOST_REDUCTION["cellular_done_invalid_projection"],
             "producer-marker-joined-closed-first-gate-pre-entry-blocker-"
-            "ims-link-liveness-no-raw-v3",
+            "ims-link-liveness-nas-owner-lifetime-no-raw-v4",
         )
         self.assertIs(
             type(admission.HOST_REDUCTION["cellular_done_invalid_projection"]),
             str,
         )
+        self.assertEqual(
+            admission.HOST_REDUCTION["nas_auto_register_order_projection"],
+            admission.NAS_AUTO_REGISTER_ORDER_PROJECTION,
+        )
+        self.assertEqual(
+            admission.NAS_AUTO_REGISTER_ORDER_PROJECTION,
+            "closed-checkpoint-subordinate-error-code-no-raw-v1",
+        )
+        self.assertEqual(
+            admission.HOST_REDUCTION[
+                "stage0_payload_completion_projection"
+            ],
+            admission.STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+        )
+        self.assertEqual(
+            admission.STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+            "pid1-exit-snapshot-control-done-consecutive-ticks-through10-"
+            "eof-no-raw-v1",
+        )
+        self.assertEqual(
+            admission.HOST_REDUCTION["nas_owner_lifetime_projection"],
+            admission.NAS_OWNER_LIFETIME_PROJECTION,
+        )
         causal_facts = {
+            "pdc_target_selector_contract":
+                "compile-time-minus1-call-admission-blocked-v1",
             "nas_tail_common_role":
                 "fixed-reserve-no-send-supporting-schedule-v1",
             "nas_tail_projection":
@@ -385,20 +441,47 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "nas_tail_fixed_transaction_6_reserved": 1,
             "nas_tail_fixed_transactions_7_30_reserved": 24,
             "nas_tail_reserved_transaction_count": 25,
-            "nas_tail_pair_request_wire_delta": 0,
-            "nas_tail_pair_response_wire_delta": 0,
+            "nas_tail_fixed_request_wire_delta": 0,
+            "nas_tail_fixed_response_wire_delta": 0,
             "nas_tail_cursor_delta": 0,
             "nas_tail_schedule_delta": 0,
             "nas_tail_receive_pump_delta": 0,
-            "nas_tail_owner_lifetime_delta": 0,
             "nas_tail_final_qmi_wire_delta": 0,
             "nas_tail_raw_retention": "none",
+            "nas_owner_lifetime_causal_target":
+                "strict-persistent-ims-wds-disconnect-after-a0-plus63000-"
+                "through-fixed-final-continuity-v1",
+            "nas_owner_lifetime_treatment":
+                "retain-already-bound-secondary-nas-owner-through-"
+                "continuity-v1",
+            "nas_owner_lifetime_action_offset_ms": 63000,
+            "nas_owner_lifetime_action_deadline_ms": 100,
+            "nas_owner_lifetime_entry_wds_drains": 1,
+            "nas_owner_lifetime_entry_wds_required_clean": 1,
+            "nas_owner_lifetime_explicit_nas_request_delta": 0,
+            "nas_owner_lifetime_explicit_nas_response_delta": 0,
+            "nas_owner_lifetime_nas_receive_pump_delta": 0,
+            "nas_owner_lifetime_nas_transaction_delta": 0,
+            "nas_owner_lifetime_ims_link_liveness_packet_delta": 0,
+            "nas_owner_lifetime_final_observer_role":
+                "fixed-common-primary-endpoint-observer-v1",
+            "nas_owner_lifetime_readiness_role":
+                "post-primary-conditional-after-common-owner-release-v1",
+            "nas_owner_lifetime_total_close_call_delta": 0,
+            "nas_owner_lifetime_close_boundary_delta": 1,
+            "nas_owner_lifetime_status_contract":
+                "complete0-infrastructure-invalid1-pretreatment-semantic-"
+                "loss2-not-attempted3-v1",
+            "nas_owner_lifetime_status_field_position":
+                "after-ims-link-liveness-status-v1",
+            "nas_owner_lifetime_private_queue_contract":
+                "unread-unpumped-unprojected-kernel-qrtr-queue-part-of-"
+                "treatment-v1",
+            "nas_owner_lifetime_raw_retention": "none",
             "ims_link_liveness_causal_target":
-                "strict-persistent-ims-wds-disconnect-after-c0-plus110s-"
-                "through-fixed-final-cutoff-v1",
+                "fixed-reserve-no-send-supporting-owner-lifetime-schedule-v1",
             "ims_link_liveness_treatment":
-                "one-additional-late-kernel-accepted-icmpv6-router-"
-                "solicitation-package-v1",
+                "packet-reservation-no-send-common-v1",
             "ims_link_liveness_packet_contract":
                 "icmpv6-type133-code0-reserved0-no-options-kernel-checksum-v1",
             "ims_link_liveness_transport_contract":
@@ -423,18 +506,19 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "ims_link_liveness_terminal": 1,
             "ims_link_liveness_deadline_met": 1,
             "ims_link_liveness_entry_wds_drains": 1,
-            "ims_link_liveness_packet_submission_delta": 1,
+            "ims_link_liveness_packet_submission_delta": 0,
             "ims_link_liveness_qmi_wire_delta": 0,
             "ims_link_liveness_nas_wire_delta": 0,
             "ims_link_liveness_schedule_delta": 0,
             "ims_link_liveness_nas_receive_pump_delta": 0,
-            "ims_link_liveness_owner_lifetime_delta": 0,
+            "ims_link_liveness_owner_lifetime_role":
+                "fixed-common-before-owner-treatment-v1",
             "ims_link_liveness_final_observer_delta": 0,
             "ims_link_liveness_entry_wds_drain_delta": 0,
             "ims_link_liveness_application_receive_delta": 0,
             "ims_link_liveness_raw_retention": "none",
         }
-        for values in (reserve, send):
+        for values in (close, retain):
             for key, value in causal_facts.items():
                 with self.subTest(causal_fact=key):
                     self.assertEqual(values[key], value)
@@ -443,10 +527,18 @@ class NclearImsAdmissionTest(unittest.TestCase):
             self.assertEqual(values["nas_action_response_successes"], 0)
             self.assertEqual(values["nas_action_transactions_reserved"], 1)
             self.assertEqual(values["nas_tail_reserved_groups"], 6)
+            for stale_key in (
+                "nas_tail_pair_request_wire_delta",
+                "nas_tail_pair_response_wire_delta",
+                "nas_owner_lifetime_final_observer_delta",
+                "nas_owner_lifetime_readiness_delta",
+                "ims_link_liveness_owner_lifetime_delta",
+            ):
+                self.assertNotIn(stale_key, values)
         marker_facts = {
             "nas_action_terminal_failure_projection":
                 "closed-first-gate-pre-entry-blocker-ims-link-liveness-"
-                "no-raw-v3",
+                "nas-owner-lifetime-no-raw-v4",
             "nas_action_terminal_failure_causal_behavior_delta": 0,
             "nas_action_terminal_failure_report_line_delta": 1,
             "nas_action_terminal_failure_success_report_line_delta": 0,
@@ -454,8 +546,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "nas_action_terminal_failure_marker_family":
                 "nas-auto-register-cellular-done-invalid-v1",
             "nas_action_terminal_failure_field_order":
-                "cellular-done-invalid-19-field-order-v3",
-            "nas_action_terminal_failure_field_count": 19,
+                "cellular-done-invalid-20-field-order-v4",
+            "nas_action_terminal_failure_field_count": 20,
             "nas_action_terminal_failure_emission_cardinality":
                 "exactly-one-on-projected-failure-otherwise-zero",
             "pre_window_entry_blocker_projection":
@@ -472,71 +564,71 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "pre_window_entry_blocker_owner_lifetime_delta": 0,
             "pre_window_entry_blocker_raw_retention": "none",
         }
-        for values in (reserve, send):
+        for values in (close, retain):
             for key, value in marker_facts.items():
                 with self.subTest(marker_fact=key):
                     self.assertEqual(values[key], value)
                     self.assertIs(type(values[key]), type(value))
-        self.assertNotIn("qmi_tx_wire_delta_from_v18", reserve)
-        self.assertNotIn("nas_tail_causal_target", reserve)
-        self.assertNotIn("nas_tail_poll_legacy_registration_one", reserve)
-        self.assertNotIn("nas_tail_query_count", reserve)
+        self.assertNotIn("qmi_tx_wire_delta_from_v18", close)
+        self.assertNotIn("nas_tail_causal_target", close)
+        self.assertNotIn("nas_tail_poll_legacy_registration_one", close)
+        self.assertNotIn("nas_tail_query_count", close)
         self.assertEqual(
-            reserve["imsa_pre_window_strategy"], "quiet-imsa-rx-60x1s"
+            close["imsa_pre_window_strategy"], "quiet-imsa-rx-60x1s"
         )
         self.assertEqual(
-            reserve["continuity_primary_endpoint"],
+            close["continuity_primary_endpoint"],
             "persistent-strict-disconnected-anywhere-through-final-v1",
         )
-        self.assertEqual(reserve["nas_action_slots"], 7)
-        self.assertEqual(reserve["nas_action_slot_ms"], 9000)
-        self.assertEqual(reserve["nas_action_request_window_ms"], 900)
-        self.assertEqual(reserve["nas_action_rx_cutoff_ms"], 1000)
-        self.assertEqual(reserve["nas_action_tail_cutoff_ms"], 63000)
-        self.assertEqual(reserve["nas_action_total_continuity_horizon_ms"], 111000)
-        self.assertEqual(reserve["nas_action_initial_transaction"], 1)
-        self.assertEqual(reserve["nas_action_axis_transaction"], 6)
-        self.assertEqual(reserve["nas_tail_initial_transaction"], 7)
-        self.assertEqual(reserve["nas_tail_final_transaction"], 30)
-        self.assertEqual(reserve["nas_action_final_transaction"], 31)
-        self.assertNotIn("nas_tail_serving_requests", reserve)
-        self.assertNotIn("nas_tail_aux_requests", reserve)
-        self.assertNotIn("nas_action_continue_after_registration_one", reserve)
-        self.assertEqual(reserve["nas_tail_reserved_tuple_count"], 24)
-        self.assertEqual(reserve["post_outcome_readiness_slots"], 2)
-        self.assertEqual(reserve["ims_final_observation_survival_imsa_status"], 4)
+        self.assertEqual(close["nas_action_slots"], 7)
+        self.assertEqual(close["nas_action_slot_ms"], 9000)
+        self.assertEqual(close["nas_action_request_window_ms"], 900)
+        self.assertEqual(close["nas_action_rx_cutoff_ms"], 1000)
+        self.assertEqual(close["nas_action_tail_cutoff_ms"], 63000)
+        self.assertEqual(close["nas_action_total_continuity_horizon_ms"], 111000)
+        self.assertEqual(close["nas_action_initial_transaction"], 1)
+        self.assertEqual(close["nas_action_axis_transaction"], 6)
+        self.assertEqual(close["nas_tail_initial_transaction"], 7)
+        self.assertEqual(close["nas_tail_final_transaction"], 30)
+        self.assertEqual(close["nas_action_final_transaction"], 31)
+        self.assertNotIn("nas_tail_serving_requests", close)
+        self.assertNotIn("nas_tail_aux_requests", close)
+        self.assertNotIn("nas_action_continue_after_registration_one", close)
+        self.assertEqual(close["nas_tail_reserved_tuple_count"], 24)
+        self.assertEqual(close["post_outcome_readiness_slots"], 2)
+        self.assertEqual(close["ims_final_observation_survival_imsa_status"], 4)
         self.assertEqual(
-            reserve["ims_final_observation_survival_final_window_status"], 0
+            close["ims_final_observation_survival_final_window_status"], 0
         )
         self.assertEqual(
-            reserve["ims_final_observation_target_disconnected_imsa_status"], 5
+            close["ims_final_observation_target_disconnected_imsa_status"], 5
         )
         self.assertEqual(
-            reserve[
+            close[
                 "ims_final_observation_target_disconnected_final_window_status"
             ],
             2,
         )
-        self.assertEqual(reserve["ims_final_observation_non_target_imsa_status"], 6)
+        self.assertEqual(close["ims_final_observation_non_target_imsa_status"], 6)
         self.assertEqual(
-            reserve["ims_final_observation_non_target_final_window_status"], 2
+            close["ims_final_observation_non_target_final_window_status"], 2
         )
-        self.assertNotIn("ims_final_observation_expected_imsa_status", reserve)
-        self.assertNotIn("ims_final_observation_expected_status", reserve)
-        self.assertEqual(reserve["post_outcome_readiness_initial_imsa_transaction"], 3)
-        self.assertEqual(reserve["post_outcome_readiness_final_imsa_transaction"], 5)
-        self.assertEqual(reserve["payload_done_public_physical_lines"], 81)
-        self.assertIs(type(reserve["payload_done_public_physical_lines"]), int)
-        self.assertEqual(reserve["payload_done_private_v18_physical_lines"], 80)
+        self.assertNotIn("ims_final_observation_expected_imsa_status", close)
+        self.assertNotIn("ims_final_observation_expected_status", close)
+        self.assertEqual(close["post_outcome_readiness_initial_imsa_transaction"], 3)
+        self.assertEqual(close["post_outcome_readiness_final_imsa_transaction"], 5)
+        self.assertEqual(close["payload_done_public_physical_lines"], 81)
+        self.assertIs(type(close["payload_done_public_physical_lines"]), int)
+        self.assertEqual(close["payload_done_private_v18_physical_lines"], 80)
         self.assertIs(
-            type(reserve["payload_done_private_v18_physical_lines"]), int
+            type(close["payload_done_private_v18_physical_lines"]), int
         )
         self.assertEqual(
-            reserve["payload_done_normalization"],
+            close["payload_done_normalization"],
             "public-v19-to-private-v18-v1",
         )
-        self.assertIs(type(reserve["payload_done_normalization"]), str)
-        for values in (reserve, send):
+        self.assertIs(type(close["payload_done_normalization"]), str)
+        for values in (close, retain):
             for key, value in values.items():
                 with self.subTest(key=key):
                     self.assertIn(type(value), (int, str))
@@ -546,8 +638,10 @@ class NclearImsAdmissionTest(unittest.TestCase):
             admission._safety_values("reserve-nas-tail-24")
         with self.assertRaises(admission.AdmissionError):
             admission._safety_values("poll-nas-tail-24")
+        with self.assertRaises(admission.AdmissionError):
+            admission._safety_values("reserve-late-ims-rs-once")
 
-    def test_v26_preserves_v24_host_capture_completion_contract(self) -> None:
+    def test_v29_host_only_projections_are_exact_and_typed(self) -> None:
         expected: dict[str, object] = {
             "acm_capture_completion_projection":
                 "returned-transport-after-acm-closed-v9",
@@ -563,6 +657,17 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "acm_capture_completion_modem_qmi_wire_delta": 0,
             "acm_capture_completion_treatment_schedule_delta": 0,
             "acm_capture_completion_raw_retention": "none",
+            "stage0_payload_completion_projection":
+                "pid1-exit-snapshot-control-done-consecutive-ticks-"
+                "through10-eof-no-raw-v1",
+            "nas_owner_lifetime_projection":
+                "producer-a0-plus63000-clean-wds-close-vs-retain-through-"
+                "continuity-no-raw-closed-v1",
+            "producer_explicit_qmi_request_delta": 0,
+            "producer_application_packet_delta": 0,
+            "producer_owner_close_boundary_delta": 1,
+            "producer_total_wire_delta":
+                "not-claimed-owner-release-timing-is-treatment-v1",
         }
         self.assertEqual(
             {
@@ -643,7 +748,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
             path = Path(arguments.output)
             original = path.read_bytes()
             expected = admission._safety_values(
-                arguments.ims_link_liveness_strategy
+                arguments.nas_owner_lifetime_strategy
             )
             for key, value in expected.items():
                 replacements = [
@@ -685,13 +790,18 @@ class NclearImsAdmissionTest(unittest.TestCase):
             path = Path(arguments.output)
             original = path.read_bytes()
             arguments.expected_sha256 = hashlib.sha256(original).hexdigest()
-            arguments.ims_link_liveness_strategy = "send-late-ims-rs-once"
+            arguments.nas_owner_lifetime_strategy = (
+                "retain-nas-owner-through-continuity"
+            )
             with self.assertRaises(admission.AdmissionError):
                 admission.verify(arguments)
-            arguments.ims_link_liveness_strategy = "reserve-late-ims-rs-once"
+            arguments.nas_owner_lifetime_strategy = "close-nas-owner-at-cutoff"
 
             mutations = []
             for schema in (
+                "nclear-rung17b-ims-diagnostic-admission-v28",
+                "nclear-rung17b-ims-diagnostic-admission-v27",
+                "nclear-rung17b-ims-diagnostic-admission-v26",
                 "nclear-rung17b-ims-diagnostic-admission-v25",
                 "nclear-rung17b-ims-diagnostic-admission-v24",
                 "nclear-rung17b-ims-diagnostic-admission-v23",
@@ -720,7 +830,21 @@ class NclearImsAdmissionTest(unittest.TestCase):
                         "renamed-strategy",
                         lambda document: document.__setitem__(
                             "strategy",
-                            document.pop("ims_link_liveness_strategy"),
+                            document.pop("nas_owner_lifetime_strategy"),
+                        ),
+                    ),
+                    (
+                        "stale-selectable-liveness",
+                        lambda document: document.__setitem__(
+                            "ims_link_liveness_strategy",
+                            "send-late-ims-rs-once",
+                        ),
+                    ),
+                    (
+                        "old-owner-strategy",
+                        lambda document: document.__setitem__(
+                            "nas_owner_lifetime_strategy",
+                            "close-owner-after-liveness",
                         ),
                     ),
                     (
@@ -745,6 +869,45 @@ class NclearImsAdmissionTest(unittest.TestCase):
                         "missing-liveness-projection",
                         lambda document: document["host_reduction"].pop(
                             "ims_link_liveness_projection"
+                        ),
+                    ),
+                    (
+                        "missing-nas-order-projection",
+                        lambda document: document["host_reduction"].pop(
+                            "nas_auto_register_order_projection"
+                        ),
+                    ),
+                    (
+                        "old-code-only-nas-order-projection",
+                        lambda document: document["host_reduction"].__setitem__(
+                            "nas_auto_register_order_projection",
+                            "code-only-no-raw-v0",
+                        ),
+                    ),
+                    (
+                        "missing-stage0-payload-completion-projection",
+                        lambda document: document["host_reduction"].pop(
+                            "stage0_payload_completion_projection"
+                        ),
+                    ),
+                    (
+                        "missing-owner-lifetime-projection",
+                        lambda document: document["host_reduction"].pop(
+                            "nas_owner_lifetime_projection"
+                        ),
+                    ),
+                    (
+                        "old-owner-lifetime-projection",
+                        lambda document: document["host_reduction"].__setitem__(
+                            "nas_owner_lifetime_projection",
+                            "code-only-no-raw-v0",
+                        ),
+                    ),
+                    (
+                        "old-stage0-payload-completion-projection",
+                        lambda document: document["host_reduction"].__setitem__(
+                            "stage0_payload_completion_projection",
+                            "payload-done-is-terminal-no-raw-v0",
                         ),
                     ),
                     (
@@ -798,6 +961,21 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     ),
                 )
             )
+            for stale_key in (
+                "nas_tail_pair_request_wire_delta",
+                "nas_tail_pair_response_wire_delta",
+                "nas_owner_lifetime_final_observer_delta",
+                "nas_owner_lifetime_readiness_delta",
+                "ims_link_liveness_owner_lifetime_delta",
+            ):
+                mutations.append(
+                    (
+                        "stale-safety-" + stale_key,
+                        lambda document, key=stale_key: document[
+                            "safety"
+                        ].__setitem__(key, 0),
+                    )
+                )
             for label, mutate in mutations:
                 with self.subTest(label=label):
                     document = json.loads(original)
@@ -885,9 +1063,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.create(arguments)
 
-    def test_builder_uses_one_v26_contract_for_identity_and_noncredit(self) -> None:
+    def test_builder_uses_one_v29_contract_for_identity_and_noncredit(self) -> None:
         text = BUILDER.read_text(encoding="utf-8")
-        start = text.index("emit_v26_diagnostic_contract() {")
+        start = text.index("emit_v29_diagnostic_contract() {")
         end = text.index("\n}", start)
         block = text[start:end]
         pairs = {}
@@ -909,6 +1087,10 @@ class NclearImsAdmissionTest(unittest.TestCase):
         self.assertEqual(
             pairs["ims_link_liveness_strategy"],
             "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY",
+        )
+        self.assertEqual(
+            pairs["nas_owner_lifetime_strategy"],
+            "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY",
         )
         self.assertEqual(
             pairs["nas_action_strategy"],
@@ -945,6 +1127,29 @@ class NclearImsAdmissionTest(unittest.TestCase):
             pairs["ims_link_liveness_send_successes"],
             "$diagnostic_ims_link_liveness_send_successes",
         )
+        for key, value in (
+            (
+                "nas_owner_lifetime_close_at_cutoff_strategy",
+                "$diagnostic_nas_owner_lifetime_close_at_cutoff_strategy",
+            ),
+            (
+                "nas_owner_lifetime_retain_through_continuity_strategy",
+                "$diagnostic_nas_owner_lifetime_retain_through_continuity_strategy",
+            ),
+            (
+                "nas_owner_lifetime_owner_closed_at_cutoff",
+                "$diagnostic_nas_owner_lifetime_owner_closed_at_cutoff",
+            ),
+            (
+                "nas_owner_lifetime_owner_retained_at_cutoff",
+                "$diagnostic_nas_owner_lifetime_owner_retained_at_cutoff",
+            ),
+            (
+                "nas_owner_lifetime_owner_released_after_continuity",
+                "$diagnostic_nas_owner_lifetime_owner_released_after_continuity",
+            ),
+        ):
+            self.assertEqual(pairs[key], value)
         self.assertEqual(
             pairs["diagnostic_experiment"], "$diagnostic_experiment"
         )
@@ -956,7 +1161,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
             pairs["payload_done_normalization"],
             "public-v19-to-private-v18-v1",
         )
-        self.assertEqual(text.count("emit_v26_diagnostic_contract"), 3)
+        self.assertEqual(text.count("emit_v29_diagnostic_contract"), 3)
         self.assertIn("jq -Rn 'reduce inputs as $line", text)
         self.assertIn("then ($field.value | tonumber)", text)
         self.assertNotIn("qmi_tx_wire_delta_from_v18", text)
@@ -983,7 +1188,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 )
                 self.assertIn(digest, text)
 
-    def test_builder_selector_surface_is_closed_v26(self) -> None:
+    def test_builder_selector_surface_is_closed_v29(self) -> None:
         text = BUILDER.read_text(encoding="utf-8")
         for token in (
             "RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY",
@@ -991,27 +1196,32 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY",
             "--ims-link-liveness-strategy",
             "reserve-late-ims-rs-once",
-            "send-late-ims-rs-once",
+            "RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY",
+            "--nas-owner-lifetime-strategy",
+            "close-nas-owner-at-cutoff",
+            "retain-nas-owner-through-continuity",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE=1",
-            "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1",
-            "nas_tail_pair_request_wire_delta=0",
-            "nas_tail_pair_response_wire_delta=0",
+            "nas_tail_fixed_request_wire_delta=0",
+            "nas_tail_fixed_response_wire_delta=0",
             "ims_link_liveness_first_connected_age_ms=110000",
             "ims_link_liveness_action_origin_offset_min_ms=37000",
             "ims_link_liveness_action_origin_offset_max_ms=44900",
+            "pdc_target_selector_contract=compile-time-minus1-call-admission-blocked-v1",
             'AARCH64_NM="${AARCH64_NM:-aarch64-linux-gnu-nm}"',
             'source.count(b"send_ims_link_liveness_router_solicitation")',
             'source.count(b"expose_qmi_ims_link_liveness_send_exact_packet_once")',
             'source_input.count(b"return (int)sendmsg(") != 1',
             '"reserve-late-ims-rs-once": (0, 0, 0)',
-            '"send-late-ims-rs-once": (2, 2, 1)',
             '"$AARCH64_NM" -u "$qmi_cellular_object"',
-            "reserve-late-ims-rs-once:0|send-late-ims-rs-once:1",
+            "reserve-late-ims-rs-once:0",
         ):
             with self.subTest(token=token):
                 self.assertIn(token, text)
@@ -1021,6 +1231,10 @@ class NclearImsAdmissionTest(unittest.TestCase):
         self.assertNotIn(
             "-DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_POLL24=1", text
         )
+        self.assertNotIn(
+            "-DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE=1",
+            text,
+        )
         self.assertEqual(
             text.count(
                 "-DEXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1"
@@ -1028,7 +1242,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
             2,
         )
         self.assertIn(
-            "the v26 IMS diagnostic fixes the quiet PRE internally", text
+            "the v29 IMS diagnostic fixes the quiet PRE internally", text
         )
 
 

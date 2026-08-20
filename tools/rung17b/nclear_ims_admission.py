@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v26"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v29"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
@@ -27,7 +27,8 @@ BUILTIN_INITRAMFS_TOPOLOGY_SHA256 = (
 )
 BASE_KERNEL_COMMIT = "3637f4904cf55eb3e7eccb9d747d754a4e199740"
 EXPERIMENT = (
-    "ims-owner-quiet-pre-nas-reserve-tail-late-ims-rs-110s-quiet-final-read-only"
+    "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-"
+    "nas-owner-lifetime-quiet-final-read-only"
 )
 EXPERIMENTS = {
     EXPERIMENT: {
@@ -50,21 +51,50 @@ NAS_TAIL_SAFETY = {
     "nas_total_requests_sent": 5,
     "nas_total_responses": 5,
 }
-# @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator
-# — both arms reserve the full NAS tail; one compile-time branch alone submits
-# the additional late Router Solicitation.
-IMS_LINK_LIVENESS_STRATEGIES = {
-    "reserve-late-ims-rs-once": {
-        "ims_link_liveness_packets_reserved": 1,
-        "ims_link_liveness_packets_sent": 0,
-        "ims_link_liveness_send_successes": 0,
+# @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — the late
+# liveness package is fixed to its reserve/no-send arm while the owner-close
+# boundary alone varies.
+IMS_LINK_LIVENESS_STRATEGY = "reserve-late-ims-rs-once"
+IMS_LINK_LIVENESS_SAFETY = {
+    "ims_link_liveness_packets_reserved": 1,
+    "ims_link_liveness_packets_sent": 0,
+    "ims_link_liveness_send_successes": 0,
+}
+NAS_OWNER_LIFETIME_STRATEGIES = {
+    "close-nas-owner-at-cutoff": {
+        "nas_owner_lifetime_close_at_cutoff_strategy": 1,
+        "nas_owner_lifetime_retain_through_continuity_strategy": 0,
+        "nas_owner_lifetime_cutoff_terminal": 1,
+        "nas_owner_lifetime_deadline_met": 1,
+        "nas_owner_lifetime_entry_wds_drains": 1,
+        "nas_owner_lifetime_owner_closed_at_cutoff": 1,
+        "nas_owner_lifetime_owner_retained_at_cutoff": 0,
+        "nas_owner_lifetime_owner_released_after_continuity": 0,
+        "nas_owner_lifetime_total_close_calls": 1,
     },
-    "send-late-ims-rs-once": {
-        "ims_link_liveness_packets_reserved": 0,
-        "ims_link_liveness_packets_sent": 1,
-        "ims_link_liveness_send_successes": 1,
+    "retain-nas-owner-through-continuity": {
+        "nas_owner_lifetime_close_at_cutoff_strategy": 0,
+        "nas_owner_lifetime_retain_through_continuity_strategy": 1,
+        "nas_owner_lifetime_cutoff_terminal": 1,
+        "nas_owner_lifetime_deadline_met": 1,
+        "nas_owner_lifetime_entry_wds_drains": 1,
+        "nas_owner_lifetime_owner_closed_at_cutoff": 0,
+        "nas_owner_lifetime_owner_retained_at_cutoff": 1,
+        "nas_owner_lifetime_owner_released_after_continuity": 1,
+        "nas_owner_lifetime_total_close_calls": 1,
     },
 }
+NAS_AUTO_REGISTER_ORDER_PROJECTION = (
+    "closed-checkpoint-subordinate-error-code-no-raw-v1"
+)
+STAGE0_PAYLOAD_COMPLETION_PROJECTION = (
+    "pid1-exit-snapshot-control-done-consecutive-ticks-through10-eof-"
+    "no-raw-v1"
+)
+NAS_OWNER_LIFETIME_PROJECTION = (
+    "producer-a0-plus63000-clean-wds-close-vs-retain-through-continuity-"
+    "no-raw-closed-v1"
+)
 # @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator — v26
 # preserves the v24 host repair and v25 PRE projection around the late RS axis.
 HOST_REDUCTION = {
@@ -93,12 +123,30 @@ HOST_REDUCTION = {
     "acm_capture_completion_raw_retention": "none",
     "cellular_done_invalid_projection": (
         "producer-marker-joined-closed-first-gate-pre-entry-blocker-"
-        "ims-link-liveness-no-raw-v3"
+        "ims-link-liveness-nas-owner-lifetime-no-raw-v4"
     ),
     "ims_link_liveness_projection": (
         "producer-c0-plus110-slot4-single-rs-no-raw-closed-v1"
     ),
-    "producer_wire_delta": 1,
+    # @ref LLP 0157#v27-closed-nas-order-checkpoint-projection — replace the
+    # non-attributable bare order code with one closed reducer checkpoint.
+    "nas_auto_register_order_projection": NAS_AUTO_REGISTER_ORDER_PROJECTION,
+    # @ref LLP 0157#v28-closed-pid1-payload-completion-tail-projection —
+    # consume PID1's exact post-child ACM tail without exposing its dynamic
+    # process/count fields in the public reducer output.
+    "stage0_payload_completion_projection": (
+        STAGE0_PAYLOAD_COMPLETION_PROJECTION
+    ),
+    # @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — join
+    # one exact cutoff action to the sealed continuity endpoint without raw
+    # owner traffic or timestamps.
+    "nas_owner_lifetime_projection": NAS_OWNER_LIFETIME_PROJECTION,
+    "producer_explicit_qmi_request_delta": 0,
+    "producer_application_packet_delta": 0,
+    "producer_owner_close_boundary_delta": 1,
+    "producer_total_wire_delta": (
+        "not-claimed-owner-release-timing-is-treatment-v1"
+    ),
     "raw_retention": "forbidden",
 }
 COMMON_SAFETY = {
@@ -107,7 +155,8 @@ COMMON_SAFETY = {
     "dial_literal": "invalid-diagnostic-sentinel",
     "target": "diagnostic-none",
     "nas_action_terminal_failure_projection": (
-        "closed-first-gate-pre-entry-blocker-ims-link-liveness-no-raw-v3"
+        "closed-first-gate-pre-entry-blocker-ims-link-liveness-"
+        "nas-owner-lifetime-no-raw-v4"
     ),
     "nas_action_terminal_failure_causal_behavior_delta": 0,
     "nas_action_terminal_failure_report_line_delta": 1,
@@ -117,9 +166,9 @@ COMMON_SAFETY = {
         "nas-auto-register-cellular-done-invalid-v1"
     ),
     "nas_action_terminal_failure_field_order": (
-        "cellular-done-invalid-19-field-order-v3"
+        "cellular-done-invalid-20-field-order-v4"
     ),
-    "nas_action_terminal_failure_field_count": 19,
+    "nas_action_terminal_failure_field_count": 20,
     "nas_action_terminal_failure_emission_cardinality": (
         "exactly-one-on-projected-failure-otherwise-zero"
     ),
@@ -205,12 +254,11 @@ COMMON_SAFETY = {
     "nas_tail_fixed_transaction_6_reserved": 1,
     "nas_tail_fixed_transactions_7_30_reserved": 24,
     "nas_tail_reserved_transaction_count": 25,
-    "nas_tail_pair_request_wire_delta": 0,
-    "nas_tail_pair_response_wire_delta": 0,
+    "nas_tail_fixed_request_wire_delta": 0,
+    "nas_tail_fixed_response_wire_delta": 0,
     "nas_tail_cursor_delta": 0,
     "nas_tail_schedule_delta": 0,
     "nas_tail_receive_pump_delta": 0,
-    "nas_tail_owner_lifetime_delta": 0,
     "nas_tail_final_qmi_wire_delta": 0,
     "nas_tail_raw_retention": "none",
     "nas_action_requests_sent": 0,
@@ -248,14 +296,46 @@ COMMON_SAFETY = {
     "nas_action_ims_wds_imsa_receive_contract": (
         "clean-entry-unread-through-tail-cutoff-v1"
     ),
-    "nas_action_owner_close_offset_ms": 63000,
+    "nas_owner_lifetime_causal_target": (
+        "strict-persistent-ims-wds-disconnect-after-a0-plus63000-through-"
+        "fixed-final-continuity-v1"
+    ),
+    "nas_owner_lifetime_treatment": (
+        "retain-already-bound-secondary-nas-owner-through-continuity-v1"
+    ),
+    "nas_owner_lifetime_action_offset_ms": 63000,
+    "nas_owner_lifetime_action_deadline_ms": 100,
+    "nas_owner_lifetime_entry_wds_drains": 1,
+    "nas_owner_lifetime_entry_wds_required_clean": 1,
+    "nas_owner_lifetime_explicit_nas_request_delta": 0,
+    "nas_owner_lifetime_explicit_nas_response_delta": 0,
+    "nas_owner_lifetime_nas_receive_pump_delta": 0,
+    "nas_owner_lifetime_nas_transaction_delta": 0,
+    "nas_owner_lifetime_ims_link_liveness_packet_delta": 0,
+    "nas_owner_lifetime_final_observer_role": (
+        "fixed-common-primary-endpoint-observer-v1"
+    ),
+    "nas_owner_lifetime_readiness_role": (
+        "post-primary-conditional-after-common-owner-release-v1"
+    ),
+    "nas_owner_lifetime_total_close_call_delta": 0,
+    "nas_owner_lifetime_close_boundary_delta": 1,
+    "nas_owner_lifetime_status_contract": (
+        "complete0-infrastructure-invalid1-pretreatment-semantic-loss2-"
+        "not-attempted3-v1"
+    ),
+    "nas_owner_lifetime_status_field_position": (
+        "after-ims-link-liveness-status-v1"
+    ),
+    "nas_owner_lifetime_private_queue_contract": (
+        "unread-unpumped-unprojected-kernel-qrtr-queue-part-of-treatment-v1"
+    ),
+    "nas_owner_lifetime_raw_retention": "none",
     "ims_link_liveness_causal_target": (
-        "strict-persistent-ims-wds-disconnect-after-c0-plus110s-through-"
-        "fixed-final-cutoff-v1"
+        "fixed-reserve-no-send-supporting-owner-lifetime-schedule-v1"
     ),
     "ims_link_liveness_treatment": (
-        "one-additional-late-kernel-accepted-icmpv6-router-solicitation-"
-        "package-v1"
+        "packet-reservation-no-send-common-v1"
     ),
     "ims_link_liveness_packet_contract": (
         "icmpv6-type133-code0-reserved0-no-options-kernel-checksum-v1"
@@ -296,12 +376,14 @@ COMMON_SAFETY = {
     "ims_link_liveness_terminal": 1,
     "ims_link_liveness_deadline_met": 1,
     "ims_link_liveness_entry_wds_drains": 1,
-    "ims_link_liveness_packet_submission_delta": 1,
+    "ims_link_liveness_packet_submission_delta": 0,
     "ims_link_liveness_qmi_wire_delta": 0,
     "ims_link_liveness_nas_wire_delta": 0,
     "ims_link_liveness_schedule_delta": 0,
     "ims_link_liveness_nas_receive_pump_delta": 0,
-    "ims_link_liveness_owner_lifetime_delta": 0,
+    "ims_link_liveness_owner_lifetime_role": (
+        "fixed-common-before-owner-treatment-v1"
+    ),
     "ims_link_liveness_final_observer_delta": 0,
     "ims_link_liveness_entry_wds_drain_delta": 0,
     "ims_link_liveness_application_receive_delta": 0,
@@ -363,7 +445,24 @@ COMMON_SAFETY = {
         "registration-ready-and-voice-ready-wwan-booleans-only-v1"
     ),
     "pdc_qms_contract": "bootstrap-vs-call-admission-v1",
+    "pdc_target_selector_contract": (
+        "compile-time-minus1-call-admission-blocked-v1"
+    ),
     "runner_child_status_contract": "closed-reducer-primary-v3",
+    "runner_launch_receipt_schema": (
+        "nclear-rung17b-ims-diagnostic-launch-v9"
+    ),
+    "runner_failure_receipt_schema": (
+        "nclear-rung17b-ims-diagnostic-failure-v9"
+    ),
+    "runner_result_receipt_schema": (
+        "nclear-rung17b-ims-diagnostic-result-v12"
+    ),
+    "runner_success_summary_field_count": 123,
+    "nas_owner_lifetime_receipt_projection": (
+        "launch-failure-selected-strategy-expected-nine-success-observed-"
+        "status-nine-v1"
+    ),
     # @ref LLP 0157#v19-nas-automatic-registration-package-discriminator —
     # v20 and later admit the public 81-line recipe only when the reducer
     # seals its exact normalization to the historical private-v18 80-line replay.
@@ -392,23 +491,25 @@ MAX_JSON_BYTES = 128 * 1024
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
 COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 
-IMS_LINK_LIVENESS_STRATEGY_KEYS = frozenset(
-    next(iter(IMS_LINK_LIVENESS_STRATEGIES.values()))
+NAS_OWNER_LIFETIME_STRATEGY_KEYS = frozenset(
+    next(iter(NAS_OWNER_LIFETIME_STRATEGIES.values()))
 )
 if any(
-    frozenset(values) != IMS_LINK_LIVENESS_STRATEGY_KEYS
-    for values in IMS_LINK_LIVENESS_STRATEGIES.values()
+    frozenset(values) != NAS_OWNER_LIFETIME_STRATEGY_KEYS
+    for values in NAS_OWNER_LIFETIME_STRATEGIES.values()
 ):
-    raise RuntimeError("IMS-link-liveness-strategy safety fields differ")
+    raise RuntimeError("NAS-owner-lifetime-strategy safety fields differ")
 
 IDENTITY_KEYS = frozenset(
     {
         "variant",
         "nas_tail_strategy",
         "ims_link_liveness_strategy",
+        "nas_owner_lifetime_strategy",
         *COMMON_SAFETY,
         *NAS_TAIL_SAFETY,
-        *IMS_LINK_LIVENESS_STRATEGY_KEYS,
+        *IMS_LINK_LIVENESS_SAFETY,
+        *NAS_OWNER_LIFETIME_STRATEGY_KEYS,
         "builtin_initramfs_mtime_epoch",
         "builtin_initramfs_entry_count",
         "builtin_initramfs_regular_file_count",
@@ -553,21 +654,22 @@ def _parse_document(raw: bytes) -> dict[str, object]:
 
 
 def _safety_values(
-    ims_link_liveness_strategy: str,
+    nas_owner_lifetime_strategy: str,
 ) -> dict[str, int | str]:
-    if ims_link_liveness_strategy not in IMS_LINK_LIVENESS_STRATEGIES:
-        raise AdmissionError("diagnostic IMS link liveness strategy is invalid")
+    if nas_owner_lifetime_strategy not in NAS_OWNER_LIFETIME_STRATEGIES:
+        raise AdmissionError("diagnostic NAS owner lifetime strategy is invalid")
     return {
         **COMMON_SAFETY,
         **NAS_TAIL_SAFETY,
-        **IMS_LINK_LIVENESS_STRATEGIES[ims_link_liveness_strategy],
+        **IMS_LINK_LIVENESS_SAFETY,
+        **NAS_OWNER_LIFETIME_STRATEGIES[nas_owner_lifetime_strategy],
     }
 
 
 def _identity_values(
     raw: bytes,
     experiment: str,
-    ims_link_liveness_strategy: str,
+    nas_owner_lifetime_strategy: str,
     qmi_sha256: str,
 ) -> None:
     try:
@@ -587,10 +689,11 @@ def _identity_values(
     expected = {
         "variant": "nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
         "nas_tail_strategy": NAS_TAIL_STRATEGY,
-        "ims_link_liveness_strategy": ims_link_liveness_strategy,
+        "ims_link_liveness_strategy": IMS_LINK_LIVENESS_STRATEGY,
+        "nas_owner_lifetime_strategy": nas_owner_lifetime_strategy,
         **{
             key: str(value)
-            for key, value in _safety_values(ims_link_liveness_strategy).items()
+            for key, value in _safety_values(nas_owner_lifetime_strategy).items()
         },
         "builtin_initramfs_mtime_epoch": BUILTIN_INITRAMFS_MTIME_EPOCH,
         "builtin_initramfs_entry_count": str(BUILTIN_INITRAMFS_ENTRY_COUNT),
@@ -914,7 +1017,7 @@ def _validate_build_relation(
 def _validate_document(
     document: dict[str, object],
     experiment: str,
-    ims_link_liveness_strategy: str,
+    nas_owner_lifetime_strategy: str,
     snapshots: dict[str, tuple[bytes, dict[str, int | str]]],
 ) -> None:
     if set(document) != {
@@ -922,6 +1025,7 @@ def _validate_document(
         "files",
         "host_reduction",
         "ims_link_liveness_strategy",
+        "nas_owner_lifetime_strategy",
         "nas_tail_strategy",
         "safety",
         "schema",
@@ -932,12 +1036,14 @@ def _validate_document(
         or document.get("experiment") != experiment
         or document.get("nas_tail_strategy") != NAS_TAIL_STRATEGY
         or document.get("ims_link_liveness_strategy")
-        != ims_link_liveness_strategy
+            != IMS_LINK_LIVENESS_STRATEGY
+        or document.get("nas_owner_lifetime_strategy")
+            != nas_owner_lifetime_strategy
     ):
         raise AdmissionError(
-            "admission schema, experiment, or liveness strategy changed"
+            "admission schema, experiment, or owner lifetime strategy changed"
         )
-    expected_safety = _safety_values(ims_link_liveness_strategy)
+    expected_safety = _safety_values(nas_owner_lifetime_strategy)
     safety = document.get("safety")
     if (
         not isinstance(safety, dict)
@@ -969,7 +1075,7 @@ def _validate_document(
     _identity_values(
         snapshots["build_identity"][0],
         experiment,
-        ims_link_liveness_strategy,
+        nas_owner_lifetime_strategy,
         qmi_sha,
     )
     _validate_build_relation(snapshots)
@@ -989,15 +1095,16 @@ def create(arguments: argparse.Namespace) -> None:
         "experiment": arguments.experiment,
         "files": {role: snapshots[role][1] for role in ROLES},
         "host_reduction": HOST_REDUCTION,
-        "ims_link_liveness_strategy": arguments.ims_link_liveness_strategy,
+        "ims_link_liveness_strategy": IMS_LINK_LIVENESS_STRATEGY,
+        "nas_owner_lifetime_strategy": arguments.nas_owner_lifetime_strategy,
         "nas_tail_strategy": NAS_TAIL_STRATEGY,
-        "safety": _safety_values(arguments.ims_link_liveness_strategy),
+        "safety": _safety_values(arguments.nas_owner_lifetime_strategy),
         "schema": SCHEMA,
     }
     _validate_document(
         document,
         arguments.experiment,
-        arguments.ims_link_liveness_strategy,
+        arguments.nas_owner_lifetime_strategy,
         snapshots,
     )
     payload = _canonical(document)
@@ -1026,7 +1133,7 @@ def verify(arguments: argparse.Namespace) -> None:
     _validate_document(
         document,
         arguments.experiment,
-        arguments.ims_link_liveness_strategy,
+        arguments.nas_owner_lifetime_strategy,
         snapshots,
     )
 
@@ -1043,8 +1150,8 @@ def parser() -> argparse.ArgumentParser:
     create_parser.add_argument("--output", required=True)
     create_parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
     create_parser.add_argument(
-        "--ims-link-liveness-strategy",
-        choices=tuple(IMS_LINK_LIVENESS_STRATEGIES),
+        "--nas-owner-lifetime-strategy",
+        choices=tuple(NAS_OWNER_LIFETIME_STRATEGIES),
         required=True,
     )
     _add_roles(create_parser)
@@ -1053,8 +1160,8 @@ def parser() -> argparse.ArgumentParser:
     verify_parser.add_argument("--expected-sha256", required=True)
     verify_parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
     verify_parser.add_argument(
-        "--ims-link-liveness-strategy",
-        choices=tuple(IMS_LINK_LIVENESS_STRATEGIES),
+        "--nas-owner-lifetime-strategy",
+        choices=tuple(NAS_OWNER_LIFETIME_STRATEGIES),
         required=True,
     )
     _add_roles(verify_parser)

@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-20 (risk-retirement rungs added; rung 10 candidate 317 false positive retired and candidate 318 staged for attended Linux-freeze acceptance; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminators advanced through the v25 matched NAS-tail result and the v26 C0-plus-110-second IMS-link-liveness discriminator)
+**Revised:** 2026-08-20 (risk-retirement rungs added; rung 10 candidate 317 false positive retired and candidate 318 staged for attended Linux-freeze acceptance; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminators advanced through the v25 matched NAS-tail result, the v26 C0-plus-110-second IMS-link-liveness discriminator, the v27 closed NAS-order checkpoint, and the v28 closed PID1 payload-completion tail projection)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -4047,6 +4047,700 @@ llp/0157-visceral-checkpoint-ladder.plan.md
 
 This section specifies a future diagnostic pair. It authorizes no build,
 transfer, boot, device access, dial, call, or rung credit by itself.
+
+##### v27 closed NAS-order checkpoint projection
+
+The first Image 161 reserve-control run is durably closed but is not a v26
+semantic result. Its exact run root is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-161-v26-reserve-late-ims-rs-once/runs/20260820T114539Z.nclear-ims.bU4VQt`.
+The admitted boot and admission SHA-256 values are respectively
+`cf3293b44bfdc16fe7da2bf0f63421ecc6a6e4d575270661c0bb51099c6c745e`
+and
+`22dfd53ca5292d669c7ef5395d585bfe46751a3d1f524176690c8982f220c59a`.
+The empty summary has the standard empty SHA-256
+`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`.
+The launch, fastboot, reducer-status, failure-receipt, and `LATEST_FAILURE`
+SHA-256 values are, in that order,
+`c9f653b1f4806d7c00247881af2173a84a230f57ce992b563cd0800ba21479b6`,
+`9797b4015ac90b142dd84405e634784def258fa12df387b7339f842dad04c830`,
+`1fddf9b0a618208ba54577835e8dc871ba3c0a17b32898f3ba314222c573ee7c`,
+`95e2c148772fe5da9a43b46a11fa7c4a33f36a20b5549e47103c2fedd8d5b7d0`,
+and
+`0c2960d244b4d22fa2ed44dd384e25e41d59d43bf0c58ea5caa23a99cad02ab5`.
+
+The failure-v8 receipt binds reserve-late liveness counts 1/0/0, reducer exit
+1, the closed reducer status `nas_auto_register_order`, ACM status 13 as an
+auxiliary failure, no call, no target credit, and
+`stock_state=restored-and-proved` under the exact stock-kernel pin. The run
+root contains only the five admitted public evidence files; it retains no raw
+ACM, QMI, address, identifier, or packet data. This is the v26 release-table
+grammar/infrastructure row: Image 162 remains held, the pair is incomplete,
+and no liveness, disconnect, survival, Router Solicitation, registration,
+readiness, call, or rung claim may be inferred or reconstructed.
+
+Static source/FSM comparison closes all declared producer paths without
+identifying one deterministic mismatch. Every PREP and slot-4 liveness
+failure tuple reaches the structured liveness-invalid family; a complete
+reserve action reaches the exact terminal, slot-4, cutoff, target-continuity,
+and final done tuples modeled by the reducer. The actual success-only general
+data, voice-gate, buffered-child, and absent-`wlan0` wrapper records also pass
+when inserted at their source positions. The reducer status arrived about
+161.6 seconds after the fastboot receipt, which is compatible with a late
+tail/final join but is not a raw-line timestamp and cannot locate the failed
+transition. The bare code therefore exposes a host observability defect: many
+first-failing FSM checks collapse to one code, while the privacy contract
+correctly destroys the input that could otherwise distinguish them.
+
+Admission v27 repairs only that host-side projection. Its schema is
+`nclear-rung17b-ims-diagnostic-admission-v27`; the experiment, fixed NAS
+strategy, liveness strategies, 114-field success summary, v26 producer, boot
+images, image safety/identity, launch-v8, failure-v8, result-v11, ACM v9, and
+child-status v3 remain unchanged. Top-level `host_reduction` adds exactly:
+
+```text
+nas_auto_register_order_projection=closed-checkpoint-subordinate-error-code-no-raw-v1
+```
+
+The privacy reducer receives that projection as the final CLI argument. It
+retains outer code `nas_auto_register_order` but makes it structured-only with
+exact ordered fields `checkpoint subordinate_code`. `checkpoint` is the
+fixed first rejected public FSM relation; `subordinate_code` is the exact
+closed reducer `ErrorCode` that relation rejected. The runner's two embedded
+validators require the frozen checkpoint-to-subordinate allowlist. They
+reject the old fieldless v26 form, missing, extra, reordered, cross-checkpoint,
+or unknown fields and tokens. Neither field may carry a raw line, field value,
+counter, timestamp, identifier, address, packet, or inferred semantic result.
+
+The allowlist has exactly 37 checkpoint keys. The following 29 checkpoints
+accept only subordinate code `nas_auto_register_order`:
+
+```text
+cellular-before-prefix-state
+cellular-dms-relation
+cellular-pre-window-relation
+cellular-cutoff-state
+cellular-terminal-status-relation
+cellular-success-marker-forbidden
+cellular-generic-failure-domain
+cellular-action-state
+cellular-invalid-marker-required
+cellular-pre-window-blocker-domain
+cellular-blocker-relation
+cellular-marker-relation
+cellular-liveness-pre-status
+cellular-liveness-marker-fsm
+cellular-liveness-status-relation
+action-entry-wds-adjacency
+cellular-invalid-marker-state
+prefix-terminal-state
+action-entry-state
+action-slot-state
+action-cutoff-state
+action-invalid-reachability
+action-invalid-wds-relation
+action-invalid-wds-unexpected
+cellular-done-duplicate
+cellular-liveness-done-status
+call-without-cellular
+call-without-continuity
+terminal-eof-state
+```
+
+Five singleton exceptions are exact: `post-payload` permits only
+`payload_done_duplicate`; `cellular-invalid-marker-adjacency` permits only
+`cellular_done_order`; `cellular-done-adjacency` permits only
+`call_done_order`; `legacy-terminal-forbidden` permits only
+`legacy_nas_terminal_order`; and `pre-window-state` permits only
+`imsa_pre_window_order`.
+
+Both `upstream-success-adapter` and `completed-action-prefix-adapter` permit
+exactly this ordered closed 63-code domain:
+
+```text
+begin_contract
+call_done_order
+call_done_shape
+cellular_done_order
+cellular_done_shape
+dfs_policy_contract
+dfs_socket_contract
+dial_disabled_contract
+experiment_contract
+final_observation_strategy_contract
+imsa_final_entry_contract
+imsa_final_invalid_order
+imsa_final_invalid_shape
+imsa_final_observation_invalid
+imsa_final_slot_contract
+imsa_final_terminal_contract
+imsa_pair_eof
+imsa_pre_domain
+imsa_pre_no_registration
+imsa_pre_order
+imsa_pre_shape
+imsa_pre_tuple
+imsa_pre_window_invalid
+imsa_pre_window_order
+imsa_pre_window_shape
+imsa_registration_after_terminal
+imsa_registration_attempt_sequence
+imsa_registration_before_dfs
+imsa_registration_domain
+imsa_registration_no_status
+imsa_registration_previous_voice
+imsa_registration_shape
+imsa_registration_tuple
+imsa_registration_without_pre
+imsa_terminal_contract
+imsa_voice_domain
+imsa_voice_order
+imsa_voice_shape
+imsa_voice_tuple
+ims_owner_connection_contract
+ims_owner_immediate_settings_contract
+ims_owner_passive_connect_invalid
+ims_owner_passive_connect_invalid_order
+ims_owner_passive_connect_invalid_shape
+ims_owner_post_dfs_link_contract
+ims_owner_post_dfs_settings_contract
+ims_owner_ready_contract
+ims_owner_settings_deferred_contract
+ims_wds_continuity_invalid
+ims_wds_continuity_invalid_shape
+ims_wds_continuity_order
+input_bytes_bound
+input_line_bound
+internal
+legacy_nas_terminal_order
+mode_contract
+nas_primary_projection_invalid
+payload_done_duplicate
+payload_done_failures
+payload_done_order
+payload_done_shape
+wds_ready_contract
+wds_settings_contract
+```
+
+`pre-window-adapter` permits the resulting 61-code order with exactly
+`imsa_pre_window_order` and `imsa_pre_window_shape` removed. Adapter paths
+discard all caught exception detail and retain only the admitted closed
+`ErrorCode`; this finite domain does not authorize arbitrary nested public or
+private reducer codes.
+
+Fresh v27 capsules reuse the matching v26 arm's exact nine unchanged admitted
+roles and replace only the privacy reducer, runner, and admission-tool roles;
+canonical admission JSON remains the derived thirteenth file. Both wrappers
+must be independently admitted, privately sealed, cross-version rejected, and
+audited before use. This is not a reinterpretation of the spent v26 run or an
+unchanged v26 retry. The fresh reserve wrapper runs first under this table:
+
+| Fresh v27 reserve result | Fresh v27 send mate | Decision |
+| --- | --- | --- |
+| valid target disconnect plus exact-stock restoration | release | run the already sealed fresh mate once; interpret only under the v26 pair table |
+| valid survival plus exact-stock restoration | release | run the already sealed fresh mate once; interpret only under the v26 pair table |
+| valid non-target semantic result | hold | descriptive only; stop |
+| structured NAS-order checkpoint | hold | repair the named host/source relation with a new contract; no treatment claim |
+| any other infrastructure, grammar, admission, capture, sealing, or restoration failure | hold | invalid pair; stop without reinterpretation |
+
+This host-only contract authorizes no build, seal, transfer, boot, device
+access, retry, dial, call, or rung credit by itself.
+
+##### v28 closed PID1 payload-completion tail projection
+
+The fresh v27 Image 161 reserve wrapper did not produce a semantic v26
+endpoint result. Its exact run root is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-161-v27-reserve-late-ims-rs-once/runs/20260820T131059Z.nclear-ims.VMe8IO`.
+It binds admission SHA-256
+`15ef2013585113bc658362c6b78064dc494c4dbcc3ce6ef58c4e689e46572f94`
+and boot SHA-256
+`cf3293b44bfdc16fe7da2bf0f63421ecc6a6e4d575270661c0bb51099c6c745e`.
+The five retained public evidence files are exact:
+
+| Evidence | SHA-256 |
+| --- | --- |
+| launch receipt | `13d389075dfb3ba9669bc2515b91dd83d1c01d7b25f3295129c510105741525a` |
+| fastboot receipt | `4097ae2c311e8f2951ece69ed0d76bc365fd27da19a9dcb4111b7b41e73eddbb` |
+| empty summary | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| reducer status | `997e5c572a5a991e5ba38397c21a2e083cf5a9efcb297928c033a31599926eca` |
+| failure-v8 receipt | `dd74c31bd56a2f873d2e5640adbb775f468dcf950d98368bac07a25667c17935` |
+
+The durably published `LATEST_FAILURE` has SHA-256
+`5c26d00acd7f1926d174a69ec76d88225eaba55ce210080625180734054367fa`
+and resolves to that exact run. The closed reducer receipt is
+`code=nas_auto_register_order checkpoint=post-payload subordinate_code=payload_done_duplicate`.
+Failure-v8 records reducer exit 1 as primary, ACM exit 13 as auxiliary, child
+outcome `reducer-closed-acm-auxiliary-failure`, reserve-late arm counts 1/0/0,
+no call, no target credit, and `stock_state=restored-and-proved` under the
+fixed stock-kernel pin. The run retained no raw ACM, QMI, process identifier,
+directory count, address, packet, or subscriber data. It is the structured
+NAS-order row in the v27 release table: Image 162 remains held, there is no
+retry or reinterpretation, and no endpoint or treatment claim follows.
+
+The subordinate name describes the v27 reducer branch, not the source event.
+After seeing the exact child `payload_done`, the v27 adapter rejected every
+subsequent record at its `post-payload` check before inspecting that record.
+The pinned PID1 necessarily emits a parent-owned completion tail after the
+child closes. The admitted builder pins
+`BASE_INIT_SOURCE_COMMIT=c2b5bcecdefbbb0b215599554605aefeca97a93d` and exact
+`expose-init.c` SHA-256
+`12edc66f693204c854ae46133544c3a83a6553c8808eed4aa6cfae234b3be871`.
+Its compile fixes poll-no-handoff, a 10-second outer dwell, a 420-second
+control plane, zero payload-dispatch delay, payload execution, and bound ACM
+USB control; NCM, HID, and panic-before-cleanup remain at their source-default
+zero values. The admitted initramfs and kernel manifests bind the resulting
+PID1 binary. These existing image relations transitively bind the source
+grammar below; v28 adds no image safety or identity fact and requires no
+rebuild.
+
+Admission v28 is the host-only repair. Its schema is
+`nclear-rung17b-ims-diagnostic-admission-v28`. The experiment, fixed reserve
+NAS schedule, both IMS-link-liveness strategies, producer and boot bytes,
+image safety/identity, 114-field success summary, launch-v8, failure-v8,
+result-v11, ACM v9, child-status v3, cellular-invalid v3, liveness v1, and NAS
+order v1 contracts remain unchanged. Top-level `host_reduction` adds exactly:
+
+```text
+stage0_payload_completion_projection=pid1-exit-snapshot-control-done-consecutive-ticks-through10-eof-no-raw-v1
+```
+
+The admitted runner passes this as the reducer's eighth and final user
+argument, after the NAS-order projection. A missing old-v27 arity is an
+`experiment_contract` failure; a present wrong value is
+`nas_primary_projection_invalid`. V28 rejects v27 admission JSON, and a v27
+tool rejects v28 JSON. The projection is absent from `COMMON_SAFETY` and all
+build/noncredit identity records because it changes only which already
+admitted host reducer may consume the existing PID1 tail.
+
+After the exact child `payload_done`, a valid v28 transcript contains these
+records in immediate order:
+
+```text
+EXPOSE stage0 event=stage0_payload_exit pid=P timed_out=0 status=0 elapsed=E
+EXPOSE stage0 event=stage0_control_payload_snapshot by_name=B metadata_entries=M tmp_entries=T
+EXPOSE stage0 event=stage0_control_done seconds=420 metadata=D
+EXPOSE stage0 tick=F command=status|reboot|panic
+...
+EXPOSE stage0 tick=10 command=status|reboot|panic
+EOF
+```
+
+`P` is a canonical integer in 1..2147483647 and `E` is canonical 0..420.
+`B`, `M`, and `T` are canonical integers in -1..2147483647. `D` is 0 or 1;
+`D=0` requires `M=-1`, while `D=1` permits `M` in -1..2147483647. `F` is
+1, 2, or 3, and every tick from `F` through 10 must appear once, consecutively,
+with the literal command menu. The first tail tick therefore corresponds to
+an outer control-dispatch tick of `F-1` in 0..2 and the tail contains exactly
+`11-F` prompt records. PID1 then cleans up and reboots to the restoration
+transport; no additional ACM record is admitted after tick 10. A prompt
+attempted before control dispatch may or may not be visible depending on when
+the host opens the newly bound ACM generation. It is not a completion witness
+and is not required by the post-child projection.
+
+Every dynamic tail value exists only long enough to validate this finite
+relation and is then discarded. Missing, partial, malformed, reordered,
+duplicated, noncanonical, out-of-domain, nonconsecutive, inbound-command
+derived, or post-tick-10 records cannot enter a success summary. The dedicated
+closed failure code is `stage0_payload_completion_invalid`, with exact ordered
+detail fields `checkpoint reason`. Its complete 13-pair allowlist is:
+
+| Checkpoint | Allowed reasons |
+| --- | --- |
+| `payload-exit` | `shape`, `order`, `relation` |
+| `payload-snapshot` | `shape`, `order`, `relation` |
+| `control-done` | `shape`, `order`, `relation` |
+| `tail-ticks` | `shape`, `order`, `relation` |
+| `terminal-eof` | `order` |
+
+Both embedded runner classifiers require those exact two fields and that exact
+pair map. Bare, extra, reordered, unknown, or cross-checkpoint detail is
+invalid. The public receipt carries no parsed PID, elapsed value, count, tick,
+line, timestamp, identifier, address, packet, or inferred semantic result.
+`PUBLIC_V28_CODE_ONLY_ERROR_CODES` remains the v27 set;
+`PUBLIC_V28_STRUCTURED_ERROR_CODES` adds only this completion family, and
+`V28_OUTPUT_ORDER` is byte-for-byte the v27 114-field order.
+
+Fresh v28 capsules reuse the matching v27 arm's exact nine image roles:
+`boot_image`, `build_identity`, `integration_inputs`, `qmi_binary`,
+`qmi_source`, `payload`, `builder`, `kernel_manifest`, and
+`builtin_initramfs_manifest`. They replace only `reducer`, `runner`, and
+`admission_tool`; canonical admission JSON remains the derived thirteenth
+file. Both arm wrappers must be freshly admitted, privately sealed,
+cross-version and cross-arm rejected, and audited before either run. Reuse is
+not a reinterpretation or retry of the spent v27 wrapper. The fresh reserve
+wrapper runs first:
+
+| Fresh v28 reserve result | Fresh v28 send mate | Decision |
+| --- | --- | --- |
+| valid target disconnect plus exact-stock restoration | release | run the already sealed fresh mate once; interpret only under the v26 pair table |
+| valid survival plus exact-stock restoration | release | run the already sealed fresh mate once; interpret only under the v26 pair table |
+| valid non-target semantic result | hold | descriptive only; stop |
+| structured completion-tail or NAS-order checkpoint | hold | repair the named host/source relation under a new contract; no treatment claim |
+| any other infrastructure, grammar, admission, capture, sealing, or restoration failure | hold | invalid pair; stop without reinterpretation |
+
+###### Fresh v28 pair outcome
+
+The fresh reserve control ran exactly once from
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-161-v28-reserve-late-ims-rs-once/runs/20260820T142323Z.nclear-ims.8xVKU7`.
+Its canonical admission and boot-image SHA-256 values are, respectively,
+`67f5489ffefea9a93ceecf735795c0975a8ac053c8a21ba0ec72aa2d3aed38d9`
+and
+`cf3293b44bfdc16fe7da2bf0f63421ecc6a6e4d575270661c0bb51099c6c745e`.
+Its exact durable public evidence hashes are:
+
+```text
+summary=4ebbaa511c35380aa62d9f12f4c11793dbb66547ca169542a0590f1e8907d6e2
+result=55d3bfa30092322a8060697d4fa7fd6b3bb2e2707feed0942c707b570bc082b2
+launch=6ebd9fb2fca0a66f4b976e36a1c72da73961b01b83517f514fb663b983f00d2b
+fastboot=620decabf7a0f9026815c1cbba56f6c72a3c3a21a1127b0144f5cf1b3c8fbb10
+LATEST=36f1b3547351c437a90f58e482493559a44f804a520992f76d464180333cf15d
+```
+
+The exact 114-field summary and result-v11 receipt form a valid
+`primary-disconnect-observed` endpoint. The fixed NAS tail sent no action or
+tail request and reserved 25 transactions. The late-liveness package reserved
+one packet and sent none. The first durable disconnect boundary was
+`slot-start` (public boundary code 2), with status code 3, cause-shape code 3,
+basic-end code 5, verbose-type/end codes 3/15, bearer-age code 25, final-age
+code 5, four completed final slots, and eight final WDS drains. No call was
+placed, no target credit or raw data was retained, and exact stock restoration
+was durably proved.
+
+That valid result released the already sealed fresh send mate. It ran exactly
+once from
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-162-v28-send-late-ims-rs-once/runs/20260820T143527Z.nclear-ims.aTSavq`.
+Its canonical admission and boot-image SHA-256 values are, respectively,
+`be17bde78383e852b90993ab66bd55c7e15b00748dcccb6361c0f652be344e08`
+and
+`e31de81e66159fff2f2bdefb3e153a89f10c332910764799e5b28d0862f082f3`.
+Its exact durable public evidence hashes are:
+
+```text
+summary=4955ab1201f77bf8149dc65b6dee305e7fcd280d0b5b1163d516bf88e344d9dc
+result=274cb9477f536da8159b745074851bbb2b630e278de9ba7c2d10baa8298109df
+launch=f0b26adbf7de06e89a9fa473461c957110a35573b2c2787e3eff9485bacc9c86
+fastboot=549db857ee4c4aeee100ec71689aaad4b353c35da30f573a958a2b07336800f9
+LATEST=94046abb37a5412f56aa95f2b547e6db0f425e2a0ddc5649992be8ff68515904
+```
+
+The send arm is also a valid `primary-disconnect-observed` endpoint. Its one
+late Router Solicitation was accepted by the kernel send path exactly once.
+The first durable disconnect boundary was `slot-post-subslots` (public
+boundary code 3), with status code 3, the same closed cause/basic/verbose and
+bearer-age tuple 3/5/3/15/25, final-age code 4, three completed final slots,
+and seven final WDS drains. It likewise retained no raw data, placed no call,
+earned no credit, and durably proved exact stock restoration.
+
+The completed pair occupies only the target-disconnect/target-disconnect row
+of the v26 table. The one additional `C0 + 110,000 ms` Router Solicitation was
+not sufficient to preserve the endpoint and was not necessary for the
+observed disconnect. A common age, schedule, owner-lifetime, or other mechanism
+remains. The result does not prove that the two arms are generally equivalent,
+that an RS reached or changed the modem/network, that their disconnect times
+are equal, or that any registration, readiness, call, audio, or rung-credit
+condition passed.
+
+This host-only contract authorizes no build, seal, transfer, boot, device
+access, retry, dial, call, or rung credit by itself.
+
+##### v29 A0 plus63000 NAS owner lifetime discriminator
+
+The next fresh matched pair isolates the lifetime of the extra
+secondary-subscription NAS action owner. It does not directly add another NAS
+request, data-plane packet, receive pump, final-observer query, or readiness
+query. Readiness remains a downstream conditional observation only after a
+survived primary endpoint and successful common owner release. The
+canonical admission schema advances to
+`nclear-rung17b-ims-diagnostic-admission-v29` and admits only experiment
+`ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-nas-owner-lifetime-quiet-final-read-only`.
+The top-level `nas_owner_lifetime_strategy` is exactly one of:
+
+```text
+close-nas-owner-at-cutoff
+retain-nas-owner-through-continuity
+```
+
+The public builder selector is `--nas-owner-lifetime-strategy`, its inherited
+environment counterpart is
+`RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY`, and the runner binds
+`EXPECTED_NAS_OWNER_LIFETIME_STRATEGY`. V29 fixes the NAS strategy internally
+to `reserve-nas-tail-24` and the IMS-link-liveness strategy internally to
+`reserve-late-ims-rs-once`; stale public or inherited selectors for either
+historical axis are rejected. Both arms therefore retain the exact five-request
+NAS prefix, transactions 6 through 30 as local reservations, seven absolute
+9-second slots, 15 receive drains, cursor 31, the `C0 + 110,000 ms` clean
+liveness drain and packet reservation with no send, and the exact quiet
+48-second final observer.
+
+Let `A0` remain the immutable NAS action origin. Both arms complete the slot-6
+deadline and the window-end receive drain at `A0 + 63,000 ms`, with at most
+100 ms lateness. Before changing owner lifetime they require one additional
+common, bounded IMS-WDS nowait drain to be clean. A queued semantic disconnect,
+malformed record, receive error, cap exhaustion, clock error, or missed
+deadline is pre-treatment invalid and cannot enter either endpoint row.
+
+The control then closes the already-open, already-bound service-3 NAS action
+owner exactly once at the cutoff. The treatment leaves that same descriptor
+and transaction-31 owner live and quiescent: it sends no request, performs no
+user-space read or drain, and projects or retains no raw bytes. Asynchronous
+NAS indications may remain queued only in the private kernel/QRTR socket; that
+unpumped queue is inseparable from, and part of, the owner-lifetime treatment.
+Both enter the same final continuity observer. Immediately after continuity seals as survived,
+target-disconnected, or non-target, the treatment closes the retained owner
+exactly once. The close is deliberately before the conditional two-slot IMSA
+readiness tail, so readiness ownership and scheduling do not enter the causal
+axis. An invalid final observer also closes the descriptor but cannot produce
+a semantic endpoint. Cleanup remains fail-closed on every earlier path.
+
+The producer compile package is
+`EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE`, with exactly one of
+`EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF` and
+`EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY`.
+The existing no-dial, quiet-PRE, PRE-blocker, reserve-tail, and reserve-late-RS
+guards remain common. The admitted host projection is exactly:
+
+```text
+nas_owner_lifetime_projection=producer-a0-plus63000-clean-wds-close-vs-retain-through-continuity-no-raw-closed-v1
+```
+
+This package is also targetless at preprocessing time. The producer default
+is `EXPOSE_RUNG17B_PDC_TARGET_SELECTOR=(-1)`, and a v29 package with any other
+value is a compile error. The admitted relation is
+`pdc_target_selector_contract=compile-time-minus1-call-admission-blocked-v1`;
+the separate `pdc_qms_contract=bootstrap-vs-call-admission-v1` remains in
+force. Consequently the single `voice_dial_gate` record immediately after the
+legacy NAS cutoff and the later `qmi_call_done prerequisites_ok` field are the
+same unreassigned producer variable and are both exactly zero in every v29
+success transcript.
+
+The reducer command receives ten user arguments after its executable, in this
+exact order: experiment, fixed NAS strategy, fixed IMS-link-liveness strategy,
+owner-lifetime strategy, bootstrap projection, cellular-done projection,
+IMS-link-liveness projection, NAS-order projection, PID1 completion projection,
+and owner-lifetime projection. Missing v28 arity is an experiment-contract
+failure; a present wrong final projection is a closed projection failure. V28
+entry points and its 114-field output remain frozen and cannot accept v29
+records or admissions.
+
+The v29 success summary has exactly 123 fields. It inserts these nine fields,
+in this order, immediately after the nine existing `ims_link_liveness_*`
+fields and before `imsa_final_paired_strategy`:
+
+```text
+nas_owner_lifetime_close_at_cutoff_strategy
+nas_owner_lifetime_retain_through_continuity_strategy
+nas_owner_lifetime_cutoff_terminal
+nas_owner_lifetime_deadline_met
+nas_owner_lifetime_entry_wds_drains
+nas_owner_lifetime_owner_closed_at_cutoff
+nas_owner_lifetime_owner_retained_at_cutoff
+nas_owner_lifetime_owner_released_after_continuity
+nas_owner_lifetime_total_close_calls
+```
+
+The close-control tuple is exactly `1/0/1/1/1/1/0/0/1`; the retain-treatment
+tuple is exactly `0/1/1/1/1/0/1/1/1`. The producer status map is complete 0,
+infrastructure-invalid 1, pretreatment-semantic-loss 2, and not-attempted 3.
+`nas_owner_lifetime_status` appears immediately after
+`ims_link_liveness_status` in both the guarded cellular-invalid marker and
+`qmi_cellular_done`. The reducer must join the cutoff record, the sealed
+continuity result, the treatment's release record, that status, and conditional
+readiness order before emitting a 123-field success projection.
+
+The cutoff success record is ordered exactly as follows. `cutoff_status=0`
+means only that this cutoff sub-action completed; the overall
+`nas_owner_lifetime_status` remains not-attempted 3 until the post-continuity
+release completes:
+
+```text
+nas_owner_lifetime phase=cutoff-terminal strategy slot boundary result cutoff_status nas_requests_sent nas_responses nas_transactions_reserved nas_slots_completed nas_drain_checkpoints nas_next_transaction ims_wds_next_transaction imsa_next_transaction action_origin_age_ms action_deadline_ms deadline_met entry_wds_drains owner_closed_at_cutoff owner_retained_at_cutoff
+```
+
+Its values are slot 7, boundary `cutoff-action`, result `complete`, cutoff
+status 0, fixed progress `5/5/25/7/15/31/8/3`, age/deadline `63000/100`, and
+deadline/drain `1/1`. Its next synchronous parent record is the existing NAS
+cutoff record after discarding any valid asynchronous syshealth records.
+The close arm ends with closed/retained `1/0`; the retain arm ends with `0/1`.
+After the continuity terminal or invalid record and before any conditional
+readiness record, the success release record is ordered exactly:
+
+```text
+nas_owner_lifetime phase=continuity-release strategy boundary result owner_lifetime_status owner_released_after_continuity total_close_calls
+```
+
+It uses boundary `continuity-release`, result `complete`, overall status 0,
+released-after-continuity 0 or 1 by arm, and total close calls 1.
+
+The bounded forked syshealth child shares the producer's stdout descriptor, so
+after launch a state-valid child record may appear between any consecutive
+synchronous parent records. This includes cutoff-terminal to NAS cutoff, NAS
+cutoff to voice gate, continuity, owner release, before or between conditional
+readiness records, and before parent teardown on a target or non-target
+endpoint. The reducer validates the closed setup/published/message/terminal
+syshealth grammar, monotonic handled count, and terminality, then discards its
+dynamic fields before checking semantic parent order. After the parent stops
+and reaps the child, no further child record is possible: an optional
+cellular-fixed marker is directly adjacent to `qmi_cellular_done`, which is
+directly adjacent to `qmi_call_done`. Thus the ordering above describes
+synchronous owner and readiness actions, not an impossible global raw-line
+adjacency, and no syshealth payload or dynamic identifier enters the public
+projection.
+
+The terminal `qmi_cellular_done syshealth` value is 0 only after a normal
+child `done` relation and successful reap; value 1 denotes a non-done child or
+parent-stop failure, including source-valid silent child-bootstrap failure.
+An already preserved liveness, owner, or continuity failure keeps its earlier
+marker and precedence even if this later syshealth value is 1. A new
+cellular-fixed `syshealth` marker is emitted only when no earlier projection
+exists and the stop/join failure is itself authoritative. The producer's
+terminal process result includes `syshealth`, so that late cellular-fixed path
+has the exact buffered-child result `status=1`, never success status 0, and is
+published through the closed failure-v9 receipt.
+
+A parent `syshealth result=fork-failed` record is the source-valid alternate
+start with no launched child or stop phase. It may still progress through the
+owner action, but `bootstrap_syshealth_ok=false` forces the continuity observer
+to an infrastructure-invalid endpoint. Successful owner release then exposes
+that held structured continuity-invalid receipt. Combining the no-child fork
+path with a later owner-invalid marker/QMI chain is instead rejected as
+code-only owner order; the earlier syshealth bootstrap failure is never
+relabelled as an owner-lifetime failure.
+
+The raw invalid record is ordered exactly:
+
+```text
+nas_owner_lifetime phase=invalid strategy slot boundary reason failed_check owner_lifetime_status nas_requests_sent nas_responses nas_transactions_reserved nas_slots_completed nas_drain_checkpoints nas_next_transaction ims_wds_next_transaction imsa_next_transaction action_origin_age_ms action_deadline_ms deadline_met entry_wds_drains owner_closed_at_cutoff owner_retained_at_cutoff owner_released_after_continuity total_close_calls
+```
+
+Every invalid row has fixed progress `5/5/25/7/15/31/8/3` and fixed
+age/deadline `63000/100`. The following exhaustive 19 arm-expanded rows
+(nine close, ten retain) are the arm realizations of exactly 13 semantic
+source categories. Their final
+tuple is `(deadline_met, entry_wds_drains,
+owner_closed_at_cutoff, owner_retained_at_cutoff,
+owner_released_after_continuity, total_close_calls)`:
+
+| Arm | Slot / boundary | Reason / failed check | Status | Final tuple |
+| --- | --- | --- | --- | --- |
+| close | 7 / cutoff-action | internal-contract / terminal-progress | 1 | 0/0/0/0/0/0 |
+| close | 7 / cutoff-action | clock-invalid / action-origin | 1 | 0/0/0/0/0/0 |
+| close | 7 / cutoff-action | deadline-missed / action-deadline | 1 | 0/0/0/0/0/0 |
+| close | 7 / cutoff-action | wds-drain-invalid / entry-wds-drain | 1 | 0/0/0/0/0/0 |
+| close | 7 / cutoff-action | wds-continuity-loss / entry-wds-continuity | 2 | 0/1/0/0/0/0 |
+| close | 7 / cutoff-action | deadline-missed / action-deadline | 1 | 0/1/0/0/0/0 |
+| close | 7 / cutoff-action | owner-close-failed / owner-action | 1 | 0/1/0/0/0/1 |
+| close | 7 / cutoff-action | deadline-missed / action-deadline | 1 | 0/1/1/0/0/1 |
+| close | -1 / continuity-release | internal-contract / continuity-release | 1 | 1/1/1/0/0/1 |
+| retain | 7 / cutoff-action | internal-contract / terminal-progress | 1 | 0/0/0/0/0/0 |
+| retain | 7 / cutoff-action | clock-invalid / action-origin | 1 | 0/0/0/0/0/0 |
+| retain | 7 / cutoff-action | deadline-missed / action-deadline | 1 | 0/0/0/0/0/0 |
+| retain | 7 / cutoff-action | wds-drain-invalid / entry-wds-drain | 1 | 0/0/0/0/0/0 |
+| retain | 7 / cutoff-action | wds-continuity-loss / entry-wds-continuity | 2 | 0/1/0/0/0/0 |
+| retain | 7 / cutoff-action | deadline-missed / action-deadline | 1 | 0/1/0/0/0/0 |
+| retain | 7 / cutoff-action | internal-contract / owner-action | 1 | 0/1/0/0/0/0 |
+| retain | 7 / cutoff-action | deadline-missed / action-deadline | 1 | 0/1/0/1/0/0 |
+| retain | -1 / continuity-release | internal-contract / continuity-release | 1 | 1/1/0/1/0/0 |
+| retain | -1 / continuity-release | owner-close-failed / continuity-release | 1 | 1/1/0/1/0/1 |
+
+Both WDS rows require their exact semantically adjacent, after discarding any
+valid asynchronous syshealth-child records,
+`ims_wds ... phase=nas-owner-lifetime attempt=7 boundary=cutoff-action`
+predecessor: the drain row joins the infrastructure-invalid WDS tuple and the
+continuity row joins the semantic WDS-continuity tuple. Only the latter has
+owner status 2. The public structured code is
+`nas_owner_lifetime_invalid`; its detail fields are exactly `boundary reason
+failed_check`. Progress, descriptor values, queued indication bytes, errno,
+and timestamps are validated and discarded. The public seven close-arm and
+eight retain-arm triples are exactly:
+
+| Arm | Admitted public triples |
+| --- | --- |
+| close | `cutoff-action/internal-contract/terminal-progress`; `cutoff-action/clock-invalid/action-origin`; `cutoff-action/deadline-missed/action-deadline`; `cutoff-action/wds-drain-invalid/entry-wds-drain`; `cutoff-action/wds-continuity-loss/entry-wds-continuity`; `cutoff-action/owner-close-failed/owner-action`; `continuity-release/internal-contract/continuity-release` |
+| retain | `cutoff-action/internal-contract/terminal-progress`; `cutoff-action/clock-invalid/action-origin`; `cutoff-action/deadline-missed/action-deadline`; `cutoff-action/wds-drain-invalid/entry-wds-drain`; `cutoff-action/wds-continuity-loss/entry-wds-continuity`; `cutoff-action/internal-contract/owner-action`; `continuity-release/internal-contract/continuity-release`; `continuity-release/owner-close-failed/continuity-release` |
+
+The cellular failure projection advances to
+`producer-marker-joined-closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-no-raw-v4`.
+Its family remains `nas-auto-register-cellular-done-invalid-v1`; its exact
+order literal is `cellular-done-invalid-20-field-order-v4`, count 20, and
+field order is:
+
+```text
+strategy failed_gate pre_window_entry_blocker action_state action_slots_completed continuity_state continuity_result readiness_slots_completed dms_success imsa_pre_window_status post_general_wds_success nas_action_status ims_link_liveness_status nas_owner_lifetime_status nas_continuity_status nas_readiness_status nas_serving_observation nas_legacy_registration_one expected_nas_legacy_registration_one cellular_fixed_failure
+```
+
+Owner failures use internal gate `nas-owner-lifetime` with `owner-cutoff` or
+`owner-release` and are published only as the dedicated owner-invalid family.
+A later cellular-fixed failure after successful release instead uses
+`owner-release` and owner status 0. Continuity failure plus successful owner
+release preserves the structured continuity-invalid error; a retained-owner
+close failure at continuity release supersedes that held error with structured
+owner-invalid. The earlier voice gate remains exactly 0 on both paths.
+
+Receipt schemas advance together. Launch and failure use
+`nclear-rung17b-ims-diagnostic-launch-v9` and
+`nclear-rung17b-ims-diagnostic-failure-v9`; each binds the selected owner
+strategy and nine `expected_nas_owner_lifetime_*` tuple fields, never a
+fabricated observed status. Success uses result-v12, binds observed owner
+status 0 and the nine observed summary fields, and joins them to those expected
+values. The exact typed relation is
+`nas_owner_lifetime_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1`.
+
+The typed safety relation is:
+
+```text
+nas_owner_lifetime_causal_target=strict-persistent-ims-wds-disconnect-after-a0-plus63000-through-fixed-final-continuity-v1
+nas_owner_lifetime_treatment=retain-already-bound-secondary-nas-owner-through-continuity-v1
+nas_owner_lifetime_action_offset_ms=63000
+nas_owner_lifetime_action_deadline_ms=100
+nas_owner_lifetime_entry_wds_drains=1
+nas_owner_lifetime_entry_wds_required_clean=1
+nas_owner_lifetime_explicit_nas_request_delta=0
+nas_owner_lifetime_explicit_nas_response_delta=0
+nas_owner_lifetime_nas_receive_pump_delta=0
+nas_owner_lifetime_nas_transaction_delta=0
+nas_owner_lifetime_ims_link_liveness_packet_delta=0
+nas_owner_lifetime_final_observer_role=fixed-common-primary-endpoint-observer-v1
+nas_owner_lifetime_readiness_role=post-primary-conditional-after-common-owner-release-v1
+nas_owner_lifetime_total_close_call_delta=0
+nas_owner_lifetime_close_boundary_delta=1
+nas_owner_lifetime_raw_retention=none
+nas_tail_fixed_request_wire_delta=0
+nas_tail_fixed_response_wire_delta=0
+ims_link_liveness_owner_lifetime_role=fixed-common-before-owner-treatment-v1
+pdc_target_selector_contract=compile-time-minus1-call-admission-blocked-v1
+runner_launch_receipt_schema=nclear-rung17b-ims-diagnostic-launch-v9
+runner_failure_receipt_schema=nclear-rung17b-ims-diagnostic-failure-v9
+runner_result_receipt_schema=nclear-rung17b-ims-diagnostic-result-v12
+runner_success_summary_field_count=123
+nas_owner_lifetime_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1
+```
+
+The contract intentionally does not claim total NAS or QRTR wire delta zero.
+Changing when the client descriptor is closed changes the modem/client-release
+lifetime and is the treatment. It claims only that no additional explicit QMI
+request/response, receive pump, or application packet is introduced.
+
+Images 163 and 164 are fresh producer builds. Image 163 is the
+`close-nas-owner-at-cutoff` control and Image 164 is the
+`retain-nas-owner-through-continuity` treatment. Both must be built, admitted,
+privately sealed, and independently audited before Image 163 runs. Only a
+valid target disconnect or survival plus durable exact-stock restoration
+releases Image 164:
+
+| Image 163 close result | Image 164 retain result | Permitted interpretation |
+| --- | --- | --- |
+| target disconnect | survival | retaining the extra NAS owner was sufficient to preserve this endpoint under this exact schedule; inspect the already sealed readiness result without claiming general sufficiency |
+| target disconnect | target disconnect | retention was not sufficient to preserve the endpoint and cutoff close was not necessary for the observed disconnect; advance to an explicit IMS-bearer lease/reacquisition discriminator |
+| survival | target disconnect | retention has an adverse matched association; stop before readiness or call work |
+| survival | survival | the close control already survived, so retention is not shown necessary within this horizon |
+| either valid semantic arm | non-target | descriptive only; no target causal claim |
+| either arm invalid or stock restoration unproved | not run/ignore | invalid pair; stop without retry or reinterpretation |
+
+No row establishes general owner equivalence, the exact disconnect time or
+cause, IMS registration, readiness, callability, audio, or rung-17b credit.
+No call is permitted until continuity and readiness independently pass. This
+section specifies source and host contracts only; it authorizes no build,
+seal, transfer, boot, device access, retry, or call by itself.
 
 ### 17c. SMS
 

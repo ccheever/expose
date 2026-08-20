@@ -91,11 +91,18 @@
 #define EXPOSE_QMI_PROC_IPV6_FLAG_DEPRECATED 0x20u
 #define EXPOSE_QMI_PROC_IPV6_FLAG_TENTATIVE 0x40u
 #endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+#define EXPOSE_QMI_NAS_OWNER_LIFETIME_ACTION_AGE_MS 63000u
+#define EXPOSE_QMI_NAS_OWNER_LIFETIME_ACTION_DEADLINE_MS 100u
+#endif
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_MARKER \
     "nas_auto_register_cellular_done phase=invalid"
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FAMILY \
     "nas-auto-register-cellular-done-invalid-v1"
-#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+#define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FIELD_ORDER \
+    "cellular-done-invalid-20-field-order-v4"
+#elif defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE)
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FIELD_ORDER \
     "cellular-done-invalid-19-field-order-v3"
 #elif defined(EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER)
@@ -283,6 +290,53 @@ struct expose_qmi_ims_link_liveness_progress {
 };
 #endif
 
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+enum expose_qmi_nas_owner_lifetime_strategy {
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF = 0,
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY,
+};
+
+enum expose_qmi_nas_owner_lifetime_status {
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_COMPLETE = 0,
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_INFRASTRUCTURE_INVALID,
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_PRETREATMENT_SEMANTIC_LOSS,
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_NOT_ATTEMPTED,
+};
+
+enum expose_qmi_nas_owner_lifetime_boundary {
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_BOUNDARY_CUTOFF_ACTION = 0,
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_BOUNDARY_CONTINUITY_RELEASE,
+};
+
+enum expose_qmi_nas_owner_lifetime_invalid_reason {
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_INTERNAL_CONTRACT = 0,
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_CLOCK,
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_DEADLINE,
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_WDS_DRAIN,
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_WDS_CONTINUITY,
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_OWNER_CLOSE,
+};
+
+enum expose_qmi_nas_owner_lifetime_failed_check {
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_TERMINAL_PROGRESS = 0,
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_ACTION_ORIGIN,
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_ACTION_DEADLINE,
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_ENTRY_WDS_DRAIN,
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_ENTRY_WDS_CONTINUITY,
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_OWNER_ACTION,
+    EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_CONTINUITY_RELEASE,
+};
+
+struct expose_qmi_nas_owner_lifetime_progress {
+    unsigned int deadline_met;
+    unsigned int entry_wds_drains;
+    unsigned int owner_closed_at_cutoff;
+    unsigned int owner_retained_at_cutoff;
+    unsigned int owner_released_after_continuity;
+    unsigned int total_close_calls;
+};
+#endif
+
 /* The v23 producer reports only the same closed 17-field failure projection
  * consumed by the host.  These enums cannot carry raw QMI results, errno,
  * packet content, identifiers, timing, or counters.
@@ -300,6 +354,9 @@ enum expose_qmi_nas_auto_register_cellular_done_gate {
     EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_CELLULAR_FIXED,
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
     EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_IMS_LINK_LIVENESS,
+#endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_NAS_OWNER_LIFETIME,
 #endif
 };
 
@@ -320,6 +377,10 @@ enum expose_qmi_nas_auto_register_cellular_done_action_state {
     EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_LIVENESS_PREPARE,
     EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_LIVENESS_SLOT4,
 #endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_OWNER_CUTOFF,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_OWNER_RELEASE,
+#endif
 };
 
 enum expose_qmi_nas_auto_register_cellular_done_continuity_state {
@@ -332,6 +393,9 @@ enum expose_qmi_nas_auto_register_cellular_done_continuity_result {
     EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_SURVIVED,
     EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_TARGET_DISCONNECTED,
     EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_NON_TARGET,
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_INFRASTRUCTURE_INVALID,
+#endif
 };
 
 enum expose_qmi_nas_auto_register_cellular_done_fixed_failure {
@@ -358,6 +422,9 @@ struct expose_qmi_nas_auto_register_cellular_done_projection {
     unsigned int nas_action_status;
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
     unsigned int ims_link_liveness_status;
+#endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+    unsigned int nas_owner_lifetime_status;
 #endif
     unsigned int nas_continuity_status;
     unsigned int nas_readiness_status;
@@ -1701,6 +1768,245 @@ static inline int expose_qmi_ims_link_liveness_nas_progress_is_exact(
 }
 #endif
 
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+static inline const char *expose_qmi_nas_owner_lifetime_strategy_name(
+        enum expose_qmi_nas_owner_lifetime_strategy strategy) {
+    switch (strategy) {
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF:
+        return "close-nas-owner-at-cutoff";
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY:
+        return "retain-nas-owner-through-continuity";
+    default:
+        return NULL;
+    }
+}
+
+static inline const char *expose_qmi_nas_owner_lifetime_boundary_name(
+        enum expose_qmi_nas_owner_lifetime_boundary boundary) {
+    switch (boundary) {
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_BOUNDARY_CUTOFF_ACTION:
+        return "cutoff-action";
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_BOUNDARY_CONTINUITY_RELEASE:
+        return "continuity-release";
+    default:
+        return NULL;
+    }
+}
+
+static inline const char *expose_qmi_nas_owner_lifetime_invalid_reason_name(
+        enum expose_qmi_nas_owner_lifetime_invalid_reason reason) {
+    switch (reason) {
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_INTERNAL_CONTRACT:
+        return "internal-contract";
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_CLOCK:
+        return "clock-invalid";
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_DEADLINE:
+        return "deadline-missed";
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_WDS_DRAIN:
+        return "wds-drain-invalid";
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_WDS_CONTINUITY:
+        return "wds-continuity-loss";
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_OWNER_CLOSE:
+        return "owner-close-failed";
+    default:
+        return NULL;
+    }
+}
+
+static inline const char *expose_qmi_nas_owner_lifetime_failed_check_name(
+        enum expose_qmi_nas_owner_lifetime_failed_check failed_check) {
+    switch (failed_check) {
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_TERMINAL_PROGRESS:
+        return "terminal-progress";
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_ACTION_ORIGIN:
+        return "action-origin";
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_ACTION_DEADLINE:
+        return "action-deadline";
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_ENTRY_WDS_DRAIN:
+        return "entry-wds-drain";
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_ENTRY_WDS_CONTINUITY:
+        return "entry-wds-continuity";
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_OWNER_ACTION:
+        return "owner-action";
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_CONTINUITY_RELEASE:
+        return "continuity-release";
+    default:
+        return NULL;
+    }
+}
+
+static inline int expose_qmi_nas_owner_lifetime_nas_progress_is_exact(
+        enum expose_qmi_nas_owner_lifetime_strategy strategy,
+        unsigned int owner_action_complete,
+        unsigned int owner_closed_at_cutoff,
+        const struct expose_qmi_nas_auto_register_progress *progress) {
+    return expose_qmi_nas_owner_lifetime_strategy_name(strategy) != NULL &&
+        progress != NULL && owner_action_complete <= 1u &&
+        owner_closed_at_cutoff <= 1u &&
+        (owner_action_complete == 0u ? owner_closed_at_cutoff == 0u :
+            strategy == (owner_closed_at_cutoff != 0u ?
+                EXPOSE_QMI_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF :
+                EXPOSE_QMI_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY)) &&
+        progress->nas_requests_sent == 5u &&
+        progress->nas_responses == 5u &&
+        progress->nas_transactions_reserved == 25u &&
+        progress->nas_slots_completed == EXPOSE_QMI_NAS_AUTO_REGISTER_SLOTS &&
+        progress->nas_drain_checkpoints ==
+            EXPOSE_QMI_NAS_AUTO_REGISTER_DRAIN_CHECKPOINTS &&
+        progress->nas_indications_consumed <=
+            EXPOSE_QMI_NAS_AUTO_REGISTER_RECEIVE_CAP &&
+        progress->nas_legacy_registration_one == 0u &&
+        progress->owner_closed == owner_closed_at_cutoff &&
+        progress->ims_wds_drains == 1u &&
+        progress->imsa_drain_checkpoints == 1u &&
+        progress->nas_next_transaction ==
+            EXPOSE_QMI_NAS_AUTO_REGISTER_FINAL_TRANSACTION &&
+        progress->ims_wds_next_transaction == 8u &&
+        progress->imsa_next_transaction == 3u;
+}
+
+static inline int expose_qmi_nas_owner_lifetime_progress_matches(
+        const struct expose_qmi_nas_owner_lifetime_progress *progress,
+        unsigned int deadline_met, unsigned int entry_wds_drains,
+        unsigned int owner_closed_at_cutoff,
+        unsigned int owner_retained_at_cutoff,
+        unsigned int owner_released_after_continuity,
+        unsigned int total_close_calls) {
+    return progress != NULL && progress->deadline_met == deadline_met &&
+        progress->entry_wds_drains == entry_wds_drains &&
+        progress->owner_closed_at_cutoff == owner_closed_at_cutoff &&
+        progress->owner_retained_at_cutoff == owner_retained_at_cutoff &&
+        progress->owner_released_after_continuity ==
+            owner_released_after_continuity &&
+        progress->total_close_calls == total_close_calls;
+}
+
+static inline int expose_qmi_nas_owner_lifetime_cutoff_is_exact(
+        enum expose_qmi_nas_owner_lifetime_strategy strategy,
+        const struct expose_qmi_nas_owner_lifetime_progress *progress) {
+    switch (strategy) {
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF:
+        return expose_qmi_nas_owner_lifetime_progress_matches(progress,
+            1u, 1u, 1u, 0u, 0u, 1u);
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY:
+        return expose_qmi_nas_owner_lifetime_progress_matches(progress,
+            1u, 1u, 0u, 1u, 0u, 0u);
+    default:
+        return 0;
+    }
+}
+
+static inline int expose_qmi_nas_owner_lifetime_release_is_exact(
+        enum expose_qmi_nas_owner_lifetime_strategy strategy,
+        const struct expose_qmi_nas_owner_lifetime_progress *progress) {
+    switch (strategy) {
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF:
+        return expose_qmi_nas_owner_lifetime_progress_matches(progress,
+            1u, 1u, 1u, 0u, 0u, 1u);
+    case EXPOSE_QMI_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY:
+        return expose_qmi_nas_owner_lifetime_progress_matches(progress,
+            1u, 1u, 0u, 1u, 1u, 1u);
+    default:
+        return 0;
+    }
+}
+
+/* This is the complete source-reachable invalid lattice.  Treatment counts
+ * are credited only after the corresponding action has closed.  Cleanup of
+ * an invalid owner remains mandatory but is intentionally outside that
+ * treatment credit.
+ *
+ * @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — keep the
+ * cutoff and post-continuity cleanup failures finite and non-Cartesian. */
+static inline int expose_qmi_nas_owner_lifetime_invalid_tuple_is_exact(
+        enum expose_qmi_nas_owner_lifetime_strategy strategy,
+        enum expose_qmi_nas_owner_lifetime_boundary boundary,
+        enum expose_qmi_nas_owner_lifetime_invalid_reason reason,
+        enum expose_qmi_nas_owner_lifetime_failed_check failed_check,
+        unsigned int status,
+        const struct expose_qmi_nas_owner_lifetime_progress *progress) {
+    int strategy_valid =
+        expose_qmi_nas_owner_lifetime_strategy_name(strategy) != NULL;
+
+    if (!strategy_valid || progress == NULL ||
+            (status != EXPOSE_QMI_NAS_OWNER_LIFETIME_INFRASTRUCTURE_INVALID &&
+             status !=
+                EXPOSE_QMI_NAS_OWNER_LIFETIME_PRETREATMENT_SEMANTIC_LOSS))
+        return 0;
+    if (boundary == EXPOSE_QMI_NAS_OWNER_LIFETIME_BOUNDARY_CUTOFF_ACTION) {
+        if (status ==
+                EXPOSE_QMI_NAS_OWNER_LIFETIME_PRETREATMENT_SEMANTIC_LOSS)
+            return reason ==
+                    EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_WDS_CONTINUITY &&
+                failed_check ==
+                    EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_ENTRY_WDS_CONTINUITY &&
+                expose_qmi_nas_owner_lifetime_progress_matches(progress,
+                    0u, 1u, 0u, 0u, 0u, 0u);
+        if (expose_qmi_nas_owner_lifetime_progress_matches(progress,
+                0u, 0u, 0u, 0u, 0u, 0u))
+            return (reason == EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_CLOCK &&
+                    failed_check ==
+                        EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_ACTION_ORIGIN) ||
+                (reason == EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_DEADLINE &&
+                    failed_check ==
+                        EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_ACTION_DEADLINE) ||
+                (reason ==
+                        EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_WDS_DRAIN &&
+                    failed_check ==
+                        EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_ENTRY_WDS_DRAIN) ||
+                (reason ==
+                        EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_INTERNAL_CONTRACT &&
+                    failed_check ==
+                        EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_TERMINAL_PROGRESS);
+        if (expose_qmi_nas_owner_lifetime_progress_matches(progress,
+                0u, 1u, 0u, 0u, 0u, 0u))
+            return (reason ==
+                    EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_DEADLINE &&
+                failed_check ==
+                    EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_ACTION_DEADLINE) ||
+                (strategy ==
+                    EXPOSE_QMI_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY &&
+                 reason ==
+                    EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_INTERNAL_CONTRACT &&
+                 failed_check ==
+                    EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_OWNER_ACTION);
+        if (reason == EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_DEADLINE &&
+                failed_check ==
+                    EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_ACTION_DEADLINE) {
+            if (strategy == EXPOSE_QMI_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF)
+                return expose_qmi_nas_owner_lifetime_progress_matches(
+                    progress, 0u, 1u, 1u, 0u, 0u, 1u);
+            return expose_qmi_nas_owner_lifetime_progress_matches(progress,
+                0u, 1u, 0u, 1u, 0u, 0u);
+        }
+        if (strategy == EXPOSE_QMI_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF &&
+                expose_qmi_nas_owner_lifetime_progress_matches(progress,
+                    0u, 1u, 0u, 0u, 0u, 1u))
+            return reason ==
+                    EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_OWNER_CLOSE &&
+                failed_check ==
+                    EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_OWNER_ACTION;
+        return 0;
+    }
+    if (boundary !=
+            EXPOSE_QMI_NAS_OWNER_LIFETIME_BOUNDARY_CONTINUITY_RELEASE ||
+            status != EXPOSE_QMI_NAS_OWNER_LIFETIME_INFRASTRUCTURE_INVALID)
+        return 0;
+    if (failed_check ==
+            EXPOSE_QMI_NAS_OWNER_LIFETIME_CHECK_CONTINUITY_RELEASE)
+        return (reason ==
+                    EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_INTERNAL_CONTRACT &&
+                expose_qmi_nas_owner_lifetime_cutoff_is_exact(strategy,
+                    progress)) ||
+            (strategy ==
+                    EXPOSE_QMI_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY &&
+                reason == EXPOSE_QMI_NAS_OWNER_LIFETIME_INVALID_OWNER_CLOSE &&
+                expose_qmi_nas_owner_lifetime_progress_matches(progress,
+                    1u, 1u, 0u, 1u, 0u, 1u));
+    return 0;
+}
+#endif
+
 static inline const char *expose_qmi_nas_auto_register_boundary_name(
         enum expose_qmi_nas_auto_register_boundary boundary) {
     switch (boundary) {
@@ -2115,6 +2421,10 @@ expose_qmi_nas_auto_register_cellular_done_gate_name(
     case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_IMS_LINK_LIVENESS:
         return "ims-link-liveness";
 #endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_NAS_OWNER_LIFETIME:
+        return "nas-owner-lifetime";
+#endif
     default: return NULL;
     }
 }
@@ -2153,6 +2463,12 @@ expose_qmi_nas_auto_register_cellular_done_action_state_name(
     case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_LIVENESS_SLOT4:
         return "liveness-slot4";
 #endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_OWNER_CUTOFF:
+        return "owner-cutoff";
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_OWNER_RELEASE:
+        return "owner-release";
+#endif
     default: return NULL;
     }
 }
@@ -2183,6 +2499,10 @@ expose_qmi_nas_auto_register_cellular_done_continuity_result_name(
         return "target-disconnected";
     case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_NON_TARGET:
         return "non-target";
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_INFRASTRUCTURE_INVALID:
+        return "infrastructure-invalid";
+#endif
     default: return NULL;
     }
 }
@@ -2266,6 +2586,10 @@ static inline int expose_qmi_nas_auto_register_cellular_done_no_action(
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
         .ims_link_liveness_status =
             EXPOSE_QMI_IMS_LINK_LIVENESS_NOT_ATTEMPTED,
+#endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+        .nas_owner_lifetime_status =
+            EXPOSE_QMI_NAS_OWNER_LIFETIME_NOT_ATTEMPTED,
 #endif
         .nas_continuity_status = (unsigned int)nas_continuity_status,
         .nas_readiness_status = (unsigned int)nas_readiness_status,
@@ -2395,6 +2719,123 @@ expose_qmi_nas_auto_register_cellular_done_liveness_invalid(
         .nas_action_status = (unsigned int)nas_action_status,
         .ims_link_liveness_status =
             (unsigned int)ims_link_liveness_status,
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+        .nas_owner_lifetime_status =
+            EXPOSE_QMI_NAS_OWNER_LIFETIME_NOT_ATTEMPTED,
+#endif
+        .nas_continuity_status = (unsigned int)nas_continuity_status,
+        .nas_readiness_status = (unsigned int)nas_readiness_status,
+        .nas_serving_observation = nas_serving_observation,
+        .nas_legacy_registration_one = nas_legacy_registration_one,
+        .expected_nas_legacy_registration_one = 0u,
+        .cellular_fixed_failure =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_FIXED_NONE,
+    };
+    return 1;
+}
+#endif
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+/* Join an owner-lifetime failure at its actual source phase.  Cutoff failures
+ * precede final entry; release failures follow one already-sealed continuity
+ * outcome and prevent the conditional readiness tail.
+ *
+ * @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — expose
+ * one closed owner phase/status without retaining a descriptor or raw error. */
+static inline int
+expose_qmi_nas_auto_register_cellular_done_owner_lifetime_invalid(
+        int dms_status, int imsa_pre_window_status, int wds_status,
+        int nas_action_status, int ims_link_liveness_status,
+        int nas_owner_lifetime_status,
+        enum expose_qmi_nas_auto_register_cellular_done_action_state
+            action_state,
+        int nas_continuity_status, int nas_readiness_status,
+        unsigned int nas_serving_observation,
+        unsigned int nas_legacy_registration_one,
+        struct expose_qmi_nas_auto_register_cellular_done_projection
+            *projection) {
+    enum expose_qmi_nas_auto_register_cellular_done_continuity_state
+        continuity_state;
+    enum expose_qmi_nas_auto_register_cellular_done_continuity_result
+        continuity_result;
+
+    if (projection == NULL || dms_status != 0 ||
+            imsa_pre_window_status !=
+                EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE ||
+            wds_status != 0 ||
+            ims_link_liveness_status != EXPOSE_QMI_IMS_LINK_LIVENESS_COMPLETE ||
+            (nas_owner_lifetime_status !=
+                EXPOSE_QMI_NAS_OWNER_LIFETIME_INFRASTRUCTURE_INVALID &&
+             nas_owner_lifetime_status !=
+                EXPOSE_QMI_NAS_OWNER_LIFETIME_PRETREATMENT_SEMANTIC_LOSS) ||
+            nas_readiness_status !=
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED ||
+            nas_serving_observation != 0u ||
+            nas_legacy_registration_one != 0u)
+        return 0;
+    if (action_state ==
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_OWNER_CUTOFF) {
+        if (nas_action_status != nas_owner_lifetime_status ||
+                nas_continuity_status !=
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NOT_ATTEMPTED)
+            return 0;
+        continuity_state =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_CONTINUITY_BEFORE_ENTRY;
+        continuity_result =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_ABSENT;
+    } else if (action_state ==
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_OWNER_RELEASE) {
+        if (nas_action_status !=
+                EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_COMPLETE ||
+                nas_owner_lifetime_status !=
+                    EXPOSE_QMI_NAS_OWNER_LIFETIME_INFRASTRUCTURE_INVALID)
+            return 0;
+        continuity_state =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_CONTINUITY_TERMINAL;
+        switch (nas_continuity_status) {
+        case EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_SURVIVED:
+            continuity_result =
+                EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_SURVIVED;
+            break;
+        case EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_TARGET_DISCONNECTED:
+            continuity_result =
+                EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_TARGET_DISCONNECTED;
+            break;
+        case EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NON_TARGET:
+            continuity_result =
+                EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_NON_TARGET;
+            break;
+        case EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_INFRASTRUCTURE_INVALID:
+            continuity_result =
+                EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_INFRASTRUCTURE_INVALID;
+            break;
+        default:
+            return 0;
+        }
+    } else {
+        return 0;
+    }
+    *projection =
+        (struct expose_qmi_nas_auto_register_cellular_done_projection) {
+        .failed_gate =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_NAS_OWNER_LIFETIME,
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+        .pre_window_entry_blocker =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_PRE_WINDOW_ENTRY_BLOCKER_NONE,
+#endif
+        .action_state = action_state,
+        .action_slots_completed = EXPOSE_QMI_NAS_AUTO_REGISTER_SLOTS,
+        .continuity_state = continuity_state,
+        .continuity_result = continuity_result,
+        .readiness_slots_completed = 0u,
+        .dms_success = 1u,
+        .imsa_pre_window_status = EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE,
+        .post_general_wds_success = 1u,
+        .nas_action_status = (unsigned int)nas_action_status,
+        .ims_link_liveness_status =
+            (unsigned int)ims_link_liveness_status,
+        .nas_owner_lifetime_status =
+            (unsigned int)nas_owner_lifetime_status,
         .nas_continuity_status = (unsigned int)nas_continuity_status,
         .nas_readiness_status = (unsigned int)nas_readiness_status,
         .nas_serving_observation = nas_serving_observation,
@@ -2471,7 +2912,11 @@ static inline int expose_qmi_nas_auto_register_cellular_done_syshealth(
         .failed_gate =
             EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_CELLULAR_FIXED,
         .action_state =
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_OWNER_RELEASE,
+#else
             EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_CUTOFF,
+#endif
         .action_slots_completed = EXPOSE_QMI_NAS_AUTO_REGISTER_SLOTS,
         .continuity_state =
             EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_CONTINUITY_TERMINAL,
@@ -2483,6 +2928,9 @@ static inline int expose_qmi_nas_auto_register_cellular_done_syshealth(
         .nas_action_status = (unsigned int)nas_action_status,
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
         .ims_link_liveness_status = EXPOSE_QMI_IMS_LINK_LIVENESS_COMPLETE,
+#endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+        .nas_owner_lifetime_status = EXPOSE_QMI_NAS_OWNER_LIFETIME_COMPLETE,
 #endif
         .nas_continuity_status = (unsigned int)nas_continuity_status,
         .nas_readiness_status = (unsigned int)nas_readiness_status,
