@@ -22,10 +22,16 @@ from tools.rung17b.reduce_nclear_native_ims import (
     HOST_REDUCTION_CONTRACT as V19_HOST_REDUCTION_CONTRACT,
 )
 from tools.rung17b.reduce_nclear_native_ims import NAS_STRATEGIES
+from tools.rung17b.reduce_nclear_native_ims import (
+    POLL_NAS_TAIL_STRATEGY,
+    RESERVE_NAS_TAIL_STRATEGY,
+)
 from tools.rung17b.reduce_nclear_native_ims import PRE_WINDOW_STRATEGIES
 from tools.rung17b.reduce_nclear_native_ims import (
     PUBLIC_V19_CODE_ONLY_ERROR_CODES,
     PUBLIC_V19_STRUCTURED_ERROR_CODES,
+    PUBLIC_V23_CODE_ONLY_ERROR_CODES,
+    PUBLIC_V23_STRUCTURED_ERROR_CODES,
 )
 from tools.rung17b.reduce_nclear_native_ims import (
     PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS,
@@ -42,6 +48,8 @@ from tools.rung17b.reduce_nclear_native_ims import ReduceError
 from tools.rung17b.reduce_nclear_native_ims import V17_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V19_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V19_PAYLOAD_DONE
+from tools.rung17b.reduce_nclear_native_ims import V23_OUTPUT_ORDER
+from tools.rung17b.reduce_nclear_native_ims import V23_PAYLOAD_DONE
 from tools.rung17b.reduce_nclear_native_ims import V19ProjectionError
 from tools.rung17b.reduce_nclear_native_ims import (
     V19_CELLULAR_DONE_INVALID_ACTION_STATES,
@@ -57,6 +65,13 @@ from tools.rung17b.reduce_nclear_native_ims import (
     V22_CELLULAR_DONE_INVALID_FIELD_ORDER,
     V22_CELLULAR_DONE_INVALID_MARKER_FAMILY,
     V22_CELLULAR_DONE_INVALID_MARKER_PREFIX,
+    V23_CELLULAR_DONE_INVALID_CARDINALITY,
+    V23_CELLULAR_DONE_INVALID_FIELD_COUNT,
+    V23_CELLULAR_DONE_INVALID_FAILED_GATES,
+    V23_CELLULAR_DONE_INVALID_FIELD_NAMES,
+    V23_CELLULAR_DONE_INVALID_FIELD_ORDER,
+    V23_CELLULAR_DONE_INVALID_MARKER_FAMILY,
+    V23_CELLULAR_DONE_INVALID_MARKER_PREFIX,
 )
 from tools.rung17b.reduce_nclear_native_ims import (
     _V18_FINAL_OBSERVATION_EXPERIMENT as FINAL_OBSERVATION_EXPERIMENT,
@@ -7327,9 +7342,24 @@ def v19_action_lines(
         ).encode("ascii"),
     ]
     for slot in range(7):
-        request_count = contract["action_sent"] if slot == 0 else 4
-        reserved_now = contract["action_reserved"] if slot == 0 else 0
-        total = 5 + contract["action_sent"] + 4 * slot
+        request_count = (
+            contract["action_sent"]
+            if slot == 0
+            else contract["tail_sent_per_group"]
+        )
+        response_count = (
+            contract["action_responses"]
+            if slot == 0
+            else contract["tail_responses_per_group"]
+        )
+        reserved_now = (
+            contract["action_reserved"]
+            if slot == 0
+            else contract["tail_reserved_per_group"]
+        )
+        total_sent = 5 + contract["tail_sent_per_group"] * slot
+        total_responses = 5 + contract["tail_responses_per_group"] * slot
+        total_reserved = 1 + contract["tail_reserved_per_group"] * slot
         legacy_one = int(
             legacy_one_from_slot is not None and slot >= legacy_one_from_slot
         )
@@ -7338,12 +7368,13 @@ def v19_action_lines(
                 "nas_auto_register phase=slot "
                 f"strategy={strategy} slot={slot} boundary=slot-end "
                 f"request_sent={request_count} "
-                f"response_successes={request_count} "
+                f"response_successes={response_count} "
                 f"transaction_reserved={reserved_now} "
                 f"nas_legacy_registration_one={legacy_one} "
-                f"nas_requests_sent={total} nas_responses={total} "
+                f"nas_requests_sent={total_sent} "
+                f"nas_responses={total_responses} "
                 "nas_transactions_reserved="
-                f"{contract['action_reserved']} nas_slots_completed={slot + 1} "
+                f"{total_reserved} nas_slots_completed={slot + 1} "
                 f"nas_drain_checkpoints={2 * (slot + 1)} "
                 f"nas_indications_consumed={slot_indications[slot]} "
                 f"nas_next_transaction={7 + 4 * slot} "
@@ -7357,7 +7388,7 @@ def v19_action_lines(
             f"strategy={strategy} slot=7 boundary=window-end result=complete "
             "action_window_status=0 nas_requests_sent="
             f"{contract['total_sent']} nas_responses={contract['total_responses']} "
-            f"nas_transactions_reserved={contract['action_reserved']} "
+            f"nas_transactions_reserved={contract['total_reserved']} "
             "nas_slots_completed=7 nas_drain_checkpoints=15 "
             f"nas_indications_consumed={slot_indications[-1]} "
             "nas_next_transaction=31 owner_closed=1 "
@@ -8144,7 +8175,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
     def test_v19_payload_done_matches_recipe_and_normalizes_exactly_once(self) -> None:
         self.assertEqual(
             V19_HOST_REDUCTION_CONTRACT,
-            "first-required-substep-qmi-error-class-detail-closed-v7",
+            "first-required-substep-qmi-error-class-detail-closed-v8",
         )
         self.assertEqual(len(V19_PAYLOAD.read_bytes().splitlines()), 81)
         self.assertEqual(
@@ -8226,7 +8257,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 ErrorCode.NAS_AUTO_REGISTER_ORDER,
             )
 
-    def test_both_arms_project_exact_closed_v7_order_and_wire_cardinality(self) -> None:
+    def test_both_arms_project_exact_closed_v8_order_and_wire_cardinality(self) -> None:
         for strategy, contract in NAS_STRATEGIES.items():
             for registration_ready, voice_ready in ((0, 0), (1, 1)):
                 with self.subTest(
@@ -8238,7 +8269,9 @@ class NativeImsReducerV19Test(unittest.TestCase):
                         strategy,
                         registration_ready=registration_ready,
                         voice_ready=voice_ready,
-                        legacy_one_from_slot=3,
+                        legacy_one_from_slot=(
+                            3 if strategy == POLL_NAS_TAIL_STRATEGY else None
+                        ),
                         indication_counts=(2, 2, 3, 4, 5, 6, 7, 8, 9),
                     )
                     output = reduce_v19_stream(
@@ -8249,14 +8282,19 @@ class NativeImsReducerV19Test(unittest.TestCase):
                         [line.split(b"=", 1)[0].decode("ascii") for line in output.splitlines()],
                         list(V19_OUTPUT_ORDER),
                     )
+                    self.assertEqual(V23_OUTPUT_ORDER, V19_OUTPUT_ORDER)
+                    self.assertEqual(len(V23_OUTPUT_ORDER), 105)
                     values = reduced_v19(source, strategy)
-                    self.assertEqual(values["nas_auto_register_action_requests"], contract["action_sent"])
-                    self.assertEqual(values["nas_auto_register_action_responses"], contract["action_responses"])
-                    self.assertEqual(values["nas_auto_register_reserved_transactions"], contract["action_reserved"])
+                    self.assertEqual(values["nas_tail_poll24_strategy"], contract["poll"])
+                    self.assertEqual(values["nas_tail_reserve24_strategy"], contract["reserve"])
+                    self.assertEqual(values["nas_auto_register_action_requests"], 0)
+                    self.assertEqual(values["nas_auto_register_action_responses"], 0)
+                    self.assertEqual(values["nas_tail_transactions_reserved"], contract["total_reserved"])
                     self.assertEqual(values["nas_auto_register_total_requests"], contract["total_sent"])
                     self.assertEqual(values["nas_auto_register_total_responses"], contract["total_responses"])
-                    self.assertEqual(values["nas_auto_register_common_tail_groups"], 6)
-                    self.assertEqual(values["nas_auto_register_common_tail_requests"], 24)
+                    self.assertEqual(values["nas_tail_groups"], 6)
+                    self.assertEqual(values["nas_tail_requests"], 6 * contract["tail_sent_per_group"])
+                    self.assertEqual(values["nas_tail_responses"], 6 * contract["tail_responses_per_group"])
                     self.assertEqual(values["nas_auto_register_drain_checkpoints"], 15)
                     self.assertEqual(values["nas_auto_register_final_transaction"], 31)
                     self.assertEqual(values["nas_auto_register_continuity_survived"], 1)
@@ -8270,6 +8308,420 @@ class NativeImsReducerV19Test(unittest.TestCase):
                         b"pre_strategy=",
                     ):
                         self.assertNotIn(private, output)
+
+    def test_v23_exports_and_six_renamed_projection_positions_are_exact(self) -> None:
+        self.assertEqual(
+            V19_EXPERIMENT,
+            "ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only",
+        )
+        self.assertEqual(
+            tuple(NAS_STRATEGIES),
+            (POLL_NAS_TAIL_STRATEGY, RESERVE_NAS_TAIL_STRATEGY),
+        )
+        self.assertEqual(V23_OUTPUT_ORDER, V19_OUTPUT_ORDER)
+        self.assertEqual(V23_PAYLOAD_DONE, V19_PAYLOAD_DONE)
+        self.assertEqual(
+            PUBLIC_V23_CODE_ONLY_ERROR_CODES,
+            PUBLIC_V19_CODE_ONLY_ERROR_CODES,
+        )
+        self.assertEqual(
+            PUBLIC_V23_STRUCTURED_ERROR_CODES,
+            PUBLIC_V19_STRUCTURED_ERROR_CODES,
+        )
+        renamed = (
+            "nas_tail_poll24_strategy",
+            "nas_tail_reserve24_strategy",
+            "nas_tail_transactions_reserved",
+            "nas_tail_groups",
+            "nas_tail_requests",
+            "nas_tail_responses",
+        )
+        retired = (
+            "nas_auto_register_send_strategy",
+            "nas_auto_register_omit_strategy",
+            "nas_auto_register_reserved_transactions",
+            "nas_auto_register_common_tail_groups",
+            "nas_auto_register_common_tail_requests",
+            "nas_auto_register_common_tail_responses",
+        )
+        self.assertEqual(len(V23_OUTPUT_ORDER), 105)
+        for new, old in zip(renamed, retired, strict=True):
+            self.assertIn(new, V23_OUTPUT_ORDER)
+            self.assertNotIn(old, V23_OUTPUT_ORDER)
+
+    def test_v23_every_slot_progress_count_and_decimal_mutation_fails_closed(self) -> None:
+        fields = (
+            "slot",
+            "request_sent",
+            "response_successes",
+            "transaction_reserved",
+            "nas_legacy_registration_one",
+            "nas_requests_sent",
+            "nas_responses",
+            "nas_transactions_reserved",
+            "nas_slots_completed",
+            "nas_drain_checkpoints",
+            "nas_indications_consumed",
+            "nas_next_transaction",
+        )
+
+        def mutate_slot(
+            source: bytes,
+            strategy: str,
+            slot: int,
+            field: str,
+            replacement: bytes,
+        ) -> bytes:
+            prefix = (
+                f"nas_auto_register phase=slot strategy={strategy} "
+                f"slot={slot} "
+            ).encode("ascii")
+            lines = source.splitlines()
+            indexes = [
+                index for index, line in enumerate(lines)
+                if line.startswith(prefix)
+            ]
+            self.assertEqual(len(indexes), 1)
+            index = indexes[0]
+            pieces = lines[index].split(b" ")
+            key = field.encode("ascii") + b"="
+            matches = [
+                piece_index for piece_index, piece in enumerate(pieces)
+                if piece.startswith(key)
+            ]
+            self.assertEqual(len(matches), 1)
+            pieces[matches[0]] = key + replacement
+            lines[index] = b" ".join(pieces)
+            return b"\n".join(lines) + b"\n"
+
+        grammar_alternatives = {
+            "slot": lambda value: b"1" if value == 0 else b"0",
+            "request_sent": lambda value: b"1" if value == 0 else b"0",
+            "response_successes": lambda value: b"1" if value == 0 else b"0",
+            "transaction_reserved": lambda value: b"1" if value == 0 else b"0",
+            "nas_legacy_registration_one": lambda value: b"1" if value == 0 else b"0",
+            "nas_requests_sent": lambda value: b"6" if value == 5 else b"5",
+            "nas_responses": lambda value: b"6" if value == 5 else b"5",
+            "nas_transactions_reserved": lambda value: b"2" if value == 1 else b"1",
+            "nas_slots_completed": lambda value: b"2" if value == 1 else b"1",
+            "nas_drain_checkpoints": lambda value: b"4" if value == 2 else b"2",
+            "nas_indications_consumed": lambda value: b"1" if value == 0 else b"0",
+            "nas_next_transaction": lambda value: b"11" if value == 7 else b"7",
+        }
+        for strategy in NAS_STRATEGIES:
+            clean = v19_stream(strategy)
+            for slot in range(7):
+                line = next(
+                    line for line in clean.splitlines()
+                    if line.startswith(
+                        (
+                            f"nas_auto_register phase=slot strategy={strategy} "
+                            f"slot={slot} "
+                        ).encode("ascii")
+                    )
+                )
+                tokens = dict(
+                    token.split(b"=", 1)
+                    for token in line.split(b" ")
+                    if b"=" in token
+                )
+                for field in fields:
+                    value = int(tokens[field.encode("ascii")])
+                    with self.subTest(
+                        strategy=strategy, slot=slot, field=field,
+                        mutation="in-domain",
+                    ):
+                        self.assert_v19_error(
+                            mutate_slot(
+                                clean,
+                                strategy,
+                                slot,
+                                field,
+                                grammar_alternatives[field](value),
+                            ),
+                            strategy,
+                            ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                        )
+                    with self.subTest(
+                        strategy=strategy, slot=slot, field=field,
+                        mutation="noncanonical-decimal",
+                    ):
+                        self.assert_v19_error(
+                            mutate_slot(
+                                clean,
+                                strategy,
+                                slot,
+                                field,
+                                b"0" + str(value).encode("ascii"),
+                            ),
+                            strategy,
+                            ErrorCode.NAS_AUTO_REGISTER_SHAPE,
+                        )
+
+    def test_v23_old_and_mixed_public_streams_are_rejected(self) -> None:
+        old_experiment = (
+            "ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only"
+        )
+        for strategy in NAS_STRATEGIES:
+            clean = v19_stream(strategy)
+            with self.assertRaises(ReduceError) as old_contract:
+                reduce_v19_stream(
+                    BytesIO(clean), V19_EXPERIMENT, strategy,
+                    "first-required-substep-qmi-error-class-detail-closed-v7",
+                )
+            self.assertEqual(
+                old_contract.exception.code,
+                ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
+            )
+            with self.assertRaises(ReduceError) as old_recipe:
+                reduce_v19_stream(
+                    BytesIO(clean), old_experiment, strategy,
+                    V19_HOST_REDUCTION_CONTRACT,
+                )
+            self.assertEqual(
+                old_recipe.exception.code, ErrorCode.EXPERIMENT_CONTRACT
+            )
+            other = next(value for value in NAS_STRATEGIES if value != strategy)
+            one_line_mixed = clean.replace(
+                f"strategy={strategy}".encode("ascii"),
+                f"strategy={other}".encode("ascii"),
+                1,
+            )
+            self.assert_v19_error(
+                one_line_mixed, strategy, ErrorCode.NAS_AUTO_REGISTER_ORDER
+            )
+            for old_strategy in (
+                "send-nas-auto-register-once",
+                "omit-nas-auto-register",
+            ):
+                v22_schema = clean.replace(
+                    f"strategy={strategy}".encode("ascii"),
+                    f"strategy={old_strategy}".encode("ascii"),
+                )
+                self.assert_v19_error(
+                    v22_schema, strategy, ErrorCode.NAS_AUTO_REGISTER_SHAPE
+                )
+
+    def test_v23_tail_failure_reachability_is_exact_at_every_group_and_ordinal(self) -> None:
+        for strategy, contract in NAS_STRATEGIES.items():
+            for slot in range(1, 7):
+                prior_groups = slot - 1
+                base_sent = 5 + contract["tail_sent_per_group"] * prior_groups
+                base_responses = (
+                    5
+                    + contract["tail_responses_per_group"] * prior_groups
+                )
+                base_reserved = (
+                    1
+                    + contract["tail_reserved_per_group"] * prior_groups
+                )
+                for ordinal in range(4):
+                    if strategy == POLL_NAS_TAIL_STRATEGY:
+                        checks = (
+                            v19_action_invalid_marker(
+                                strategy,
+                                slot=slot,
+                                boundary="request-window",
+                                reason="transport",
+                                failed_check="request-send",
+                                sent=base_sent + ordinal,
+                                responses=base_responses + ordinal,
+                                reserved=base_reserved,
+                                completed=slot,
+                                drains=2 * slot,
+                                transaction=base_sent + base_reserved + ordinal + 1,
+                                wds_drains=1,
+                                imsa_drains=1,
+                            ),
+                            v19_action_invalid_marker(
+                                strategy,
+                                slot=slot,
+                                boundary="request-window",
+                                reason="response-shape",
+                                failed_check="request-response",
+                                sent=base_sent + ordinal + 1,
+                                responses=base_responses + ordinal,
+                                reserved=base_reserved,
+                                completed=slot,
+                                drains=2 * slot,
+                                transaction=base_sent + base_reserved + ordinal + 2,
+                                wds_drains=1,
+                                imsa_drains=1,
+                            ),
+                        )
+                    else:
+                        checks = (
+                            v19_action_invalid_marker(
+                                strategy,
+                                slot=slot,
+                                boundary="request-window",
+                                reason="transaction",
+                                failed_check="treatment-reserve",
+                                sent=base_sent,
+                                responses=base_responses,
+                                reserved=base_reserved + ordinal,
+                                completed=slot,
+                                drains=2 * slot,
+                                transaction=base_sent + base_reserved + ordinal + 1,
+                                wds_drains=1,
+                                imsa_drains=1,
+                            ),
+                        )
+                    for marker in checks:
+                        with self.subTest(
+                            strategy=strategy,
+                            slot=slot,
+                            ordinal=ordinal,
+                            check=marker.split(b"failed_check=", 1)[1].split(b" ", 1)[0],
+                        ):
+                            error = self.assert_v19_error(
+                                v19_action_invalid_stream(
+                                    strategy,
+                                    marker,
+                                    action_records=2 + slot,
+                                ),
+                                strategy,
+                                ErrorCode.NAS_AUTO_REGISTER_INVALID,
+                            )
+                            self.assertIsInstance(error, V19ProjectionError)
+
+                if strategy == RESERVE_NAS_TAIL_STRATEGY:
+                    full_reserved = base_reserved + 4
+                    for boundary, failed_check, drains in (
+                        ("request-window", "request-window-rx", 2 * slot),
+                        ("rx-cutoff", "rx-cutoff-rx", 2 * slot + 1),
+                    ):
+                        with self.subTest(
+                            strategy=strategy,
+                            slot=slot,
+                            reserved_response_boundary=boundary,
+                        ):
+                            marker = v19_action_invalid_marker(
+                                strategy,
+                                slot=slot,
+                                boundary=boundary,
+                                reason="unexpected-response",
+                                failed_check=failed_check,
+                                sent=5,
+                                responses=5,
+                                reserved=full_reserved,
+                                completed=slot,
+                                drains=drains,
+                                transaction=7 + 4 * slot,
+                                wds_drains=1,
+                                imsa_drains=1,
+                            )
+                            error = self.assert_v19_error(
+                                v19_action_invalid_stream(
+                                    strategy,
+                                    marker,
+                                    action_records=2 + slot,
+                                ),
+                                strategy,
+                                ErrorCode.NAS_AUTO_REGISTER_INVALID,
+                            )
+                            self.assertIsInstance(error, V19ProjectionError)
+
+    def test_v23_cutoff_counts_and_poll_latch_domain_are_exact(self) -> None:
+        for strategy in NAS_STRATEGIES:
+            clean = v19_stream(strategy)
+            cutoff = next(
+                line for line in clean.splitlines()
+                if line.startswith(
+                    b"nas_auto_register phase=cutoff "
+                    + f"strategy={strategy} ".encode("ascii")
+                )
+            )
+            contract = NAS_STRATEGIES[strategy]
+            for field, old, new in (
+                ("nas_requests_sent", contract["total_sent"], 5 if contract["total_sent"] != 5 else 29),
+                ("nas_responses", contract["total_responses"], 5 if contract["total_responses"] != 5 else 29),
+                ("nas_transactions_reserved", contract["total_reserved"], 1 if contract["total_reserved"] != 1 else 25),
+            ):
+                damaged = cutoff.replace(
+                    f"{field}={old}".encode("ascii"),
+                    f"{field}={new}".encode("ascii"),
+                    1,
+                )
+                with self.subTest(strategy=strategy, cutoff_field=field):
+                    self.assert_v19_error(
+                        clean.replace(cutoff, damaged, 1),
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                    )
+            for threshold in range(1, 7):
+                if strategy == POLL_NAS_TAIL_STRATEGY:
+                    values = reduced_v19(
+                        v19_stream(strategy, legacy_one_from_slot=threshold),
+                        strategy,
+                    )
+                    self.assertEqual(values["nas_legacy_registration_one"], 1)
+                else:
+                    malformed = v19_stream(
+                        strategy, legacy_one_from_slot=threshold
+                    )
+                    self.assert_v19_error(
+                        malformed,
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                    )
+
+    def test_v23_all_seven_slot_receive_and_deadline_endpoints_are_reachable(self) -> None:
+        for strategy, contract in NAS_STRATEGIES.items():
+            for slot in range(7):
+                sent = 5 + contract["tail_sent_per_group"] * slot
+                responses = 5 + contract["tail_responses_per_group"] * slot
+                reserved = 1 + contract["tail_reserved_per_group"] * slot
+                transaction = 7 + 4 * slot
+                cases = (
+                    (
+                        "request-window", "wire-invalid",
+                        "request-window-rx", 2 * slot, slot,
+                    ),
+                    (
+                        "rx-cutoff", "unexpected-packet-type",
+                        "rx-cutoff-rx", 2 * slot + 1, slot,
+                    ),
+                    (
+                        "slot-end", "deadline",
+                        "slot-end-deadline", 2 * slot + 2, slot,
+                    ),
+                    (
+                        "slot-end", "transaction",
+                        "transaction", 2 * slot + 2, slot + 1,
+                    ),
+                )
+                for boundary, reason, failed_check, drains, completed in cases:
+                    marker = v19_action_invalid_marker(
+                        strategy,
+                        slot=slot,
+                        boundary=boundary,
+                        reason=reason,
+                        failed_check=failed_check,
+                        sent=sent,
+                        responses=responses,
+                        reserved=reserved,
+                        completed=completed,
+                        drains=drains,
+                        transaction=transaction,
+                        wds_drains=1,
+                        imsa_drains=1,
+                    )
+                    with self.subTest(
+                        strategy=strategy,
+                        slot=slot,
+                        failed_check=failed_check,
+                    ):
+                        error = self.assert_v19_error(
+                            v19_action_invalid_stream(
+                                strategy,
+                                marker,
+                                action_records=2 + slot,
+                            ),
+                            strategy,
+                            ErrorCode.NAS_AUTO_REGISTER_INVALID,
+                        )
+                        self.assertIsInstance(error, V19ProjectionError)
 
     def test_all_33_continuity_boundaries_are_reachable_and_classified_for_both_arms(self) -> None:
         schedule = [
@@ -8526,20 +8978,12 @@ class NativeImsReducerV19Test(unittest.TestCase):
                         expected_names,
                     )
 
-            if contract["send"]:
-                treatment = v19_action_invalid_marker(
-                    strategy, slot=0, boundary="request-window",
-                    reason="transport", failed_check="request-send",
-                    sent=5, responses=5, transaction=6,
-                    wds_drains=1, imsa_drains=1,
-                )
-            else:
-                treatment = v19_action_invalid_marker(
-                    strategy, slot=0, boundary="request-window",
-                    reason="transaction", failed_check="treatment-reserve",
-                    sent=5, responses=5, transaction=6,
-                    wds_drains=1, imsa_drains=1,
-                )
+            treatment = v19_action_invalid_marker(
+                strategy, slot=0, boundary="request-window",
+                reason="transaction", failed_check="treatment-reserve",
+                sent=5, responses=5, transaction=6,
+                wds_drains=1, imsa_drains=1,
+            )
             self.assertIsInstance(
                 self.assert_v19_error(
                     v19_action_invalid_stream(
@@ -8551,14 +8995,23 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 V19ProjectionError,
             )
 
-            slot_one_base = 5 + contract["action_sent"]
-            common_response = v19_action_invalid_marker(
-                strategy, slot=1, boundary="request-window",
-                reason="serving-state", failed_check="request-response",
-                sent=slot_one_base + 1, responses=slot_one_base,
-                reserved=contract["action_reserved"], completed=1,
-                drains=2, transaction=8, wds_drains=1, imsa_drains=1,
-            )
+            slot_one_base = 5
+            if strategy == POLL_NAS_TAIL_STRATEGY:
+                common_response = v19_action_invalid_marker(
+                    strategy, slot=1, boundary="request-window",
+                    reason="serving-state", failed_check="request-response",
+                    sent=slot_one_base + 1, responses=slot_one_base,
+                    reserved=1, completed=1,
+                    drains=2, transaction=8, wds_drains=1, imsa_drains=1,
+                )
+            else:
+                common_response = v19_action_invalid_marker(
+                    strategy, slot=1, boundary="request-window",
+                    reason="unexpected-response",
+                    failed_check="request-window-rx",
+                    sent=5, responses=5, reserved=5, completed=1,
+                    drains=2, transaction=11, wds_drains=1, imsa_drains=1,
+                )
             self.assertIsInstance(
                 self.assert_v19_error(
                     v19_action_invalid_stream(
@@ -8570,12 +9023,13 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 V19ProjectionError,
             )
 
-            slot_two_base = slot_one_base + 4
+            slot_two_base = 5 + contract["tail_sent_per_group"]
+            slot_two_reserved = 1 + contract["tail_reserved_per_group"]
             impossible_latch = v19_action_invalid_marker(
                 strategy, slot=2, boundary="request-window",
                 reason="transport", failed_check="request-send",
                 sent=slot_two_base, responses=slot_two_base,
-                reserved=contract["action_reserved"], completed=2,
+                reserved=slot_two_reserved, completed=2,
                 drains=4, legacy_one=1, transaction=11,
                 wds_drains=1, imsa_drains=1,
             )
@@ -8592,7 +9046,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 reason="transaction", failed_check="owner-close",
                 sent=contract["total_sent"],
                 responses=contract["total_responses"],
-                reserved=contract["action_reserved"], completed=7,
+                reserved=contract["total_reserved"], completed=7,
                 drains=15, transaction=31, wds_drains=1, imsa_drains=1,
             )
             self.assert_v19_error(
@@ -8607,7 +9061,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 reason="transaction", failed_check="owner-close",
                 sent=contract["total_sent"] - 1,
                 responses=contract["total_responses"] - 1,
-                reserved=contract["action_reserved"], completed=7,
+                reserved=contract["total_reserved"], completed=7,
                 drains=15, transaction=31, wds_drains=1, imsa_drains=1,
             )
             self.assertIsInstance(
@@ -8920,19 +9374,10 @@ class NativeImsReducerV19Test(unittest.TestCase):
                     entry_wds=wds,
                 )
 
-            treatment_check = (
-                dict(
-                    reason="transport", failed_check="request-send"
-                )
-                if contract["send"]
-                else dict(
-                    reason="transaction", failed_check="treatment-reserve"
-                )
-            )
             treatment = dict(
                 slot=0, boundary="request-window", sent=5, responses=5,
                 transaction=6, wds_drains=1, imsa_drains=1,
-                **treatment_check,
+                reason="transaction", failed_check="treatment-reserve",
             )
             assert_case(strategy, {**treatment, "indications": 2}, 2, True)
             assert_case(strategy, {**treatment, "indications": 3}, 2, False)
@@ -8953,27 +9398,13 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 2,
                 False,
             )
-            if contract["send"]:
-                assert_case(
-                    strategy,
-                    dict(
-                        slot=0, boundary="request-window",
-                        reason="response-shape",
-                        failed_check="request-response", sent=6,
-                        responses=5, transaction=7, wds_drains=1,
-                        imsa_drains=1, indications=3,
-                    ),
-                    2,
-                    True,
-                )
-
-            base_sent = 5 + contract["action_sent"]
+            base_sent = 5
             base = dict(
                 slot=1, sent=base_sent, responses=base_sent,
-                reserved=contract["action_reserved"], completed=1, drains=2,
+                reserved=1, completed=1, drains=2,
                 transaction=7, wds_drains=1, imsa_drains=1,
             )
-            for pre_receive in (
+            pre_receive_cases = [
                 dict(
                     boundary="slot-start", reason="clock",
                     failed_check="slot-start-clock",
@@ -8982,15 +9413,30 @@ class NativeImsReducerV19Test(unittest.TestCase):
                     boundary="slot-start", reason="deadline",
                     failed_check="slot-start-deadline",
                 ),
+            ]
+            if strategy == POLL_NAS_TAIL_STRATEGY:
+                pre_receive_cases.append(
+                    dict(
+                        boundary="request-window", reason="transaction",
+                        failed_check="transaction",
+                    )
+                )
+            pre_receive_cases.append(
                 dict(
-                    boundary="request-window", reason="transaction",
-                    failed_check="transaction",
-                ),
-                dict(
-                    boundary="request-window", reason="transport",
-                    failed_check="request-send",
-                ),
-            ):
+                    boundary="request-window",
+                    reason=(
+                        "transport"
+                        if strategy == POLL_NAS_TAIL_STRATEGY
+                        else "transaction"
+                    ),
+                    failed_check=(
+                        "request-send"
+                        if strategy == POLL_NAS_TAIL_STRATEGY
+                        else "treatment-reserve"
+                    ),
+                )
+            )
+            for pre_receive in pre_receive_cases:
                 fields = {**base, **pre_receive}
                 assert_case(strategy, {**fields, "indications": 3}, 3, True)
                 assert_case(strategy, {**fields, "indications": 4}, 3, False)
@@ -9000,15 +9446,30 @@ class NativeImsReducerV19Test(unittest.TestCase):
             after_first = {
                 **base,
                 "boundary": "request-window",
-                "sent": base_sent + 1,
-                "responses": base_sent + 1,
+                "sent": (
+                    base_sent + 1
+                    if strategy == POLL_NAS_TAIL_STRATEGY
+                    else base_sent
+                ),
+                "responses": (
+                    base_sent + 1
+                    if strategy == POLL_NAS_TAIL_STRATEGY
+                    else base_sent
+                ),
+                "reserved": (
+                    1 if strategy == POLL_NAS_TAIL_STRATEGY else 2
+                ),
                 "transaction": 8,
-                "indications": 4,
+                "indications": (
+                    4 if strategy == POLL_NAS_TAIL_STRATEGY else 3
+                ),
             }
-            for failed_check, reason in (
-                ("transaction", "transaction"),
-                ("request-send", "transport"),
-            ):
+            later_checks = (
+                (("transaction", "transaction"), ("request-send", "transport"))
+                if strategy == POLL_NAS_TAIL_STRATEGY
+                else (("treatment-reserve", "transaction"),)
+            )
+            for failed_check, reason in later_checks:
                 assert_case(
                     strategy,
                     {
@@ -9020,15 +9481,26 @@ class NativeImsReducerV19Test(unittest.TestCase):
                     True,
                 )
 
-            response_failure = {
-                **base,
-                "boundary": "request-window",
-                "reason": "response-shape",
-                "failed_check": "request-response",
-                "sent": base_sent + 1,
-                "transaction": 8,
-                "indications": 4,
-            }
+            if strategy == POLL_NAS_TAIL_STRATEGY:
+                response_failure = {
+                    **base,
+                    "boundary": "request-window",
+                    "reason": "response-shape",
+                    "failed_check": "request-response",
+                    "sent": base_sent + 1,
+                    "transaction": 8,
+                    "indications": 4,
+                }
+            else:
+                response_failure = {
+                    **base,
+                    "boundary": "request-window",
+                    "reason": "unexpected-response",
+                    "failed_check": "request-window-rx",
+                    "reserved": 5,
+                    "transaction": 11,
+                    "indications": 4,
+                }
             assert_case(strategy, response_failure, 3, True)
             assert_case(
                 strategy,
@@ -9051,10 +9523,12 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 True,
             )
 
-            full_sent = base_sent + 4
+            full_sent = base_sent + contract["tail_sent_per_group"]
+            full_responses = base_sent + contract["tail_responses_per_group"]
+            full_reserved = 1 + contract["tail_reserved_per_group"]
             after_responses = dict(
-                slot=1, sent=full_sent, responses=full_sent,
-                reserved=contract["action_reserved"], completed=1,
+                slot=1, sent=full_sent, responses=full_responses,
+                reserved=full_reserved, completed=1,
                 transaction=11, wds_drains=1, imsa_drains=1, indications=4,
             )
             for boundary, reason, check, drains, completed in (
@@ -9097,7 +9571,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 slot=7, boundary="window-end", reason="wire-invalid",
                 failed_check="window-end-rx", sent=contract["total_sent"],
                 responses=contract["total_responses"],
-                reserved=contract["action_reserved"], completed=7, drains=14,
+                reserved=contract["total_reserved"], completed=7, drains=14,
                 indications=4, transaction=31, wds_drains=1, imsa_drains=1,
             )
             assert_case(strategy, cutoff, 9, True)
@@ -9138,7 +9612,13 @@ class NativeImsReducerV19Test(unittest.TestCase):
             (b"owner_closed=1", b"owner_closed=0"),
         )
         for strategy in NAS_STRATEGIES:
-            clean = v19_stream(strategy, legacy_one_from_slot=2)
+            contract = NAS_STRATEGIES[strategy]
+            clean = v19_stream(
+                strategy,
+                legacy_one_from_slot=(
+                    2 if strategy == POLL_NAS_TAIL_STRATEGY else None
+                ),
+            )
             self.assert_v19_error(
                 clean.replace(
                     (
@@ -9171,40 +9651,50 @@ class NativeImsReducerV19Test(unittest.TestCase):
                             else ErrorCode.NAS_AUTO_REGISTER_SHAPE
                         ),
                     )
-            if strategy == "send-nas-auto-register-once":
-                axis_mutations = (
-                    (
-                        b"nas_auto_register phase=slot strategy=send-nas-auto-register-once slot=0 boundary=slot-end request_sent=1",
-                        b"nas_auto_register phase=slot strategy=send-nas-auto-register-once slot=0 boundary=slot-end request_sent=0",
-                    ),
-                    (b"response_successes=1 transaction_reserved=0", b"response_successes=0 transaction_reserved=1"),
-                )
-            else:
-                axis_mutations = (
-                    (
-                        b"nas_auto_register phase=slot strategy=omit-nas-auto-register slot=0 boundary=slot-end request_sent=0",
-                        b"nas_auto_register phase=slot strategy=omit-nas-auto-register slot=0 boundary=slot-end request_sent=1",
-                    ),
-                    (b"response_successes=0 transaction_reserved=1", b"response_successes=1 transaction_reserved=0"),
-                )
+            strategy_bytes = strategy.encode("ascii")
+            axis_mutations = (
+                (
+                    b"nas_auto_register phase=slot strategy="
+                    + strategy_bytes
+                    + b" slot=0 boundary=slot-end request_sent=0",
+                    b"nas_auto_register phase=slot strategy="
+                    + strategy_bytes
+                    + b" slot=0 boundary=slot-end request_sent=1",
+                ),
+                (
+                    b"slot=0 boundary=slot-end request_sent=0 "
+                    b"response_successes=0 transaction_reserved=1",
+                    b"slot=0 boundary=slot-end request_sent=0 "
+                    b"response_successes=1 transaction_reserved=1",
+                ),
+                (
+                    b"slot=0 boundary=slot-end request_sent=0 "
+                    b"response_successes=0 transaction_reserved=1",
+                    b"slot=0 boundary=slot-end request_sent=0 "
+                    b"response_successes=0 transaction_reserved=0",
+                ),
+            )
             for old, new in axis_mutations:
                 with self.subTest(strategy=strategy, axis=old):
                     self.assert_v19_error(
                         clean.replace(old, new, 1), strategy,
                         ErrorCode.NAS_AUTO_REGISTER_ORDER,
                     )
+            canonical_latch = int(strategy == POLL_NAS_TAIL_STRATEGY)
+            old_tail = (
+                f"slot=3 boundary=slot-end "
+                f"request_sent={contract['tail_sent_per_group']} "
+                f"response_successes={contract['tail_responses_per_group']} "
+                f"transaction_reserved={contract['tail_reserved_per_group']} "
+                f"nas_legacy_registration_one={canonical_latch}"
+            ).encode("ascii")
             self.assert_v19_error(
                 clean.replace(
-                    (
-                        "slot=3 boundary=slot-end request_sent=4 "
-                        "response_successes=4 transaction_reserved=0 "
-                        "nas_legacy_registration_one=1"
-                    ).encode("ascii"),
-                    (
-                        "slot=3 boundary=slot-end request_sent=4 "
-                        "response_successes=4 transaction_reserved=0 "
-                        "nas_legacy_registration_one=0"
-                    ).encode("ascii"),
+                    old_tail,
+                    old_tail.replace(
+                        f"nas_legacy_registration_one={canonical_latch}".encode(),
+                        f"nas_legacy_registration_one={1 - canonical_latch}".encode(),
+                    ),
                     1,
                 ),
                 strategy,
@@ -9298,7 +9788,12 @@ class NativeImsReducerV19Test(unittest.TestCase):
         )
         for strategy in NAS_STRATEGIES:
             for result, boundary, slot in outcomes:
-                for legacy_one in (0, 1):
+                allowed_latches = (
+                    (0, 1)
+                    if strategy == POLL_NAS_TAIL_STRATEGY
+                    else (0,)
+                )
+                for legacy_one in allowed_latches:
                     with self.subTest(
                         strategy=strategy,
                         result=result,
@@ -9524,7 +10019,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
                         strategy,
                         ErrorCode.CALL_DONE_SHAPE,
                     )
-    def test_v22_marker_exports_adjacency_and_cardinality_are_exact(self) -> None:
+    def test_v23_marker_exports_adjacency_and_cardinality_are_exact(self) -> None:
         self.assertEqual(
             V22_CELLULAR_DONE_INVALID_MARKER_PREFIX,
             b"nas_auto_register_cellular_done phase=invalid ",
@@ -9553,6 +10048,26 @@ class NativeImsReducerV19Test(unittest.TestCase):
         self.assertEqual(
             V22_CELLULAR_DONE_INVALID_CARDINALITY,
             "exactly-one-on-projected-failure-otherwise-zero",
+        )
+        self.assertEqual(
+            (
+                V23_CELLULAR_DONE_INVALID_MARKER_PREFIX,
+                V23_CELLULAR_DONE_INVALID_MARKER_FAMILY,
+                V23_CELLULAR_DONE_INVALID_FIELD_NAMES,
+                V23_CELLULAR_DONE_INVALID_FAILED_GATES,
+                V23_CELLULAR_DONE_INVALID_FIELD_ORDER,
+                V23_CELLULAR_DONE_INVALID_FIELD_COUNT,
+                V23_CELLULAR_DONE_INVALID_CARDINALITY,
+            ),
+            (
+                V22_CELLULAR_DONE_INVALID_MARKER_PREFIX,
+                V22_CELLULAR_DONE_INVALID_MARKER_FAMILY,
+                V22_CELLULAR_DONE_INVALID_FIELD_NAMES,
+                V22_CELLULAR_DONE_INVALID_FAILED_GATES,
+                V22_CELLULAR_DONE_INVALID_FIELD_ORDER,
+                V22_CELLULAR_DONE_INVALID_FIELD_COUNT,
+                V22_CELLULAR_DONE_INVALID_CARDINALITY,
+            ),
         )
         for strategy in NAS_STRATEGIES:
             source = v19_no_action_stream(
@@ -9623,7 +10138,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
 
     def test_v22_marker_all_17_fields_and_grammar_are_exact(self) -> None:
         alternatives = {
-            "strategy": "omit-nas-auto-register",
+            "strategy": RESERVE_NAS_TAIL_STRATEGY,
             "failed_gate": "pre-window",
             "action_state": "cutoff",
             "action_slots_completed": "7",
@@ -9684,7 +10199,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
                         ErrorCode.NAS_AUTO_REGISTER_SHAPE,
                     )
 
-    def test_v22_terminal_marker_covers_both_latches_and_all_outcomes(self) -> None:
+    def test_v23_terminal_marker_covers_strategy_expected_latches_and_all_outcomes(self) -> None:
         outcomes = (
             ("survived", "final-cutoff", 16),
             ("target-disconnected", "final-entry", 0),
@@ -9692,7 +10207,12 @@ class NativeImsReducerV19Test(unittest.TestCase):
         )
         for strategy in NAS_STRATEGIES:
             for result, boundary, slot in outcomes:
-                for legacy_one in (0, 1):
+                allowed_latches = (
+                    (0, 1)
+                    if strategy == POLL_NAS_TAIL_STRATEGY
+                    else (0,)
+                )
+                for legacy_one in allowed_latches:
                     with self.subTest(
                         strategy=strategy,
                         result=result,
@@ -9717,6 +10237,18 @@ class NativeImsReducerV19Test(unittest.TestCase):
                             fields["expected_nas_legacy_registration_one"],
                             str(legacy_one),
                         )
+        reserve_latch = v22_terminal_cellular_fixed_stream(
+            RESERVE_NAS_TAIL_STRATEGY,
+            result="survived",
+            boundary="final-cutoff",
+            slot=16,
+            legacy_one_from_slot=1,
+        )
+        self.assert_v19_error(
+            reserve_latch,
+            RESERVE_NAS_TAIL_STRATEGY,
+            ErrorCode.NAS_AUTO_REGISTER_ORDER,
+        )
 
     def test_v22_marker_is_absent_from_earlier_structured_failures(self) -> None:
         pre_marker = v17_pre_invalid(

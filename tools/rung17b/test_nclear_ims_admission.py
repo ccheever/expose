@@ -57,7 +57,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
         self,
         root: Path,
         experiment: str = admission.EXPERIMENT,
-        nas_strategy: str = "send-nas-auto-register-once",
+        nas_tail_strategy: str = "poll-nas-tail-24",
     ) -> argparse.Namespace:
         paths = {role: root / role for role in admission.ROLES}
         contents = {
@@ -79,9 +79,11 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
                     *(
                         f"{key}={value}"
-                        for key, value in admission._safety_values(nas_strategy).items()
+                        for key, value in admission._safety_values(
+                            nas_tail_strategy
+                        ).items()
                     ),
-                    f"nas_strategy={nas_strategy}",
+                    f"nas_tail_strategy={nas_tail_strategy}",
                     "builtin_initramfs_mtime_epoch=1755302689",
                     "builtin_initramfs_entry_count=207",
                     "builtin_initramfs_regular_file_count=197",
@@ -248,7 +250,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
         arguments = argparse.Namespace(
             command="create",
             experiment=experiment,
-            nas_strategy=nas_strategy,
+            nas_tail_strategy=nas_tail_strategy,
             output=str(root / "admission.json"),
             input=str(root / "admission.json"),
             expected_sha256="",
@@ -258,11 +260,13 @@ class NclearImsAdmissionTest(unittest.TestCase):
         return arguments
 
     def test_create_and_verify_each_strategy_binds_every_role(self) -> None:
-        for nas_strategy, expected_arm in admission.NAS_STRATEGIES.items():
-            with self.subTest(nas_strategy=nas_strategy):
+        for nas_tail_strategy, expected_arm in (
+            admission.NAS_TAIL_STRATEGIES.items()
+        ):
+            with self.subTest(nas_tail_strategy=nas_tail_strategy):
                 with tempfile.TemporaryDirectory() as temporary:
                     arguments = self.fixture(
-                        Path(temporary), nas_strategy=nas_strategy
+                        Path(temporary), nas_tail_strategy=nas_tail_strategy
                     )
                     admission.create(arguments)
                     raw = Path(arguments.output).read_bytes()
@@ -273,16 +277,18 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     self.assertEqual(document["schema"], admission.SCHEMA)
                     self.assertEqual(
                         document["schema"],
-                        "nclear-rung17b-ims-diagnostic-admission-v22",
+                        "nclear-rung17b-ims-diagnostic-admission-v23",
                     )
                     self.assertEqual(document["experiment"], admission.EXPERIMENT)
-                    self.assertEqual(document["nas_strategy"], nas_strategy)
+                    self.assertEqual(
+                        document["nas_tail_strategy"], nas_tail_strategy
+                    )
                     self.assertEqual(document["host_reduction"], admission.HOST_REDUCTION)
                     self.assertEqual(
                         document["host_reduction"][
                             "bootstrap_nas_primary_projection"
                         ],
-                        "first-required-substep-qmi-error-class-detail-closed-v7",
+                        "first-required-substep-qmi-error-class-detail-closed-v8",
                     )
                     self.assertEqual(
                         document["host_reduction"][
@@ -310,23 +316,31 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.verify(arguments)
 
-    def test_nas_axis_and_common_schedule_are_exact_and_typed(self) -> None:
-        send = admission._safety_values("send-nas-auto-register-once")
-        omit = admission._safety_values("omit-nas-auto-register")
-        differing = {key for key in send if send[key] != omit[key]}
-        self.assertEqual(differing, set(admission.NAS_STRATEGY_KEYS))
+    def test_nas_tail_axis_and_common_schedule_are_exact_and_typed(self) -> None:
+        poll = admission._safety_values("poll-nas-tail-24")
+        reserve = admission._safety_values("reserve-nas-tail-24")
+        differing = {key for key in poll if poll[key] != reserve[key]}
+        self.assertEqual(differing, set(admission.NAS_TAIL_STRATEGY_KEYS))
         self.assertEqual(
-            {key: send[key] for key in differing},
-            admission.NAS_STRATEGIES["send-nas-auto-register-once"],
+            {key: poll[key] for key in differing},
+            admission.NAS_TAIL_STRATEGIES["poll-nas-tail-24"],
         )
         self.assertEqual(
-            {key: omit[key] for key in differing},
-            admission.NAS_STRATEGIES["omit-nas-auto-register"],
+            {key: reserve[key] for key in differing},
+            admission.NAS_TAIL_STRATEGIES["reserve-nas-tail-24"],
         )
-        self.assertEqual(send["nas_action_total_requests_sent"], 30)
-        self.assertEqual(omit["nas_action_total_requests_sent"], 29)
-        self.assertNotIn("cellular_done_invalid_projection", send)
-        self.assertNotIn("cellular_done_invalid_projection", omit)
+        self.assertEqual(poll["nas_total_requests_sent"], 29)
+        self.assertEqual(reserve["nas_total_requests_sent"], 5)
+        self.assertEqual(poll["nas_total_responses"], 29)
+        self.assertEqual(reserve["nas_total_responses"], 5)
+        self.assertEqual(poll["nas_tail_transactions_reserved"], 1)
+        self.assertEqual(reserve["nas_tail_transactions_reserved"], 25)
+        self.assertEqual(poll["nas_tail_requests"], 24)
+        self.assertEqual(reserve["nas_tail_requests"], 0)
+        self.assertEqual(poll["nas_tail_responses"], 24)
+        self.assertEqual(reserve["nas_tail_responses"], 0)
+        self.assertNotIn("cellular_done_invalid_projection", poll)
+        self.assertNotIn("cellular_done_invalid_projection", reserve)
         self.assertEqual(
             admission.HOST_REDUCTION["cellular_done_invalid_projection"],
             "producer-marker-joined-closed-first-gate-no-raw-v1",
@@ -335,8 +349,30 @@ class NclearImsAdmissionTest(unittest.TestCase):
             type(admission.HOST_REDUCTION["cellular_done_invalid_projection"]),
             str,
         )
-        self.assertEqual(send["nas_action_pair_wire_delta"], 1)
-        self.assertEqual(omit["nas_action_pair_wire_delta"], 1)
+        causal_facts = {
+            "nas_tail_causal_target":
+                "strict-persistent-ims-wds-disconnect-within-111s-v1",
+            "nas_tail_projection":
+                "whole-24-query-request-response-pump-package-v1",
+            "nas_tail_fixed_transaction_6_reserved": 1,
+            "nas_tail_pair_request_wire_delta": 24,
+            "nas_tail_pair_response_wire_delta": 24,
+            "nas_tail_cursor_delta": 0,
+            "nas_tail_schedule_delta": 0,
+            "nas_tail_receive_pump_delta": 0,
+            "nas_tail_owner_lifetime_delta": 0,
+            "nas_tail_final_qmi_wire_delta": 0,
+            "nas_tail_raw_retention": "none",
+        }
+        for values in (poll, reserve):
+            for key, value in causal_facts.items():
+                with self.subTest(causal_fact=key):
+                    self.assertEqual(values[key], value)
+                    self.assertIs(type(values[key]), type(value))
+            self.assertEqual(values["nas_action_requests_sent"], 0)
+            self.assertEqual(values["nas_action_response_successes"], 0)
+            self.assertEqual(values["nas_action_transactions_reserved"], 1)
+            self.assertEqual(values["nas_tail_groups"], 6)
         marker_facts = {
             "nas_action_terminal_failure_projection":
                 "closed-first-gate-no-raw-v1",
@@ -352,65 +388,65 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "nas_action_terminal_failure_emission_cardinality":
                 "exactly-one-on-projected-failure-otherwise-zero",
         }
-        for values in (send, omit):
+        for values in (poll, reserve):
             for key, value in marker_facts.items():
                 with self.subTest(marker_fact=key):
                     self.assertEqual(values[key], value)
                     self.assertIs(type(values[key]), type(value))
-        self.assertNotIn("qmi_tx_wire_delta_from_v18", send)
-        self.assertEqual(send["imsa_pre_window_strategy"], "quiet-imsa-rx-60x1s")
+        self.assertNotIn("qmi_tx_wire_delta_from_v18", poll)
+        self.assertEqual(poll["imsa_pre_window_strategy"], "quiet-imsa-rx-60x1s")
         self.assertEqual(
-            send["continuity_primary_endpoint"],
+            poll["continuity_primary_endpoint"],
             "persistent-strict-disconnected-anywhere-through-final-v1",
         )
-        self.assertEqual(send["nas_action_slots"], 7)
-        self.assertEqual(send["nas_action_slot_ms"], 9000)
-        self.assertEqual(send["nas_action_request_window_ms"], 900)
-        self.assertEqual(send["nas_action_rx_cutoff_ms"], 1000)
-        self.assertEqual(send["nas_action_tail_cutoff_ms"], 63000)
-        self.assertEqual(send["nas_action_total_continuity_horizon_ms"], 111000)
-        self.assertEqual(send["nas_action_initial_transaction"], 1)
-        self.assertEqual(send["nas_action_axis_transaction"], 6)
-        self.assertEqual(send["nas_action_common_tail_initial_transaction"], 7)
-        self.assertEqual(send["nas_action_common_tail_final_transaction"], 30)
-        self.assertEqual(send["nas_action_final_transaction"], 31)
-        self.assertEqual(send["nas_action_common_tail_serving_requests"], 6)
-        self.assertEqual(send["nas_action_common_tail_aux_requests"], 18)
-        self.assertEqual(send["nas_action_common_tail_requests"], 24)
-        self.assertEqual(send["post_outcome_readiness_slots"], 2)
-        self.assertEqual(send["ims_final_observation_survival_imsa_status"], 4)
+        self.assertEqual(poll["nas_action_slots"], 7)
+        self.assertEqual(poll["nas_action_slot_ms"], 9000)
+        self.assertEqual(poll["nas_action_request_window_ms"], 900)
+        self.assertEqual(poll["nas_action_rx_cutoff_ms"], 1000)
+        self.assertEqual(poll["nas_action_tail_cutoff_ms"], 63000)
+        self.assertEqual(poll["nas_action_total_continuity_horizon_ms"], 111000)
+        self.assertEqual(poll["nas_action_initial_transaction"], 1)
+        self.assertEqual(poll["nas_action_axis_transaction"], 6)
+        self.assertEqual(poll["nas_tail_initial_transaction"], 7)
+        self.assertEqual(poll["nas_tail_final_transaction"], 30)
+        self.assertEqual(poll["nas_action_final_transaction"], 31)
+        self.assertEqual(poll["nas_tail_serving_requests"], 6)
+        self.assertEqual(poll["nas_tail_aux_requests"], 18)
+        self.assertEqual(poll["nas_tail_query_count"], 24)
+        self.assertEqual(poll["post_outcome_readiness_slots"], 2)
+        self.assertEqual(poll["ims_final_observation_survival_imsa_status"], 4)
         self.assertEqual(
-            send["ims_final_observation_survival_final_window_status"], 0
+            poll["ims_final_observation_survival_final_window_status"], 0
         )
         self.assertEqual(
-            send["ims_final_observation_target_disconnected_imsa_status"], 5
+            poll["ims_final_observation_target_disconnected_imsa_status"], 5
         )
         self.assertEqual(
-            send[
+            poll[
                 "ims_final_observation_target_disconnected_final_window_status"
             ],
             2,
         )
-        self.assertEqual(send["ims_final_observation_non_target_imsa_status"], 6)
+        self.assertEqual(poll["ims_final_observation_non_target_imsa_status"], 6)
         self.assertEqual(
-            send["ims_final_observation_non_target_final_window_status"], 2
+            poll["ims_final_observation_non_target_final_window_status"], 2
         )
-        self.assertNotIn("ims_final_observation_expected_imsa_status", send)
-        self.assertNotIn("ims_final_observation_expected_status", send)
-        self.assertEqual(send["post_outcome_readiness_initial_imsa_transaction"], 3)
-        self.assertEqual(send["post_outcome_readiness_final_imsa_transaction"], 5)
-        self.assertEqual(send["payload_done_public_physical_lines"], 81)
-        self.assertIs(type(send["payload_done_public_physical_lines"]), int)
-        self.assertEqual(send["payload_done_private_v18_physical_lines"], 80)
+        self.assertNotIn("ims_final_observation_expected_imsa_status", poll)
+        self.assertNotIn("ims_final_observation_expected_status", poll)
+        self.assertEqual(poll["post_outcome_readiness_initial_imsa_transaction"], 3)
+        self.assertEqual(poll["post_outcome_readiness_final_imsa_transaction"], 5)
+        self.assertEqual(poll["payload_done_public_physical_lines"], 81)
+        self.assertIs(type(poll["payload_done_public_physical_lines"]), int)
+        self.assertEqual(poll["payload_done_private_v18_physical_lines"], 80)
         self.assertIs(
-            type(send["payload_done_private_v18_physical_lines"]), int
+            type(poll["payload_done_private_v18_physical_lines"]), int
         )
         self.assertEqual(
-            send["payload_done_normalization"],
+            poll["payload_done_normalization"],
             "public-v19-to-private-v18-v1",
         )
-        self.assertIs(type(send["payload_done_normalization"]), str)
-        for values in (send, omit):
+        self.assertIs(type(poll["payload_done_normalization"]), str)
+        for values in (poll, reserve):
             for key, value in values.items():
                 with self.subTest(key=key):
                     self.assertIn(type(value), (int, str))
@@ -427,7 +463,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
             admission.create(arguments)
             path = Path(arguments.output)
             original = path.read_bytes()
-            expected = admission._safety_values(arguments.nas_strategy)
+            expected = admission._safety_values(arguments.nas_tail_strategy)
             for key, value in expected.items():
                 for label, replacement in (
                     (
@@ -465,13 +501,14 @@ class NclearImsAdmissionTest(unittest.TestCase):
             path = Path(arguments.output)
             original = path.read_bytes()
             arguments.expected_sha256 = hashlib.sha256(original).hexdigest()
-            arguments.nas_strategy = "omit-nas-auto-register"
+            arguments.nas_tail_strategy = "reserve-nas-tail-24"
             with self.assertRaises(admission.AdmissionError):
                 admission.verify(arguments)
-            arguments.nas_strategy = "send-nas-auto-register-once"
+            arguments.nas_tail_strategy = "poll-nas-tail-24"
 
             mutations = []
             for schema in (
+                "nclear-rung17b-ims-diagnostic-admission-v22",
                 "nclear-rung17b-ims-diagnostic-admission-v21",
                 "nclear-rung17b-ims-diagnostic-admission-v20",
                 "nclear-rung17b-ims-diagnostic-admission-v19",
@@ -495,7 +532,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     (
                         "renamed-strategy",
                         lambda document: document.__setitem__(
-                            "strategy", document.pop("nas_strategy")
+                            "strategy", document.pop("nas_tail_strategy")
                         ),
                     ),
                     (
@@ -623,9 +660,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.create(arguments)
 
-    def test_builder_uses_one_v19_contract_for_identity_and_noncredit(self) -> None:
+    def test_builder_uses_one_v23_contract_for_identity_and_noncredit(self) -> None:
         text = BUILDER.read_text(encoding="utf-8")
-        start = text.index("emit_v19_diagnostic_contract() {")
+        start = text.index("emit_v23_diagnostic_contract() {")
         end = text.index("\n}", start)
         block = text[start:end]
         pairs = {}
@@ -641,26 +678,41 @@ class NclearImsAdmissionTest(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertEqual(pairs[key], str(value))
         self.assertEqual(
-            pairs["nas_strategy"], "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY"
+            pairs["nas_tail_strategy"],
+            "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY",
         )
         self.assertEqual(
-            pairs["nas_action_strategy"], "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY"
+            pairs["nas_action_strategy"],
+            "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY",
         )
         self.assertEqual(
             pairs["nas_action_requests_sent"],
-            "$diagnostic_nas_action_requests_sent",
+            "0",
         )
         self.assertEqual(
             pairs["nas_action_response_successes"],
-            "$diagnostic_nas_action_response_successes",
+            "0",
         )
         self.assertEqual(
             pairs["nas_action_transactions_reserved"],
-            "$diagnostic_nas_action_transactions_reserved",
+            "1",
         )
         self.assertEqual(
-            pairs["nas_action_total_requests_sent"],
-            "$diagnostic_nas_action_total_requests_sent",
+            pairs["nas_tail_transactions_reserved"],
+            "$diagnostic_nas_tail_transactions_reserved",
+        )
+        self.assertEqual(
+            pairs["nas_tail_requests"], "$diagnostic_nas_tail_requests"
+        )
+        self.assertEqual(
+            pairs["nas_tail_responses"], "$diagnostic_nas_tail_responses"
+        )
+        self.assertEqual(
+            pairs["nas_total_requests_sent"],
+            "$diagnostic_nas_total_requests_sent",
+        )
+        self.assertEqual(
+            pairs["nas_total_responses"], "$diagnostic_nas_total_responses"
         )
         self.assertEqual(
             pairs["diagnostic_experiment"], "$diagnostic_experiment"
@@ -673,24 +725,24 @@ class NclearImsAdmissionTest(unittest.TestCase):
             pairs["payload_done_normalization"],
             "public-v19-to-private-v18-v1",
         )
-        self.assertEqual(text.count("emit_v19_diagnostic_contract"), 3)
+        self.assertEqual(text.count("emit_v23_diagnostic_contract"), 3)
         self.assertIn("jq -Rn 'reduce inputs as $line", text)
         self.assertIn("then ($field.value | tonumber)", text)
         self.assertNotIn("qmi_tx_wire_delta_from_v18", text)
         self.assertNotIn("legacy_nas_health_contract", text)
 
-    def test_builder_selector_surface_is_closed_v19(self) -> None:
+    def test_builder_selector_surface_is_closed_v23(self) -> None:
         text = BUILDER.read_text(encoding="utf-8")
         for token in (
-            "RUNG17B_DIAGNOSTIC_NAS_STRATEGY",
-            "send-nas-auto-register-once",
-            "omit-nas-auto-register",
+            "RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY",
+            "poll-nas-tail-24",
+            "reserve-nas-tail-24",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1",
-            "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE=1",
-            "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_POLL24=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1",
-            "producer_behavior_delta_from_v18=1",
-            "qmi_tx_schedule_delta_from_v18=1",
+            "nas_tail_pair_request_wire_delta=24",
+            "nas_tail_pair_response_wire_delta=24",
         ):
             with self.subTest(token=token):
                 self.assertIn(token, text)
@@ -698,7 +750,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY=1", text
         )
         self.assertIn(
-            "the v19 IMS diagnostic fixes the quiet PRE internally", text
+            "the v23 IMS diagnostic fixes the quiet PRE internally", text
         )
 
 

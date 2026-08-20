@@ -38,12 +38,13 @@ BUILTIN_INITRAMFS_MANIFEST="$RUN_ROOT/builtin-initramfs.manifest"
 ADMISSION="$RUN_ROOT/diagnostic-admission.json"
 EXPECTED_ADMISSION_SHA256="${EXPECTED_ADMISSION_SHA256:-}"
 EXPECTED_STOCK_KERNEL_SHA256="${EXPECTED_STOCK_KERNEL_SHA256:-}"
-EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only}"
-# @ref LLP 0157#v19-nas-automatic-registration-package-discriminator — the
-# repaired quiet PRE and final window are fixed; the sole arm selector controls
-# whether the transaction-6 automatic-register package is sent or reserved.
-EXPECTED_NAS_STRATEGY="${EXPECTED_NAS_STRATEGY:-}"
-HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-detail-closed-v7"
+EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only}"
+# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+# — transaction 6 and both surrounding windows are fixed; the sole arm
+# selector controls whether transactions 7 through 30 are polled or reserved.
+EXPECTED_NAS_STRATEGY_LEGACY="${EXPECTED_NAS_STRATEGY:-}"
+EXPECTED_NAS_TAIL_STRATEGY="${EXPECTED_NAS_TAIL_STRATEGY:-}"
+HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-detail-closed-v8"
 LOCK_PATH="/home/ccheever/n-clear-phone.lock"
 PYTHON_BIN="/usr/bin/python3"
 PYTHON_LAUNCH=(
@@ -342,7 +343,7 @@ persist_failure_receipt() {
         "$primary_status" "$final_status" "$restore_required" \
         "$stock_state" "$ACM_EXIT_STATUS" "$REDUCER_EXIT_STATUS" \
         "$REDUCER_STATUS_VALIDATION" "$CHILD_OUTCOME" \
-        "$EXPECTED_EXPERIMENT" "$EXPECTED_NAS_STRATEGY" \
+        "$EXPECTED_EXPERIMENT" "$EXPECTED_NAS_TAIL_STRATEGY" \
         "$EXPECTED_ADMISSION_SHA256" \
         "$EXPECTED_STOCK_KERNEL_SHA256" \
         "${image_sha_before:-${ADMITTED_BOOT_SHA256:-absent}}" \
@@ -365,9 +366,9 @@ OUTPUTS = {
 HASH = re.compile(r"(?:[0-9a-f]{64}|absent)")
 STAMP = re.compile(r"[0-9]{8}T[0-9]{6}Z")
 EXIT_STATUS = re.compile(r"(?:absent|0|[1-9][0-9]{0,2})")
-EXPERIMENT = "ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only"
-NAS_STRATEGIES = {
-    "send-nas-auto-register-once", "omit-nas-auto-register",
+EXPERIMENT = "ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only"
+NAS_TAIL_STRATEGIES = {
+    "poll-nas-tail-24", "reserve-nas-tail-24",
 }
 REDUCER_STATUS_VALIDATIONS = {"not-checked", "empty", "closed", "invalid"}
 CHILD_OUTCOMES = {
@@ -450,9 +451,9 @@ PRE_WDS_INVALID_SUFFIX = (
     "basic_end", "verbose_type", "verbose_end", "bearer_age_5s_bucket",
 )
 
-# @ref LLP 0157#v19-nas-automatic-registration-package-discriminator —
-# close the public action-invalid projection without inventing hidden C state.
-def v19_action_invalid_detail_reachable(values):
+# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+# — close the public v23 action-invalid projection without hidden C state.
+def v23_action_invalid_detail_reachable(values):
     """Validate the strongest producer tuple visible in public stderr.
 
     The admitted reducer owns the relational check against the preceding raw
@@ -493,7 +494,7 @@ def v19_action_invalid_detail_reachable(values):
     reason = values.get("reason")
     failed_check = values.get("failed_check")
     if (
-        strategy not in NAS_STRATEGIES
+        strategy not in NAS_TAIL_STRATEGIES
         or int(values["ims_wds_next_transaction"]) != 8
         or int(values["imsa_next_transaction"]) != 3
         or legacy_one not in {0, 1}
@@ -502,10 +503,10 @@ def v19_action_invalid_detail_reachable(values):
     ):
         return False
     contract = {
-        "send-nas-auto-register-once": (1, 0, 30),
-        "omit-nas-auto-register": (0, 1, 29),
+        "poll-nas-tail-24": (True, 1, 29),
+        "reserve-nas-tail-24": (False, 25, 5),
     }[strategy]
-    action_sent, action_reserved, total_sent = contract
+    poll_tail, total_reserved, total_sent = contract
     receive_reasons = {
         "transport", "response-status", "response-shape", "serving-state",
         "deadline", "unexpected-response", "unexpected-packet-type",
@@ -518,10 +519,14 @@ def v19_action_invalid_detail_reachable(values):
         "wire-invalid", "indication-cap",
     }
     if failed_check == "owner-close":
-        expected = (total_sent, total_sent, action_reserved, 7, 15, 31)
+        expected = (total_sent, total_sent, total_reserved, 7, 15, 31)
         return (
             slot == 7 and boundary == "owner-close"
             and reason == "transaction" and status == 1
+            and (strategy != "reserve-nas-tail-24" or legacy_one == 0)
+            and sent <= 29 and responses <= 29 and reserved <= 25
+            and completed <= 7 and drains <= 15
+            and 1 <= transaction <= 31
             and owner_closed == 1 and wds_drains == 1 and imsa_drains == 1
             and (sent, responses, reserved, completed, drains, transaction)
             != expected
@@ -529,7 +534,8 @@ def v19_action_invalid_detail_reachable(values):
     if (
         responses > sent or sent - responses > 1
         or transaction != sent + reserved + 1
-        or reserved > action_reserved or status not in {1, 2}
+        or reserved > total_reserved or status not in {1, 2}
+        or (strategy == "reserve-nas-tail-24" and legacy_one != 0)
     ):
         return False
     if failed_check == "internal-contract":
@@ -630,7 +636,7 @@ def v19_action_invalid_detail_reachable(values):
         return (
             slot == 7 and boundary == "window-end" and status == 1
             and reason in no_response_reasons and sent == total_sent
-            and responses == total_sent and reserved == action_reserved
+            and responses == total_sent and reserved == total_reserved
             and completed == 7 and drains == 14 and transaction == 31
             and owner_closed == 1 and wds_drains == 1 and imsa_drains == 1
         )
@@ -640,10 +646,19 @@ def v19_action_invalid_detail_reachable(values):
         or (slot == 0 and legacy_one != 0)
     ):
         return False
-    base_sent = 5 + (action_sent if slot >= 1 else 0) + 4 * max(0, slot - 1)
-    base_reserved = action_reserved if slot >= 1 else 0
+    prior_groups = max(0, slot - 1)
+    base_sent = 5 + (4 * prior_groups if poll_tail else 0)
+    base_reserved = (
+        0 if slot == 0 else 1 + (0 if poll_tail else 4 * prior_groups)
+    )
     base = (base_sent, base_sent, base_reserved, slot, 2 * slot,
             base_sent + base_reserved + 1)
+    def legacy_reachable(response_count):
+        if strategy == "reserve-nas-tail-24":
+            return legacy_one == 0
+        if slot == 0 or (slot == 1 and response_count == base_sent):
+            return legacy_one == 0
+        return legacy_one in {0, 1}
     if failed_check in {"slot-start-clock", "slot-start-deadline"}:
         return (
             boundary == "slot-start"
@@ -651,45 +666,48 @@ def v19_action_invalid_detail_reachable(values):
                            else "deadline")
             and (sent, responses, reserved, completed, drains, transaction)
             == base
+            and legacy_reachable(responses)
         )
-    if failed_check == "treatment-reserve":
+    if (
+        failed_check == "transaction" and slot == 0
+        and boundary == "slot-start"
+    ):
         return (
-            strategy == "omit-nas-auto-register" and slot == 0
-            and boundary == "request-window" and reason == "transaction"
+            reason == "transaction"
             and (sent, responses, reserved, completed, drains, transaction)
             == base
+            and legacy_reachable(responses)
+        )
+    if failed_check == "treatment-reserve":
+        if boundary != "request-window" or reason != "transaction":
+            return False
+        progress = (sent, responses, reserved, completed, drains, transaction)
+        if slot == 0:
+            return progress == base
+        if strategy != "reserve-nas-tail-24":
+            return False
+        return any(
+            progress == (
+                5, 5, base_reserved + ordinal, slot, 2 * slot,
+                6 + base_reserved + ordinal,
+            )
+            for ordinal in range(4)
         )
     if failed_check == "transaction" and boundary == "slot-end":
-        full_sent = base_sent + (action_sent if slot == 0 else 4)
-        full_reserved = action_reserved if slot == 0 else base_reserved
+        full_sent = base_sent + (4 if poll_tail and slot > 0 else 0)
+        full_reserved = base_reserved + (1 if slot == 0 else (
+            0 if poll_tail else 4
+        ))
         return (
             reason == "transaction"
             and (sent, responses, reserved, completed, drains, transaction)
             == (full_sent, full_sent, full_reserved, slot + 1,
                 2 * (slot + 1), full_sent + full_reserved + 1)
+            and legacy_reachable(responses)
         )
     if failed_check in {"request-send", "request-response", "transaction"}:
-        if slot == 0:
-            if failed_check == "transaction":
-                return (
-                    boundary == "slot-start" and reason == "transaction"
-                    and (sent, responses, reserved, completed, drains,
-                         transaction) == base
-                )
-            if strategy != "send-nas-auto-register-once":
-                return False
-            expected = base if failed_check == "request-send" else (
-                base_sent + 1, base_sent, 0, 0, 0, base_sent + 2
-            )
-            allowed = (
-                reason == "transport" if failed_check == "request-send"
-                else reason in receive_reasons - {"serving-state"}
-            )
-            return (
-                boundary == "request-window" and allowed
-                and (sent, responses, reserved, completed, drains,
-                     transaction) == expected
-            )
+        if slot == 0 or not poll_tail:
+            return False
         for ordinal in range(4):
             before = (
                 base_sent + ordinal, base_sent + ordinal, base_reserved, slot,
@@ -704,11 +722,13 @@ def v19_action_invalid_detail_reachable(values):
             if (
                 failed_check == "transaction" and reason == "transaction"
                 and boundary == "request-window" and progress == before
+                and legacy_reachable(responses)
             ):
                 return True
             if (
                 failed_check == "request-send" and reason == "transport"
                 and boundary == "request-window" and progress == before
+                and legacy_reachable(responses)
             ):
                 return True
             if (
@@ -716,14 +736,19 @@ def v19_action_invalid_detail_reachable(values):
                 and reason in (receive_reasons if ordinal == 0
                                else receive_reasons - {"serving-state"})
                 and boundary == "request-window" and progress == after_send
+                and legacy_reachable(responses)
             ):
                 return True
         return False
-    full_sent = base_sent + (action_sent if slot == 0 else 4)
-    full_reserved = action_reserved if slot == 0 else base_reserved
+    full_sent = base_sent + (4 if poll_tail and slot > 0 else 0)
+    full_reserved = base_reserved + (1 if slot == 0 else (
+        0 if poll_tail else 4
+    ))
     full = (full_sent, full_sent, full_reserved, slot,
             full_sent + full_reserved + 1)
     progress = (sent, responses, reserved, completed, transaction)
+    if not legacy_reachable(responses):
+        return False
     if failed_check == "request-window-rx":
         return (
             boundary == "request-window" and reason in no_response_reasons
@@ -750,9 +775,9 @@ def v19_action_invalid_detail_reachable(values):
     return False
 
 
-# @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair —
-# admit only the reducer's producer-marker-joined closed projection, never raw QMI.
-def v19_cellular_done_invalid_detail_reachable(values):
+# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+# — admit only the v23 marker-joined projection, never raw QMI.
+def v23_cellular_done_invalid_detail_reachable(values):
     integer_names = (
         "action_slots_completed", "readiness_slots_completed", "dms_success",
         "imsa_pre_window_status", "post_general_wds_success",
@@ -775,7 +800,7 @@ def v19_cellular_done_invalid_detail_reachable(values):
     fixed_failure = values.get("cellular_fixed_failure")
     fixed_failures = {"none", "syshealth"}
     if (
-        strategy not in NAS_STRATEGIES
+        strategy not in NAS_TAIL_STRATEGIES
         or failed_gate not in {
             "dms", "pre-window", "post-general-wds", "cellular-fixed",
         }
@@ -819,6 +844,10 @@ def v19_cellular_done_invalid_detail_reachable(values):
         or parsed["nas_legacy_registration_one"]
             != parsed["expected_nas_legacy_registration_one"]
         or parsed["expected_nas_legacy_registration_one"] not in {0, 1}
+        or (
+            strategy == "reserve-nas-tail-24"
+            and parsed["expected_nas_legacy_registration_one"] != 0
+        )
     ):
         return False
     terminal = {
@@ -833,8 +862,525 @@ def v19_cellular_done_invalid_detail_reachable(values):
     )
 
 
-def closed_reducer_status(value):
+def _closed_uint(raw, maximum):
+    if re.fullmatch(r"0|[1-9][0-9]*", raw) is None:
+        return None
+    value = int(raw)
+    return value if value <= maximum else None
+
+
+def _closed_signed(raw, minimum, maximum):
+    if re.fullmatch(r"0|[1-9][0-9]*|-[1-9][0-9]*", raw) is None:
+        return None
+    value = int(raw)
+    return value if minimum <= value <= maximum else None
+
+
+def _bucket_at_least(bucket, minimum):
+    return bucket == "24plus" or (
+        re.fullmatch(r"0|[1-9]|1[0-9]|2[0-3]", bucket) is not None
+        and int(bucket) >= minimum
+    )
+
+
+def _cause_shape_reachable(
+    cause_shape, basic_end, verbose_type, verbose_end
+):
+    basic_ends = {
+        "absent", "client-end", "network-end", "regular-deactivation",
+        "filter-tft", "other",
+    }
+    verbose_ends = {
+        "absent": {"absent"},
+        "internal": {
+            "pdn-inactivity-timer", "mpit-expired", "network-initiated",
+            "app-preempted", "data-policy", "radio-mobility",
+            "resource-interface", "other",
+        },
+        "3gpp": {
+            "regular-deactivation", "filter-tft", "auth-profile", "protocol",
+            "other",
+        },
+        "mip": {"other"},
+        "cm": {
+            "pdn-inactivity-timer", "protocol-timeout", "client-end",
+            "regular-deactivation", "explicit-deactivation",
+            "radio-mobility", "other",
+        },
+        "ppp": {"other"},
+        "ehrpd": {"other"},
+        "ipv6": {"other"},
+        "other": {"other"},
+    }
+    if (
+        basic_end not in basic_ends
+        or verbose_end not in verbose_ends.get(verbose_type, set())
+    ):
+        return False
+    present = (basic_end != "absent", verbose_type != "absent")
+    return {
+        "none": (False, False),
+        "basic": (True, False),
+        "verbose": (False, True),
+        "both": (True, True),
+    }.get(cause_shape) == present
+
+
+def _continuity_cause_reachable(
+    status, cause_shape, basic_end, verbose_type, verbose_end, bearer_age
+):
+    if not _cause_shape_reachable(
+        cause_shape, basic_end, verbose_type, verbose_end
+    ):
+        return False
+    nonconnected = {
+        "unknown", "disconnected", "suspended", "authenticating",
+        "reserved", "mixed",
+    }
+    if status in nonconnected:
+        return bearer_age == "24plus" or (
+            re.fullmatch(
+                r"0|[1-9]|1[0-9]|2[0-3]", bearer_age
+            ) is not None
+        )
+    return cause_shape == "none" and bearer_age == "absent"
+
+
+def v23_continuity_invalid_detail_reachable(values):
+    uint_maxima = {
+        "continuity_status": 3,
+        "final_slots_completed": 16,
+        "final_wds_drains": 33,
+        "reconfiguration": 1,
+        "wrong_family": 1,
+        "recovered": 1,
+        "current_connected": 1,
+        "malformed": 1,
+        "drain": 1,
+        "nas_next_transaction": 31,
+        "ims_wds_next_transaction": 8,
+        "imsa_next_transaction": 3,
+    }
+    parsed = {
+        name: _closed_uint(values.get(name, ""), maximum)
+        for name, maximum in uint_maxima.items()
+    }
+    if any(value is None for value in parsed.values()):
+        return False
+    boundary = values.get("boundary")
+    slots = parsed["final_slots_completed"]
+    drains = parsed["final_wds_drains"]
+    if boundary == "final-entry" and (slots, drains) == (0, 0):
+        attempt, old_boundary = -1, "entry"
+    elif boundary == "slot-start" and (slots, drains) == (0, 0):
+        attempt, old_boundary = 0, "slot-start"
+    elif (
+        boundary == "slot-start" and 1 <= slots < 16
+        and drains == 2 * slots
+    ):
+        attempt, old_boundary = slots, "slot-start"
+    elif (
+        boundary == "slot-post-subslots" and 0 <= slots < 16
+        and drains == 2 * slots + 1
+    ):
+        attempt, old_boundary = slots, "slot-post-subslots"
+    elif boundary == "final-cutoff" and (slots, drains) == (16, 32):
+        attempt, old_boundary = 16, "window-end"
+    else:
+        return False
+    status = values.get("status")
+    flags = (
+        parsed["reconfiguration"], parsed["wrong_family"],
+        parsed["recovered"], parsed["current_connected"],
+        parsed["malformed"], parsed["drain"],
+    )
+    cause = (
+        values.get("cause_shape"), values.get("basic_end"),
+        values.get("verbose_type"), values.get("verbose_end"),
+        values.get("bearer_age_5s_bucket"),
+    )
+    final_age = values.get("final_age_3s_bucket")
+    nonconnected = {
+        "unknown", "disconnected", "suspended", "authenticating",
+        "reserved", "mixed",
+    }
+    if (
+        values.get("result") != "infrastructure-invalid"
+        or parsed["continuity_status"] != 1
+        or parsed["nas_next_transaction"] != 31
+        or parsed["ims_wds_next_transaction"] != 8
+        or parsed["imsa_next_transaction"] != 3
+        or status not in {"none", "connected", *nonconnected}
+        or not _continuity_cause_reachable(status, *cause)
+    ):
+        return False
+    if status in nonconnected:
+        if old_boundary == "entry":
+            expected_final_age = "absent"
+            bearer_ok = _bucket_at_least(cause[4], 13)
+        elif old_boundary == "slot-start" and 1 <= attempt < 16:
+            expected_final_age = str(attempt)
+            bearer_ok = _bucket_at_least(cause[4], (68 + 3 * attempt) // 5)
+        elif old_boundary == "slot-post-subslots":
+            expected_final_age = str(attempt)
+            bearer_ok = _bucket_at_least(cause[4], (70 + 3 * attempt) // 5)
+        elif old_boundary == "window-end":
+            expected_final_age = "16plus"
+            bearer_ok = _bucket_at_least(cause[4], 23)
+        else:
+            return False
+        if not bearer_ok or final_age != expected_final_age:
+            return False
+        if flags[3] == 1 and flags[2] != 1:
+            return False
+    else:
+        if final_age != "absent":
+            return False
+        if status == "none":
+            return False
+        if status == "connected" and (flags[3] != 1 or flags[2] != 0):
+            return False
+    fallback = (
+        status == "connected"
+        and flags[:5] == (0, 0, 0, 1, 0)
+        and cause == ("none", "absent", "absent", "absent", "absent")
+    )
+    if fallback:
+        return flags[5] == 0 or not (
+            old_boundary == "slot-start" and attempt == 0
+        )
+    if flags[5] != 1 or (
+        old_boundary == "slot-start" and attempt == 0
+    ):
+        return False
+    return (
+        status in nonconnected
+        or (
+            status == "connected"
+            and bool(flags[0] or flags[1] or flags[4])
+        )
+    )
+
+
+def v23_readiness_invalid_detail_reachable(values):
+    slot = _closed_signed(values.get("slot", ""), -1, 2)
+    maxima = {
+        "readiness_status": 1,
+        "slots_completed": 2,
+        "registration_requests": 2,
+        "voice_requests": 2,
+        "response_successes": 2,
+        "registration_ready": 1,
+        "voice_ready_wwan": 1,
+        "imsa_next_transaction": 5,
+    }
+    parsed = {
+        name: _closed_uint(values.get(name, ""), maximum)
+        for name, maximum in maxima.items()
+    }
+    if slot is None or any(value is None for value in parsed.values()):
+        return False
+    completed = parsed["slots_completed"]
+    registration_requests = parsed["registration_requests"]
+    voice_requests = parsed["voice_requests"]
+    responses = parsed["response_successes"]
+    registration_ready = parsed["registration_ready"]
+    voice_ready = parsed["voice_ready_wwan"]
+    transaction = parsed["imsa_next_transaction"]
+    progress = (
+        completed, registration_requests, voice_requests, responses,
+        registration_ready, voice_ready, transaction,
+    )
+    if (
+        parsed["readiness_status"] != 1
+        or registration_requests > 1
+        or voice_requests > 1
+        or responses > registration_requests + voice_requests
+        or transaction < 3
+    ):
+        return False
+    boundary = values.get("boundary")
+    reason = values.get("reason")
+    failed_check = values.get("failed_check")
+    entry = (0, 0, 0, 0, 0, 0, 3)
+    if failed_check == "entry-transaction":
+        return (
+            slot == -1 and boundary == "entry"
+            and reason == "internal-contract" and progress == entry
+        )
+    if failed_check == "origin-clock":
+        return (
+            slot == -1 and boundary == "entry"
+            and reason == "clock" and progress == entry
+        )
+    if failed_check == "internal-contract":
+        return False
+    if slot in {0, 1}:
+        expected_boundary = (
+            "registration-request" if slot == 0 else "voice-request"
+        )
+        slot_end_boundary = (
+            "registration-slot-end" if slot == 0 else "voice-slot-end"
+        )
+        base = entry if slot == 0 else (
+            1, 1, 0, 1, registration_ready, 0, 4,
+        )
+        if failed_check == "slot-start-deadline":
+            return (
+                boundary == expected_boundary
+                and reason in {"clock", "deadline"} and progress == base
+            )
+        if failed_check == "request-send":
+            return (
+                boundary == expected_boundary
+                and reason == "transport" and progress == base
+            )
+        after_send = list(base)
+        after_send[1 if slot == 0 else 2] += 1
+        after_send[6] += 1
+        after_send = tuple(after_send)
+        request_reasons = {
+            "deadline", "transport", "peer-mismatch", "packet-oversize",
+            "wire-invalid", "unexpected-response",
+            "unexpected-packet-type", "unexpected-indication",
+            "indication-cap",
+        }
+        if failed_check == "request-window-rx":
+            return (
+                boundary == expected_boundary
+                and reason in request_reasons and progress == after_send
+            )
+        if failed_check == "request-response":
+            return (
+                boundary == expected_boundary
+                and reason in {"response-status", "response-shape"}
+                and progress == after_send
+            )
+        after_response = list(after_send)
+        after_response[3] += 1
+        if slot == 0:
+            if voice_ready != 0:
+                return False
+            after_response[4] = registration_ready
+        else:
+            after_response[5] = voice_ready
+        after_response = tuple(after_response)
+        if failed_check == "slot-end-deadline":
+            return (
+                boundary == slot_end_boundary
+                and reason == "deadline" and progress == after_response
+            )
+        if failed_check == "slot-end-rx":
+            return (
+                boundary == slot_end_boundary
+                and reason in request_reasons - {"deadline"}
+                and progress == after_response
+            )
+        return False
+    if failed_check == "terminal-transaction":
+        expected = (2, 1, 1, 2, registration_ready, voice_ready, 5)
+        return (
+            slot == 2 and boundary == "terminal"
+            and reason == "transaction" and progress != expected
+        )
+    return False
+
+
+def _pre_wds_projection_reachable(values, failed_check):
+    status = values.get("status")
+    bit_names = (
+        "reconfiguration", "wrong_family", "recovered",
+        "current_connected", "malformed", "drain",
+    )
+    bits = tuple(_closed_uint(values.get(name, ""), 1) for name in bit_names)
+    if any(value is None for value in bits):
+        return False
+    cause = (
+        values.get("cause_shape"), values.get("basic_end"),
+        values.get("verbose_type"), values.get("verbose_end"),
+        values.get("bearer_age_5s_bucket"),
+    )
+    nonconnected = {
+        "unknown", "disconnected", "suspended", "authenticating",
+        "reserved", "mixed",
+    }
+    if (
+        status not in {"connected", *nonconnected}
+        or not _continuity_cause_reachable(status, *cause)
+    ):
+        return False
+    if status == "connected":
+        if bits[3] != 1 or bits[2] != 0:
+            return False
+    elif bits[3] == 1 and bits[2] != 1:
+        return False
+    if failed_check.startswith("entry-"):
+        age_ok = status not in nonconnected or cause[4] != "absent"
+    else:
+        age_ok = (
+            status not in nonconnected or _bucket_at_least(cause[4], 12)
+        )
+    if not age_ok:
+        return False
+    semantic = (
+        status in nonconnected
+        or (status == "connected" and bool(bits[0] or bits[1] or bits[4]))
+    )
+    drain_failure = bits[5] == 1 and not semantic
+    return semantic if failed_check.endswith("continuity") else drain_failure
+
+
+def v23_pre_invalid_detail_reachable(values, shape):
+    slot = _closed_signed(values.get("slot", ""), -1, 60)
+    maxima = {
+        "pre_window_status": 2,
+        "slots_completed": 60,
+        "imsa_drain_checkpoints": 61,
+        "ims_wds_drains": 2,
+        "imsa_registration_requests": 60,
+        "imsa_response_successes": 60,
+        "imsa_registration_present": 60,
+        "imsa_registration_nonzero": 1,
+        "imsa_next_transaction": 63,
+        "ims_wds_next_transaction": 8,
+    }
+    parsed = {
+        name: _closed_uint(values.get(name, ""), maximum)
+        for name, maximum in maxima.items()
+    }
+    if slot is None or any(value is None for value in parsed.values()):
+        return False
+    failed_check = values.get("failed_check")
+    reason = values.get("reason")
+    reason_by_check = {
+        "internal-contract": "internal-contract",
+        "entry-imsa-drain": "imsa-drain",
+        "entry-wds-drain": "wds-drain",
+        "entry-wds-continuity": "wds-continuity",
+        "origin-clock": "clock",
+        "slot-start-clock": "clock",
+        "slot-start-deadline": "deadline",
+        "registration-send": "registration-transport",
+        "registration-response": "registration-response",
+        "registration-missing": "registration-missing",
+        "registration-nonzero": "registration-nonzero",
+        "request-window-rx": "imsa-drain",
+        "request-window-deadline": "deadline",
+        "slot-end-rx": "imsa-drain",
+        "slot-end-deadline": "deadline",
+        "unexpected-response": "unexpected-response",
+        "transaction": "transaction",
+        "cutoff-clock": "clock",
+        "cutoff-wds-drain": "wds-drain",
+        "cutoff-wds-continuity": "wds-continuity",
+        "post-delay-clock": "clock",
+        "post-delay-deadline": "deadline",
+    }
+    if (
+        values.get("strategy") != "quiet-imsa-rx-60x1s"
+        or reason_by_check.get(failed_check) != reason
+        or parsed["ims_wds_next_transaction"] != 8
+        or parsed["pre_window_status"]
+            != (2 if reason == "wds-continuity" else 1)
+    ):
+        return False
+    wds_checks = {
+        "entry-wds-drain", "entry-wds-continuity",
+        "cutoff-wds-drain", "cutoff-wds-continuity",
+    }
+    if (shape == "wds") != (failed_check in wds_checks):
+        return False
+    if (shape == "entry-imsa") != (failed_check == "entry-imsa-drain"):
+        return False
+    if shape == "entry-imsa":
+        failure_classes = {
+            "receive-stopped", "receive-transport", "peer-mismatch",
+            "packet-oversize", "wire-invalid", "unexpected-indication",
+            "indication-cap", "unexpected-bootstrap-bind-response",
+            "unexpected-bootstrap-indications-response",
+            "unexpected-other-response", "unexpected-packet-type",
+        }
+        indications = _closed_uint(
+            values.get("entry_imsa_indications_consumed", ""), 64
+        )
+        failure_class = values.get("entry_imsa_drain_failure_class")
+        if (
+            failure_class not in failure_classes or indications is None
+            or (failure_class == "indication-cap") != (indications == 64)
+        ):
+            return False
+    elif shape == "wds" and not _pre_wds_projection_reachable(
+        values, failed_check
+    ):
+        return False
+    progress = (
+        parsed["slots_completed"], parsed["imsa_drain_checkpoints"],
+        parsed["ims_wds_drains"], parsed["imsa_registration_requests"],
+        parsed["imsa_response_successes"],
+        parsed["imsa_registration_present"],
+        parsed["imsa_registration_nonzero"],
+        parsed["imsa_next_transaction"],
+    )
+    zero = (0, 0, 0, 0, 0, 0, 0, 3)
+    entry_wds = (0, 1, 0, 0, 0, 0, 0, 3)
+    boundary = values.get("boundary")
+    if failed_check == "internal-contract":
+        return (
+            slot == -1 and boundary == "entry"
+            and progress[:7] == zero[:7] and 0 <= progress[7] <= 3
+        )
+    if failed_check == "entry-imsa-drain":
+        return slot == -1 and boundary == "entry" and progress == zero
+    if failed_check in {"entry-wds-drain", "entry-wds-continuity"}:
+        return slot == -1 and boundary == "entry" and progress == entry_wds
+    base = (
+        parsed["slots_completed"], parsed["slots_completed"] + 1,
+        1, 0, 0, 0, 0, 3,
+    )
+    if failed_check == "origin-clock":
+        return slot == -1 and boundary == "entry" and progress == (
+            0, 1, 1, 0, 0, 0, 0, 3,
+        )
+    if slot != parsed["slots_completed"]:
+        return False
+    if failed_check in {"slot-start-clock", "slot-start-deadline"}:
+        return boundary == "slot-start" and progress == base
+    if failed_check in {
+        "registration-send", "registration-response",
+        "registration-missing", "registration-nonzero",
+    }:
+        return False
+    if failed_check in {"request-window-rx", "request-window-deadline"}:
+        return boundary == "request-window" and progress == base
+    if failed_check in {"slot-end-rx", "slot-end-deadline"}:
+        return boundary == "slot-end" and progress == base
+    if failed_check == "unexpected-response":
+        return boundary in {"request-window", "slot-end"} and progress == base
+    full = (60, 61, 1, 0, 0, 0, 0, 3)
+    if failed_check == "transaction":
+        return (
+            (boundary == "slot-start" and progress == base)
+            or (
+                slot == 60 and boundary == "window-end"
+                and progress == full
+            )
+        )
+    if failed_check in {
+        "cutoff-clock", "cutoff-wds-drain", "cutoff-wds-continuity",
+    }:
+        return slot == 60 and boundary == "window-end" and progress == full
+    if failed_check in {"post-delay-clock", "post-delay-deadline"}:
+        return (
+            slot == 60 and boundary == "post-delay"
+            and progress == (60, 61, 2, 0, 0, 0, 0, 3)
+        )
+    return False
+
+
+def closed_reducer_status(value, selected_strategy):
     if CLOSED_REDUCER_STATUS.fullmatch(value) is None:
+        return False
+    if selected_strategy not in NAS_TAIL_STRATEGIES:
         return False
     tokens = value[:-1].decode("ascii").split(" ")
     code = tokens[5].removeprefix("code=")
@@ -861,14 +1407,22 @@ def closed_reducer_status(value):
         return (
             tuple(fields) == expected
             and bool(fields)
-            and tokens[6].split("=", 1)[1] in NAS_STRATEGIES
+            and field_values.get("strategy") == selected_strategy
             and (
                 code != "nas_auto_register_invalid"
-                or v19_action_invalid_detail_reachable(field_values)
+                or v23_action_invalid_detail_reachable(field_values)
             )
             and (
                 code != "cellular_done_invalid"
-                or v19_cellular_done_invalid_detail_reachable(field_values)
+                or v23_cellular_done_invalid_detail_reachable(field_values)
+            )
+            and (
+                code != "nas_auto_register_continuity_invalid"
+                or v23_continuity_invalid_detail_reachable(field_values)
+            )
+            and (
+                code != "nas_auto_register_readiness_invalid"
+                or v23_readiness_invalid_detail_reachable(field_values)
             )
         )
     if code == "imsa_pre_window_invalid":
@@ -881,20 +1435,14 @@ def closed_reducer_status(value):
         if tokens[6] != "strategy=quiet-imsa-rx-60x1s":
             return False
         if tuple(fields) == entry_imsa_fields:
-            return failed_check == "entry-imsa-drain"
-        if tuple(fields) == wds_fields:
-            return failed_check in {
-                "entry-wds-drain", "entry-wds-continuity",
-                "cutoff-wds-drain", "cutoff-wds-continuity",
-            }
-        return (
-            tuple(fields) == PRE_INVALID_FIELDS
-            and failed_check not in {
-                "entry-imsa-drain", "entry-wds-drain",
-                "entry-wds-continuity", "cutoff-wds-drain",
-                "cutoff-wds-continuity",
-            }
-        )
+            shape = "entry-imsa"
+        elif tuple(fields) == wds_fields:
+            shape = "wds"
+        elif tuple(fields) == PRE_INVALID_FIELDS:
+            shape = "base"
+        else:
+            return False
+        return v23_pre_invalid_detail_reachable(field_values, shape)
     return False
 
 def fail():
@@ -1085,7 +1633,7 @@ try:
     (evidence_root, run_root, stamp, run_root_id, runs_root_id,
      evidence_root_id, primary_status, final_status,
      restore_required, stock_state, acm_exit_status, reducer_exit_status,
-     reducer_status_validation, child_outcome, experiment, nas_strategy,
+     reducer_status_validation, child_outcome, experiment, nas_tail_strategy,
      admission_sha, stock_kernel_sha, image_sha, identity_sha, runner_sha,
      reducer_sha) = sys.argv[1:]
     if (not os.path.isabs(evidence_root) or not os.path.isabs(run_root)
@@ -1094,8 +1642,8 @@ try:
             or STAMP.fullmatch(stamp) is None
             or any(re.fullmatch(r"[0-9]+:[0-9]+", value) is None
                    for value in (run_root_id, runs_root_id, evidence_root_id))
-            or not primary_status.isdecimal()
-            or not final_status.isdecimal()
+            or re.fullmatch(r"0|[1-9][0-9]{0,2}", primary_status) is None
+            or re.fullmatch(r"0|[1-9][0-9]{0,2}", final_status) is None
             or not 0 <= int(primary_status) <= 255
             or not 0 <= int(final_status) <= 255
             or restore_required not in {"true", "false"}
@@ -1111,7 +1659,7 @@ try:
             or reducer_status_validation not in REDUCER_STATUS_VALIDATIONS
             or child_outcome not in CHILD_OUTCOMES
             or experiment != EXPERIMENT
-            or nas_strategy not in NAS_STRATEGIES
+            or nas_tail_strategy not in NAS_TAIL_STRATEGIES
             or re.fullmatch(r"[0-9a-f]{64}", admission_sha) is None
             or re.fullmatch(r"[0-9a-f]{64}", stock_kernel_sha) is None
             or any(HASH.fullmatch(value) is None for value in (
@@ -1174,7 +1722,9 @@ try:
                     observed_validation = "empty"
                 elif (
                     len(observed_reducer_status) <= 4096
-                    and closed_reducer_status(observed_reducer_status)
+                    and closed_reducer_status(
+                        observed_reducer_status, nas_tail_strategy
+                    )
                     and observed_summary == b""
                 ):
                     observed_validation = "closed"
@@ -1207,7 +1757,7 @@ try:
                             or reducer_status_validation != "closed"):
                         fail()
                 lines = (
-                    "schema=nclear-rung17b-ims-diagnostic-failure-v6",
+                    "schema=nclear-rung17b-ims-diagnostic-failure-v7",
                     f"timestamp_utc={stamp}",
                     f"primary_exit_status={primary_status}",
                     f"final_exit_status={final_status}",
@@ -1216,7 +1766,7 @@ try:
                     f"reducer_status_validation={reducer_status_validation}",
                     f"child_outcome={child_outcome}",
                     f"experiment={experiment}",
-                    f"nas_strategy={nas_strategy}",
+                    f"nas_tail_strategy={nas_tail_strategy}",
                     f"admission_sha256={admission_sha}",
                     f"expected_stock_kernel_sha256={stock_kernel_sha}",
                     f"image_sha256={image_sha}",
@@ -1389,7 +1939,7 @@ trap 'exit 143' TERM HUP
 
 verify_admission() {
     "${PYTHON_LAUNCH[@]}" - "$EXPECTED_ADMISSION_SHA256" \
-        "$EXPECTED_EXPERIMENT" "$EXPECTED_NAS_STRATEGY" \
+        "$EXPECTED_EXPERIMENT" "$EXPECTED_NAS_TAIL_STRATEGY" \
         "$ADMISSION" \
         boot_image "$BOOT_IMAGE" \
         build_identity "$BUILD_IDENTITY" \
@@ -1463,7 +2013,7 @@ def strict_object(pairs):
     return result
 
 try:
-    expected_sha, experiment, nas_strategy, admission_path, *role_args = sys.argv[1:]
+    expected_sha, experiment, nas_tail_strategy, admission_path, *role_args = sys.argv[1:]
     if len(role_args) % 2 or len(expected_sha) != 64:
         fail()
     paths = dict(zip(role_args[0::2], role_args[1::2]))
@@ -1481,39 +2031,41 @@ try:
         ) + "\n"
     ).encode("ascii")
     if canonical != raw or set(document) != {
-            "experiment", "files", "host_reduction", "nas_strategy", "safety",
+            "experiment", "files", "host_reduction", "nas_tail_strategy", "safety",
             "schema"}:
         fail()
     if (
-        document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v22"
+        document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v23"
         or experiment
-        != "ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only"
+        != "ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only"
         or document["experiment"] != experiment
-        or document["nas_strategy"] != nas_strategy
+        or document["nas_tail_strategy"] != nas_tail_strategy
     ):
         fail()
     arm = {
-        "send-nas-auto-register-once": {
-            "nas_action_strategy": "send-nas-auto-register-once",
-            "nas_action_requests_sent": 1,
-            "nas_action_response_successes": 1,
-            "nas_action_transactions_reserved": 0,
-            "nas_action_total_requests_sent": 30,
+        "poll-nas-tail-24": {
+            "nas_action_strategy": "poll-nas-tail-24",
+            "nas_tail_transactions_reserved": 1,
+            "nas_tail_requests": 24,
+            "nas_tail_responses": 24,
+            "nas_total_requests_sent": 29,
+            "nas_total_responses": 29,
         },
-        "omit-nas-auto-register": {
-            "nas_action_strategy": "omit-nas-auto-register",
-            "nas_action_requests_sent": 0,
-            "nas_action_response_successes": 0,
-            "nas_action_transactions_reserved": 1,
-            "nas_action_total_requests_sent": 29,
+        "reserve-nas-tail-24": {
+            "nas_action_strategy": "reserve-nas-tail-24",
+            "nas_tail_transactions_reserved": 25,
+            "nas_tail_requests": 0,
+            "nas_tail_responses": 0,
+            "nas_total_requests_sent": 5,
+            "nas_total_responses": 5,
         },
-    }.get(nas_strategy)
+    }.get(nas_tail_strategy)
     if arm is None:
         fail()
     if (
         document["host_reduction"] != {
             "bootstrap_nas_primary_projection":
-                "first-required-substep-qmi-error-class-detail-closed-v7",
+                "first-required-substep-qmi-error-class-detail-closed-v8",
             "cellular_done_invalid_projection":
                 "producer-marker-joined-closed-first-gate-no-raw-v1",
             "producer_wire_delta": 1,
@@ -1553,8 +2105,22 @@ try:
         "imsa_pre_window_final_transaction": 3,
         "post_pre_delay_ms": 8000,
         "post_pre_delay_deadline_offset_ms": 68000,
-        "nas_action_causal_target":
-            "automatic-network-registration-request-response-receive-package-v1",
+        "nas_tail_causal_target":
+            "strict-persistent-ims-wds-disconnect-within-111s-v1",
+        "nas_tail_projection":
+            "whole-24-query-request-response-pump-package-v1",
+        "nas_tail_fixed_transaction_6_reserved": 1,
+        "nas_tail_pair_request_wire_delta": 24,
+        "nas_tail_pair_response_wire_delta": 24,
+        "nas_tail_cursor_delta": 0,
+        "nas_tail_schedule_delta": 0,
+        "nas_tail_receive_pump_delta": 0,
+        "nas_tail_owner_lifetime_delta": 0,
+        "nas_tail_final_qmi_wire_delta": 0,
+        "nas_tail_raw_retention": "none",
+        "nas_action_requests_sent": 0,
+        "nas_action_response_successes": 0,
+        "nas_action_transactions_reserved": 1,
         "nas_action_schedule": "absolute-monotonic-7x9s-v1",
         "nas_action_slots": 7,
         "nas_action_slot_ms": 9000,
@@ -1564,13 +2130,18 @@ try:
         "nas_action_total_continuity_horizon_ms": 111000,
         "nas_action_common_prefix_requests": 5,
         "nas_action_axis_transaction": 6,
-        "nas_action_common_tail_initial_transaction": 7,
-        "nas_action_common_tail_final_transaction": 30,
+        "nas_tail_initial_transaction": 7,
+        "nas_tail_final_transaction": 30,
         "nas_action_final_transaction": 31,
-        "nas_action_common_tail_serving_requests": 6,
-        "nas_action_common_tail_aux_requests": 18,
-        "nas_action_common_tail_requests": 24,
-        "nas_action_pair_wire_delta": 1,
+        "nas_tail_serving_requests": 6,
+        "nas_tail_aux_requests": 18,
+        "nas_tail_query_count": 24,
+        "nas_tail_groups": 6,
+        "nas_tail_message_order": "0x0024-0x004d-0x004f-0x0031-v1",
+        "nas_tail_reserve_response_policy": "type2-invalid-v1",
+        "nas_tail_reserve_legacy_registration_one": 0,
+        "nas_tail_poll_legacy_registration_one":
+            "informational-closed-boolean-v1",
         "nas_action_entry_ims_wds_drain_count": 1,
         "nas_action_entry_imsa_drain_count": 1,
         "nas_action_owner_close_offset_ms": 63000,
@@ -1642,7 +2213,7 @@ try:
             admitted_verifier,
         )
         admitted_verifier["_validate_document"](
-            document, experiment, nas_strategy, rooted_snapshots
+            document, experiment, nas_tail_strategy, rooted_snapshots
         )
     except BaseException:
         fail()
@@ -1730,7 +2301,8 @@ capture_acm() {
 }
 
 classify_reducer_status() {
-    "${PYTHON_LAUNCH[@]}" - "$EVIDENCE_ROOT" "$EVIDENCE_ROOT_ID" <<'PY'
+    "${PYTHON_LAUNCH[@]}" - "$EVIDENCE_ROOT" "$EVIDENCE_ROOT_ID" \
+        "$EXPECTED_NAS_TAIL_STRATEGY" <<'PY'
 import os
 import re
 import stat
@@ -1740,8 +2312,8 @@ CLOSED = re.compile(
     rb"native IMS diagnostic reduction failed code=[a-z0-9_]+"
     rb"(?: [a-z][a-z0-9_]*=(?:-?[0-9]+|[a-z0-9][a-z0-9-]*))*\n"
 )
-NAS_STRATEGIES = {
-    "send-nas-auto-register-once", "omit-nas-auto-register",
+NAS_TAIL_STRATEGIES = {
+    "poll-nas-tail-24", "reserve-nas-tail-24",
 }
 # This duplicate verifier intentionally carries the same explicit public-v19
 # code-only/structured partition as failure-receipt publication.
@@ -1813,9 +2385,9 @@ PRE_WDS_INVALID_SUFFIX = (
     "basic_end", "verbose_type", "verbose_end", "bearer_age_5s_bucket",
 )
 
-# @ref LLP 0157#v19-nas-automatic-registration-package-discriminator —
-# close the public action-invalid projection without inventing hidden C state.
-def v19_action_invalid_detail_reachable(values):
+# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+# — close the public v23 action-invalid projection without hidden C state.
+def v23_action_invalid_detail_reachable(values):
     """Validate the strongest producer tuple visible in public stderr.
 
     The admitted reducer owns the relational check against the preceding raw
@@ -1856,7 +2428,7 @@ def v19_action_invalid_detail_reachable(values):
     reason = values.get("reason")
     failed_check = values.get("failed_check")
     if (
-        strategy not in NAS_STRATEGIES
+        strategy not in NAS_TAIL_STRATEGIES
         or int(values["ims_wds_next_transaction"]) != 8
         or int(values["imsa_next_transaction"]) != 3
         or legacy_one not in {0, 1}
@@ -1865,10 +2437,10 @@ def v19_action_invalid_detail_reachable(values):
     ):
         return False
     contract = {
-        "send-nas-auto-register-once": (1, 0, 30),
-        "omit-nas-auto-register": (0, 1, 29),
+        "poll-nas-tail-24": (True, 1, 29),
+        "reserve-nas-tail-24": (False, 25, 5),
     }[strategy]
-    action_sent, action_reserved, total_sent = contract
+    poll_tail, total_reserved, total_sent = contract
     receive_reasons = {
         "transport", "response-status", "response-shape", "serving-state",
         "deadline", "unexpected-response", "unexpected-packet-type",
@@ -1881,10 +2453,14 @@ def v19_action_invalid_detail_reachable(values):
         "wire-invalid", "indication-cap",
     }
     if failed_check == "owner-close":
-        expected = (total_sent, total_sent, action_reserved, 7, 15, 31)
+        expected = (total_sent, total_sent, total_reserved, 7, 15, 31)
         return (
             slot == 7 and boundary == "owner-close"
             and reason == "transaction" and status == 1
+            and (strategy != "reserve-nas-tail-24" or legacy_one == 0)
+            and sent <= 29 and responses <= 29 and reserved <= 25
+            and completed <= 7 and drains <= 15
+            and 1 <= transaction <= 31
             and owner_closed == 1 and wds_drains == 1 and imsa_drains == 1
             and (sent, responses, reserved, completed, drains, transaction)
             != expected
@@ -1892,7 +2468,8 @@ def v19_action_invalid_detail_reachable(values):
     if (
         responses > sent or sent - responses > 1
         or transaction != sent + reserved + 1
-        or reserved > action_reserved or status not in {1, 2}
+        or reserved > total_reserved or status not in {1, 2}
+        or (strategy == "reserve-nas-tail-24" and legacy_one != 0)
     ):
         return False
     if failed_check == "internal-contract":
@@ -1993,7 +2570,7 @@ def v19_action_invalid_detail_reachable(values):
         return (
             slot == 7 and boundary == "window-end" and status == 1
             and reason in no_response_reasons and sent == total_sent
-            and responses == total_sent and reserved == action_reserved
+            and responses == total_sent and reserved == total_reserved
             and completed == 7 and drains == 14 and transaction == 31
             and owner_closed == 1 and wds_drains == 1 and imsa_drains == 1
         )
@@ -2003,10 +2580,19 @@ def v19_action_invalid_detail_reachable(values):
         or (slot == 0 and legacy_one != 0)
     ):
         return False
-    base_sent = 5 + (action_sent if slot >= 1 else 0) + 4 * max(0, slot - 1)
-    base_reserved = action_reserved if slot >= 1 else 0
+    prior_groups = max(0, slot - 1)
+    base_sent = 5 + (4 * prior_groups if poll_tail else 0)
+    base_reserved = (
+        0 if slot == 0 else 1 + (0 if poll_tail else 4 * prior_groups)
+    )
     base = (base_sent, base_sent, base_reserved, slot, 2 * slot,
             base_sent + base_reserved + 1)
+    def legacy_reachable(response_count):
+        if strategy == "reserve-nas-tail-24":
+            return legacy_one == 0
+        if slot == 0 or (slot == 1 and response_count == base_sent):
+            return legacy_one == 0
+        return legacy_one in {0, 1}
     if failed_check in {"slot-start-clock", "slot-start-deadline"}:
         return (
             boundary == "slot-start"
@@ -2014,45 +2600,48 @@ def v19_action_invalid_detail_reachable(values):
                            else "deadline")
             and (sent, responses, reserved, completed, drains, transaction)
             == base
+            and legacy_reachable(responses)
         )
-    if failed_check == "treatment-reserve":
+    if (
+        failed_check == "transaction" and slot == 0
+        and boundary == "slot-start"
+    ):
         return (
-            strategy == "omit-nas-auto-register" and slot == 0
-            and boundary == "request-window" and reason == "transaction"
+            reason == "transaction"
             and (sent, responses, reserved, completed, drains, transaction)
             == base
+            and legacy_reachable(responses)
+        )
+    if failed_check == "treatment-reserve":
+        if boundary != "request-window" or reason != "transaction":
+            return False
+        progress = (sent, responses, reserved, completed, drains, transaction)
+        if slot == 0:
+            return progress == base
+        if strategy != "reserve-nas-tail-24":
+            return False
+        return any(
+            progress == (
+                5, 5, base_reserved + ordinal, slot, 2 * slot,
+                6 + base_reserved + ordinal,
+            )
+            for ordinal in range(4)
         )
     if failed_check == "transaction" and boundary == "slot-end":
-        full_sent = base_sent + (action_sent if slot == 0 else 4)
-        full_reserved = action_reserved if slot == 0 else base_reserved
+        full_sent = base_sent + (4 if poll_tail and slot > 0 else 0)
+        full_reserved = base_reserved + (1 if slot == 0 else (
+            0 if poll_tail else 4
+        ))
         return (
             reason == "transaction"
             and (sent, responses, reserved, completed, drains, transaction)
             == (full_sent, full_sent, full_reserved, slot + 1,
                 2 * (slot + 1), full_sent + full_reserved + 1)
+            and legacy_reachable(responses)
         )
     if failed_check in {"request-send", "request-response", "transaction"}:
-        if slot == 0:
-            if failed_check == "transaction":
-                return (
-                    boundary == "slot-start" and reason == "transaction"
-                    and (sent, responses, reserved, completed, drains,
-                         transaction) == base
-                )
-            if strategy != "send-nas-auto-register-once":
-                return False
-            expected = base if failed_check == "request-send" else (
-                base_sent + 1, base_sent, 0, 0, 0, base_sent + 2
-            )
-            allowed = (
-                reason == "transport" if failed_check == "request-send"
-                else reason in receive_reasons - {"serving-state"}
-            )
-            return (
-                boundary == "request-window" and allowed
-                and (sent, responses, reserved, completed, drains,
-                     transaction) == expected
-            )
+        if slot == 0 or not poll_tail:
+            return False
         for ordinal in range(4):
             before = (
                 base_sent + ordinal, base_sent + ordinal, base_reserved, slot,
@@ -2067,11 +2656,13 @@ def v19_action_invalid_detail_reachable(values):
             if (
                 failed_check == "transaction" and reason == "transaction"
                 and boundary == "request-window" and progress == before
+                and legacy_reachable(responses)
             ):
                 return True
             if (
                 failed_check == "request-send" and reason == "transport"
                 and boundary == "request-window" and progress == before
+                and legacy_reachable(responses)
             ):
                 return True
             if (
@@ -2079,14 +2670,19 @@ def v19_action_invalid_detail_reachable(values):
                 and reason in (receive_reasons if ordinal == 0
                                else receive_reasons - {"serving-state"})
                 and boundary == "request-window" and progress == after_send
+                and legacy_reachable(responses)
             ):
                 return True
         return False
-    full_sent = base_sent + (action_sent if slot == 0 else 4)
-    full_reserved = action_reserved if slot == 0 else base_reserved
+    full_sent = base_sent + (4 if poll_tail and slot > 0 else 0)
+    full_reserved = base_reserved + (1 if slot == 0 else (
+        0 if poll_tail else 4
+    ))
     full = (full_sent, full_sent, full_reserved, slot,
             full_sent + full_reserved + 1)
     progress = (sent, responses, reserved, completed, transaction)
+    if not legacy_reachable(responses):
+        return False
     if failed_check == "request-window-rx":
         return (
             boundary == "request-window" and reason in no_response_reasons
@@ -2113,9 +2709,9 @@ def v19_action_invalid_detail_reachable(values):
     return False
 
 
-# @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair —
-# admit only the reducer's producer-marker-joined closed projection, never raw QMI.
-def v19_cellular_done_invalid_detail_reachable(values):
+# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+# — admit only the v23 marker-joined projection, never raw QMI.
+def v23_cellular_done_invalid_detail_reachable(values):
     integer_names = (
         "action_slots_completed", "readiness_slots_completed", "dms_success",
         "imsa_pre_window_status", "post_general_wds_success",
@@ -2138,7 +2734,7 @@ def v19_cellular_done_invalid_detail_reachable(values):
     fixed_failure = values.get("cellular_fixed_failure")
     fixed_failures = {"none", "syshealth"}
     if (
-        strategy not in NAS_STRATEGIES
+        strategy not in NAS_TAIL_STRATEGIES
         or failed_gate not in {
             "dms", "pre-window", "post-general-wds", "cellular-fixed",
         }
@@ -2182,6 +2778,10 @@ def v19_cellular_done_invalid_detail_reachable(values):
         or parsed["nas_legacy_registration_one"]
             != parsed["expected_nas_legacy_registration_one"]
         or parsed["expected_nas_legacy_registration_one"] not in {0, 1}
+        or (
+            strategy == "reserve-nas-tail-24"
+            and parsed["expected_nas_legacy_registration_one"] != 0
+        )
     ):
         return False
     terminal = {
@@ -2196,8 +2796,525 @@ def v19_cellular_done_invalid_detail_reachable(values):
     )
 
 
-def closed_reducer_status(value):
+def _closed_uint(raw, maximum):
+    if re.fullmatch(r"0|[1-9][0-9]*", raw) is None:
+        return None
+    value = int(raw)
+    return value if value <= maximum else None
+
+
+def _closed_signed(raw, minimum, maximum):
+    if re.fullmatch(r"0|[1-9][0-9]*|-[1-9][0-9]*", raw) is None:
+        return None
+    value = int(raw)
+    return value if minimum <= value <= maximum else None
+
+
+def _bucket_at_least(bucket, minimum):
+    return bucket == "24plus" or (
+        re.fullmatch(r"0|[1-9]|1[0-9]|2[0-3]", bucket) is not None
+        and int(bucket) >= minimum
+    )
+
+
+def _cause_shape_reachable(
+    cause_shape, basic_end, verbose_type, verbose_end
+):
+    basic_ends = {
+        "absent", "client-end", "network-end", "regular-deactivation",
+        "filter-tft", "other",
+    }
+    verbose_ends = {
+        "absent": {"absent"},
+        "internal": {
+            "pdn-inactivity-timer", "mpit-expired", "network-initiated",
+            "app-preempted", "data-policy", "radio-mobility",
+            "resource-interface", "other",
+        },
+        "3gpp": {
+            "regular-deactivation", "filter-tft", "auth-profile", "protocol",
+            "other",
+        },
+        "mip": {"other"},
+        "cm": {
+            "pdn-inactivity-timer", "protocol-timeout", "client-end",
+            "regular-deactivation", "explicit-deactivation",
+            "radio-mobility", "other",
+        },
+        "ppp": {"other"},
+        "ehrpd": {"other"},
+        "ipv6": {"other"},
+        "other": {"other"},
+    }
+    if (
+        basic_end not in basic_ends
+        or verbose_end not in verbose_ends.get(verbose_type, set())
+    ):
+        return False
+    present = (basic_end != "absent", verbose_type != "absent")
+    return {
+        "none": (False, False),
+        "basic": (True, False),
+        "verbose": (False, True),
+        "both": (True, True),
+    }.get(cause_shape) == present
+
+
+def _continuity_cause_reachable(
+    status, cause_shape, basic_end, verbose_type, verbose_end, bearer_age
+):
+    if not _cause_shape_reachable(
+        cause_shape, basic_end, verbose_type, verbose_end
+    ):
+        return False
+    nonconnected = {
+        "unknown", "disconnected", "suspended", "authenticating",
+        "reserved", "mixed",
+    }
+    if status in nonconnected:
+        return bearer_age == "24plus" or (
+            re.fullmatch(
+                r"0|[1-9]|1[0-9]|2[0-3]", bearer_age
+            ) is not None
+        )
+    return cause_shape == "none" and bearer_age == "absent"
+
+
+def v23_continuity_invalid_detail_reachable(values):
+    uint_maxima = {
+        "continuity_status": 3,
+        "final_slots_completed": 16,
+        "final_wds_drains": 33,
+        "reconfiguration": 1,
+        "wrong_family": 1,
+        "recovered": 1,
+        "current_connected": 1,
+        "malformed": 1,
+        "drain": 1,
+        "nas_next_transaction": 31,
+        "ims_wds_next_transaction": 8,
+        "imsa_next_transaction": 3,
+    }
+    parsed = {
+        name: _closed_uint(values.get(name, ""), maximum)
+        for name, maximum in uint_maxima.items()
+    }
+    if any(value is None for value in parsed.values()):
+        return False
+    boundary = values.get("boundary")
+    slots = parsed["final_slots_completed"]
+    drains = parsed["final_wds_drains"]
+    if boundary == "final-entry" and (slots, drains) == (0, 0):
+        attempt, old_boundary = -1, "entry"
+    elif boundary == "slot-start" and (slots, drains) == (0, 0):
+        attempt, old_boundary = 0, "slot-start"
+    elif (
+        boundary == "slot-start" and 1 <= slots < 16
+        and drains == 2 * slots
+    ):
+        attempt, old_boundary = slots, "slot-start"
+    elif (
+        boundary == "slot-post-subslots" and 0 <= slots < 16
+        and drains == 2 * slots + 1
+    ):
+        attempt, old_boundary = slots, "slot-post-subslots"
+    elif boundary == "final-cutoff" and (slots, drains) == (16, 32):
+        attempt, old_boundary = 16, "window-end"
+    else:
+        return False
+    status = values.get("status")
+    flags = (
+        parsed["reconfiguration"], parsed["wrong_family"],
+        parsed["recovered"], parsed["current_connected"],
+        parsed["malformed"], parsed["drain"],
+    )
+    cause = (
+        values.get("cause_shape"), values.get("basic_end"),
+        values.get("verbose_type"), values.get("verbose_end"),
+        values.get("bearer_age_5s_bucket"),
+    )
+    final_age = values.get("final_age_3s_bucket")
+    nonconnected = {
+        "unknown", "disconnected", "suspended", "authenticating",
+        "reserved", "mixed",
+    }
+    if (
+        values.get("result") != "infrastructure-invalid"
+        or parsed["continuity_status"] != 1
+        or parsed["nas_next_transaction"] != 31
+        or parsed["ims_wds_next_transaction"] != 8
+        or parsed["imsa_next_transaction"] != 3
+        or status not in {"none", "connected", *nonconnected}
+        or not _continuity_cause_reachable(status, *cause)
+    ):
+        return False
+    if status in nonconnected:
+        if old_boundary == "entry":
+            expected_final_age = "absent"
+            bearer_ok = _bucket_at_least(cause[4], 13)
+        elif old_boundary == "slot-start" and 1 <= attempt < 16:
+            expected_final_age = str(attempt)
+            bearer_ok = _bucket_at_least(cause[4], (68 + 3 * attempt) // 5)
+        elif old_boundary == "slot-post-subslots":
+            expected_final_age = str(attempt)
+            bearer_ok = _bucket_at_least(cause[4], (70 + 3 * attempt) // 5)
+        elif old_boundary == "window-end":
+            expected_final_age = "16plus"
+            bearer_ok = _bucket_at_least(cause[4], 23)
+        else:
+            return False
+        if not bearer_ok or final_age != expected_final_age:
+            return False
+        if flags[3] == 1 and flags[2] != 1:
+            return False
+    else:
+        if final_age != "absent":
+            return False
+        if status == "none":
+            return False
+        if status == "connected" and (flags[3] != 1 or flags[2] != 0):
+            return False
+    fallback = (
+        status == "connected"
+        and flags[:5] == (0, 0, 0, 1, 0)
+        and cause == ("none", "absent", "absent", "absent", "absent")
+    )
+    if fallback:
+        return flags[5] == 0 or not (
+            old_boundary == "slot-start" and attempt == 0
+        )
+    if flags[5] != 1 or (
+        old_boundary == "slot-start" and attempt == 0
+    ):
+        return False
+    return (
+        status in nonconnected
+        or (
+            status == "connected"
+            and bool(flags[0] or flags[1] or flags[4])
+        )
+    )
+
+
+def v23_readiness_invalid_detail_reachable(values):
+    slot = _closed_signed(values.get("slot", ""), -1, 2)
+    maxima = {
+        "readiness_status": 1,
+        "slots_completed": 2,
+        "registration_requests": 2,
+        "voice_requests": 2,
+        "response_successes": 2,
+        "registration_ready": 1,
+        "voice_ready_wwan": 1,
+        "imsa_next_transaction": 5,
+    }
+    parsed = {
+        name: _closed_uint(values.get(name, ""), maximum)
+        for name, maximum in maxima.items()
+    }
+    if slot is None or any(value is None for value in parsed.values()):
+        return False
+    completed = parsed["slots_completed"]
+    registration_requests = parsed["registration_requests"]
+    voice_requests = parsed["voice_requests"]
+    responses = parsed["response_successes"]
+    registration_ready = parsed["registration_ready"]
+    voice_ready = parsed["voice_ready_wwan"]
+    transaction = parsed["imsa_next_transaction"]
+    progress = (
+        completed, registration_requests, voice_requests, responses,
+        registration_ready, voice_ready, transaction,
+    )
+    if (
+        parsed["readiness_status"] != 1
+        or registration_requests > 1
+        or voice_requests > 1
+        or responses > registration_requests + voice_requests
+        or transaction < 3
+    ):
+        return False
+    boundary = values.get("boundary")
+    reason = values.get("reason")
+    failed_check = values.get("failed_check")
+    entry = (0, 0, 0, 0, 0, 0, 3)
+    if failed_check == "entry-transaction":
+        return (
+            slot == -1 and boundary == "entry"
+            and reason == "internal-contract" and progress == entry
+        )
+    if failed_check == "origin-clock":
+        return (
+            slot == -1 and boundary == "entry"
+            and reason == "clock" and progress == entry
+        )
+    if failed_check == "internal-contract":
+        return False
+    if slot in {0, 1}:
+        expected_boundary = (
+            "registration-request" if slot == 0 else "voice-request"
+        )
+        slot_end_boundary = (
+            "registration-slot-end" if slot == 0 else "voice-slot-end"
+        )
+        base = entry if slot == 0 else (
+            1, 1, 0, 1, registration_ready, 0, 4,
+        )
+        if failed_check == "slot-start-deadline":
+            return (
+                boundary == expected_boundary
+                and reason in {"clock", "deadline"} and progress == base
+            )
+        if failed_check == "request-send":
+            return (
+                boundary == expected_boundary
+                and reason == "transport" and progress == base
+            )
+        after_send = list(base)
+        after_send[1 if slot == 0 else 2] += 1
+        after_send[6] += 1
+        after_send = tuple(after_send)
+        request_reasons = {
+            "deadline", "transport", "peer-mismatch", "packet-oversize",
+            "wire-invalid", "unexpected-response",
+            "unexpected-packet-type", "unexpected-indication",
+            "indication-cap",
+        }
+        if failed_check == "request-window-rx":
+            return (
+                boundary == expected_boundary
+                and reason in request_reasons and progress == after_send
+            )
+        if failed_check == "request-response":
+            return (
+                boundary == expected_boundary
+                and reason in {"response-status", "response-shape"}
+                and progress == after_send
+            )
+        after_response = list(after_send)
+        after_response[3] += 1
+        if slot == 0:
+            if voice_ready != 0:
+                return False
+            after_response[4] = registration_ready
+        else:
+            after_response[5] = voice_ready
+        after_response = tuple(after_response)
+        if failed_check == "slot-end-deadline":
+            return (
+                boundary == slot_end_boundary
+                and reason == "deadline" and progress == after_response
+            )
+        if failed_check == "slot-end-rx":
+            return (
+                boundary == slot_end_boundary
+                and reason in request_reasons - {"deadline"}
+                and progress == after_response
+            )
+        return False
+    if failed_check == "terminal-transaction":
+        expected = (2, 1, 1, 2, registration_ready, voice_ready, 5)
+        return (
+            slot == 2 and boundary == "terminal"
+            and reason == "transaction" and progress != expected
+        )
+    return False
+
+
+def _pre_wds_projection_reachable(values, failed_check):
+    status = values.get("status")
+    bit_names = (
+        "reconfiguration", "wrong_family", "recovered",
+        "current_connected", "malformed", "drain",
+    )
+    bits = tuple(_closed_uint(values.get(name, ""), 1) for name in bit_names)
+    if any(value is None for value in bits):
+        return False
+    cause = (
+        values.get("cause_shape"), values.get("basic_end"),
+        values.get("verbose_type"), values.get("verbose_end"),
+        values.get("bearer_age_5s_bucket"),
+    )
+    nonconnected = {
+        "unknown", "disconnected", "suspended", "authenticating",
+        "reserved", "mixed",
+    }
+    if (
+        status not in {"connected", *nonconnected}
+        or not _continuity_cause_reachable(status, *cause)
+    ):
+        return False
+    if status == "connected":
+        if bits[3] != 1 or bits[2] != 0:
+            return False
+    elif bits[3] == 1 and bits[2] != 1:
+        return False
+    if failed_check.startswith("entry-"):
+        age_ok = status not in nonconnected or cause[4] != "absent"
+    else:
+        age_ok = (
+            status not in nonconnected or _bucket_at_least(cause[4], 12)
+        )
+    if not age_ok:
+        return False
+    semantic = (
+        status in nonconnected
+        or (status == "connected" and bool(bits[0] or bits[1] or bits[4]))
+    )
+    drain_failure = bits[5] == 1 and not semantic
+    return semantic if failed_check.endswith("continuity") else drain_failure
+
+
+def v23_pre_invalid_detail_reachable(values, shape):
+    slot = _closed_signed(values.get("slot", ""), -1, 60)
+    maxima = {
+        "pre_window_status": 2,
+        "slots_completed": 60,
+        "imsa_drain_checkpoints": 61,
+        "ims_wds_drains": 2,
+        "imsa_registration_requests": 60,
+        "imsa_response_successes": 60,
+        "imsa_registration_present": 60,
+        "imsa_registration_nonzero": 1,
+        "imsa_next_transaction": 63,
+        "ims_wds_next_transaction": 8,
+    }
+    parsed = {
+        name: _closed_uint(values.get(name, ""), maximum)
+        for name, maximum in maxima.items()
+    }
+    if slot is None or any(value is None for value in parsed.values()):
+        return False
+    failed_check = values.get("failed_check")
+    reason = values.get("reason")
+    reason_by_check = {
+        "internal-contract": "internal-contract",
+        "entry-imsa-drain": "imsa-drain",
+        "entry-wds-drain": "wds-drain",
+        "entry-wds-continuity": "wds-continuity",
+        "origin-clock": "clock",
+        "slot-start-clock": "clock",
+        "slot-start-deadline": "deadline",
+        "registration-send": "registration-transport",
+        "registration-response": "registration-response",
+        "registration-missing": "registration-missing",
+        "registration-nonzero": "registration-nonzero",
+        "request-window-rx": "imsa-drain",
+        "request-window-deadline": "deadline",
+        "slot-end-rx": "imsa-drain",
+        "slot-end-deadline": "deadline",
+        "unexpected-response": "unexpected-response",
+        "transaction": "transaction",
+        "cutoff-clock": "clock",
+        "cutoff-wds-drain": "wds-drain",
+        "cutoff-wds-continuity": "wds-continuity",
+        "post-delay-clock": "clock",
+        "post-delay-deadline": "deadline",
+    }
+    if (
+        values.get("strategy") != "quiet-imsa-rx-60x1s"
+        or reason_by_check.get(failed_check) != reason
+        or parsed["ims_wds_next_transaction"] != 8
+        or parsed["pre_window_status"]
+            != (2 if reason == "wds-continuity" else 1)
+    ):
+        return False
+    wds_checks = {
+        "entry-wds-drain", "entry-wds-continuity",
+        "cutoff-wds-drain", "cutoff-wds-continuity",
+    }
+    if (shape == "wds") != (failed_check in wds_checks):
+        return False
+    if (shape == "entry-imsa") != (failed_check == "entry-imsa-drain"):
+        return False
+    if shape == "entry-imsa":
+        failure_classes = {
+            "receive-stopped", "receive-transport", "peer-mismatch",
+            "packet-oversize", "wire-invalid", "unexpected-indication",
+            "indication-cap", "unexpected-bootstrap-bind-response",
+            "unexpected-bootstrap-indications-response",
+            "unexpected-other-response", "unexpected-packet-type",
+        }
+        indications = _closed_uint(
+            values.get("entry_imsa_indications_consumed", ""), 64
+        )
+        failure_class = values.get("entry_imsa_drain_failure_class")
+        if (
+            failure_class not in failure_classes or indications is None
+            or (failure_class == "indication-cap") != (indications == 64)
+        ):
+            return False
+    elif shape == "wds" and not _pre_wds_projection_reachable(
+        values, failed_check
+    ):
+        return False
+    progress = (
+        parsed["slots_completed"], parsed["imsa_drain_checkpoints"],
+        parsed["ims_wds_drains"], parsed["imsa_registration_requests"],
+        parsed["imsa_response_successes"],
+        parsed["imsa_registration_present"],
+        parsed["imsa_registration_nonzero"],
+        parsed["imsa_next_transaction"],
+    )
+    zero = (0, 0, 0, 0, 0, 0, 0, 3)
+    entry_wds = (0, 1, 0, 0, 0, 0, 0, 3)
+    boundary = values.get("boundary")
+    if failed_check == "internal-contract":
+        return (
+            slot == -1 and boundary == "entry"
+            and progress[:7] == zero[:7] and 0 <= progress[7] <= 3
+        )
+    if failed_check == "entry-imsa-drain":
+        return slot == -1 and boundary == "entry" and progress == zero
+    if failed_check in {"entry-wds-drain", "entry-wds-continuity"}:
+        return slot == -1 and boundary == "entry" and progress == entry_wds
+    base = (
+        parsed["slots_completed"], parsed["slots_completed"] + 1,
+        1, 0, 0, 0, 0, 3,
+    )
+    if failed_check == "origin-clock":
+        return slot == -1 and boundary == "entry" and progress == (
+            0, 1, 1, 0, 0, 0, 0, 3,
+        )
+    if slot != parsed["slots_completed"]:
+        return False
+    if failed_check in {"slot-start-clock", "slot-start-deadline"}:
+        return boundary == "slot-start" and progress == base
+    if failed_check in {
+        "registration-send", "registration-response",
+        "registration-missing", "registration-nonzero",
+    }:
+        return False
+    if failed_check in {"request-window-rx", "request-window-deadline"}:
+        return boundary == "request-window" and progress == base
+    if failed_check in {"slot-end-rx", "slot-end-deadline"}:
+        return boundary == "slot-end" and progress == base
+    if failed_check == "unexpected-response":
+        return boundary in {"request-window", "slot-end"} and progress == base
+    full = (60, 61, 1, 0, 0, 0, 0, 3)
+    if failed_check == "transaction":
+        return (
+            (boundary == "slot-start" and progress == base)
+            or (
+                slot == 60 and boundary == "window-end"
+                and progress == full
+            )
+        )
+    if failed_check in {
+        "cutoff-clock", "cutoff-wds-drain", "cutoff-wds-continuity",
+    }:
+        return slot == 60 and boundary == "window-end" and progress == full
+    if failed_check in {"post-delay-clock", "post-delay-deadline"}:
+        return (
+            slot == 60 and boundary == "post-delay"
+            and progress == (60, 61, 2, 0, 0, 0, 0, 3)
+        )
+    return False
+
+
+def closed_reducer_status(value, selected_strategy):
     if CLOSED.fullmatch(value) is None:
+        return False
+    if selected_strategy not in NAS_TAIL_STRATEGIES:
         return False
     tokens = value[:-1].decode("ascii").split(" ")
     code = tokens[5].removeprefix("code=")
@@ -2224,14 +3341,22 @@ def closed_reducer_status(value):
         return (
             tuple(fields) == expected
             and bool(fields)
-            and tokens[6].split("=", 1)[1] in NAS_STRATEGIES
+            and field_values.get("strategy") == selected_strategy
             and (
                 code != "nas_auto_register_invalid"
-                or v19_action_invalid_detail_reachable(field_values)
+                or v23_action_invalid_detail_reachable(field_values)
             )
             and (
                 code != "cellular_done_invalid"
-                or v19_cellular_done_invalid_detail_reachable(field_values)
+                or v23_cellular_done_invalid_detail_reachable(field_values)
+            )
+            and (
+                code != "nas_auto_register_continuity_invalid"
+                or v23_continuity_invalid_detail_reachable(field_values)
+            )
+            and (
+                code != "nas_auto_register_readiness_invalid"
+                or v23_readiness_invalid_detail_reachable(field_values)
             )
         )
     if code == "imsa_pre_window_invalid":
@@ -2240,24 +3365,17 @@ def closed_reducer_status(value):
             "entry_imsa_indications_consumed",
         )
         wds_fields = PRE_INVALID_FIELDS + PRE_WDS_INVALID_SUFFIX
-        failed_check = field_values.get("failed_check")
         if tokens[6] != "strategy=quiet-imsa-rx-60x1s":
             return False
         if tuple(fields) == entry_imsa_fields:
-            return failed_check == "entry-imsa-drain"
-        if tuple(fields) == wds_fields:
-            return failed_check in {
-                "entry-wds-drain", "entry-wds-continuity",
-                "cutoff-wds-drain", "cutoff-wds-continuity",
-            }
-        return (
-            tuple(fields) == PRE_INVALID_FIELDS
-            and failed_check not in {
-                "entry-imsa-drain", "entry-wds-drain",
-                "entry-wds-continuity", "cutoff-wds-drain",
-                "cutoff-wds-continuity",
-            }
-        )
+            shape = "entry-imsa"
+        elif tuple(fields) == wds_fields:
+            shape = "wds"
+        elif tuple(fields) == PRE_INVALID_FIELDS:
+            shape = "base"
+        else:
+            return False
+        return v23_pre_invalid_detail_reachable(field_values, shape)
     return False
 
 def fields(value):
@@ -2297,7 +3415,9 @@ def read_regular(directory_fd, name, limit):
         os.close(fd)
 
 try:
-    evidence_root, evidence_root_id = sys.argv[1:]
+    evidence_root, evidence_root_id, selected_strategy = sys.argv[1:]
+    if selected_strategy not in NAS_TAIL_STRATEGIES:
+        raise RuntimeError
     flags = (os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_CLOEXEC", 0)
              | getattr(os, "O_NOFOLLOW", 0))
     directory_fd = os.open(evidence_root, flags)
@@ -2311,7 +3431,7 @@ try:
         status = read_regular(directory_fd, "reducer-status.txt", 4096)
         if not status:
             result = "empty"
-        elif closed_reducer_status(status):
+        elif closed_reducer_status(status, selected_strategy):
             summary = read_regular(directory_fd, "ims-summary.txt", 128 * 1024)
             result = "closed" if not summary else "invalid"
         else:
@@ -2349,7 +3469,8 @@ summary_value() {
     local key="$1" value count
     value="$(awk -F= -v key="$key" '$1 == key { print $2; count++ } END { if (count != 1) exit 1 }' "$EVIDENCE_ROOT/ims-summary.txt")" ||
         die "summary key is absent or duplicated: $key"
-    [[ "$value" =~ ^[0-9]+$ ]] || die "summary value is not canonical: $key"
+    [[ "$value" =~ ^(0|[1-9][0-9]*)$ ]] ||
+        die "summary value is not canonical: $key"
     printf '%s\n' "$value"
 }
 
@@ -2385,8 +3506,8 @@ expected = (
     "imsa_pre_transaction_delta",
     "ims_wds_pre_window_transaction_delta",
     "imsa_pre_final_transaction",
-    "nas_auto_register_send_strategy",
-    "nas_auto_register_omit_strategy",
+    "nas_tail_poll24_strategy",
+    "nas_tail_reserve24_strategy",
     "nas_auto_register_prefix_terminal",
     "nas_auto_register_entry",
     "nas_auto_register_slot_records",
@@ -2400,10 +3521,10 @@ expected = (
     "nas_auto_register_common_prefix_responses",
     "nas_auto_register_action_requests",
     "nas_auto_register_action_responses",
-    "nas_auto_register_reserved_transactions",
-    "nas_auto_register_common_tail_groups",
-    "nas_auto_register_common_tail_requests",
-    "nas_auto_register_common_tail_responses",
+    "nas_tail_transactions_reserved",
+    "nas_tail_groups",
+    "nas_tail_requests",
+    "nas_tail_responses",
     "nas_auto_register_total_requests",
     "nas_auto_register_total_responses",
     "nas_auto_register_indications_consumed",
@@ -2473,7 +3594,9 @@ lines = raw.splitlines(keepends=True)
 if len(lines) != len(expected):
     raise SystemExit(1)
 for key, line in zip(expected, lines):
-    match = re.fullmatch((re.escape(key) + r"=([0-9]+)\n").encode(), line)
+    match = re.fullmatch(
+        (re.escape(key) + r"=(0|[1-9][0-9]*)\n").encode(), line
+    )
     if match is None or int(match.group(1)) > 1000:
         raise SystemExit(1)
 PY
@@ -2548,11 +3671,13 @@ if [ "$MODE" = "--execute-unattended-no-dial" ]; then
         die "set the externally reviewed EXPECTED_STOCK_KERNEL_SHA256"
 fi
 [ "$EXPECTED_EXPERIMENT" = \
-    "ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only" ] ||
+    "ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only" ] ||
     die "EXPECTED_EXPERIMENT is invalid"
-case "$EXPECTED_NAS_STRATEGY" in
-    send-nas-auto-register-once|omit-nas-auto-register) ;;
-    *) die "EXPECTED_NAS_STRATEGY is invalid" ;;
+[ -z "$EXPECTED_NAS_STRATEGY_LEGACY" ] ||
+    die "EXPECTED_NAS_STRATEGY is a rejected v22 selector"
+case "$EXPECTED_NAS_TAIL_STRATEGY" in
+    poll-nas-tail-24|reserve-nas-tail-24) ;;
+    *) die "EXPECTED_NAS_TAIL_STRATEGY is invalid" ;;
 esac
 if [ "$MODE" = "--execute-unattended-no-dial" ]; then
     [[ "$RUN_ROOT" =~ ^/home/ccheever/n-clear-rung17b-ims-diagnostic(-[A-Za-z0-9._-]+)?$ ]] ||
@@ -2601,8 +3726,8 @@ ADMITTED_RUNNER_SHA256="${BASH_REMATCH[1]}"
 ADMITTED_HOST_REDUCTION_CONTRACT="${admission_lines[4]#*=}"
 grep -Fqx "diagnostic_experiment=$EXPECTED_EXPERIMENT" "$BUILD_IDENTITY" ||
     die "build identity does not match the selected experiment"
-grep -Fqx "nas_strategy=$EXPECTED_NAS_STRATEGY" "$BUILD_IDENTITY" ||
-    die "build identity does not match the selected NAS strategy"
+grep -Fqx "nas_tail_strategy=$EXPECTED_NAS_TAIL_STRATEGY" "$BUILD_IDENTITY" ||
+    die "build identity does not match the selected NAS-tail strategy"
 for identity_contract in \
         "target=diagnostic-none" \
         "nas_action_terminal_failure_projection=closed-first-gate-no-raw-v1" \
@@ -2620,8 +3745,21 @@ for identity_contract in \
         "imsa_pre_window_registration_requests=0" \
         "imsa_pre_window_response_successes=0" \
         "imsa_pre_window_final_transaction=3" \
-        "nas_action_strategy=$EXPECTED_NAS_STRATEGY" \
-        "nas_action_causal_target=automatic-network-registration-request-response-receive-package-v1" \
+        "nas_action_strategy=$EXPECTED_NAS_TAIL_STRATEGY" \
+        "nas_tail_causal_target=strict-persistent-ims-wds-disconnect-within-111s-v1" \
+        "nas_tail_projection=whole-24-query-request-response-pump-package-v1" \
+        "nas_tail_fixed_transaction_6_reserved=1" \
+        "nas_tail_pair_request_wire_delta=24" \
+        "nas_tail_pair_response_wire_delta=24" \
+        "nas_tail_cursor_delta=0" \
+        "nas_tail_schedule_delta=0" \
+        "nas_tail_receive_pump_delta=0" \
+        "nas_tail_owner_lifetime_delta=0" \
+        "nas_tail_final_qmi_wire_delta=0" \
+        "nas_tail_raw_retention=none" \
+        "nas_action_requests_sent=0" \
+        "nas_action_response_successes=0" \
+        "nas_action_transactions_reserved=1" \
         "nas_action_schedule=absolute-monotonic-7x9s-v1" \
         "nas_action_slots=7" \
         "nas_action_slot_ms=9000" \
@@ -2631,12 +3769,17 @@ for identity_contract in \
         "nas_action_total_continuity_horizon_ms=111000" \
         "nas_action_common_prefix_requests=5" \
         "nas_action_axis_transaction=6" \
-        "nas_action_common_tail_initial_transaction=7" \
-        "nas_action_common_tail_final_transaction=30" \
+        "nas_tail_initial_transaction=7" \
+        "nas_tail_final_transaction=30" \
         "nas_action_final_transaction=31" \
-        "nas_action_common_tail_serving_requests=6" \
-        "nas_action_common_tail_aux_requests=18" \
-        "nas_action_pair_wire_delta=1" \
+        "nas_tail_serving_requests=6" \
+        "nas_tail_aux_requests=18" \
+        "nas_tail_query_count=24" \
+        "nas_tail_groups=6" \
+        "nas_tail_message_order=0x0024-0x004d-0x004f-0x0031-v1" \
+        "nas_tail_reserve_response_policy=type2-invalid-v1" \
+        "nas_tail_reserve_legacy_registration_one=0" \
+        "nas_tail_poll_legacy_registration_one=informational-closed-boolean-v1" \
         "nas_action_entry_ims_wds_drain_count=1" \
         "nas_action_entry_imsa_drain_count=1" \
         "nas_action_ims_wds_imsa_receive_contract=clean-entry-unread-through-tail-cutoff-v1" \
@@ -2666,18 +3809,20 @@ for identity_contract in \
     grep -Fqx "$identity_contract" "$BUILD_IDENTITY" ||
         die "build identity does not match the closed diagnostic contract"
 done
-case "$EXPECTED_NAS_STRATEGY" in
-    send-nas-auto-register-once)
-        arm_identity="nas_action_requests_sent=1
-nas_action_response_successes=1
-nas_action_transactions_reserved=0
-nas_action_total_requests_sent=30"
+case "$EXPECTED_NAS_TAIL_STRATEGY" in
+    poll-nas-tail-24)
+        arm_identity="nas_tail_transactions_reserved=1
+nas_tail_requests=24
+nas_tail_responses=24
+nas_total_requests_sent=29
+nas_total_responses=29"
         ;;
-    omit-nas-auto-register)
-        arm_identity="nas_action_requests_sent=0
-nas_action_response_successes=0
-nas_action_transactions_reserved=1
-nas_action_total_requests_sent=29"
+    reserve-nas-tail-24)
+        arm_identity="nas_tail_transactions_reserved=25
+nas_tail_requests=0
+nas_tail_responses=0
+nas_total_requests_sent=5
+nas_total_responses=5"
         ;;
 esac
 while IFS= read -r identity_contract; do
@@ -2752,7 +3897,7 @@ stock_kernel_sha="$(printf '%s' "$stock_kernel_before" | sha256sum | awk '{ prin
     die "N-CLEAR stock kernel differs from its external admission"
 
 {
-    echo "schema=nclear-rung17b-ims-diagnostic-launch-v6"
+    echo "schema=nclear-rung17b-ims-diagnostic-launch-v7"
     echo "timestamp_utc=$STAMP"
     echo "serial=$SERIAL"
     echo "usb_port=$USB_PORT"
@@ -2761,7 +3906,7 @@ stock_kernel_sha="$(printf '%s' "$stock_kernel_before" | sha256sum | awk '{ prin
     echo "build=$BUILD"
     echo "slot=$SLOT_SUFFIX"
     echo "experiment=$EXPECTED_EXPERIMENT"
-    echo "nas_strategy=$EXPECTED_NAS_STRATEGY"
+    echo "nas_tail_strategy=$EXPECTED_NAS_TAIL_STRATEGY"
     echo "admission_sha256=$admission_sha"
     echo "image_sha256=$image_sha_before"
     echo "image_stat=$image_stat_before"
@@ -2805,7 +3950,7 @@ DEFERRED_CHILD_SIGNAL=0
 trap 'defer_child_signal 130' INT
 trap 'defer_child_signal 143' TERM HUP
 "${PYTHON_LAUNCH[@]}" "$REDUCER_SNAPSHOT" "$EXPECTED_EXPERIMENT" \
-    "$EXPECTED_NAS_STRATEGY" "$ADMITTED_HOST_REDUCTION_CONTRACT" \
+    "$EXPECTED_NAS_TAIL_STRATEGY" "$ADMITTED_HOST_REDUCTION_CONTRACT" \
     <"$FIFO_PATH" >"$EVIDENCE_ROOT/ims-summary.txt" \
     2>"$EVIDENCE_ROOT/reducer-status.txt" &
 REDUCER_PID=$!
@@ -2916,8 +4061,8 @@ dfs_batches="$(summary_value dfs_socket_query_batches)"
         "1:1:60:1:0:1:60:61:2:0:0:0:0:0:0:3:0" ] ||
     die "fixed quiet PRE is not exact"
 
-nas_send_strategy="$(summary_value nas_auto_register_send_strategy)"
-nas_omit_strategy="$(summary_value nas_auto_register_omit_strategy)"
+nas_tail_poll24_strategy="$(summary_value nas_tail_poll24_strategy)"
+nas_tail_reserve24_strategy="$(summary_value nas_tail_reserve24_strategy)"
 nas_prefix_terminal="$(summary_value nas_auto_register_prefix_terminal)"
 nas_entry="$(summary_value nas_auto_register_entry)"
 nas_slot_records="$(summary_value nas_auto_register_slot_records)"
@@ -2931,10 +4076,10 @@ nas_prefix_requests="$(summary_value nas_auto_register_common_prefix_requests)"
 nas_prefix_responses="$(summary_value nas_auto_register_common_prefix_responses)"
 nas_action_requests="$(summary_value nas_auto_register_action_requests)"
 nas_action_responses="$(summary_value nas_auto_register_action_responses)"
-nas_reserved_transactions="$(summary_value nas_auto_register_reserved_transactions)"
-nas_tail_groups="$(summary_value nas_auto_register_common_tail_groups)"
-nas_tail_requests="$(summary_value nas_auto_register_common_tail_requests)"
-nas_tail_responses="$(summary_value nas_auto_register_common_tail_responses)"
+nas_tail_transactions_reserved="$(summary_value nas_tail_transactions_reserved)"
+nas_tail_groups="$(summary_value nas_tail_groups)"
+nas_tail_requests="$(summary_value nas_tail_requests)"
+nas_tail_responses="$(summary_value nas_tail_responses)"
 nas_total_requests="$(summary_value nas_auto_register_total_requests)"
 nas_total_responses="$(summary_value nas_auto_register_total_responses)"
 nas_indications="$(summary_value nas_auto_register_indications_consumed)"
@@ -2942,14 +4087,15 @@ nas_owner_closed="$(summary_value nas_auto_register_owner_closed)"
 nas_final_transaction="$(summary_value nas_auto_register_final_transaction)"
 nas_legacy_registration_one="$(summary_value nas_legacy_registration_one)"
 nas_serving_observation_success="$(summary_value nas_serving_observation_success)"
-[ "$nas_prefix_terminal:$nas_entry:$nas_slot_records:$nas_cutoff:$nas_window_status:$nas_slots_completed:$nas_drain_checkpoints:$nas_entry_wds_drains:$nas_entry_imsa_drains:$nas_prefix_requests:$nas_prefix_responses:$nas_tail_groups:$nas_tail_requests:$nas_tail_responses:$nas_owner_closed:$nas_final_transaction:$nas_serving_observation_success" = \
-        "1:1:7:1:0:7:15:1:1:5:5:6:24:24:1:31:1" ] ||
+[ "$nas_prefix_terminal:$nas_entry:$nas_slot_records:$nas_cutoff:$nas_window_status:$nas_slots_completed:$nas_drain_checkpoints:$nas_entry_wds_drains:$nas_entry_imsa_drains:$nas_prefix_requests:$nas_prefix_responses:$nas_tail_groups:$nas_owner_closed:$nas_final_transaction:$nas_serving_observation_success" = \
+        "1:1:7:1:0:7:15:1:1:5:5:6:1:31:1" ] ||
     die "common NAS action schedule is not exact"
 [ "$nas_indications" -le 64 ] ||
     die "NAS indication projection exceeds its receive cap"
-case "$EXPECTED_NAS_STRATEGY:$nas_send_strategy:$nas_omit_strategy:$nas_action_requests:$nas_action_responses:$nas_reserved_transactions:$nas_total_requests:$nas_total_responses" in
-    send-nas-auto-register-once:1:0:1:1:0:30:30) ;;
-    omit-nas-auto-register:0:1:0:0:1:29:29) ;;
+case "$EXPECTED_NAS_TAIL_STRATEGY:$nas_tail_poll24_strategy:$nas_tail_reserve24_strategy:$nas_action_requests:$nas_action_responses:$nas_tail_transactions_reserved:$nas_tail_requests:$nas_tail_responses:$nas_total_requests:$nas_total_responses:$nas_legacy_registration_one" in
+    poll-nas-tail-24:1:0:0:0:1:24:24:29:29:0|\
+    poll-nas-tail-24:1:0:0:0:1:24:24:29:29:1) ;;
+    reserve-nas-tail-24:0:1:0:0:25:0:0:5:5:0) ;;
     *) die "NAS wire/reservation cardinality does not match admission" ;;
 esac
 case "$nas_legacy_registration_one" in
@@ -3082,15 +4228,15 @@ stock_identity_matches || die "final exact-stock identity was not proved"
 trap '' INT TERM HUP
 
 {
-    echo "schema=nclear-rung17b-ims-diagnostic-result-v9"
+    echo "schema=nclear-rung17b-ims-diagnostic-result-v10"
     echo "result=$result"
     echo "experiment=$EXPECTED_EXPERIMENT"
-    echo "nas_strategy=$EXPECTED_NAS_STRATEGY"
+    echo "nas_tail_strategy=$EXPECTED_NAS_TAIL_STRATEGY"
     echo "call_placed=false"
     echo "credit=false"
     echo "target=diagnostic-none"
-    echo "causal_target=automatic-network-registration-request-response-receive-package-v1"
-    echo "causal_projection=whole-request-response-receive-package-v1"
+    echo "causal_target=strict-persistent-ims-wds-disconnect-within-111s-v1"
+    echo "causal_projection=whole-24-query-request-response-pump-package-v1"
     echo "primary_endpoint=persistent-strict-disconnected-anywhere-through-final-v1"
     echo "admission_sha256=$admission_sha"
     echo "image_sha256=$image_sha_before"
@@ -3099,11 +4245,12 @@ trap '' INT TERM HUP
     echo "reducer_sha256=$reducer_sha"
     echo "nas_action_requests=$nas_action_requests"
     echo "nas_action_responses=$nas_action_responses"
-    echo "nas_reserved_transactions=$nas_reserved_transactions"
+    echo "nas_tail_transactions_reserved=$nas_tail_transactions_reserved"
     echo "nas_total_requests=$nas_total_requests"
     echo "nas_total_responses=$nas_total_responses"
-    echo "nas_common_tail_groups=$nas_tail_groups"
-    echo "nas_common_tail_requests=$nas_tail_requests"
+    echo "nas_tail_groups=$nas_tail_groups"
+    echo "nas_tail_requests=$nas_tail_requests"
+    echo "nas_tail_responses=$nas_tail_responses"
     echo "nas_drain_checkpoints=$nas_drain_checkpoints"
     echo "nas_owner_closed=$nas_owner_closed"
     echo "nas_final_transaction=$nas_final_transaction"

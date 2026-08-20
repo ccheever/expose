@@ -48,12 +48,12 @@ PAYLOAD = (
     / "expose-rung17b-n-clear-ims-diagnostic-target.rc"
 )
 EXPERIMENT = (
-    "ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only"
+    "ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only"
 )
-HOST_CONTRACT = "first-required-substep-qmi-error-class-detail-closed-v7"
+HOST_CONTRACT = "first-required-substep-qmi-error-class-detail-closed-v8"
 STRATEGIES = (
-    "send-nas-auto-register-once",
-    "omit-nas-auto-register",
+    "poll-nas-tail-24",
+    "reserve-nas-tail-24",
 )
 
 ACTION_INVALID_FIELDS = (
@@ -151,6 +151,98 @@ def cellular_done_invalid_overrides(**changes: object) -> dict[str, str]:
     return {name: str(value) for name, value in values.items()}
 
 
+def continuity_invalid_overrides(**changes: object) -> dict[str, str]:
+    values: dict[str, object] = {
+        "boundary": "final-entry",
+        "result": "infrastructure-invalid",
+        "continuity_status": 1,
+        "final_slots_completed": 0,
+        "final_wds_drains": 0,
+        "status": "connected",
+        "reconfiguration": 0,
+        "wrong_family": 0,
+        "recovered": 0,
+        "current_connected": 1,
+        "malformed": 0,
+        "drain": 1,
+        "cause_shape": "none",
+        "basic_end": "absent",
+        "verbose_type": "absent",
+        "verbose_end": "absent",
+        "bearer_age_5s_bucket": "absent",
+        "final_age_3s_bucket": "absent",
+        "nas_next_transaction": 31,
+        "ims_wds_next_transaction": 8,
+        "imsa_next_transaction": 3,
+    }
+    values.update(changes)
+    return {name: str(value) for name, value in values.items()}
+
+
+def readiness_invalid_overrides(**changes: object) -> dict[str, str]:
+    values: dict[str, object] = {
+        "slot": -1,
+        "boundary": "entry",
+        "reason": "internal-contract",
+        "failed_check": "entry-transaction",
+        "readiness_status": 1,
+        "slots_completed": 0,
+        "registration_requests": 0,
+        "voice_requests": 0,
+        "response_successes": 0,
+        "registration_ready": 0,
+        "voice_ready_wwan": 0,
+        "imsa_next_transaction": 3,
+    }
+    values.update(changes)
+    return {name: str(value) for name, value in values.items()}
+
+
+def pre_invalid_overrides(**changes: object) -> dict[str, str]:
+    values: dict[str, object] = {
+        "slot": -1,
+        "boundary": "entry",
+        "reason": "internal-contract",
+        "failed_check": "internal-contract",
+        "pre_window_status": 1,
+        "slots_completed": 0,
+        "imsa_drain_checkpoints": 0,
+        "ims_wds_drains": 0,
+        "imsa_registration_requests": 0,
+        "imsa_response_successes": 0,
+        "imsa_registration_present": 0,
+        "imsa_registration_nonzero": 0,
+        "imsa_next_transaction": 3,
+        "ims_wds_next_transaction": 8,
+    }
+    values.update(changes)
+    return {name: str(value) for name, value in values.items()}
+
+
+def pre_wds_invalid_overrides(**changes: object) -> dict[str, str]:
+    values: dict[str, object] = {
+        **pre_invalid_overrides(
+            reason="wds-drain",
+            failed_check="entry-wds-drain",
+            imsa_drain_checkpoints=1,
+        ),
+        "status": "connected",
+        "reconfiguration": "0",
+        "wrong_family": "0",
+        "recovered": "0",
+        "current_connected": "1",
+        "malformed": "0",
+        "drain": "1",
+        "cause_shape": "none",
+        "basic_end": "absent",
+        "verbose_type": "absent",
+        "verbose_end": "absent",
+        "bearer_age_5s_bucket": "absent",
+    }
+    values.update({name: str(value) for name, value in changes.items()})
+    return {name: str(value) for name, value in values.items()}
+
+
 def embedded_python(shell: str, function_name: str) -> str:
     start = shell.index(function_name + "() {")
     body_start = shell.index("<<'PY'\n", start) + len("<<'PY'\n")
@@ -167,7 +259,7 @@ def reduced(strategy: str, **kwargs: object) -> bytes:
     )
 
 
-class NclearImsDiagnosticV19Test(unittest.TestCase):
+class NclearImsDiagnosticV23Test(unittest.TestCase):
     maxDiff = None
 
     @classmethod
@@ -198,7 +290,7 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                 "set -euo pipefail",
                 'die() { printf "ERROR: %s\\n" "$*" >&2; exit 97; }',
                 'EVIDENCE_ROOT="$1"',
-                'EXPECTED_NAS_STRATEGY="$2"',
+                'EXPECTED_NAS_TAIL_STRATEGY="$2"',
                 "PYTHON_LAUNCH=(/usr/bin/env -i LC_ALL=C PATH=/usr/bin:/bin "
                 "PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -I -S)",
                 self.runner[functions_start:functions_end],
@@ -248,7 +340,20 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
             + "\n"
         ).encode("ascii")
 
-    def classify_status(self, status: bytes, summary: bytes = b"") -> str:
+    def classify_status(
+        self,
+        status: bytes,
+        summary: bytes = b"",
+        selected_strategy: str | None = None,
+    ) -> str:
+        if selected_strategy is None:
+            match = re.search(rb"(?:^| )strategy=([^ \n]+)", status)
+            selected_strategy = (
+                match.group(1).decode("ascii")
+                if match is not None
+                and match.group(1).decode("ascii") in STRATEGIES
+                else STRATEGIES[0]
+            )
         body = embedded_python(self.runner, "classify_reducer_status")
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -262,7 +367,14 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
             value = os.stat(root)
             identity = f"{value.st_dev}:{value.st_ino}"
             completed = subprocess.run(
-                [sys.executable, "-c", body, str(root), identity],
+                [
+                    sys.executable,
+                    "-c",
+                    body,
+                    str(root),
+                    identity,
+                    selected_strategy,
+                ],
                 check=False,
                 text=True,
                 stdout=subprocess.PIPE,
@@ -293,14 +405,26 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
         self.assertNotIn(b"legacy_nas_attempts=", completed.stderr)
         return completed.stderr
 
-    def failure_receipt_classifies(self, status: bytes) -> bool:
+    def failure_receipt_classifies(
+        self, status: bytes, selected_strategy: str | None = None
+    ) -> bool:
+        if selected_strategy is None:
+            match = re.search(rb"(?:^| )strategy=([^ \n]+)", status)
+            selected_strategy = (
+                match.group(1).decode("ascii")
+                if match is not None
+                and match.group(1).decode("ascii") in STRATEGIES
+                else STRATEGIES[0]
+            )
         body = embedded_python(self.runner, "persist_failure_receipt")
         declarations = body[:body.index("\ndef fail():")]
         namespace: dict[str, object] = {}
         exec(declarations, namespace)
-        return bool(namespace["closed_reducer_status"](status))
+        return bool(
+            namespace["closed_reducer_status"](status, selected_strategy)
+        )
 
-    def test_shell_syntax_and_v19_public_contracts(self) -> None:
+    def test_shell_syntax_and_v23_public_contracts(self) -> None:
         for path in (BUILDER, RUNNER):
             with self.subTest(path=path.name):
                 completed = subprocess.run(
@@ -313,16 +437,16 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                 self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertEqual(
             hashlib.sha256(BUILDER.read_bytes()).hexdigest(),
-            "0b59a5de991e3c4c7168e77ecf746e3dabfa62883968358cc4a81e69afdc05fd",
+            "bed4fea832980770e687111d88f76ea2a0efbf908987c694a74a61736de7e7d7",
         )
         for token in (
-            "nclear-rung17b-ims-diagnostic-admission-v22",
+            "nclear-rung17b-ims-diagnostic-admission-v23",
             EXPERIMENT,
             HOST_CONTRACT,
-            "EXPECTED_NAS_STRATEGY",
-            "nclear-rung17b-ims-diagnostic-launch-v6",
-            "nclear-rung17b-ims-diagnostic-failure-v6",
-            "nclear-rung17b-ims-diagnostic-result-v9",
+            "EXPECTED_NAS_TAIL_STRATEGY",
+            "nclear-rung17b-ims-diagnostic-launch-v7",
+            "nclear-rung17b-ims-diagnostic-failure-v7",
+            "nclear-rung17b-ims-diagnostic-result-v10",
         ):
             self.assertIn(token, self.runner + ADMISSION.read_text())
         self.assertNotIn("EXPECTED_PRE_STRATEGY", self.runner)
@@ -366,27 +490,27 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                 self.assertIn(f'echo "{emitted}"', self.builder)
                 self.assertIn(f'"{key}=', self.runner)
         self.assertEqual(
-            reducer.V22_CELLULAR_DONE_INVALID_MARKER_PREFIX,
+            reducer.V23_CELLULAR_DONE_INVALID_MARKER_PREFIX,
             b"nas_auto_register_cellular_done phase=invalid ",
         )
         self.assertEqual(
-            reducer.V22_CELLULAR_DONE_INVALID_MARKER_FAMILY,
+            reducer.V23_CELLULAR_DONE_INVALID_MARKER_FAMILY,
             marker_facts["nas_action_terminal_failure_marker_family"],
         )
         self.assertEqual(
-            reducer.V22_CELLULAR_DONE_INVALID_FIELD_ORDER,
+            reducer.V23_CELLULAR_DONE_INVALID_FIELD_ORDER,
             marker_facts["nas_action_terminal_failure_field_order"],
         )
         self.assertEqual(
-            reducer.V22_CELLULAR_DONE_INVALID_FIELD_COUNT,
+            reducer.V23_CELLULAR_DONE_INVALID_FIELD_COUNT,
             marker_facts["nas_action_terminal_failure_field_count"],
         )
         self.assertEqual(
-            reducer.V22_CELLULAR_DONE_INVALID_FIELD_COUNT,
-            len(reducer.V19_CELLULAR_DONE_INVALID_FIELD_NAMES),
+            reducer.V23_CELLULAR_DONE_INVALID_FIELD_COUNT,
+            len(reducer.V23_CELLULAR_DONE_INVALID_FIELD_NAMES),
         )
         self.assertEqual(
-            reducer.V22_CELLULAR_DONE_INVALID_CARDINALITY,
+            reducer.V23_CELLULAR_DONE_INVALID_CARDINALITY,
             marker_facts["nas_action_terminal_failure_emission_cardinality"],
         )
         for key, value in (
@@ -400,37 +524,37 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                 self.assertIn(f'"{key}": {python_value}', self.runner)
                 self.assertIn(f'"{key}={value}"', self.runner)
 
-    def test_builder_selector_is_exactly_once_and_cli_only_for_v19(self) -> None:
+    def test_builder_selector_is_exactly_once_and_cli_only_for_v23(self) -> None:
         for token in (
-            "--nas-strategy",
-            "diagnostic_nas_strategy_argument_count",
+            "--nas-tail-strategy",
+            "diagnostic_nas_tail_strategy_argument_count",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1",
-            "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE=1",
-            "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_POLL24=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1",
         ):
             self.assertIn(token, self.builder)
         cases = (
-            ({"RUNG17B_IMS_DIAGNOSTIC": "1"}, (), "requires --nas-strategy"),
+            ({"RUNG17B_IMS_DIAGNOSTIC": "1"}, (), "requires --nas-tail-strategy"),
             (
                 {"RUNG17B_IMS_DIAGNOSTIC": "1"},
-                ("--nas-strategy", "bad"),
-                "--nas-strategy is invalid",
+                ("--nas-tail-strategy", "bad"),
+                "--nas-tail-strategy is invalid",
             ),
             (
                 {"RUNG17B_IMS_DIAGNOSTIC": "1"},
                 (
-                    "--nas-strategy", STRATEGIES[0],
-                    "--nas-strategy", STRATEGIES[0],
+                    "--nas-tail-strategy", STRATEGIES[0],
+                    "--nas-tail-strategy", STRATEGIES[0],
                 ),
                 "exactly once",
             ),
             (
                 {
                     "RUNG17B_IMS_DIAGNOSTIC": "1",
-                    "RUNG17B_DIAGNOSTIC_NAS_STRATEGY": STRATEGIES[1],
+                    "RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY": STRATEGIES[1],
                 },
-                ("--nas-strategy", STRATEGIES[0]),
+                ("--nas-tail-strategy", STRATEGIES[0]),
                 "conflicts with the inherited selector",
             ),
             ({}, ("--unknown",), "unknown builder argument"),
@@ -451,7 +575,7 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                 self.assertIn(expected, completed.stderr)
 
     def test_builder_identity_and_noncredit_share_admission_contract(self) -> None:
-        start = self.builder.index("emit_v19_diagnostic_contract() {")
+        start = self.builder.index("emit_v23_diagnostic_contract() {")
         end = self.builder.index("\n}", start)
         block = self.builder[start:end]
         emitted: dict[str, str] = {}
@@ -465,7 +589,7 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
         for key, value in admission.COMMON_SAFETY.items():
             with self.subTest(key=key):
                 self.assertEqual(emitted[key], str(value))
-        self.assertEqual(self.builder.count("emit_v19_diagnostic_contract"), 3)
+        self.assertEqual(self.builder.count("emit_v23_diagnostic_contract"), 3)
         self.assertIn("jq -Rn 'reduce inputs as $line", self.builder)
         self.assertNotIn("qmi_tx_wire_delta_from_v18", self.builder)
 
@@ -490,6 +614,12 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
             "#define EXPOSE_QMI_NAS_AUTO_REGISTER_TREATMENT_TRANSACTION 6u",
             "#define EXPOSE_QMI_NAS_AUTO_REGISTER_COMMON_TAIL_FIRST_TRANSACTION 7u",
             "#define EXPOSE_QMI_NAS_AUTO_REGISTER_FINAL_TRANSACTION 31u",
+            "#define EXPOSE_QMI_NAS_AUTO_REGISTER_POLL24_TOTAL_REQUESTS 29u",
+            "#define EXPOSE_QMI_NAS_AUTO_REGISTER_POLL24_TOTAL_RESPONSES 29u",
+            "#define EXPOSE_QMI_NAS_AUTO_REGISTER_POLL24_TOTAL_RESERVATIONS 1u",
+            "#define EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE24_TOTAL_REQUESTS 5u",
+            "#define EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE24_TOTAL_RESPONSES 5u",
+            "#define EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE24_TOTAL_RESERVATIONS 25u",
         ):
             self.assertIn(literal, self.wire)
         for literal in (
@@ -513,9 +643,18 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
         self.assertRegex(
             self.producer,
             re.compile(
-                r"if \(strategy == EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_ONCE\).*?"
+                r"if \(slot == 0u\).*?if \(treatment_sends != 0\).*?"
                 r"EXPOSE_QMI_NAS_INITIATE_NETWORK_REGISTER.*?else \{.*?"
                 r"client\.transaction\+\+;",
+                re.DOTALL,
+            ),
+        )
+        self.assertRegex(
+            self.producer,
+            re.compile(
+                r"if \(tail_sends != 0\).*?"
+                r"send_and_receive_nas_auto_register_request.*?else \{.*?"
+                r"progress\.nas_transactions_reserved\+\+;",
                 re.DOTALL,
             ),
         )
@@ -648,7 +787,29 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                         b"code=nas_auto_register_continuity_order\n",
                     )
 
-    def test_reducer_emits_exact_v19_order_for_each_arm_and_outcome(self) -> None:
+    def test_reducer_emits_exact_v23_order_for_each_arm_and_outcome(self) -> None:
+        self.assertEqual(len(reducer.V23_OUTPUT_ORDER), 105)
+        self.assertEqual(
+            tuple(
+                name for name in reducer.V23_OUTPUT_ORDER
+                if name in {
+                    "nas_tail_poll24_strategy",
+                    "nas_tail_reserve24_strategy",
+                    "nas_tail_transactions_reserved",
+                    "nas_tail_groups",
+                    "nas_tail_requests",
+                    "nas_tail_responses",
+                }
+            ),
+            (
+                "nas_tail_poll24_strategy",
+                "nas_tail_reserve24_strategy",
+                "nas_tail_transactions_reserved",
+                "nas_tail_groups",
+                "nas_tail_requests",
+                "nas_tail_responses",
+            ),
+        )
         outcomes = (
             ("survived", {}),
             (
@@ -666,7 +827,7 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                     output = reduced(strategy, **kwargs)
                     rows = output.decode("ascii").splitlines()
                     keys = tuple(row.split("=", 1)[0] for row in rows)
-                    self.assertEqual(keys, reducer.V19_OUTPUT_ORDER)
+                    self.assertEqual(keys, reducer.V23_OUTPUT_ORDER)
                     self.assertNotIn("legacy_nas_terminal", keys)
                     self.assertNotIn("legacy_nas_attempts", keys)
                     values = dict(row.split("=", 1) for row in rows)
@@ -676,8 +837,8 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                         expected["total_sent"],
                     )
                     self.assertEqual(
-                        int(values["nas_auto_register_reserved_transactions"]),
-                        expected["action_reserved"],
+                        int(values["nas_tail_transactions_reserved"]),
+                        expected["total_reserved"],
                     )
 
     def test_runner_accepts_all_reduced_outcomes_and_readiness_booleans(self) -> None:
@@ -742,17 +903,46 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
 
     def test_runner_rejects_reordered_mutated_and_cross_arm_summaries(self) -> None:
         clean = reduced(STRATEGIES[0])
+        reserve_clean = reduced(STRATEGIES[1])
         rows = clean.splitlines(keepends=True)
         reordered = b"".join((rows[1], rows[0], *rows[2:]))
         mutated = clean.replace(
+            b"nas_auto_register_total_requests=29\n",
             b"nas_auto_register_total_requests=30\n",
-            b"nas_auto_register_total_requests=31\n",
+            1,
+        )
+        reserve_latch = reserve_clean.replace(
+            b"nas_legacy_registration_one=0\n",
+            b"nas_legacy_registration_one=1\n",
+            1,
+        )
+        leading_zero_unused = clean.replace(
+            b"voice_dial_disabled_records=0\n",
+            b"voice_dial_disabled_records=00\n",
+            1,
+        )
+        leading_zero_range = clean.replace(
+            b"nas_auto_register_indications_consumed=0\n",
+            b"nas_auto_register_indications_consumed=00\n",
+            1,
+        )
+        leading_zero_exact = clean.replace(
+            b"qmi_begin=1\n", b"qmi_begin=01\n", 1
+        )
+        unicode_digit = clean.replace(
+            b"voice_dial_disabled_records=0\n",
+            "voice_dial_disabled_records=٠\n".encode("utf-8"),
             1,
         )
         for label, summary, strategy in (
             ("reordered", reordered, STRATEGIES[0]),
             ("mutated", mutated, STRATEGIES[0]),
             ("cross-arm", clean, STRATEGIES[1]),
+            ("reserve-latch", reserve_latch, STRATEGIES[1]),
+            ("leading-zero-unused", leading_zero_unused, STRATEGIES[0]),
+            ("leading-zero-range", leading_zero_range, STRATEGIES[0]),
+            ("leading-zero-exact", leading_zero_exact, STRATEGIES[0]),
+            ("unicode-digit", unicode_digit, STRATEGIES[0]),
         ):
             with self.subTest(label=label):
                 completed = self.run_summary_contract(summary, strategy)
@@ -770,7 +960,9 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                     overrides = (
                         action_invalid_overrides()
                         if code == "nas_auto_register_invalid"
-                        else None
+                        else continuity_invalid_overrides()
+                        if code == "nas_auto_register_continuity_invalid"
+                        else readiness_invalid_overrides()
                     )
                     record = self.status_record(
                         code, fields, strategy, overrides
@@ -788,13 +980,14 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
             "imsa_pre_window_invalid",
             PRE_INVALID_FIELDS,
             "quiet-imsa-rx-60x1s",
+            pre_invalid_overrides(),
         )
         self.assertEqual(self.classify_status(pre), "closed")
         pre_wds = self.status_record(
             "imsa_pre_window_invalid",
             PRE_INVALID_FIELDS + PRE_WDS_INVALID_SUFFIX,
             "quiet-imsa-rx-60x1s",
-            {"failed_check": "entry-wds-continuity"},
+            pre_wds_invalid_overrides(),
         )
         self.assertEqual(self.classify_status(pre_wds), "closed")
         pre_imsa = self.status_record(
@@ -805,7 +998,12 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                 "entry_imsa_indications_consumed",
             ),
             "quiet-imsa-rx-60x1s",
-            {"failed_check": "entry-imsa-drain"},
+            pre_invalid_overrides(
+                reason="imsa-drain",
+                failed_check="entry-imsa-drain",
+                entry_imsa_drain_failure_class="receive-transport",
+                entry_imsa_indications_consumed=0,
+            ),
         )
         self.assertEqual(self.classify_status(pre_imsa), "closed")
         self.assertEqual(
@@ -814,7 +1012,10 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                     "imsa_pre_window_invalid",
                     PRE_INVALID_FIELDS + PRE_WDS_INVALID_SUFFIX,
                     "quiet-imsa-rx-60x1s",
-                    {"failed_check": "entry-imsa-drain"},
+                    pre_wds_invalid_overrides(
+                        reason="imsa-drain",
+                        failed_check="entry-imsa-drain",
+                    ),
                 )
             ),
             "invalid",
@@ -850,7 +1051,436 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
         )
         self.assertEqual(self.classify_status(mixed), "invalid")
 
-    def test_action_invalid_public_tuple_reachability_is_exact_in_both_classifiers(self) -> None:
+    def test_v23_continuity_readiness_and_pre_reachability_is_exact(self) -> None:
+        def classified(
+            code: str,
+            fields: tuple[str, ...],
+            strategy: str,
+            overrides: dict[str, str],
+            selected_strategy: str | None = None,
+        ) -> tuple[str, bool]:
+            record = self.status_record(code, fields, strategy, overrides)
+            return (
+                self.classify_status(record, selected_strategy=selected_strategy),
+                self.failure_receipt_classifies(record, selected_strategy),
+            )
+
+        continuity_valid = (
+            ("final-entry-clean-drain", continuity_invalid_overrides()),
+            (
+                "slot-zero-clean-no-drain",
+                continuity_invalid_overrides(
+                    boundary="slot-start", drain=0,
+                ),
+            ),
+            (
+                "slot-post-nonconnected",
+                continuity_invalid_overrides(
+                    boundary="slot-post-subslots",
+                    final_slots_completed=7,
+                    final_wds_drains=15,
+                    status="disconnected",
+                    current_connected=0,
+                    drain=1,
+                    bearer_age_5s_bucket=18,
+                    final_age_3s_bucket=7,
+                ),
+            ),
+        )
+        continuity_invalid = (
+            (
+                "bad-boundary",
+                continuity_invalid_overrides(boundary="bogus"),
+            ),
+            (
+                "bearer-below-position-floor",
+                continuity_invalid_overrides(
+                    boundary="slot-post-subslots",
+                    final_slots_completed=7,
+                    final_wds_drains=15,
+                    status="disconnected",
+                    current_connected=0,
+                    bearer_age_5s_bucket=17,
+                    final_age_3s_bucket=7,
+                ),
+            ),
+            (
+                "slot-zero-drain",
+                continuity_invalid_overrides(boundary="slot-start"),
+            ),
+            ("none-status", continuity_invalid_overrides(status="none")),
+            (
+                "nonconnected-without-drain",
+                continuity_invalid_overrides(
+                    boundary="slot-post-subslots",
+                    final_slots_completed=7,
+                    final_wds_drains=15,
+                    status="disconnected",
+                    current_connected=0,
+                    drain=0,
+                    bearer_age_5s_bucket=18,
+                    final_age_3s_bucket=7,
+                ),
+            ),
+            (
+                "leading-zero-bearer",
+                continuity_invalid_overrides(
+                    boundary="slot-post-subslots",
+                    final_slots_completed=7,
+                    final_wds_drains=15,
+                    status="disconnected",
+                    current_connected=0,
+                    bearer_age_5s_bucket="018",
+                    final_age_3s_bucket=7,
+                ),
+            ),
+            (
+                "wrong-transaction",
+                continuity_invalid_overrides(nas_next_transaction=30),
+            ),
+        )
+        readiness_valid = (
+            ("entry", readiness_invalid_overrides()),
+            (
+                "registration-rx",
+                readiness_invalid_overrides(
+                    slot=0,
+                    boundary="registration-request",
+                    reason="peer-mismatch",
+                    failed_check="request-window-rx",
+                    registration_requests=1,
+                    imsa_next_transaction=4,
+                ),
+            ),
+            (
+                "voice-slot-end",
+                readiness_invalid_overrides(
+                    slot=1,
+                    boundary="voice-slot-end",
+                    reason="wire-invalid",
+                    failed_check="slot-end-rx",
+                    slots_completed=1,
+                    registration_requests=1,
+                    voice_requests=1,
+                    response_successes=2,
+                    registration_ready=1,
+                    voice_ready_wwan=1,
+                    imsa_next_transaction=5,
+                ),
+            ),
+            (
+                "terminal-defensive-mismatch",
+                readiness_invalid_overrides(
+                    slot=2,
+                    boundary="terminal",
+                    reason="transaction",
+                    failed_check="terminal-transaction",
+                    slots_completed=1,
+                    registration_requests=1,
+                    voice_requests=1,
+                    response_successes=2,
+                    registration_ready=1,
+                    voice_ready_wwan=1,
+                    imsa_next_transaction=5,
+                ),
+            ),
+        )
+        readiness_invalid = (
+            ("bad-boundary", readiness_invalid_overrides(boundary="bogus")),
+            (
+                "terminal-exact",
+                readiness_invalid_overrides(
+                    slot=2,
+                    boundary="terminal",
+                    reason="transaction",
+                    failed_check="terminal-transaction",
+                    slots_completed=2,
+                    registration_requests=1,
+                    voice_requests=1,
+                    response_successes=2,
+                    registration_ready=1,
+                    voice_ready_wwan=1,
+                    imsa_next_transaction=5,
+                ),
+            ),
+            (
+                "registration-slot-has-voice-ready",
+                readiness_invalid_overrides(
+                    slot=0,
+                    boundary="registration-slot-end",
+                    reason="peer-mismatch",
+                    failed_check="slot-end-rx",
+                    registration_requests=1,
+                    response_successes=1,
+                    voice_ready_wwan=1,
+                    imsa_next_transaction=4,
+                ),
+            ),
+            (
+                "responses-exceed-requests",
+                readiness_invalid_overrides(response_successes=1),
+            ),
+            ("noncanonical-slot", readiness_invalid_overrides(slot="00")),
+        )
+
+        for strategy in STRATEGIES:
+            for label, overrides in continuity_valid:
+                with self.subTest(strategy=strategy, continuity_valid=label):
+                    self.assertEqual(
+                        classified(
+                            "nas_auto_register_continuity_invalid",
+                            CONTINUITY_INVALID_FIELDS,
+                            strategy,
+                            overrides,
+                        ),
+                        ("closed", True),
+                    )
+            for label, overrides in readiness_valid:
+                with self.subTest(strategy=strategy, readiness_valid=label):
+                    self.assertEqual(
+                        classified(
+                            "nas_auto_register_readiness_invalid",
+                            READINESS_INVALID_FIELDS,
+                            strategy,
+                            overrides,
+                        ),
+                        ("closed", True),
+                    )
+        for label, overrides in continuity_invalid:
+            with self.subTest(continuity_invalid=label):
+                self.assertEqual(
+                    classified(
+                        "nas_auto_register_continuity_invalid",
+                        CONTINUITY_INVALID_FIELDS,
+                        STRATEGIES[0],
+                        overrides,
+                    ),
+                    ("invalid", False),
+                )
+        for label, overrides in readiness_invalid:
+            with self.subTest(readiness_invalid=label):
+                self.assertEqual(
+                    classified(
+                        "nas_auto_register_readiness_invalid",
+                        READINESS_INVALID_FIELDS,
+                        STRATEGIES[0],
+                        overrides,
+                    ),
+                    ("invalid", False),
+                )
+
+        pre_valid = (
+            ("base-entry", PRE_INVALID_FIELDS, pre_invalid_overrides()),
+            (
+                "base-slot-60",
+                PRE_INVALID_FIELDS,
+                pre_invalid_overrides(
+                    slot=60,
+                    boundary="request-window",
+                    reason="imsa-drain",
+                    failed_check="request-window-rx",
+                    slots_completed=60,
+                    imsa_drain_checkpoints=61,
+                    ims_wds_drains=1,
+                ),
+            ),
+            (
+                "entry-imsa-cap",
+                PRE_INVALID_FIELDS
+                + (
+                    "entry_imsa_drain_failure_class",
+                    "entry_imsa_indications_consumed",
+                ),
+                pre_invalid_overrides(
+                    reason="imsa-drain",
+                    failed_check="entry-imsa-drain",
+                    entry_imsa_drain_failure_class="indication-cap",
+                    entry_imsa_indications_consumed=64,
+                ),
+            ),
+            (
+                "cutoff-wds-continuity",
+                PRE_INVALID_FIELDS + PRE_WDS_INVALID_SUFFIX,
+                pre_wds_invalid_overrides(
+                    slot=60,
+                    boundary="window-end",
+                    reason="wds-continuity",
+                    failed_check="cutoff-wds-continuity",
+                    pre_window_status=2,
+                    slots_completed=60,
+                    imsa_drain_checkpoints=61,
+                    ims_wds_drains=1,
+                    status="disconnected",
+                    current_connected=0,
+                    drain=0,
+                    bearer_age_5s_bucket=12,
+                ),
+            ),
+        )
+        for label, fields, overrides in pre_valid:
+            for selected_strategy in STRATEGIES:
+                with self.subTest(
+                    pre_valid=label, selected_strategy=selected_strategy
+                ):
+                    self.assertEqual(
+                        classified(
+                            "imsa_pre_window_invalid",
+                            fields,
+                            "quiet-imsa-rx-60x1s",
+                            overrides,
+                            selected_strategy,
+                        ),
+                        ("closed", True),
+                    )
+
+        pre_invalid = (
+            (
+                "public-query-strategy",
+                PRE_INVALID_FIELDS,
+                STRATEGIES[0],
+                pre_invalid_overrides(),
+            ),
+            (
+                "cap-underflow",
+                PRE_INVALID_FIELDS
+                + (
+                    "entry_imsa_drain_failure_class",
+                    "entry_imsa_indications_consumed",
+                ),
+                "quiet-imsa-rx-60x1s",
+                pre_invalid_overrides(
+                    reason="imsa-drain",
+                    failed_check="entry-imsa-drain",
+                    entry_imsa_drain_failure_class="indication-cap",
+                    entry_imsa_indications_consumed=63,
+                ),
+            ),
+            (
+                "noncap-overflow",
+                PRE_INVALID_FIELDS
+                + (
+                    "entry_imsa_drain_failure_class",
+                    "entry_imsa_indications_consumed",
+                ),
+                "quiet-imsa-rx-60x1s",
+                pre_invalid_overrides(
+                    reason="imsa-drain",
+                    failed_check="entry-imsa-drain",
+                    entry_imsa_drain_failure_class="receive-transport",
+                    entry_imsa_indications_consumed=64,
+                ),
+            ),
+            (
+                "cutoff-bearer-underflow",
+                PRE_INVALID_FIELDS + PRE_WDS_INVALID_SUFFIX,
+                "quiet-imsa-rx-60x1s",
+                pre_wds_invalid_overrides(
+                    slot=60,
+                    boundary="window-end",
+                    reason="wds-continuity",
+                    failed_check="cutoff-wds-continuity",
+                    pre_window_status=2,
+                    slots_completed=60,
+                    imsa_drain_checkpoints=61,
+                    ims_wds_drains=1,
+                    status="disconnected",
+                    current_connected=0,
+                    drain=0,
+                    bearer_age_5s_bucket=11,
+                ),
+            ),
+            (
+                "wds-drain-nonconnected",
+                PRE_INVALID_FIELDS + PRE_WDS_INVALID_SUFFIX,
+                "quiet-imsa-rx-60x1s",
+                pre_wds_invalid_overrides(
+                    status="disconnected",
+                    current_connected=0,
+                    bearer_age_5s_bucket=0,
+                ),
+            ),
+            (
+                "leading-zero-bearer",
+                PRE_INVALID_FIELDS + PRE_WDS_INVALID_SUFFIX,
+                "quiet-imsa-rx-60x1s",
+                pre_wds_invalid_overrides(
+                    slot=60,
+                    boundary="window-end",
+                    reason="wds-continuity",
+                    failed_check="cutoff-wds-continuity",
+                    pre_window_status=2,
+                    slots_completed=60,
+                    imsa_drain_checkpoints=61,
+                    ims_wds_drains=1,
+                    status="disconnected",
+                    current_connected=0,
+                    drain=0,
+                    bearer_age_5s_bucket="012",
+                ),
+            ),
+        )
+        for label, fields, strategy, overrides in pre_invalid:
+            with self.subTest(pre_invalid=label):
+                self.assertEqual(
+                    classified(
+                        "imsa_pre_window_invalid", fields, strategy, overrides
+                    ),
+                    ("invalid", False),
+                )
+        valid_pre = self.status_record(
+            "imsa_pre_window_invalid",
+            PRE_INVALID_FIELDS,
+            "quiet-imsa-rx-60x1s",
+            pre_invalid_overrides(),
+        )
+        self.assertEqual(
+            self.classify_status(valid_pre, selected_strategy="invalid-arm"),
+            "invalid",
+        )
+        self.assertFalse(
+            self.failure_receipt_classifies(valid_pre, "invalid-arm")
+        )
+
+    def test_v23_structured_failure_statuses_reject_cross_arm_selection(self) -> None:
+        records = (
+            self.status_record(
+                "nas_auto_register_invalid",
+                ACTION_INVALID_FIELDS,
+                STRATEGIES[0],
+                action_invalid_overrides(),
+            ),
+            self.status_record(
+                "nas_auto_register_continuity_invalid",
+                CONTINUITY_INVALID_FIELDS,
+                STRATEGIES[0],
+                continuity_invalid_overrides(),
+            ),
+            self.status_record(
+                "nas_auto_register_readiness_invalid",
+                READINESS_INVALID_FIELDS,
+                STRATEGIES[0],
+                readiness_invalid_overrides(),
+            ),
+            self.status_record(
+                "cellular_done_invalid",
+                CELLULAR_DONE_INVALID_FIELDS,
+                STRATEGIES[0],
+                cellular_done_invalid_overrides(),
+            ),
+        )
+        for record in records:
+            with self.subTest(code=record.split(b"code=", 1)[1].split(b" ", 1)[0]):
+                self.assertEqual(
+                    self.classify_status(
+                        record, selected_strategy=STRATEGIES[1]
+                    ),
+                    "invalid",
+                )
+                self.assertFalse(
+                    self.failure_receipt_classifies(record, STRATEGIES[1])
+                )
+
+    def test_v23_action_invalid_reachability_is_exact_in_both_classifiers(self) -> None:
         def classified(
             strategy: str, overrides: dict[str, str]
         ) -> tuple[str, bool]:
@@ -865,24 +1495,23 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                 self.failure_receipt_classifies(record),
             )
 
+        active = {
+            "owner_closed": 1,
+            "ims_wds_drains": 1,
+            "imsa_drain_checkpoints": 1,
+        }
         for strategy in STRATEGIES:
-            action_sent = int(strategy == "send-nas-auto-register-once")
-            action_reserved = 1 - action_sent
-            total_sent = 29 + action_sent
-            active = {
-                "owner_closed": 1,
-                "ims_wds_drains": 1,
-                "imsa_drain_checkpoints": 1,
-            }
+            poll = strategy == "poll-nas-tail-24"
+            total_sent = 29 if poll else 5
+            total_reserved = 1 if poll else 25
             slot_zero_full = {
                 **active,
                 "slot": 0,
-                "nas_requests_sent": 5 + action_sent,
-                "nas_responses": 5 + action_sent,
-                "nas_transactions_reserved": action_reserved,
+                "nas_requests_sent": 5,
+                "nas_responses": 5,
+                "nas_transactions_reserved": 1,
                 "nas_next_transaction": 7,
             }
-            slot_one_base = 5 + action_sent
             valid = (
                 ("internal", action_invalid_overrides()),
                 (
@@ -892,284 +1521,442 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                     ),
                 ),
                 (
-                    "bind-send",
-                    action_invalid_overrides(
-                        boundary="prefix-bind-response", reason="transport",
-                        failed_check="prefix-bind-send", owner_closed=1,
-                    ),
-                ),
-                (
-                    "bind-clock",
-                    action_invalid_overrides(
-                        boundary="prefix-bind-response", reason="clock",
-                        failed_check="prefix-bind-response", owner_closed=1,
-                    ),
-                ),
-                (
-                    "bind-receive-cap",
-                    action_invalid_overrides(
-                        boundary="prefix-bind-response",
-                        reason="indication-cap",
-                        failed_check="prefix-bind-response",
-                        nas_requests_sent=1, nas_next_transaction=2,
-                        nas_indications_consumed=64, owner_closed=1,
-                    ),
-                ),
-                (
-                    "later-prefix-send",
-                    action_invalid_overrides(
-                        boundary="prefix-serving-response", reason="transport",
-                        failed_check="prefix-serving-send",
-                        nas_requests_sent=1, nas_responses=1,
-                        nas_next_transaction=2, nas_indications_consumed=7,
-                        owner_closed=1,
-                    ),
-                ),
-                (
-                    "serving-state-after-response",
-                    action_invalid_overrides(
-                        boundary="prefix-serving-response",
-                        reason="serving-state",
-                        failed_check="prefix-serving-response",
-                        nas_requests_sent=2, nas_responses=2,
-                        nas_next_transaction=3, nas_indications_consumed=7,
-                        owner_closed=1,
-                    ),
-                ),
-                (
                     "prefix-transaction",
                     action_invalid_overrides(
                         boundary="prefix-rf-band-response",
-                        reason="transaction", failed_check="transaction",
-                        nas_requests_sent=5, nas_responses=5,
-                        nas_next_transaction=6, nas_indications_consumed=7,
+                        reason="transaction",
+                        failed_check="transaction",
+                        nas_requests_sent=5,
+                        nas_responses=5,
+                        nas_next_transaction=6,
                         owner_closed=1,
-                    ),
-                ),
-                (
-                    "entry-imsa",
-                    action_invalid_overrides(
-                        boundary="entry-imsa-drain", reason="imsa-drain",
-                        failed_check="entry-imsa-drain", nas_requests_sent=5,
-                        nas_responses=5, nas_next_transaction=6,
-                        nas_indications_consumed=7, owner_closed=1,
-                    ),
-                ),
-                (
-                    "entry-wds-semantic",
-                    action_invalid_overrides(
-                        boundary="entry-wds-drain", reason="wds-continuity",
-                        failed_check="entry-wds-continuity",
-                        action_window_status=2, nas_requests_sent=5,
-                        nas_responses=5, nas_next_transaction=6,
-                        nas_indications_consumed=7, owner_closed=1,
-                        imsa_drain_checkpoints=1,
                     ),
                 ),
                 (
                     "origin",
                     action_invalid_overrides(
-                        boundary="origin", reason="clock",
-                        failed_check="origin-clock", nas_requests_sent=5,
-                        nas_responses=5, nas_next_transaction=6,
-                        nas_indications_consumed=7, owner_closed=1,
-                        ims_wds_drains=1, imsa_drain_checkpoints=1,
+                        boundary="origin",
+                        reason="clock",
+                        failed_check="origin-clock",
+                        nas_requests_sent=5,
+                        nas_responses=5,
+                        nas_next_transaction=6,
+                        owner_closed=1,
+                        ims_wds_drains=1,
+                        imsa_drain_checkpoints=1,
                     ),
                 ),
                 (
-                    "slot-start",
+                    "slot-zero-outer-cursor",
                     action_invalid_overrides(
-                        **active, slot=0, boundary="slot-start",
-                        reason="deadline", failed_check="slot-start-deadline",
-                        nas_requests_sent=5, nas_responses=5,
-                        nas_next_transaction=6, nas_indications_consumed=7,
-                    ),
-                ),
-                *(
-                    (
-                        (
-                            "treatment-reserve",
-                            action_invalid_overrides(
-                                **active, slot=0, boundary="request-window",
-                                reason="transaction",
-                                failed_check="treatment-reserve",
-                                nas_requests_sent=5, nas_responses=5,
-                                nas_next_transaction=6,
-                                nas_indications_consumed=7,
-                            ),
-                        ),
-                    )
-                    if action_reserved
-                    else (
-                        (
-                            "treatment-send",
-                            action_invalid_overrides(
-                                **active, slot=0, boundary="request-window",
-                                reason="transport", failed_check="request-send",
-                                nas_requests_sent=5, nas_responses=5,
-                                nas_next_transaction=6,
-                                nas_indications_consumed=7,
-                            ),
-                        ),
-                        (
-                            "treatment-response-cap",
-                            action_invalid_overrides(
-                                **active, slot=0, boundary="request-window",
-                                reason="indication-cap",
-                                failed_check="request-response",
-                                nas_requests_sent=6, nas_responses=5,
-                                nas_next_transaction=7,
-                                nas_indications_consumed=64,
-                            ),
-                        ),
-                    )
-                ),
-                (
-                    "tail-ordinal-zero-transaction",
-                    action_invalid_overrides(
-                        **active, slot=1, boundary="request-window",
-                        reason="transaction", failed_check="transaction",
-                        nas_requests_sent=slot_one_base,
-                        nas_responses=slot_one_base,
-                        nas_transactions_reserved=action_reserved,
-                        nas_slots_completed=1, nas_drain_checkpoints=2,
-                        nas_next_transaction=7, nas_indications_consumed=8,
+                        **active,
+                        slot=0,
+                        boundary="slot-start",
+                        reason="transaction",
+                        failed_check="transaction",
+                        nas_requests_sent=5,
+                        nas_responses=5,
+                        nas_next_transaction=6,
                     ),
                 ),
                 (
-                    "tail-later-send",
+                    "slot-zero-inner-reservation-contract",
                     action_invalid_overrides(
-                        **active, slot=1, boundary="request-window",
-                        reason="transport", failed_check="request-send",
-                        nas_requests_sent=slot_one_base + 1,
-                        nas_responses=slot_one_base + 1,
-                        nas_transactions_reserved=action_reserved,
-                        nas_slots_completed=1, nas_drain_checkpoints=2,
-                        nas_next_transaction=8, nas_indications_consumed=9,
+                        **active,
+                        slot=0,
+                        boundary="request-window",
+                        reason="transaction",
+                        failed_check="treatment-reserve",
+                        nas_requests_sent=5,
+                        nas_responses=5,
+                        nas_next_transaction=6,
                     ),
                 ),
                 (
-                    "tail-serving-response",
+                    "slot-zero-request-window-rx",
                     action_invalid_overrides(
-                        **active, slot=1, boundary="request-window",
-                        reason="serving-state", failed_check="request-response",
-                        nas_requests_sent=slot_one_base + 1,
-                        nas_responses=slot_one_base,
-                        nas_transactions_reserved=action_reserved,
-                        nas_slots_completed=1, nas_drain_checkpoints=2,
-                        nas_next_transaction=8, nas_indications_consumed=9,
+                        **slot_zero_full,
+                        boundary="request-window",
+                        reason="deadline",
+                        failed_check="request-window-rx",
                     ),
                 ),
                 (
-                    "request-window-rx",
+                    "slot-zero-post-slot",
                     action_invalid_overrides(
-                        **slot_zero_full, boundary="request-window",
-                        reason="deadline", failed_check="request-window-rx",
-                        nas_indications_consumed=8,
+                        **slot_zero_full,
+                        boundary="slot-end",
+                        reason="transaction",
+                        failed_check="transaction",
+                        nas_slots_completed=1,
+                        nas_drain_checkpoints=2,
                     ),
                 ),
                 (
-                    "rx-cutoff",
+                    "window-end",
                     action_invalid_overrides(
-                        **slot_zero_full, boundary="rx-cutoff",
-                        reason="wire-invalid", failed_check="rx-cutoff-rx",
-                        nas_drain_checkpoints=1, nas_indications_consumed=8,
-                    ),
-                ),
-                (
-                    "slot-end-deadline",
-                    action_invalid_overrides(
-                        **slot_zero_full, boundary="slot-end",
-                        reason="deadline", failed_check="slot-end-deadline",
-                        nas_drain_checkpoints=2, nas_indications_consumed=8,
-                    ),
-                ),
-                (
-                    "slot-end-transaction",
-                    action_invalid_overrides(
-                        **slot_zero_full, boundary="slot-end",
-                        reason="transaction", failed_check="transaction",
-                        nas_slots_completed=1, nas_drain_checkpoints=2,
-                        nas_indications_consumed=8,
-                    ),
-                ),
-                (
-                    "window-end-cap",
-                    action_invalid_overrides(
-                        **active, slot=7, boundary="window-end",
-                        reason="indication-cap", failed_check="window-end-rx",
+                        **active,
+                        slot=7,
+                        boundary="window-end",
+                        reason="indication-cap",
+                        failed_check="window-end-rx",
                         nas_requests_sent=total_sent,
                         nas_responses=total_sent,
-                        nas_transactions_reserved=action_reserved,
-                        nas_slots_completed=7, nas_drain_checkpoints=14,
+                        nas_transactions_reserved=total_reserved,
+                        nas_slots_completed=7,
+                        nas_drain_checkpoints=14,
                         nas_indications_consumed=64,
                         nas_next_transaction=31,
                     ),
                 ),
                 (
-                    "owner-close",
+                    "owner-close-defensive-mismatch",
                     action_invalid_overrides(
-                        **active, slot=7, boundary="owner-close",
-                        reason="transaction", failed_check="owner-close",
-                        nas_requests_sent=total_sent - 1,
-                        nas_responses=total_sent - 1,
-                        nas_transactions_reserved=action_reserved,
-                        nas_slots_completed=7, nas_drain_checkpoints=15,
-                        nas_indications_consumed=9,
+                        **active,
+                        slot=7,
+                        boundary="owner-close",
+                        reason="transaction",
+                        failed_check="owner-close",
+                        nas_requests_sent=4,
+                        nas_responses=4,
+                        nas_transactions_reserved=total_reserved,
+                        nas_slots_completed=7,
+                        nas_drain_checkpoints=15,
                         nas_next_transaction=31,
                     ),
                 ),
             )
+            if poll:
+                valid += (
+                    (
+                        "poll-tail-outer-cursor",
+                        action_invalid_overrides(
+                            **active,
+                            slot=1,
+                            boundary="request-window",
+                            reason="transaction",
+                            failed_check="transaction",
+                            nas_requests_sent=5,
+                            nas_responses=5,
+                            nas_transactions_reserved=1,
+                            nas_slots_completed=1,
+                            nas_drain_checkpoints=2,
+                            nas_next_transaction=7,
+                        ),
+                    ),
+                    (
+                        "poll-tail-request-send",
+                        action_invalid_overrides(
+                            **active,
+                            slot=1,
+                            boundary="request-window",
+                            reason="transport",
+                            failed_check="request-send",
+                            nas_requests_sent=6,
+                            nas_responses=6,
+                            nas_transactions_reserved=1,
+                            nas_slots_completed=1,
+                            nas_drain_checkpoints=2,
+                            nas_next_transaction=8,
+                        ),
+                    ),
+                    (
+                        "poll-tail-serving-response",
+                        action_invalid_overrides(
+                            **active,
+                            slot=1,
+                            boundary="request-window",
+                            reason="serving-state",
+                            failed_check="request-response",
+                            nas_requests_sent=6,
+                            nas_responses=5,
+                            nas_transactions_reserved=1,
+                            nas_slots_completed=1,
+                            nas_drain_checkpoints=2,
+                            nas_next_transaction=8,
+                        ),
+                    ),
+                )
+            else:
+                valid += (
+                    (
+                        "reserve-tail-first",
+                        action_invalid_overrides(
+                            **active,
+                            slot=1,
+                            boundary="request-window",
+                            reason="transaction",
+                            failed_check="treatment-reserve",
+                            nas_requests_sent=5,
+                            nas_responses=5,
+                            nas_transactions_reserved=1,
+                            nas_slots_completed=1,
+                            nas_drain_checkpoints=2,
+                            nas_next_transaction=7,
+                        ),
+                    ),
+                    (
+                        "reserve-tail-fourth",
+                        action_invalid_overrides(
+                            **active,
+                            slot=1,
+                            boundary="request-window",
+                            reason="transaction",
+                            failed_check="treatment-reserve",
+                            nas_requests_sent=5,
+                            nas_responses=5,
+                            nas_transactions_reserved=4,
+                            nas_slots_completed=1,
+                            nas_drain_checkpoints=2,
+                            nas_next_transaction=10,
+                        ),
+                    ),
+                )
             for label, overrides in valid:
                 with self.subTest(strategy=strategy, valid=label):
-                    self.assertEqual(classified(strategy, overrides), ("closed", True))
+                    self.assertEqual(
+                        classified(strategy, overrides), ("closed", True)
+                    )
 
-            valid_slot_start = action_invalid_overrides(
-                **active, slot=0, boundary="slot-start", reason="deadline",
-                failed_check="slot-start-deadline", nas_requests_sent=5,
-                nas_responses=5, nas_next_transaction=6,
-                nas_indications_consumed=7,
-            )
             invalid = (
-                ("initial-increment", action_invalid_overrides(
-                    nas_indications_consumed=1)),
-                ("bind-send-increment", action_invalid_overrides(
-                    boundary="prefix-bind-response", reason="transport",
-                    failed_check="prefix-bind-send", owner_closed=1,
-                    nas_indications_consumed=1)),
-                ("bind-clock-increment", action_invalid_overrides(
-                    boundary="prefix-bind-response", reason="clock",
-                    failed_check="prefix-bind-response", owner_closed=1,
-                    nas_indications_consumed=1)),
-                ("over-cap", {**valid_slot_start,
-                    "nas_indications_consumed": "65"}),
-                ("noncanonical-count", {**valid_slot_start,
-                    "nas_indications_consumed": "01"}),
-                ("cap-not-latched", action_invalid_overrides(
-                    **active, slot=0, boundary="request-window",
-                    reason="indication-cap", failed_check="request-response",
-                    nas_requests_sent=5 + action_sent, nas_responses=5,
-                    nas_next_transaction=7,
-                    nas_indications_consumed=63)),
-                ("boundary-mismatch", {**valid_slot_start,
-                    "boundary": "slot-end"}),
-                ("reason-mismatch", {**valid_slot_start,
-                    "reason": "clock"}),
-                ("unknown-check", {**valid_slot_start,
-                    "failed_check": "unknown"}),
-                ("owner-close-exact-progress", action_invalid_overrides(
-                    **active, slot=7, boundary="owner-close",
-                    reason="transaction", failed_check="owner-close",
-                    nas_requests_sent=total_sent,
-                    nas_responses=total_sent,
-                    nas_transactions_reserved=action_reserved,
-                    nas_slots_completed=7, nas_drain_checkpoints=15,
-                    nas_indications_consumed=9,
-                    nas_next_transaction=31)),
+                (
+                    "old-strategy",
+                    "send-nas-auto-register-once",
+                    action_invalid_overrides(),
+                ),
+                (
+                    "slot-zero-old-send",
+                    strategy,
+                    action_invalid_overrides(
+                        **active,
+                        slot=0,
+                        boundary="request-window",
+                        reason="transport",
+                        failed_check="request-send",
+                        nas_requests_sent=5,
+                        nas_responses=5,
+                        nas_next_transaction=6,
+                    ),
+                ),
+                (
+                    "wrong-cursor",
+                    strategy,
+                    action_invalid_overrides(
+                        **active,
+                        slot=1,
+                        boundary="slot-start",
+                        reason="deadline",
+                        failed_check="slot-start-deadline",
+                        nas_requests_sent=5,
+                        nas_responses=5,
+                        nas_transactions_reserved=1,
+                        nas_slots_completed=1,
+                        nas_drain_checkpoints=2,
+                        nas_next_transaction=8,
+                    ),
+                ),
+                (
+                    "owner-close-exact",
+                    strategy,
+                    action_invalid_overrides(
+                        **active,
+                        slot=7,
+                        boundary="owner-close",
+                        reason="transaction",
+                        failed_check="owner-close",
+                        nas_requests_sent=total_sent,
+                        nas_responses=total_sent,
+                        nas_transactions_reserved=total_reserved,
+                        nas_slots_completed=7,
+                        nas_drain_checkpoints=15,
+                        nas_next_transaction=31,
+                    ),
+                ),
+                (
+                    "owner-close-sent-over-bound",
+                    strategy,
+                    action_invalid_overrides(
+                        **active,
+                        slot=7,
+                        boundary="owner-close",
+                        reason="transaction",
+                        failed_check="owner-close",
+                        nas_requests_sent=30,
+                        nas_responses=4,
+                        nas_transactions_reserved=total_reserved,
+                        nas_slots_completed=7,
+                        nas_drain_checkpoints=15,
+                        nas_next_transaction=31,
+                    ),
+                ),
+                (
+                    "owner-close-reserved-over-bound",
+                    strategy,
+                    action_invalid_overrides(
+                        **active,
+                        slot=7,
+                        boundary="owner-close",
+                        reason="transaction",
+                        failed_check="owner-close",
+                        nas_requests_sent=4,
+                        nas_responses=4,
+                        nas_transactions_reserved=26,
+                        nas_slots_completed=7,
+                        nas_drain_checkpoints=15,
+                        nas_next_transaction=31,
+                    ),
+                ),
+                (
+                    "owner-close-response-over-bound",
+                    strategy,
+                    action_invalid_overrides(
+                        **active,
+                        slot=7,
+                        boundary="owner-close",
+                        reason="transaction",
+                        failed_check="owner-close",
+                        nas_requests_sent=4,
+                        nas_responses=30,
+                        nas_transactions_reserved=total_reserved,
+                        nas_slots_completed=7,
+                        nas_drain_checkpoints=15,
+                        nas_next_transaction=31,
+                    ),
+                ),
+                (
+                    "owner-close-completed-over-bound",
+                    strategy,
+                    action_invalid_overrides(
+                        **active,
+                        slot=7,
+                        boundary="owner-close",
+                        reason="transaction",
+                        failed_check="owner-close",
+                        nas_requests_sent=4,
+                        nas_responses=4,
+                        nas_transactions_reserved=total_reserved,
+                        nas_slots_completed=8,
+                        nas_drain_checkpoints=15,
+                        nas_next_transaction=31,
+                    ),
+                ),
+                (
+                    "owner-close-drains-over-bound",
+                    strategy,
+                    action_invalid_overrides(
+                        **active,
+                        slot=7,
+                        boundary="owner-close",
+                        reason="transaction",
+                        failed_check="owner-close",
+                        nas_requests_sent=4,
+                        nas_responses=4,
+                        nas_transactions_reserved=total_reserved,
+                        nas_slots_completed=7,
+                        nas_drain_checkpoints=16,
+                        nas_next_transaction=31,
+                    ),
+                ),
+                (
+                    "owner-close-cursor-zero",
+                    strategy,
+                    action_invalid_overrides(
+                        **active,
+                        slot=7,
+                        boundary="owner-close",
+                        reason="transaction",
+                        failed_check="owner-close",
+                        nas_requests_sent=4,
+                        nas_responses=4,
+                        nas_transactions_reserved=total_reserved,
+                        nas_slots_completed=7,
+                        nas_drain_checkpoints=15,
+                        nas_next_transaction=0,
+                    ),
+                ),
+                (
+                    "owner-close-cursor-over-bound",
+                    strategy,
+                    action_invalid_overrides(
+                        **active,
+                        slot=7,
+                        boundary="owner-close",
+                        reason="transaction",
+                        failed_check="owner-close",
+                        nas_requests_sent=4,
+                        nas_responses=4,
+                        nas_transactions_reserved=total_reserved,
+                        nas_slots_completed=7,
+                        nas_drain_checkpoints=15,
+                        nas_next_transaction=32,
+                    ),
+                ),
             )
-            for label, overrides in invalid:
+            if poll:
+                invalid += (
+                    (
+                        "poll-slot-one-pre-success-latch",
+                        strategy,
+                        action_invalid_overrides(
+                            **active,
+                            slot=1,
+                            boundary="request-window",
+                            reason="transaction",
+                            failed_check="transaction",
+                            nas_requests_sent=5,
+                            nas_responses=5,
+                            nas_transactions_reserved=1,
+                            nas_slots_completed=1,
+                            nas_drain_checkpoints=2,
+                            nas_legacy_registration_one=1,
+                            nas_next_transaction=7,
+                        ),
+                    ),
+                )
+            else:
+                invalid += (
+                    (
+                        "reserve-owner-close-latch",
+                        strategy,
+                        action_invalid_overrides(
+                            **active,
+                            slot=7,
+                            boundary="owner-close",
+                            reason="transaction",
+                            failed_check="owner-close",
+                            nas_requests_sent=4,
+                            nas_responses=4,
+                            nas_transactions_reserved=25,
+                            nas_slots_completed=7,
+                            nas_drain_checkpoints=15,
+                            nas_legacy_registration_one=1,
+                            nas_next_transaction=31,
+                        ),
+                    ),
+                    (
+                        "reserve-tail-send",
+                        strategy,
+                        action_invalid_overrides(
+                            **active,
+                            slot=1,
+                            boundary="request-window",
+                            reason="transport",
+                            failed_check="request-send",
+                            nas_requests_sent=5,
+                            nas_responses=5,
+                            nas_transactions_reserved=1,
+                            nas_slots_completed=1,
+                            nas_drain_checkpoints=2,
+                            nas_next_transaction=7,
+                        ),
+                    ),
+                )
+            for label, record_strategy, overrides in invalid:
                 with self.subTest(strategy=strategy, invalid=label):
-                    self.assertEqual(classified(strategy, overrides), ("invalid", False))
+                    self.assertEqual(
+                        classified(record_strategy, overrides),
+                        ("invalid", False),
+                    )
 
     def test_relational_action_indication_violation_normalizes_before_host_classification(self) -> None:
         for strategy in STRATEGIES:
@@ -1227,7 +2014,7 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                 "imsa-drain",
                 "entry-imsa-drain",
                 (0, 0, 0, 0, 0, 0, 0, 3),
-                entry_imsa_drain_projection=("transport", 0),
+                entry_imsa_drain_projection=("receive-transport", 0),
             )
             pre_wds = v17_pre_invalid(
                 "quiet-imsa-rx-60x1s",
@@ -1235,7 +2022,7 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                 "entry",
                 "wds-drain",
                 "entry-wds-drain",
-                (0, 0, 0, 0, 0, 0, 0, 3),
+                (0, 1, 0, 0, 0, 0, 0, 3),
             )
             action = v19_action_invalid_stream(
                 strategy,
@@ -1335,11 +2122,35 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                     ),
                 ),
             )
+            expected_codes = {
+                "pre-base": "imsa_pre_window_invalid",
+                "pre-imsa": "imsa_pre_window_invalid",
+                "pre-wds": "imsa_pre_window_invalid",
+                "action": "nas_auto_register_invalid",
+                "action-slot-end": "nas_auto_register_invalid",
+                "continuity": "nas_auto_register_continuity_invalid",
+                "readiness": "nas_auto_register_readiness_invalid",
+                "cellular-dms": "cellular_done_invalid",
+                "cellular-pre-window": "cellular_done_invalid",
+                "cellular-post-general-wds": "cellular_done_invalid",
+                "cellular-fixed": "cellular_done_invalid",
+            }
             for label, source in sources:
                 with self.subTest(strategy=strategy, label=label):
                     status = self.reducer_failure(source, strategy)
-                    self.assertEqual(self.classify_status(status), "closed")
-                    self.assertTrue(self.failure_receipt_classifies(status))
+                    self.assertIn(
+                        ("code=" + expected_codes[label] + " ").encode("ascii"),
+                        status,
+                    )
+                    self.assertEqual(
+                        self.classify_status(
+                            status, selected_strategy=strategy
+                        ),
+                        "closed",
+                    )
+                    self.assertTrue(
+                        self.failure_receipt_classifies(status, strategy)
+                    )
 
     def test_v22_producer_marker_join_cardinality_and_precedence(self) -> None:
         def joined(lines: list[bytes]) -> bytes:
@@ -1499,7 +2310,7 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
     def test_cellular_done_invalid_is_exact_and_reachable_in_both_runner_classifiers(self) -> None:
         classify_body = embedded_python(self.runner, "classify_reducer_status")
         receipt_body = embedded_python(self.runner, "persist_failure_receipt")
-        helper_start = "def v19_cellular_done_invalid_detail_reachable(values):"
+        helper_start = "def v23_action_invalid_detail_reachable(values):"
         helper_end = "\ndef closed_reducer_status"
         self.assertEqual(
             classify_body[
@@ -1511,7 +2322,7 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
         )
         self.assertEqual(
             CELLULAR_DONE_INVALID_FIELDS,
-            reducer.V19_CELLULAR_DONE_INVALID_FIELD_NAMES,
+            reducer.V23_CELLULAR_DONE_INVALID_FIELD_NAMES,
         )
 
         def assert_pair(overrides: dict[str, str], accepted: bool) -> None:
@@ -1756,7 +2567,7 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
         self.assertEqual(self.classify_status(extra), "invalid")
         self.assertFalse(self.failure_receipt_classifies(extra))
 
-    def test_failure_receipt_v6_is_private_restoration_proved_and_nas_bound(self) -> None:
+    def test_failure_receipt_v7_is_private_restoration_proved_and_nas_bound(self) -> None:
         body = embedded_python(self.runner, "persist_failure_receipt")
         with tempfile.TemporaryDirectory() as temporary:
             run_root = Path(temporary) / "run"
@@ -1807,9 +2618,9 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                 for row in receipt.read_text(encoding="ascii").splitlines()
             )
             self.assertEqual(
-                values["schema"], "nclear-rung17b-ims-diagnostic-failure-v6"
+                values["schema"], "nclear-rung17b-ims-diagnostic-failure-v7"
             )
-            self.assertEqual(values["nas_strategy"], STRATEGIES[0])
+            self.assertEqual(values["nas_tail_strategy"], STRATEGIES[0])
             self.assertEqual(values["stock_state"], "restored-and-proved")
             self.assertEqual(values["restore_required"], "true")
             self.assertEqual(os.stat(receipt).st_mode & 0o777, 0o600)
@@ -1818,13 +2629,70 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                 str(evidence_root) + "\n",
             )
 
+    def test_failure_receipt_rejects_noncanonical_primary_and_final_status(self) -> None:
+        body = embedded_python(self.runner, "persist_failure_receipt")
+        for index, field, value in (
+            (6, "primary-leading-zero", "01"),
+            (7, "final-leading-zero", "01"),
+            (6, "primary-unicode-digit", "١"),
+            (7, "final-unicode-digit", "١"),
+        ):
+            with self.subTest(field=field):
+                with tempfile.TemporaryDirectory() as temporary:
+                    run_root = Path(temporary) / "run"
+                    runs_root = run_root / "runs"
+                    evidence_root = runs_root / "20260819T120000Z"
+                    for path in (run_root, runs_root, evidence_root):
+                        path.mkdir()
+                        os.chmod(path, 0o700)
+                    identity = lambda path: (
+                        f"{os.stat(path).st_dev}:{os.stat(path).st_ino}"
+                    )
+                    digest = "1" * 64
+                    arguments = [
+                        str(evidence_root),
+                        str(run_root),
+                        "20260819T120000Z",
+                        identity(run_root),
+                        identity(runs_root),
+                        identity(evidence_root),
+                        "1",
+                        "1",
+                        "true",
+                        "restored-and-proved",
+                        "absent",
+                        "absent",
+                        "not-checked",
+                        "not-started",
+                        EXPERIMENT,
+                        STRATEGIES[0],
+                        digest,
+                        digest,
+                        digest,
+                        digest,
+                        digest,
+                        digest,
+                    ]
+                    arguments[index] = value
+                    completed = subprocess.run(
+                        [sys.executable, "-c", body, *arguments],
+                        check=False,
+                        text=True,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                    )
+                    self.assertNotEqual(completed.returncode, 0)
+                    self.assertFalse(
+                        (evidence_root / "failure-result.txt").exists()
+                    )
+
     def stage_artifacts(self, root: Path, strategy: str) -> tuple[Path, str]:
         fixture = admission_tests.NclearImsAdmissionTest(
             methodName="test_create_and_verify_each_strategy_binds_every_role"
         )
         fixture.setUp()
         try:
-            arguments = fixture.fixture(root, nas_strategy=strategy)
+            arguments = fixture.fixture(root, nas_tail_strategy=strategy)
             names = {
                 "boot_image": "boot.img",
                 "build_identity": "rung17-build-identity.txt",
@@ -1867,7 +2735,7 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
         finally:
             fixture.tearDown()
 
-    def test_verify_artifacts_only_accepts_each_v19_arm_and_rejects_v18(self) -> None:
+    def test_verify_artifacts_only_accepts_each_v23_arm_and_rejects_v22(self) -> None:
         for strategy in STRATEGIES:
             with self.subTest(strategy=strategy):
                 with tempfile.TemporaryDirectory() as temporary:
@@ -1879,7 +2747,7 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                             "RUN_ROOT": str(root),
                             "EXPECTED_ADMISSION_SHA256": admission_sha,
                             "EXPECTED_EXPERIMENT": EXPERIMENT,
-                            "EXPECTED_NAS_STRATEGY": strategy,
+                            "EXPECTED_NAS_TAIL_STRATEGY": strategy,
                             "CAPTURE_SECONDS": "240",
                         }
                     )
@@ -1897,7 +2765,7 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                         completed.stdout,
                     )
                     environment["EXPECTED_NAS_STRATEGY"] = (
-                        "query-imsa-registration-60x1s"
+                        "send-nas-auto-register-once"
                     )
                     rejected = subprocess.run(
                         [self.bash, str(runner_path), "--verify-artifacts-only"],
@@ -1909,7 +2777,8 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                     )
                     self.assertNotEqual(rejected.returncode, 0)
                     self.assertIn(
-                        "EXPECTED_NAS_STRATEGY is invalid", rejected.stderr
+                        "EXPECTED_NAS_STRATEGY is a rejected v22 selector",
+                        rejected.stderr,
                     )
 
     def test_runner_rejects_old_or_mutated_payload_normalization_contract(self) -> None:
@@ -2044,7 +2913,7 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                             "RUN_ROOT": str(root),
                             "EXPECTED_ADMISSION_SHA256": admission_sha,
                             "EXPECTED_EXPERIMENT": EXPERIMENT,
-                            "EXPECTED_NAS_STRATEGY": STRATEGIES[0],
+                            "EXPECTED_NAS_TAIL_STRATEGY": STRATEGIES[0],
                             "CAPTURE_SECONDS": "240",
                         }
                     )

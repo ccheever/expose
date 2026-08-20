@@ -3279,6 +3279,190 @@ runs remain historical; v21 candidate bytes are abandoned; neither may be
 reduced, admitted, or paired across the contract boundary. This repair note
 itself authorizes no build, seal, transfer, boot, retry, call, or rung credit.
 
+#### Images 155 and 156 results and v23 NAS tail-query discriminator
+
+Images 155 and 156 form the first valid matched v22 pair. Image 155's sole
+`send-nas-auto-register-once` run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-155-send-nas-auto-register-once/runs/20260820T031225Z.nclear-ims.f4EFM4`.
+Its admission, boot, runner, and reducer SHA-256 values are respectively
+`3abc7101fe7a6b003f14d7521638e5c7f529a6d6d74608de53db9c3a7ce85ae8`,
+`2a75ca5747cd05b0c2a16836ab32c53ccaac086b7e179c928526bcb6426bacb2`,
+`18c78cdc76da4e2699d0aff54fedbd5bce66be36377d550d4985045cbf139bc0`,
+and `5be218c8bf5471c8efd10584f9e4072caa709161ff9d5670f8b339b7af4746df`.
+The result is a valid `primary-disconnect-observed`: transaction 6 was sent
+once and answered once, all 24 common tail queries were sent and answered,
+and the strict persistent disconnect was consumed after four completed final
+slots and nine WDS drains. Its launch, summary, result, fastboot, and `LATEST`
+hashes are `8397e093b018d97e24f7faa53af9471fa4e8087f4f7c05ba78a46bd1e10c4531`,
+`3681b76b399562644ae3498ad23ab6155b5b45afee1e3d2a86fa95c02afd1876`,
+`e103ff3fdbe5d460de17809159c7082a05e2992cf63bfe59aa112824ff21c497`,
+`a72b23b230133f97682adcb625526b5d0c7db774aa5c4e641eaf0e2c611c8820`,
+and `c37ea4d0020eda53508a1a2d065face02215d94f9a5ee4bffa676d3a1b0d0d10`.
+
+Image 156's sole `omit-nas-auto-register` run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-156-omit-nas-auto-register/runs/20260820T032304Z.nclear-ims.gnl82W`.
+Its admission and boot SHA-256 values are
+`2cdce5a03b21a6077588a1452a8663194a8cef30be2490b3e99d5752b1efefb4`
+and `3e111a0e14573c9ebb8a4dcb35a0cf3dead4f8798366933529e95d57f1131363`.
+It is also a valid `primary-disconnect-observed`: transaction 6 was reserved
+without a send or response, all 24 common tail queries were sent and answered,
+and the same strict shape was consumed after three completed final slots and
+seven WDS drains. Its launch, summary, result, fastboot, and `LATEST` hashes
+are `08ed0ee2ab228cce43b12a9ff88ef5a0393d8448906933701e4f5c0b9c33da09`,
+`fb535b9333b34c4599daa1002277800a6387d380250555062065a0a8f644deb7`,
+`fe550fc5af9426ae1b321ace976650dd94c466d368f85faed1d8ed28868646c2`,
+`f468a960bca8f9b8395381f5c0fff84a30c4acb9a28fadd3b5cc18709346aa60`,
+and `43266cf08423e68ea9b95c1ece248ea5e45ca87da9291267d6a93223436306f4`.
+
+Both runs completed the same quiet PRE, common prefix, seven-slot absolute
+schedule, common 24-query tail, owner close, and no-dial final observer. Both
+retained the strict `disconnected`, `both/basic-other/cm-other` shape with no
+reconfiguration, wrong-family, recovery, malformed, drain, or current-
+connected bit, and both durably proved exact-stock restoration. The only
+admitted treatment difference was transaction 6: `1/1/0/30` versus
+`0/0/1/29` for action requests, action responses, reservations, and total
+requests. Therefore the whole automatic-registration request/response/receive
+package was **not necessary** for a persistent strict disconnected IMS-WDS
+endpoint somewhere in the fixed 111-second horizon under this schedule.
+This does not prove identical modem events, cause, emission time, timing
+equivalence, no contribution, sufficiency, protection, registration,
+readiness, call or audio behavior, or rung credit. The two final progress
+points differ and are descriptive only. Neither v22 image may be retried.
+
+The next fresh discriminator removes the last large active NAS query package
+common to both valid v22 arms while preserving its time, receive cadence, and
+owner lifetime. Canonical admission advances to
+`nclear-rung17b-ims-diagnostic-admission-v23`, public reduction to
+`first-required-substep-qmi-error-class-detail-closed-v8`, launch and failure
+receipts to v7, and successful results to v10. The experiment is
+`ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only`.
+The sole strategy is `poll-nas-tail-24` versus `reserve-nas-tail-24`, selected
+by builder CLI `--nas-tail-strategy`, identity variable
+`RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY`, and exactly one of
+`EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_POLL24` or
+`EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24`, together with the common
+`EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE`. The rooted runner binds
+the same arm through `EXPECTED_NAS_TAIL_STRATEGY` and the admitted top-level
+`nas_tail_strategy`. The v22 send/omit selector is not accepted. Transaction
+6 is fixed to a validated local reservation in both arms and never reaches
+the modem.
+
+Both arms retain the v22 quiet 60-by-one-second PRE and eight-second post-delay,
+general WDS, the extra secondary-subscription NAS owner, and the exact common
+prefix: bind at transaction 1, one successful known non-1 serving observation
+at transaction 2, then successful `0x004d`, `0x004f`, and `0x0031` responses at
+transactions 3 through 5. Clean IMSA and IMS-WDS drains precede the shared
+monotonic treatment origin. Seven absolute 9,000-ms slots retain the exact
+900-ms request window, 1,000-ms receive cutoff, remaining idle interval,
+64-indication cap, and two NAS drain checkpoints per slot. Slot zero reserves
+transaction 6, sends and accepts no response, and advances to transaction 7.
+
+For each tail group `k=1..6` at origin offsets 9,000 through 54,000 ms, the
+poll arm sends the exact ordered tuple `[0x0024, 0x004d, 0x004f, 0x0031]` at
+transactions 7 through 30 and requires all 24 matching QMI-success responses.
+The reserve arm validates each would-be transaction/message tuple, advances
+the local cursor once per tuple, sends no datagram, and rejects every type-2
+response. It still executes the same bounded receive pumps, drains, and
+deadlines, so unsolicited NAS indications remain equally observable. A shared
+cursor is bookkeeping, never evidence of equal wire cardinality.
+
+Progress is exact. After slot zero both arms have five requests, five
+responses, one reservation, and cursor 7. After group `k`, poll has
+`5+4k` requests and responses, one reservation, and cursor `7+4k`; reserve
+has five requests and responses, `1+4k` reservations, and the same cursor.
+At cutoff poll is `29/29/1/31` and reserve is `5/5/25/31`. Both complete seven
+slots, 15 NAS drain checkpoints, one bounded cutoff drain, and exactly one
+extra-owner close at +63 seconds. Poll may latch a late serving-state-one
+Boolean; reserve must retain zero because it issued no late serving query.
+That latch is informational and strategy-expected, not a required pair match.
+
+After the common close, both arms enter the unchanged quiet 16-by-three-second
+final observer: one entry closure of the unread action interval, 33 total
+IMS-WDS drains, zero final QMI sends, and the same broad strict persistent-
+disconnect endpoint from treatment origin through the 111-second cutoff.
+Boundary, host-consumption age, bearer-age bucket, and cause projection remain
+descriptive. Survival is sealed before the unchanged post-outcome readiness
+tail. No readiness value, QMI success, or continuity result authorizes a dial
+or earns registration, call, audio, or rung credit.
+
+The successful reducer surface remains 105 ordered fields. At the existing
+strategy and tail positions it uses `nas_tail_poll24_strategy`,
+`nas_tail_reserve24_strategy`, `nas_tail_transactions_reserved`,
+`nas_tail_groups`, `nas_tail_requests`, and `nas_tail_responses`; action
+requests and responses are fixed zero. The producer's closed terminal-failure
+marker and five structured error families remain mandatory. The four
+NAS-tail-labelled families must equal the selected v23 tail strategy and exact
+v23 progress; PRE remains fixed to `quiet-imsa-rx-60x1s`. V22/v21/v20,
+closed-v7 and earlier, old strategies, mixed records, a response for any
+reserved transaction, a reserve-arm legacy latch, noncanonical counts, or a
+shared cursor used as a wire-equality claim must fail closed.
+
+For minimum change and private-core compatibility, the raw producer record
+families remain `nas_auto_register`, `nas_auto_register_continuity`,
+`nas_auto_register_readiness`, and `nas_auto_register_cellular_done`; their
+v23 strategy domains, count lattices, and schema identity change. The public
+structured error names likewise remain stable. Renaming a family is not part
+of this causal axis, and a v22 line cannot enter the v23 grammar merely because
+the prefix text is shared.
+
+Admission, build identity, noncredit metadata, and the rooted runner bind at
+least these typed causal facts, with strategy-specific exact counts rather
+than inferred totals:
+
+The host-reduction field `producer_wire_delta` remains the integer `1`; it is
+the established corrected-`0x0070` host-projection meaning, not the v23 NAS
+pair delta. The request and response pair deltas live only in the safety
+contract below.
+
+```text
+nas_tail_causal_target=strict-persistent-ims-wds-disconnect-within-111s-v1
+nas_tail_projection=whole-24-query-request-response-pump-package-v1
+nas_tail_fixed_transaction_6_reserved=1
+nas_tail_pair_request_wire_delta=24
+nas_tail_pair_response_wire_delta=24
+nas_tail_cursor_delta=0
+nas_tail_schedule_delta=0
+nas_tail_receive_pump_delta=0
+nas_tail_owner_lifetime_delta=0
+nas_tail_final_qmi_wire_delta=0
+nas_tail_raw_retention=none
+```
+
+The two capsules must be built, admitted, independently audited, and sealed
+before either run. Poll is the control and runs first. Its release decision is
+closed and is made only after stock restoration is proved:
+
+| Poll result | Reserve mate | Interpretation |
+| --- | --- | --- |
+| valid target disconnect | release | continue the matched causal pair |
+| valid survival | release | continue the matched causal pair |
+| non-target semantic result | hold | inconclusive; stop |
+| infrastructure, grammar, admission, sealing, or restoration failure | hold | invalid; stop |
+
+If released, the reserve arm is run exactly once. The completed-pair
+interpretation is likewise fixed:
+
+| Poll | Reserve | Interpretation |
+| --- | --- | --- |
+| target disconnect | survival | the whole 24-query request/response/pump package contributed within this schedule |
+| survival | target disconnect | the package was protective within this schedule |
+| target disconnect | target disconnect | the package was not necessary within this horizon |
+| survival | survival | neutral within this horizon |
+| either arm non-target or invalid | any | inconclusive; no causal pairing |
+
+A pre-treatment loss, malformed or unclosed record, mixed arm, admission
+mismatch, or unproved restoration is invalid. No row authorizes a retry.
+
+The valid v18 and v22 results cluster at roughly the same absolute connected
+age despite different late schedules and owner-close times. That weakens the
+owner-close hypothesis and makes a late IMS data-plane-liveness pulse the
+next mechanism-led discriminator if the 24-query tail is also non-necessary.
+The built kernel already emits its ordinary IPv6 Router Solicitation train
+when `rmnet_data1` is raised, so that future question must be framed honestly
+as one additional late, stock-shaped liveness package rather than first IMS
+traffic. V23 itself emits no new data-plane packet and authorizes no build,
+transfer, boot, call, or rung credit.
+
 ### 17c. SMS
 
 Send one SMS through the native telephony service and receive an independently

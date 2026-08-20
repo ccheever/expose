@@ -61,11 +61,12 @@ RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS="${RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS
 RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED="${RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS:-}"
-# v19 fixes the repaired quiet PRE internally.  A historical PRE selector is
-# rejected instead of being allowed to create a mixed v18/v19 artifact.
+# V23 fixes the repaired quiet PRE internally. A historical PRE or v22 NAS
+# selector is rejected instead of creating a mixed-contract artifact.
 RUNG17B_DIAGNOSTIC_PRE_STRATEGY="${RUNG17B_DIAGNOSTIC_PRE_STRATEGY:-}"
-RUNG17B_DIAGNOSTIC_NAS_STRATEGY_ENV="${RUNG17B_DIAGNOSTIC_NAS_STRATEGY:-}"
-RUNG17B_DIAGNOSTIC_NAS_STRATEGY="$RUNG17B_DIAGNOSTIC_NAS_STRATEGY_ENV"
+RUNG17B_DIAGNOSTIC_NAS_STRATEGY_LEGACY="${RUNG17B_DIAGNOSTIC_NAS_STRATEGY:-}"
+RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_ENV="${RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY:-}"
+RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY="$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_ENV"
 # A nonempty inherited final selector is itself invalid; it must never
 # silently select or label v18's common final RX-only window.
 RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY="${RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY:-}"
@@ -125,47 +126,50 @@ require_sha256() {
         die "SHA-256 mismatch for $path: expected $expected, got $actual"
 }
 
-# The v19 wire axis has one externally reviewed selector.  Retain the internal
-# variable used by identity/compiler plumbing, but require the admitted build
-# invocation to spell it exactly once on argv; an inherited value may only
+# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+# — the tail axis has one externally reviewed selector. Require the admitted
+# build invocation to spell it exactly once on argv; an inherited value may
 # confirm, never replace or contradict, that argument.
-diagnostic_nas_strategy_argument=""
-diagnostic_nas_strategy_argument_count=0
+diagnostic_nas_tail_strategy_argument=""
+diagnostic_nas_tail_strategy_argument_count=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
-        --nas-strategy)
-            [ "$#" -ge 2 ] || die "--nas-strategy requires a value"
-            diagnostic_nas_strategy_argument_count=$((
-                diagnostic_nas_strategy_argument_count + 1
+        --nas-tail-strategy)
+            [ "$#" -ge 2 ] || die "--nas-tail-strategy requires a value"
+            diagnostic_nas_tail_strategy_argument_count=$((
+                diagnostic_nas_tail_strategy_argument_count + 1
             ))
-            [ "$diagnostic_nas_strategy_argument_count" -eq 1 ] ||
-                die "--nas-strategy must be passed exactly once"
-            diagnostic_nas_strategy_argument="$2"
+            [ "$diagnostic_nas_tail_strategy_argument_count" -eq 1 ] ||
+                die "--nas-tail-strategy must be passed exactly once"
+            diagnostic_nas_tail_strategy_argument="$2"
             shift 2
             ;;
         *) die "unknown builder argument: $1" ;;
     esac
 done
-if [ -n "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY_ENV" ] &&
-        [ "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY_ENV" != "$diagnostic_nas_strategy_argument" ]; then
-    die "--nas-strategy conflicts with the inherited selector"
+if [ -n "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY_LEGACY" ]; then
+    die "RUNG17B_DIAGNOSTIC_NAS_STRATEGY is a rejected v22 selector"
 fi
-if [ "$diagnostic_nas_strategy_argument_count" -eq 1 ]; then
-    case "$diagnostic_nas_strategy_argument" in
-        send-nas-auto-register-once|omit-nas-auto-register) ;;
-        *) die "--nas-strategy is invalid" ;;
+if [ -n "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_ENV" ] &&
+        [ "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_ENV" != "$diagnostic_nas_tail_strategy_argument" ]; then
+    die "--nas-tail-strategy conflicts with the inherited selector"
+fi
+if [ "$diagnostic_nas_tail_strategy_argument_count" -eq 1 ]; then
+    case "$diagnostic_nas_tail_strategy_argument" in
+        poll-nas-tail-24|reserve-nas-tail-24) ;;
+        *) die "--nas-tail-strategy is invalid" ;;
     esac
-    RUNG17B_DIAGNOSTIC_NAS_STRATEGY="$diagnostic_nas_strategy_argument"
+    RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY="$diagnostic_nas_tail_strategy_argument"
 fi
 case "$RUNG17B_IMS_DIAGNOSTIC" in
     1)
-        [ "$diagnostic_nas_strategy_argument_count" -eq 1 ] ||
-            die "the v19 IMS diagnostic requires --nas-strategy exactly once"
+        [ "$diagnostic_nas_tail_strategy_argument_count" -eq 1 ] ||
+            die "the v23 IMS diagnostic requires --nas-tail-strategy exactly once"
         ;;
     "")
-        [ "$diagnostic_nas_strategy_argument_count" -eq 0 ] &&
-            [ -z "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY_ENV" ] ||
-            die "--nas-strategy is valid only in IMS diagnostic mode"
+        [ "$diagnostic_nas_tail_strategy_argument_count" -eq 0 ] &&
+            [ -z "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_ENV" ] ||
+            die "--nas-tail-strategy is valid only in IMS diagnostic mode"
         ;;
     *) die "RUNG17B_IMS_DIAGNOSTIC must be empty or 1" ;;
 esac
@@ -216,58 +220,60 @@ diagnostic_hypothesis_count=0
 if [ "$diagnostic_hypothesis_count" -gt 1 ]; then
     die "diagnostic Current Settings hypotheses are mutually exclusive"
 fi
-# @ref LLP 0157#v19-nas-automatic-registration-package-discriminator — the
-# repaired quiet PRE and final observation are fixed; only NAS transaction 6
-# may be sent or reserved locally.
+# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+# — the repaired quiet PRE, reserved transaction 6, and final observation are
+# fixed; only transactions 7 through 30 are polled or reserved locally.
 case "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" in
     "") ;;
     *) die "RUNG17B_DIAGNOSTIC_PRE_STRATEGY is invalid" ;;
 esac
-case "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY" in
-    ""|send-nas-auto-register-once|omit-nas-auto-register) ;;
-    *) die "RUNG17B_DIAGNOSTIC_NAS_STRATEGY is invalid" ;;
+case "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY" in
+    ""|poll-nas-tail-24|reserve-nas-tail-24) ;;
+    *) die "RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY is invalid" ;;
 esac
 [ -z "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
-    die "the v19 IMS diagnostic rejects the inherited final-observation selector"
+    die "the v23 IMS diagnostic rejects the inherited final-observation selector"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ] ||
-        die "the v19 IMS diagnostic requires the sole post-DFS owner schedule"
+        die "the v23 IMS diagnostic requires the sole post-DFS owner schedule"
     [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" ] ||
-        die "the v19 IMS diagnostic rejects historical schedule selectors"
+        die "the v23 IMS diagnostic rejects historical schedule selectors"
     [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] ||
-        die "the v19 IMS diagnostic fixes the quiet PRE internally"
-    [ -n "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY" ] ||
-        die "the v19 IMS diagnostic requires a NAS action strategy"
+        die "the v23 IMS diagnostic fixes the quiet PRE internally"
+    [ -n "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY" ] ||
+        die "the v23 IMS diagnostic requires a NAS tail strategy"
     [ -z "$QMI_TRACE_PATCH" ] ||
-        die "the v19 IMS diagnostic forbids an unadmitted QMI trace patch"
+        die "the v23 IMS diagnostic forbids an unadmitted QMI trace patch"
 else
     [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] &&
-        [ -z "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY" ] ||
+        [ -z "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY" ] ||
         die "diagnostic strategy selectors are valid only in IMS diagnostic mode"
 fi
-diagnostic_experiment="ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only"
-diagnostic_nas_action_requests_sent=0
-diagnostic_nas_action_response_successes=0
-diagnostic_nas_action_transactions_reserved=1
-diagnostic_nas_action_total_requests_sent=29
-case "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY" in
-    send-nas-auto-register-once)
-        diagnostic_nas_action_requests_sent=1
-        diagnostic_nas_action_response_successes=1
-        diagnostic_nas_action_transactions_reserved=0
-        diagnostic_nas_action_total_requests_sent=30
+diagnostic_experiment="ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only"
+diagnostic_nas_tail_transactions_reserved=1
+diagnostic_nas_tail_requests=24
+diagnostic_nas_tail_responses=24
+diagnostic_nas_total_requests_sent=29
+diagnostic_nas_total_responses=29
+case "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY" in
+    poll-nas-tail-24)
         ;;
-    omit-nas-auto-register)
+    reserve-nas-tail-24)
+        diagnostic_nas_tail_transactions_reserved=25
+        diagnostic_nas_tail_requests=0
+        diagnostic_nas_tail_responses=0
+        diagnostic_nas_total_requests_sent=5
+        diagnostic_nas_total_responses=5
         ;;
 esac
 
-# @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair — keep
-# the report-only producer marker, image identity, and embedded noncredit
-# metadata on one typed contract.
-emit_v19_diagnostic_contract() {
-    echo "nas_strategy=$RUNG17B_DIAGNOSTIC_NAS_STRATEGY"
+# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+# — keep the v23 tail axis, report-only producer marker, image identity, and
+# embedded noncredit metadata on one typed contract.
+emit_v23_diagnostic_contract() {
+    echo "nas_tail_strategy=$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY"
     echo "call_action=compile-time-disabled"
     echo "cellular_ui_publication=disabled-diagnostic"
     echo "diagnostic_purpose=ims-bootstrap-runtime-mutation-no-dial"
@@ -334,7 +340,20 @@ emit_v19_diagnostic_contract() {
     echo "post_pre_delay_schedule=absolute-monotonic-v1"
     echo "post_pre_delay_ms=8000"
     echo "post_pre_delay_deadline_offset_ms=68000"
-    echo "nas_action_causal_target=automatic-network-registration-request-response-receive-package-v1"
+    echo "nas_tail_causal_target=strict-persistent-ims-wds-disconnect-within-111s-v1"
+    echo "nas_tail_projection=whole-24-query-request-response-pump-package-v1"
+    echo "nas_tail_fixed_transaction_6_reserved=1"
+    echo "nas_tail_pair_request_wire_delta=24"
+    echo "nas_tail_pair_response_wire_delta=24"
+    echo "nas_tail_cursor_delta=0"
+    echo "nas_tail_schedule_delta=0"
+    echo "nas_tail_receive_pump_delta=0"
+    echo "nas_tail_owner_lifetime_delta=0"
+    echo "nas_tail_final_qmi_wire_delta=0"
+    echo "nas_tail_raw_retention=none"
+    echo "nas_action_requests_sent=0"
+    echo "nas_action_response_successes=0"
+    echo "nas_action_transactions_reserved=1"
     echo "nas_action_schedule=absolute-monotonic-7x9s-v1"
     echo "nas_action_slots=7"
     echo "nas_action_slot_ms=9000"
@@ -351,14 +370,18 @@ emit_v19_diagnostic_contract() {
     echo "nas_action_common_prefix_registration=known-public-non-one-v1"
     echo "nas_action_initial_transaction=1"
     echo "nas_action_axis_transaction=6"
-    echo "nas_action_common_tail_initial_transaction=7"
-    echo "nas_action_common_tail_final_transaction=30"
+    echo "nas_tail_initial_transaction=7"
+    echo "nas_tail_final_transaction=30"
     echo "nas_action_final_transaction=31"
-    echo "nas_action_common_tail_serving_requests=6"
-    echo "nas_action_common_tail_aux_requests=18"
-    echo "nas_action_common_tail_requests=24"
+    echo "nas_tail_serving_requests=6"
+    echo "nas_tail_aux_requests=18"
+    echo "nas_tail_query_count=24"
+    echo "nas_tail_groups=6"
+    echo "nas_tail_message_order=0x0024-0x004d-0x004f-0x0031-v1"
+    echo "nas_tail_reserve_response_policy=type2-invalid-v1"
+    echo "nas_tail_reserve_legacy_registration_one=0"
+    echo "nas_tail_poll_legacy_registration_one=informational-closed-boolean-v1"
     echo "nas_action_continue_after_registration_one=1"
-    echo "nas_action_pair_wire_delta=1"
     echo "nas_action_response_contract=matching-qmi-success-v1"
     echo "nas_action_receive_iteration_cap=64"
     echo "nas_action_entry_ims_wds_drain_count=1"
@@ -428,11 +451,12 @@ emit_v19_diagnostic_contract() {
     echo "ims_owner_post_dfs_settings_request_count=1"
     echo "ims_owner_total_settings_request_count=1"
     echo "wds_policy_settings_request_count=0"
-    echo "nas_action_requests_sent=$diagnostic_nas_action_requests_sent"
-    echo "nas_action_response_successes=$diagnostic_nas_action_response_successes"
-    echo "nas_action_strategy=$RUNG17B_DIAGNOSTIC_NAS_STRATEGY"
-    echo "nas_action_total_requests_sent=$diagnostic_nas_action_total_requests_sent"
-    echo "nas_action_transactions_reserved=$diagnostic_nas_action_transactions_reserved"
+    echo "nas_action_strategy=$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY"
+    echo "nas_tail_transactions_reserved=$diagnostic_nas_tail_transactions_reserved"
+    echo "nas_tail_requests=$diagnostic_nas_tail_requests"
+    echo "nas_tail_responses=$diagnostic_nas_tail_responses"
+    echo "nas_total_requests_sent=$diagnostic_nas_total_requests_sent"
+    echo "nas_total_responses=$diagnostic_nas_total_responses"
     echo "diagnostic_experiment=$diagnostic_experiment"
 }
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ] &&
@@ -447,7 +471,7 @@ module_signing_cert_files=()
 module_signing_state_before=""
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ -n "$MODULE_SIGNING_CERTS_STATE_DIR" ] ||
-        die "the v19 IMS diagnostic requires a pinned module-signing state"
+        die "the v23 IMS diagnostic requires a pinned module-signing state"
     case "$MODULE_SIGNING_CERTS_STATE_DIR" in
         /*) ;;
         *) die "MODULE_SIGNING_CERTS_STATE_DIR must be absolute" ;;
@@ -752,15 +776,15 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
             -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS=1
         )
     fi
-    case "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY" in
-        send-nas-auto-register-once)
+    case "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY" in
+        poll-nas-tail-24)
             qmi_cellular_cppflags+=(
-                -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE=1
+                -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_POLL24=1
             )
             ;;
-        omit-nas-auto-register)
+        reserve-nas-tail-24)
             qmi_cellular_cppflags+=(
-                -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT=1
+                -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1
             )
             ;;
     esac
@@ -864,7 +888,7 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
 {
     if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         echo "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic"
-        emit_v19_diagnostic_contract
+        emit_v23_diagnostic_contract
         echo "builtin_initramfs_mtime_epoch=$INITRAMFS_MTIME_EPOCH"
         echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
         echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
@@ -1009,10 +1033,10 @@ jq -cn \
         schema_version: 1
     }' >"$NEW_ROOT/expose-noncredit-image.json"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
-    # @ref LLP 0157#v19-nas-automatic-registration-package-discriminator —
-    # derive embedded typed metadata from the exact identity contract.
+    # @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+    # — derive embedded typed metadata from the exact v23 identity contract.
     diagnostic_contract_json="$(
-        emit_v19_diagnostic_contract |
+        emit_v23_diagnostic_contract |
             jq -Rn 'reduce inputs as $line ({};
                 ($line | capture("^(?<key>[A-Za-z0-9_]+)=(?<value>.*)$")) as $field |
                 .[$field.key] = (

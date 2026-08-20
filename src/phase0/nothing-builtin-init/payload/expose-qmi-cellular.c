@@ -106,18 +106,32 @@
 #error "v18 requires exactly one pre-window strategy and the quiet final window"
 #endif
 #if (defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE) || \
-        defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT)) && \
+        defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT) || \
+        defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_POLL24) || \
+        defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24)) && \
         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE)
-#error "a v19 NAS strategy requires the common automatic-registration package"
+#error "a v19-v23 NAS strategy requires the common automatic-registration package"
 #endif
 #if defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE) && \
         defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT)
-#error "v19 NAS automatic-registration strategies are mutually exclusive"
+#error "v22 NAS automatic-registration strategies are mutually exclusive"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_POLL24) && \
+        defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24)
+#error "v23 NAS tail strategies are mutually exclusive"
+#endif
+#if (defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_POLL24) || \
+        defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24)) && \
+        (defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE) || \
+         defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT))
+#error "v23 rejects the v22 send/omit selector domain"
 #endif
 #if defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE) && \
         (!defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE) && \
-         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT))
-#error "v19 requires exactly one NAS automatic-registration strategy"
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT) && \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_POLL24) && \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24))
+#error "the common NAS package requires exactly one v22 or v23 strategy"
 #endif
 #if defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE) && \
         (!defined(EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY) || \
@@ -125,7 +139,7 @@
          !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET) || \
          !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET) || \
          defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY))
-#error "v19 requires the quiet v18 PRE/final no-dial diagnostic"
+#error "v19-v23 require the quiet v18 PRE/final no-dial diagnostic"
 #endif
 
 #ifndef AF_QIPCRTR
@@ -1088,10 +1102,10 @@ static int qmi_send_request_nowait(struct qmi_client *client,
 #if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY) || \
         defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE)
 /* Failed diagnostic datagrams never consume a transaction or acquire request
- * credit.  This keeps both the v17 IMSA delta and the v19 NAS reservation
- * independently auditable from closed progress counters.
- * @ref LLP 0157#v19-nas-automatic-registration-package-discriminator — a
- * transaction-6 reservation is host bookkeeping, never a partial send. */
+ * credit.  This keeps both the v17 IMSA delta and every shared-package NAS
+ * reservation independently auditable from closed progress counters.
+ * @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+ * — every reserved transaction is host bookkeeping, never a partial send. */
 static int qmi_send_request_hardened_nowait(struct qmi_client *client,
         uint16_t message_id, const uint8_t *tlvs, size_t tlv_length,
         uint16_t *sent_transaction) {
@@ -8865,8 +8879,14 @@ static enum expose_qmi_nas_auto_register_strategy
 compiled_nas_auto_register_strategy(void) {
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE
     return EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_ONCE;
-#else
+#elif defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT)
     return EXPOSE_QMI_NAS_AUTO_REGISTER_OMIT;
+#elif defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_POLL24)
+    return EXPOSE_QMI_NAS_AUTO_REGISTER_POLL_TAIL_24;
+#elif defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24)
+    return EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE_TAIL_24;
+#else
+#error "the common NAS package has no compiled strategy"
 #endif
 }
 
@@ -8874,9 +8894,9 @@ compiled_nas_auto_register_strategy(void) {
  * the pure wire-header classifier; no raw status, identifier, packet, errno,
  * timing, or counter can enter the record.
  *
- * @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair —
- * report the closed branch after teardown with zero QMI-wire or action-terminal
- * causal-behavior delta. */
+ * @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+ * — report the closed branch after teardown without widening the raw family.
+ */
 static void report_nas_auto_register_cellular_done_invalid(
         const struct expose_qmi_nas_auto_register_cellular_done_projection
             *projection) {
@@ -9244,6 +9264,10 @@ static int run_nas_auto_register_package(
         compiled_nas_auto_register_strategy();
     const char *strategy_name =
         expose_qmi_nas_auto_register_strategy_name(strategy);
+    const int treatment_sends =
+        expose_qmi_nas_auto_register_treatment_sends(strategy);
+    const int tail_sends =
+        expose_qmi_nas_auto_register_tail_sends(strategy);
     struct qmi_client client = { .fd = -1 };
     struct expose_qmi_nas_auto_register_progress progress = {
         .nas_next_transaction = 1u,
@@ -9262,7 +9286,8 @@ static int run_nas_auto_register_package(
     int prefix_request_result;
     unsigned int slot;
 
-    if (strategy_name == NULL || imsa_client == NULL ||
+    if (strategy_name == NULL || treatment_sends < 0 || tail_sends < 0 ||
+            imsa_client == NULL ||
             ims_wds_client == NULL || observation == NULL ||
             nas_serving_observation == NULL ||
             nas_legacy_registration_one == NULL || imsa_client->fd < 0 ||
@@ -9414,10 +9439,11 @@ static int run_nas_auto_register_package(
         strategy_name, progress.nas_indications_consumed);
 
     /* Each slot has one shared response window and one receive-only boundary
-     * closure.  Transactions 7..30 are therefore identical in both arms even
-     * though the omit arm reserves transaction 6 without a datagram.
-     * @ref LLP 0157#v19-nas-automatic-registration-package-discriminator —
-     * preserve the full common NAS tail under absolute deadlines. */
+     * closure.  V23 reserves transaction 6 in both arms, then either sends and
+     * requires all transactions 7..30 or validates and reserves all 24 without
+     * a datagram.  Both arms keep the same pumps and absolute deadlines.
+     * @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+     * — isolate only the whole late NAS query package. */
     for (slot = 0u; slot < EXPOSE_QMI_NAS_AUTO_REGISTER_SLOTS; slot++) {
         uint32_t slot_offset_ms;
         int64_t slot_start_ms;
@@ -9463,7 +9489,7 @@ static int run_nas_auto_register_package(
                     EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSACTION,
                     EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_TRANSACTION,
                     &progress);
-            if (strategy == EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_ONCE) {
+            if (treatment_sends != 0) {
                 int send_result = send_and_receive_nas_auto_register_request(
                     &client, EXPOSE_QMI_NAS_INITIATE_NETWORK_REGISTER,
                     automatic_registration_tlv,
@@ -9519,29 +9545,43 @@ static int run_nas_auto_register_package(
                         (int)slot,
                         EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_REQUEST_WINDOW,
                         EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSACTION,
-                        EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_TRANSACTION,
+                        tail_sends != 0 ?
+                            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_TRANSACTION :
+                            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_TREATMENT_RESERVE,
                         &progress);
-                send_result = send_and_receive_nas_auto_register_request(
-                    &client, message, NULL, 0u, ordinal == 0u,
-                    request_deadline_ms,
-                    ordinal == 0u ? &tail_registration : NULL,
-                    &progress, &receive_result);
-                if (send_result != 0)
-                    return report_nas_auto_register_invalid(&client, strategy,
-                        (int)slot,
-                        EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_REQUEST_WINDOW,
-                        send_result < 0 ?
-                            EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSPORT :
-                            nas_auto_register_receive_invalid_reason(
-                                receive_result),
-                        send_result < 0 ?
-                            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_REQUEST_SEND :
-                            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_REQUEST_RESPONSE,
-                        &progress);
-                request_sent++;
-                response_successes++;
-                if (ordinal == 0u && tail_registration == 1u)
-                    progress.nas_legacy_registration_one = 1u;
+                if (tail_sends != 0) {
+                    send_result = send_and_receive_nas_auto_register_request(
+                        &client, message, NULL, 0u, ordinal == 0u,
+                        request_deadline_ms,
+                        ordinal == 0u ? &tail_registration : NULL,
+                        &progress, &receive_result);
+                    if (send_result != 0)
+                        return report_nas_auto_register_invalid(&client,
+                            strategy, (int)slot,
+                            EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_REQUEST_WINDOW,
+                            send_result < 0 ?
+                                EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSPORT :
+                                nas_auto_register_receive_invalid_reason(
+                                    receive_result),
+                            send_result < 0 ?
+                                EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_REQUEST_SEND :
+                                EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_REQUEST_RESPONSE,
+                            &progress);
+                    request_sent++;
+                    response_successes++;
+                    if (ordinal == 0u && tail_registration == 1u)
+                        progress.nas_legacy_registration_one = 1u;
+                } else {
+                    /* common_request() closed the exact transaction/message
+                     * tuple above.  Advancing only this local cursor provides
+                     * reservation credit without constructing or sending a
+                     * QMI datagram; the receive pumps below reject any type-2.
+                     */
+                    client.transaction++;
+                    progress.nas_next_transaction = client.transaction;
+                    progress.nas_transactions_reserved++;
+                    transaction_reserved++;
+                }
             }
         }
         receive_result = pump_nas_auto_register_until(&client,
@@ -9669,9 +9709,9 @@ static int report_imsa_final_observation_invalid_with_check(
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
     {
         /* Reclassify only a well-formed final WDS continuity terminal.  The
-         * inherited final-invalid record stays intact, while v19 adds the
+         * inherited final-invalid record stays intact, while the shared lane adds the
          * predeclared broad endpoint and normalized boundary progress.
-         * @ref LLP 0157#v19-nas-automatic-registration-package-discriminator
+         * @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
          * — semantic disconnects are interpretable; receive failures are not. */
         const enum expose_qmi_nas_auto_register_strategy nas_strategy =
             compiled_nas_auto_register_strategy();
@@ -10223,8 +10263,8 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
 /* The discovery tail has its own strict receive projection so malformed,
  * foreign, duplicate, or over-cap traffic cannot be collapsed into a false
  * readiness boolean.  Packet bytes and peer coordinates remain transient.
- * @ref LLP 0157#v19-nas-automatic-registration-package-discriminator — seal
- * continuity before two bounded, privacy-safe IMSA readiness queries. */
+ * @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+ * — seal continuity before two bounded, privacy-safe IMSA readiness queries. */
 enum nas_auto_register_readiness_receive_result {
     NAS_AUTO_REGISTER_READINESS_RECEIVE_OK = 0,
     NAS_AUTO_REGISTER_READINESS_RECEIVE_STOPPED,
@@ -10483,8 +10523,8 @@ static int run_nas_auto_register_readiness_tail(struct qmi_client *imsa_client,
     /* The continuity result is sealed by the caller before this function is
      * entered.  These two queries are absolute-slot discovery only and cannot
      * rehabilitate or alter that result.
-     * @ref LLP 0157#v19-nas-automatic-registration-package-discriminator —
-     * post-outcome IMSA readiness is neither call admission nor rung credit. */
+     * @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+     * — post-outcome IMSA readiness is neither call admission nor rung credit. */
     for (slot = 0u; slot <
             EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_SLOTS; slot++) {
         uint8_t response[1024];
@@ -11482,8 +11522,9 @@ int main(void) {
     /* Snapshot the actual no-action branch now, but defer its sole stdout
      * record until every modem owner and syshealth child has been joined.  The
      * snapshot is pure and cannot perturb the remaining lifetime or schedule.
-     * @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair —
-     * an earlier causal no-action gate wins over any later teardown failure. */
+     * @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+     * — an earlier causal no-action gate wins over any later teardown failure.
+     */
     cellular_done_projection_present =
         expose_qmi_nas_auto_register_cellular_done_no_action(dms,
             imsa_pre_window_status, wds, nas_action_status,

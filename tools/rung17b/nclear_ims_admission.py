@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v22"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v23"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
@@ -26,7 +26,7 @@ BUILTIN_INITRAMFS_TOPOLOGY_SHA256 = (
     "9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127"
 )
 EXPERIMENT = (
-    "ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only"
+    "ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only"
 )
 EXPERIMENTS = {
     EXPERIMENT: {
@@ -40,31 +40,32 @@ EXPERIMENTS = {
         "wds_policy_settings_request_count": 0,
     },
 }
-# @ref LLP 0157#v19-nas-automatic-registration-package-discriminator — v19
-# fixes the repaired quiet PRE and changes only whether NAS transaction 6 is
-# put on the wire or reserved in local bookkeeping.
-NAS_STRATEGIES = {
-    "send-nas-auto-register-once": {
-        "nas_action_strategy": "send-nas-auto-register-once",
-        "nas_action_requests_sent": 1,
-        "nas_action_response_successes": 1,
-        "nas_action_transactions_reserved": 0,
-        "nas_action_total_requests_sent": 30,
+# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+# — transaction 6 is reserved in both arms; only the 24-query tail changes.
+NAS_TAIL_STRATEGIES = {
+    "poll-nas-tail-24": {
+        "nas_action_strategy": "poll-nas-tail-24",
+        "nas_tail_transactions_reserved": 1,
+        "nas_tail_requests": 24,
+        "nas_tail_responses": 24,
+        "nas_total_requests_sent": 29,
+        "nas_total_responses": 29,
     },
-    "omit-nas-auto-register": {
-        "nas_action_strategy": "omit-nas-auto-register",
-        "nas_action_requests_sent": 0,
-        "nas_action_response_successes": 0,
-        "nas_action_transactions_reserved": 1,
-        "nas_action_total_requests_sent": 29,
+    "reserve-nas-tail-24": {
+        "nas_action_strategy": "reserve-nas-tail-24",
+        "nas_tail_transactions_reserved": 25,
+        "nas_tail_requests": 0,
+        "nas_tail_responses": 0,
+        "nas_total_requests_sent": 5,
+        "nas_total_responses": 5,
     },
 }
-# @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair —
-# v22 joins one closed report-only producer failure marker to the terminal
-# records; its changed producer grammar requires fresh arm-specific boots.
+# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+# — v23 changes the strategy and progress grammar while retaining the closed
+# report-only producer failure marker and private raw-family names.
 HOST_REDUCTION = {
     "bootstrap_nas_primary_projection": (
-        "first-required-substep-qmi-error-class-detail-closed-v7"
+        "first-required-substep-qmi-error-class-detail-closed-v8"
     ),
     "cellular_done_invalid_projection": (
         "producer-marker-joined-closed-first-gate-no-raw-v1"
@@ -155,9 +156,24 @@ COMMON_SAFETY = {
     "post_pre_delay_schedule": "absolute-monotonic-v1",
     "post_pre_delay_ms": 8000,
     "post_pre_delay_deadline_offset_ms": 68000,
-    "nas_action_causal_target": (
-        "automatic-network-registration-request-response-receive-package-v1"
+    "nas_tail_causal_target": (
+        "strict-persistent-ims-wds-disconnect-within-111s-v1"
     ),
+    "nas_tail_projection": (
+        "whole-24-query-request-response-pump-package-v1"
+    ),
+    "nas_tail_fixed_transaction_6_reserved": 1,
+    "nas_tail_pair_request_wire_delta": 24,
+    "nas_tail_pair_response_wire_delta": 24,
+    "nas_tail_cursor_delta": 0,
+    "nas_tail_schedule_delta": 0,
+    "nas_tail_receive_pump_delta": 0,
+    "nas_tail_owner_lifetime_delta": 0,
+    "nas_tail_final_qmi_wire_delta": 0,
+    "nas_tail_raw_retention": "none",
+    "nas_action_requests_sent": 0,
+    "nas_action_response_successes": 0,
+    "nas_action_transactions_reserved": 1,
     "nas_action_schedule": "absolute-monotonic-7x9s-v1",
     "nas_action_slots": 7,
     "nas_action_slot_ms": 9000,
@@ -174,14 +190,18 @@ COMMON_SAFETY = {
     "nas_action_common_prefix_registration": "known-public-non-one-v1",
     "nas_action_initial_transaction": 1,
     "nas_action_axis_transaction": 6,
-    "nas_action_common_tail_initial_transaction": 7,
-    "nas_action_common_tail_final_transaction": 30,
+    "nas_tail_initial_transaction": 7,
+    "nas_tail_final_transaction": 30,
     "nas_action_final_transaction": 31,
-    "nas_action_common_tail_serving_requests": 6,
-    "nas_action_common_tail_aux_requests": 18,
-    "nas_action_common_tail_requests": 24,
+    "nas_tail_serving_requests": 6,
+    "nas_tail_aux_requests": 18,
+    "nas_tail_query_count": 24,
+    "nas_tail_groups": 6,
+    "nas_tail_message_order": "0x0024-0x004d-0x004f-0x0031-v1",
+    "nas_tail_reserve_response_policy": "type2-invalid-v1",
+    "nas_tail_reserve_legacy_registration_one": 0,
+    "nas_tail_poll_legacy_registration_one": "informational-closed-boolean-v1",
     "nas_action_continue_after_registration_one": 1,
-    "nas_action_pair_wire_delta": 1,
     "nas_action_response_contract": "matching-qmi-success-v1",
     "nas_action_receive_iteration_cap": 64,
     "nas_action_entry_ims_wds_drain_count": 1,
@@ -277,16 +297,19 @@ MAX_JSON_BYTES = 128 * 1024
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
 COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 
-NAS_STRATEGY_KEYS = frozenset(next(iter(NAS_STRATEGIES.values())))
-if any(frozenset(values) != NAS_STRATEGY_KEYS for values in NAS_STRATEGIES.values()):
-    raise RuntimeError("NAS-strategy safety fields differ")
+NAS_TAIL_STRATEGY_KEYS = frozenset(next(iter(NAS_TAIL_STRATEGIES.values())))
+if any(
+    frozenset(values) != NAS_TAIL_STRATEGY_KEYS
+    for values in NAS_TAIL_STRATEGIES.values()
+):
+    raise RuntimeError("NAS-tail-strategy safety fields differ")
 
 IDENTITY_KEYS = frozenset(
     {
         "variant",
-        "nas_strategy",
+        "nas_tail_strategy",
         *COMMON_SAFETY,
-        *NAS_STRATEGY_KEYS,
+        *NAS_TAIL_STRATEGY_KEYS,
         "builtin_initramfs_mtime_epoch",
         "builtin_initramfs_entry_count",
         "builtin_initramfs_regular_file_count",
@@ -430,17 +453,17 @@ def _parse_document(raw: bytes) -> dict[str, object]:
     return document
 
 
-def _safety_values(nas_strategy: str) -> dict[str, int | str]:
-    if nas_strategy not in NAS_STRATEGIES:
-        raise AdmissionError("diagnostic NAS strategy is invalid")
+def _safety_values(nas_tail_strategy: str) -> dict[str, int | str]:
+    if nas_tail_strategy not in NAS_TAIL_STRATEGIES:
+        raise AdmissionError("diagnostic NAS tail strategy is invalid")
     return {
         **COMMON_SAFETY,
-        **NAS_STRATEGIES[nas_strategy],
+        **NAS_TAIL_STRATEGIES[nas_tail_strategy],
     }
 
 
 def _identity_values(
-    raw: bytes, experiment: str, nas_strategy: str, qmi_sha256: str
+    raw: bytes, experiment: str, nas_tail_strategy: str, qmi_sha256: str
 ) -> None:
     try:
         lines = raw.decode("ascii").splitlines()
@@ -458,8 +481,11 @@ def _identity_values(
         raise AdmissionError("build identity field set changed")
     expected = {
         "variant": "nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
-        "nas_strategy": nas_strategy,
-        **{key: str(value) for key, value in _safety_values(nas_strategy).items()},
+        "nas_tail_strategy": nas_tail_strategy,
+        **{
+            key: str(value)
+            for key, value in _safety_values(nas_tail_strategy).items()
+        },
         "builtin_initramfs_mtime_epoch": BUILTIN_INITRAMFS_MTIME_EPOCH,
         "builtin_initramfs_entry_count": str(BUILTIN_INITRAMFS_ENTRY_COUNT),
         "builtin_initramfs_regular_file_count": str(
@@ -772,14 +798,14 @@ def _validate_build_relation(
 def _validate_document(
     document: dict[str, object],
     experiment: str,
-    nas_strategy: str,
+    nas_tail_strategy: str,
     snapshots: dict[str, tuple[bytes, dict[str, int | str]]],
 ) -> None:
     if set(document) != {
         "experiment",
         "files",
         "host_reduction",
-        "nas_strategy",
+        "nas_tail_strategy",
         "safety",
         "schema",
     }:
@@ -787,10 +813,12 @@ def _validate_document(
     if (
         document.get("schema") != SCHEMA
         or document.get("experiment") != experiment
-        or document.get("nas_strategy") != nas_strategy
+        or document.get("nas_tail_strategy") != nas_tail_strategy
     ):
-        raise AdmissionError("admission schema, experiment, or NAS strategy changed")
-    expected_safety = _safety_values(nas_strategy)
+        raise AdmissionError(
+            "admission schema, experiment, or NAS tail strategy changed"
+        )
+    expected_safety = _safety_values(nas_tail_strategy)
     safety = document.get("safety")
     if (
         not isinstance(safety, dict)
@@ -816,7 +844,7 @@ def _validate_document(
             raise AdmissionError("an admitted diagnostic artifact changed")
     qmi_sha = str(snapshots["qmi_binary"][1]["sha256"])
     _identity_values(
-        snapshots["build_identity"][0], experiment, nas_strategy, qmi_sha
+        snapshots["build_identity"][0], experiment, nas_tail_strategy, qmi_sha
     )
     _validate_build_relation(snapshots)
 
@@ -835,12 +863,12 @@ def create(arguments: argparse.Namespace) -> None:
         "experiment": arguments.experiment,
         "files": {role: snapshots[role][1] for role in ROLES},
         "host_reduction": HOST_REDUCTION,
-        "nas_strategy": arguments.nas_strategy,
-        "safety": _safety_values(arguments.nas_strategy),
+        "nas_tail_strategy": arguments.nas_tail_strategy,
+        "safety": _safety_values(arguments.nas_tail_strategy),
         "schema": SCHEMA,
     }
     _validate_document(
-        document, arguments.experiment, arguments.nas_strategy, snapshots
+        document, arguments.experiment, arguments.nas_tail_strategy, snapshots
     )
     payload = _canonical(document)
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_CLOEXEC", 0)
@@ -866,7 +894,7 @@ def verify(arguments: argparse.Namespace) -> None:
     document = _parse_document(raw)
     snapshots = _snapshots(_role_paths(arguments))
     _validate_document(
-        document, arguments.experiment, arguments.nas_strategy, snapshots
+        document, arguments.experiment, arguments.nas_tail_strategy, snapshots
     )
 
 
@@ -882,7 +910,7 @@ def parser() -> argparse.ArgumentParser:
     create_parser.add_argument("--output", required=True)
     create_parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
     create_parser.add_argument(
-        "--nas-strategy", choices=tuple(NAS_STRATEGIES), required=True
+        "--nas-tail-strategy", choices=tuple(NAS_TAIL_STRATEGIES), required=True
     )
     _add_roles(create_parser)
     verify_parser = commands.add_parser("verify")
@@ -890,7 +918,7 @@ def parser() -> argparse.ArgumentParser:
     verify_parser.add_argument("--expected-sha256", required=True)
     verify_parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
     verify_parser.add_argument(
-        "--nas-strategy", choices=tuple(NAS_STRATEGIES), required=True
+        "--nas-tail-strategy", choices=tuple(NAS_TAIL_STRATEGIES), required=True
     )
     _add_roles(verify_parser)
     return result

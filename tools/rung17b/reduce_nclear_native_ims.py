@@ -111,6 +111,7 @@ PAYLOAD_DONE_RE = re.compile(
 V19_PAYLOAD_DONE = (
     b"EXPOSE payload event=payload_done script=/expose-rc lines=81 failures=0"
 )
+V23_PAYLOAD_DONE = V19_PAYLOAD_DONE
 IMS_WDS_CONTINUITY_INVALID_RE = re.compile(
     rb"ims_wds result=connection-continuity-invalid "
     rb"phase=(settings-immediate|settings-post-dfs|pre-socket|final) "
@@ -177,41 +178,52 @@ _V18_FINAL_OBSERVATION_EXPERIMENT = (
     "ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only"
 )
 FINAL_OBSERVATION_EXPERIMENT = (
-    "ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only"
+    "ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only"
 )
 _V18_HOST_REDUCTION_CONTRACT = (
     "first-required-substep-qmi-error-class-detail-closed-v3"
 )
 HOST_REDUCTION_CONTRACT = (
-    "first-required-substep-qmi-error-class-detail-closed-v7"
+    "first-required-substep-qmi-error-class-detail-closed-v8"
 )
+POLL_NAS_TAIL_STRATEGY = "poll-nas-tail-24"
+RESERVE_NAS_TAIL_STRATEGY = "reserve-nas-tail-24"
 NAS_STRATEGIES = {
-    "send-nas-auto-register-once": {
-        "send": 1,
-        "omit": 0,
-        "action_sent": 1,
-        "action_responses": 1,
-        "action_reserved": 0,
-        "total_sent": 30,
-        "total_responses": 30,
-    },
-    "omit-nas-auto-register": {
-        "send": 0,
-        "omit": 1,
+    POLL_NAS_TAIL_STRATEGY: {
+        "poll": 1,
+        "reserve": 0,
         "action_sent": 0,
         "action_responses": 0,
         "action_reserved": 1,
+        "tail_sent_per_group": 4,
+        "tail_responses_per_group": 4,
+        "tail_reserved_per_group": 0,
         "total_sent": 29,
         "total_responses": 29,
+        "total_reserved": 1,
+    },
+    RESERVE_NAS_TAIL_STRATEGY: {
+        "poll": 0,
+        "reserve": 1,
+        "action_sent": 0,
+        "action_responses": 0,
+        "action_reserved": 1,
+        "tail_sent_per_group": 0,
+        "tail_responses_per_group": 0,
+        "tail_reserved_per_group": 4,
+        "total_sent": 5,
+        "total_responses": 5,
+        "total_reserved": 25,
     },
 }
+NAS_TAIL_STRATEGIES = NAS_STRATEGIES
 
-# @ref LLP 0157#v19-nas-automatic-registration-package-discriminator — the
-# reducer admits only the producer's fixed package schedule.  In particular,
-# the shared transaction cursor is not evidence that the omit arm sent tx6.
+# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+# — the cursor advances over both wire transactions and local reservations;
+# equal cursors therefore never imply equal wire cardinality.
 NAS_AUTO_REGISTER_PREFIX_RE = re.compile(
     rb"nas_auto_register phase=prefix-terminal "
-    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"strategy=(poll-nas-tail-24|reserve-nas-tail-24) "
     rb"result=complete common_prefix_requests=5 common_prefix_responses=5 "
     rb"nas_legacy_registration_one=0 nas_requests_sent=5 nas_responses=5 "
     rb"nas_transactions_reserved=0 nas_indications_consumed=(0|[1-9]|[1-5][0-9]|6[0-4]) "
@@ -219,7 +231,7 @@ NAS_AUTO_REGISTER_PREFIX_RE = re.compile(
 )
 NAS_AUTO_REGISTER_ENTRY_RE = re.compile(
     rb"nas_auto_register phase=entry "
-    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"strategy=(poll-nas-tail-24|reserve-nas-tail-24) "
     rb"slots=7 slot_ms=9000 request_window_ms=900 rx_cutoff_ms=1000 "
     rb"tail_cutoff_ms=63000 horizon_ms=111000 nas_receive_cap=64 "
     rb"ims_wds_drains=1 imsa_drain_checkpoints=1 "
@@ -229,13 +241,13 @@ NAS_AUTO_REGISTER_ENTRY_RE = re.compile(
 )
 NAS_AUTO_REGISTER_SLOT_RE = re.compile(
     rb"nas_auto_register phase=slot "
-    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"strategy=(poll-nas-tail-24|reserve-nas-tail-24) "
     rb"slot=([0-6]) boundary=slot-end request_sent=([0-4]) "
-    rb"response_successes=([0-4]) transaction_reserved=([01]) "
+    rb"response_successes=([0-4]) transaction_reserved=([0-4]) "
     rb"nas_legacy_registration_one=([01]) "
-    rb"nas_requests_sent=([0-9]|[12][0-9]|30) "
-    rb"nas_responses=([0-9]|[12][0-9]|30) "
-    rb"nas_transactions_reserved=([01]) nas_slots_completed=([1-7]) "
+    rb"nas_requests_sent=([0-9]|1[0-9]|2[0-9]) "
+    rb"nas_responses=([0-9]|1[0-9]|2[0-9]) "
+    rb"nas_transactions_reserved=([0-9]|1[0-9]|2[0-5]) nas_slots_completed=([1-7]) "
     rb"nas_drain_checkpoints=([2468]|1[024]) "
     rb"nas_indications_consumed=(0|[1-9]|[1-5][0-9]|6[0-4]) "
     rb"nas_next_transaction=(7|11|15|19|23|27|31) "
@@ -243,10 +255,10 @@ NAS_AUTO_REGISTER_SLOT_RE = re.compile(
 )
 NAS_AUTO_REGISTER_CUTOFF_RE = re.compile(
     rb"nas_auto_register phase=cutoff "
-    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"strategy=(poll-nas-tail-24|reserve-nas-tail-24) "
     rb"slot=7 boundary=window-end result=complete action_window_status=0 "
-    rb"nas_requests_sent=(29|30) nas_responses=(29|30) "
-    rb"nas_transactions_reserved=([01]) nas_slots_completed=7 "
+    rb"nas_requests_sent=(5|29) nas_responses=(5|29) "
+    rb"nas_transactions_reserved=(1|25) nas_slots_completed=7 "
     rb"nas_drain_checkpoints=15 "
     rb"nas_indications_consumed=(0|[1-9]|[1-5][0-9]|6[0-4]) "
     rb"nas_next_transaction=31 owner_closed=1 "
@@ -277,7 +289,7 @@ _NAS_AUTO_REGISTER_FAILED_CHECK_RE = (
 )
 NAS_AUTO_REGISTER_INVALID_RE = re.compile(
     rb"nas_auto_register phase=invalid "
-    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"strategy=(poll-nas-tail-24|reserve-nas-tail-24) "
     rb"slot=(-1|[0-7]) boundary=("
     + _NAS_AUTO_REGISTER_INVALID_BOUNDARY_RE
     + rb") reason=("
@@ -285,9 +297,9 @@ NAS_AUTO_REGISTER_INVALID_RE = re.compile(
     + rb") failed_check=("
     + _NAS_AUTO_REGISTER_FAILED_CHECK_RE
     + rb") action_window_status=([12]) "
-    rb"nas_requests_sent=([0-9]|[12][0-9]|30) "
-    rb"nas_responses=([0-9]|[12][0-9]|30) "
-    rb"nas_transactions_reserved=([01]) nas_slots_completed=([0-7]) "
+    rb"nas_requests_sent=([0-9]|1[0-9]|2[0-9]) "
+    rb"nas_responses=([0-9]|1[0-9]|2[0-9]) "
+    rb"nas_transactions_reserved=([0-9]|1[0-9]|2[0-5]) nas_slots_completed=([0-7]) "
     rb"nas_drain_checkpoints=(0|[1-9]|1[0-5]) "
     rb"nas_indications_consumed=(0|[1-9]|[1-5][0-9]|6[0-4]) "
     rb"nas_legacy_registration_one=([01]) "
@@ -297,7 +309,7 @@ NAS_AUTO_REGISTER_INVALID_RE = re.compile(
 )
 NAS_AUTO_REGISTER_CONTINUITY_ENTRY_RE = re.compile(
     rb"nas_auto_register_continuity phase=entry "
-    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"strategy=(poll-nas-tail-24|reserve-nas-tail-24) "
     rb"boundary=final-entry result=begin nas_next_transaction=31 "
     rb"ims_wds_next_transaction=8 imsa_next_transaction=3"
 )
@@ -320,7 +332,7 @@ _CONTINUITY_VERBOSE_END_RE = (
 )
 NAS_AUTO_REGISTER_CONTINUITY_TERMINAL_RE = re.compile(
     rb"nas_auto_register_continuity phase=terminal "
-    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"strategy=(poll-nas-tail-24|reserve-nas-tail-24) "
     rb"boundary=(final-entry|slot-start|slot-post-subslots|final-cutoff) "
     rb"result=(target-disconnected|non-target|survived) "
     rb"continuity_status=([023]) "
@@ -343,7 +355,7 @@ NAS_AUTO_REGISTER_CONTINUITY_TERMINAL_RE = re.compile(
 )
 NAS_AUTO_REGISTER_CONTINUITY_INVALID_RE = re.compile(
     rb"nas_auto_register_continuity phase=invalid "
-    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"strategy=(poll-nas-tail-24|reserve-nas-tail-24) "
     rb"boundary=(final-entry|slot-start|slot-post-subslots|final-cutoff) "
     rb"result=infrastructure-invalid continuity_status=1 "
     rb"final_slots_completed=(0|[1-9]|1[0-6]) "
@@ -365,14 +377,14 @@ NAS_AUTO_REGISTER_CONTINUITY_INVALID_RE = re.compile(
 )
 NAS_AUTO_REGISTER_READINESS_SLOT_RE = re.compile(
     rb"nas_auto_register_readiness phase=slot "
-    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"strategy=(poll-nas-tail-24|reserve-nas-tail-24) "
     rb"slot=([01]) boundary=slot-end query=(registration|voice) "
     rb"response_success=1 registration_ready=([01]) voice_ready_wwan=([01]) "
     rb"slots_completed=([12]) imsa_next_transaction=([45])"
 )
 NAS_AUTO_REGISTER_READINESS_TERMINAL_RE = re.compile(
     rb"nas_auto_register_readiness phase=terminal "
-    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"strategy=(poll-nas-tail-24|reserve-nas-tail-24) "
     rb"result=complete readiness_status=0 slots_completed=2 "
     rb"registration_requests=1 voice_requests=1 response_successes=2 "
     rb"registration_ready=([01]) voice_ready_wwan=([01]) "
@@ -395,7 +407,7 @@ _NAS_READINESS_FAILED_CHECK_RE = (
 )
 NAS_AUTO_REGISTER_READINESS_INVALID_RE = re.compile(
     rb"nas_auto_register_readiness phase=invalid "
-    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"strategy=(poll-nas-tail-24|reserve-nas-tail-24) "
     rb"slot=(-1|[0-2]) boundary=("
     + _NAS_READINESS_INVALID_BOUNDARY_RE
     + rb") reason=("
@@ -1030,8 +1042,8 @@ V19_OUTPUT_ORDER = (
     *V17_OUTPUT_ORDER[:10],
     "imsa_pre_quiet_strategy",
     *V17_OUTPUT_ORDER[12:27],
-    "nas_auto_register_send_strategy",
-    "nas_auto_register_omit_strategy",
+    "nas_tail_poll24_strategy",
+    "nas_tail_reserve24_strategy",
     "nas_auto_register_prefix_terminal",
     "nas_auto_register_entry",
     "nas_auto_register_slot_records",
@@ -1045,10 +1057,10 @@ V19_OUTPUT_ORDER = (
     "nas_auto_register_common_prefix_responses",
     "nas_auto_register_action_requests",
     "nas_auto_register_action_responses",
-    "nas_auto_register_reserved_transactions",
-    "nas_auto_register_common_tail_groups",
-    "nas_auto_register_common_tail_requests",
-    "nas_auto_register_common_tail_responses",
+    "nas_tail_transactions_reserved",
+    "nas_tail_groups",
+    "nas_tail_requests",
+    "nas_tail_responses",
     "nas_auto_register_total_requests",
     "nas_auto_register_total_responses",
     "nas_auto_register_indications_consumed",
@@ -1096,6 +1108,7 @@ V19_OUTPUT_ORDER = (
         }
     ),
 )
+V23_OUTPUT_ORDER = V19_OUTPUT_ORDER
 
 QMI_CALL_DONE_KEYS = (
     "imss_primary",
@@ -1354,6 +1367,8 @@ PUBLIC_V19_STRUCTURED_ERROR_CODES = frozenset(
         ErrorCode.CELLULAR_DONE_INVALID,
     }
 )
+PUBLIC_V23_CODE_ONLY_ERROR_CODES = PUBLIC_V19_CODE_ONLY_ERROR_CODES
+PUBLIC_V23_STRUCTURED_ERROR_CODES = PUBLIC_V19_STRUCTURED_ERROR_CODES
 
 
 class ContinuityError(ReduceError):
@@ -6031,7 +6046,7 @@ def _v19_action_invalid_reachable(
         expected = (
             contract["total_sent"],
             contract["total_responses"],
-            contract["action_reserved"],
+            contract["total_reserved"],
             7,
             15,
             credited_legacy_one,
@@ -6065,10 +6080,11 @@ def _v19_action_invalid_reachable(
         responses > sent
         or sent - responses > 1
         or transaction != sent + reserved + 1
-        or reserved > contract["action_reserved"]
+        or reserved > contract["total_reserved"]
         or indications > 64
         or indications < credited_indications
         or (credited_legacy_one and not legacy_one)
+        or (strategy == RESERVE_NAS_TAIL_STRATEGY and legacy_one != 0)
         or (reason == "indication-cap" and indications != 64)
     ):
         return False
@@ -6229,7 +6245,7 @@ def _v19_action_invalid_reachable(
         final_progress = (
             contract["total_sent"],
             contract["total_responses"],
-            contract["action_reserved"],
+            contract["total_reserved"],
             7,
         )
         if (
@@ -6249,13 +6265,19 @@ def _v19_action_invalid_reachable(
 
     if slot != credited_slots or not 0 <= slot < 7:
         return False
-    base_sent = 5 + (
-        contract["action_sent"] if slot >= 1 else 0
-    ) + 4 * max(0, slot - 1)
-    base_reserved = contract["action_reserved"] if slot >= 1 else 0
+    prior_tail_groups = max(0, slot - 1)
+    base_sent = 5 + contract["tail_sent_per_group"] * prior_tail_groups
+    base_responses = (
+        5 + contract["tail_responses_per_group"] * prior_tail_groups
+    )
+    base_reserved = (
+        0
+        if slot == 0
+        else 1 + contract["tail_reserved_per_group"] * prior_tail_groups
+    )
     base = (
         base_sent,
-        base_sent,
+        base_responses,
         base_reserved,
         slot,
         2 * slot,
@@ -6266,7 +6288,7 @@ def _v19_action_invalid_reachable(
     def legacy_reachable(response_count: int) -> bool:
         if credited_legacy_one:
             return legacy_one == 1
-        if slot == 0 or response_count == base_sent:
+        if slot == 0 or response_count == base_responses:
             return legacy_one == 0
         return legacy_one in {0, 1}
 
@@ -6282,13 +6304,27 @@ def _v19_action_invalid_reachable(
             and indications == credited_indications
         )
     if failed_check == "treatment-reserve":
+        if boundary != "request-window" or reason != "transaction":
+            return False
+        if slot == 0:
+            expected_reservation_progress = {base}
+        elif strategy == RESERVE_NAS_TAIL_STRATEGY:
+            expected_reservation_progress = {
+                (
+                    base_sent,
+                    base_responses,
+                    base_reserved + ordinal,
+                    slot,
+                    2 * slot,
+                    base_sent + base_reserved + ordinal + 1,
+                )
+                for ordinal in range(4)
+            }
+        else:
+            return False
         return (
-            strategy == "omit-nas-auto-register"
-            and slot == 0
-            and boundary == "request-window"
-            and reason == "transaction"
-            and (sent, responses, reserved, completed, drains, transaction)
-            == base
+            (sent, responses, reserved, completed, drains, transaction)
+            in expected_reservation_progress
             and legacy_one == 0
             and indications == credited_indications
         )
@@ -6306,31 +6342,13 @@ def _v19_action_invalid_reachable(
                     and legacy_one == 0
                     and indications == credited_indications
                 )
-            if strategy != "send-nas-auto-register-once":
-                return False
-            if failed_check == "request-send":
-                expected = base
-                allowed_reason = reason == "transport"
-            else:
-                expected = (
-                    base_sent + 1, base_sent, 0, 0, 0, base_sent + 2
-                )
-                allowed_reason = reason in receive_reasons - {"serving-state"}
-            return (
-                boundary == "request-window"
-                and allowed_reason
-                and (sent, responses, reserved, completed, drains,
-                     transaction) == expected
-                and legacy_one == 0
-                and (
-                    failed_check != "request-send"
-                    or indications == credited_indications
-                )
-            )
+            return False
+        if strategy != POLL_NAS_TAIL_STRATEGY:
+            return False
         for ordinal in range(4):
             before = (
                 base_sent + ordinal,
-                base_sent + ordinal,
+                base_responses + ordinal,
                 base_reserved,
                 slot,
                 2 * slot,
@@ -6338,7 +6356,7 @@ def _v19_action_invalid_reachable(
             )
             after_send = (
                 base_sent + ordinal + 1,
-                base_sent + ordinal,
+                base_responses + ordinal,
                 base_reserved,
                 slot,
                 2 * slot,
@@ -6385,14 +6403,23 @@ def _v19_action_invalid_reachable(
                 return True
         return False
     full_sent = base_sent + (
-        contract["action_sent"] if slot == 0 else 4
+        contract["action_sent"]
+        if slot == 0
+        else contract["tail_sent_per_group"]
     )
-    full_reserved = (
-        contract["action_reserved"] if slot == 0 else base_reserved
+    full_responses = base_responses + (
+        contract["action_responses"]
+        if slot == 0
+        else contract["tail_responses_per_group"]
+    )
+    full_reserved = base_reserved + (
+        contract["action_reserved"]
+        if slot == 0
+        else contract["tail_reserved_per_group"]
     )
     full = (
         full_sent,
-        full_sent,
+        full_responses,
         full_reserved,
         slot,
         full_sent + full_reserved + 1,
@@ -6425,7 +6452,7 @@ def _v19_action_invalid_reachable(
             boundary == "slot-end"
             and reason == "transaction"
             and (sent, responses, reserved, completed, transaction)
-            == (full_sent, full_sent, full_reserved, slot + 1,
+            == (full_sent, full_responses, full_reserved, slot + 1,
                 full_sent + full_reserved + 1)
             and drains == 2 * slot + 2
         )
@@ -6679,9 +6706,24 @@ V22_CELLULAR_DONE_INVALID_FIELD_COUNT = 17
 V22_CELLULAR_DONE_INVALID_CARDINALITY = (
     "exactly-one-on-projected-failure-otherwise-zero"
 )
+V23_CELLULAR_DONE_INVALID_MARKER_PREFIX = (
+    V22_CELLULAR_DONE_INVALID_MARKER_PREFIX
+)
+V23_CELLULAR_DONE_INVALID_MARKER_FAMILY = (
+    V22_CELLULAR_DONE_INVALID_MARKER_FAMILY
+)
+V23_CELLULAR_DONE_INVALID_FIELD_NAMES = V22_CELLULAR_DONE_INVALID_FIELD_NAMES
+V23_CELLULAR_DONE_INVALID_FAILED_GATES = (
+    V22_CELLULAR_DONE_INVALID_FAILED_GATES
+)
+V23_CELLULAR_DONE_INVALID_FIELD_ORDER = V22_CELLULAR_DONE_INVALID_FIELD_ORDER
+V23_CELLULAR_DONE_INVALID_FIELD_COUNT = V22_CELLULAR_DONE_INVALID_FIELD_COUNT
+V23_CELLULAR_DONE_INVALID_CARDINALITY = (
+    V22_CELLULAR_DONE_INVALID_CARDINALITY
+)
 NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_RE = re.compile(
     V22_CELLULAR_DONE_INVALID_MARKER_PREFIX
-    + rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    + rb"strategy=(poll-nas-tail-24|reserve-nas-tail-24) "
     rb"failed_gate=(dms|pre-window|post-general-wds|cellular-fixed) "
     rb"action_state=(before-prefix|cutoff) "
     rb"action_slots_completed=(0|7) "
@@ -7031,8 +7073,8 @@ def _prepare_v19_stream(
     pending_cellular_fields: dict[str, int] | None = None
     payload_done_seen = False
     projection = {
-        "nas_auto_register_send_strategy": contract["send"],
-        "nas_auto_register_omit_strategy": contract["omit"],
+        "nas_tail_poll24_strategy": contract["poll"],
+        "nas_tail_reserve24_strategy": contract["reserve"],
         "nas_auto_register_prefix_terminal": 0,
         "nas_auto_register_entry": 0,
         "nas_auto_register_slot_records": 0,
@@ -7046,10 +7088,10 @@ def _prepare_v19_stream(
         "nas_auto_register_common_prefix_responses": 0,
         "nas_auto_register_action_requests": 0,
         "nas_auto_register_action_responses": 0,
-        "nas_auto_register_reserved_transactions": 0,
-        "nas_auto_register_common_tail_groups": 0,
-        "nas_auto_register_common_tail_requests": 0,
-        "nas_auto_register_common_tail_responses": 0,
+        "nas_tail_transactions_reserved": 0,
+        "nas_tail_groups": 0,
+        "nas_tail_requests": 0,
+        "nas_tail_responses": 0,
         "nas_auto_register_total_requests": 0,
         "nas_auto_register_total_responses": 0,
         "nas_auto_register_indications_consumed": 0,
@@ -7239,18 +7281,37 @@ def _prepare_v19_stream(
                 indications,
             ) = values
             next_transaction = int(match.group(13))
-            expected_now = contract["action_sent"] if slot == 0 else 4
-            expected_reserved_now = contract["action_reserved"] if slot == 0 else 0
-            expected_sent = 5 + contract["action_sent"] + 4 * slot
-            expected_responses = 5 + contract["action_responses"] + 4 * slot
-            expected_reserved = contract["action_reserved"]
+            expected_now = (
+                contract["action_sent"]
+                if slot == 0
+                else contract["tail_sent_per_group"]
+            )
+            expected_responses_now = (
+                contract["action_responses"]
+                if slot == 0
+                else contract["tail_responses_per_group"]
+            )
+            expected_reserved_now = (
+                contract["action_reserved"]
+                if slot == 0
+                else contract["tail_reserved_per_group"]
+            )
+            expected_sent = (
+                5 + contract["tail_sent_per_group"] * slot
+            )
+            expected_responses = (
+                5 + contract["tail_responses_per_group"] * slot
+            )
+            expected_reserved = (
+                1 + contract["tail_reserved_per_group"] * slot
+            )
             expected_transaction = 7 + 4 * slot
             if (
                 action_state != "active"
                 or strategy != nas_strategy
                 or slot != action_slots
                 or sent_now != expected_now
-                or responses_now != expected_now
+                or responses_now != expected_responses_now
                 or reserved_now != expected_reserved_now
                 or sent != expected_sent
                 or responses != expected_responses
@@ -7260,6 +7321,10 @@ def _prepare_v19_stream(
                 or next_transaction != expected_transaction
                 or indications < action_indications
                 or (slot == 0 and observed_legacy_one != 0)
+                or (
+                    strategy == RESERVE_NAS_TAIL_STRATEGY
+                    and observed_legacy_one != 0
+                )
                 or (legacy_one == 1 and observed_legacy_one != 1)
             ):
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
@@ -7269,12 +7334,17 @@ def _prepare_v19_stream(
             projection["nas_auto_register_slot_records"] = action_slots
             projection["nas_auto_register_slots_completed"] = action_slots
             projection["nas_auto_register_drain_checkpoints"] = drains
-            projection["nas_auto_register_action_requests"] = contract["action_sent"]
-            projection["nas_auto_register_action_responses"] = contract["action_responses"]
-            projection["nas_auto_register_reserved_transactions"] = reserved
-            projection["nas_auto_register_common_tail_groups"] = max(0, action_slots - 1)
-            projection["nas_auto_register_common_tail_requests"] = 4 * max(0, action_slots - 1)
-            projection["nas_auto_register_common_tail_responses"] = 4 * max(0, action_slots - 1)
+            projection["nas_auto_register_action_requests"] = 0
+            projection["nas_auto_register_action_responses"] = 0
+            tail_groups = max(0, action_slots - 1)
+            projection["nas_tail_transactions_reserved"] = reserved
+            projection["nas_tail_groups"] = tail_groups
+            projection["nas_tail_requests"] = (
+                contract["tail_sent_per_group"] * tail_groups
+            )
+            projection["nas_tail_responses"] = (
+                contract["tail_responses_per_group"] * tail_groups
+            )
             projection["nas_auto_register_total_requests"] = sent
             projection["nas_auto_register_total_responses"] = responses
             projection["nas_auto_register_indications_consumed"] = indications
@@ -7295,7 +7365,7 @@ def _prepare_v19_stream(
                 or strategy != nas_strategy
                 or sent != contract["total_sent"]
                 or responses != contract["total_responses"]
-                or reserved != contract["action_reserved"]
+                or reserved != contract["total_reserved"]
                 or indications < action_indications
             ):
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)

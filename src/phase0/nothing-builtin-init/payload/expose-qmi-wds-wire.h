@@ -26,13 +26,14 @@
 #define EXPOSE_QMI_NAS_GET_SIGNAL_INFO 0x004fu
 
 /*
- * The v19 package keeps transactions 1..5 and 7..30 identical and makes
- * transaction 6 the only wire discriminator.  Reservation is host-local:
- * it advances the cursor but never counts as a sent datagram or response.
+ * The shared package preserves the v19-v22 transaction-6 discriminator and
+ * adds the v23 tail discriminator without changing its absolute schedule.
+ * Every reservation is host-local: it advances the cursor but never counts
+ * as a sent datagram or response.
  *
- * @ref LLP 0157#v19-nas-automatic-registration-package-discriminator —
- * isolate the whole automatic-registration request/response/receive package
- * inside one absolute schedule without changing the shared NAS tail.
+ * @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+ * — reserve transaction 6 in both v23 arms, then isolate the whole 24-query
+ * request/response/pump package at transactions 7..30.
  */
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_SLOTS 7u
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_COMMON_TAIL_SLOTS 6u
@@ -52,6 +53,12 @@
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_DRAIN_CHECKPOINTS 15u
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_TOTAL_REQUESTS 30u
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_OMIT_TOTAL_REQUESTS 29u
+#define EXPOSE_QMI_NAS_AUTO_REGISTER_POLL24_TOTAL_REQUESTS 29u
+#define EXPOSE_QMI_NAS_AUTO_REGISTER_POLL24_TOTAL_RESPONSES 29u
+#define EXPOSE_QMI_NAS_AUTO_REGISTER_POLL24_TOTAL_RESERVATIONS 1u
+#define EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE24_TOTAL_REQUESTS 5u
+#define EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE24_TOTAL_RESPONSES 5u
+#define EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE24_TOTAL_RESERVATIONS 25u
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_SLOTS 2u
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_SLOT_MS 1000u
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_REQUEST_WINDOW_MS 900u
@@ -69,6 +76,8 @@
 enum expose_qmi_nas_auto_register_strategy {
     EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_ONCE = 0,
     EXPOSE_QMI_NAS_AUTO_REGISTER_OMIT,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_POLL_TAIL_24,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE_TAIL_24,
 };
 
 enum expose_qmi_nas_auto_register_boundary {
@@ -176,12 +185,13 @@ enum expose_qmi_nas_auto_register_readiness_status {
     EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED,
 };
 
-/* The v22 producer reports only the same closed 17-field failure projection
+/* The v23 producer reports only the same closed 17-field failure projection
  * consumed by the host.  These enums cannot carry raw QMI results, errno,
  * packet content, identifiers, timing, or counters.
  *
- * @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair —
- * classify the actual producer branch instead of reconstructing it on host. */
+ * @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+ * — classify the actual producer branch instead of reconstructing it on host.
+ */
 enum expose_qmi_nas_auto_register_cellular_done_gate {
     EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_NONE = 0,
     EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_DMS,
@@ -1057,8 +1067,43 @@ static inline const char *expose_qmi_nas_auto_register_strategy_name(
         return "send-nas-auto-register-once";
     case EXPOSE_QMI_NAS_AUTO_REGISTER_OMIT:
         return "omit-nas-auto-register";
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_POLL_TAIL_24:
+        return "poll-nas-tail-24";
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE_TAIL_24:
+        return "reserve-nas-tail-24";
     default:
         return NULL;
+    }
+}
+
+/* Return one for a wire send, zero for a local reservation, and -1 for an
+ * invalid strategy.  Keeping these decisions pure lets the count lattice and
+ * the producer branch share one exhaustive strategy domain. */
+static inline int expose_qmi_nas_auto_register_treatment_sends(
+        enum expose_qmi_nas_auto_register_strategy strategy) {
+    switch (strategy) {
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_ONCE:
+        return 1;
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_OMIT:
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_POLL_TAIL_24:
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE_TAIL_24:
+        return 0;
+    default:
+        return -1;
+    }
+}
+
+static inline int expose_qmi_nas_auto_register_tail_sends(
+        enum expose_qmi_nas_auto_register_strategy strategy) {
+    switch (strategy) {
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_ONCE:
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_OMIT:
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_POLL_TAIL_24:
+        return 1;
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE_TAIL_24:
+        return 0;
+    default:
+        return -1;
     }
 }
 
@@ -1338,6 +1383,8 @@ static inline int expose_qmi_nas_auto_register_expected_progress(
         struct expose_qmi_nas_auto_register_progress *progress) {
     unsigned int sent;
     unsigned int reserved;
+    int treatment_sends;
+    int tail_sends;
 
     if (progress == NULL ||
             expose_qmi_nas_auto_register_strategy_name(strategy) == NULL ||
@@ -1345,13 +1392,20 @@ static inline int expose_qmi_nas_auto_register_expected_progress(
             cutoff_complete > 1u || (cutoff_complete != 0u &&
              slots_completed != EXPOSE_QMI_NAS_AUTO_REGISTER_SLOTS))
         return -1;
+    treatment_sends = expose_qmi_nas_auto_register_treatment_sends(strategy);
+    tail_sends = expose_qmi_nas_auto_register_tail_sends(strategy);
+    if (treatment_sends < 0 || tail_sends < 0) return -1;
     sent = EXPOSE_QMI_NAS_AUTO_REGISTER_PREFIX_REQUESTS;
     reserved = 0u;
     if (slots_completed != 0u) {
-        if (strategy == EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_ONCE) sent++;
-        else reserved = 1u;
-        sent += (slots_completed - 1u) *
-            EXPOSE_QMI_NAS_AUTO_REGISTER_COMMON_REQUESTS_PER_SLOT;
+        if (treatment_sends != 0) sent++;
+        else reserved++;
+        if (tail_sends != 0)
+            sent += (slots_completed - 1u) *
+                EXPOSE_QMI_NAS_AUTO_REGISTER_COMMON_REQUESTS_PER_SLOT;
+        else
+            reserved += (slots_completed - 1u) *
+                EXPOSE_QMI_NAS_AUTO_REGISTER_COMMON_REQUESTS_PER_SLOT;
     }
     *progress = (struct expose_qmi_nas_auto_register_progress) {
         .nas_requests_sent = sent,
@@ -1388,6 +1442,8 @@ static inline int expose_qmi_nas_auto_register_progress_is_exact(
             EXPOSE_QMI_NAS_AUTO_REGISTER_RECEIVE_CAP &&
         progress->nas_legacy_registration_one <= 1u &&
         (progress->nas_slots_completed > 1u ||
+         progress->nas_legacy_registration_one == 0u) &&
+        (strategy != EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE_TAIL_24 ||
          progress->nas_legacy_registration_one == 0u) &&
         expose_qmi_nas_auto_register_expected_progress(strategy,
             progress->nas_slots_completed, cutoff_complete, &expected) == 0 &&
@@ -1524,8 +1580,8 @@ expose_qmi_nas_auto_register_cellular_done_fixed_failure_name(
  * skipped the NAS action branch.  It changes no descriptor, transaction,
  * deadline, receive loop, or decision; success authorizes one stdout record.
  *
- * @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair —
- * bind the no-action marker to the branch that actually prevented entry. */
+ * @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+ * — bind the no-action marker to the branch that actually prevented entry. */
 static inline int expose_qmi_nas_auto_register_cellular_done_no_action(
         int dms_status, int imsa_pre_window_status, int wds_status,
         int nas_action_status, int nas_continuity_status,
@@ -1598,8 +1654,9 @@ static inline int expose_qmi_nas_auto_register_cellular_done_no_action(
  * its stop was attempted and failed, every other cellular field stayed fixed,
  * and the already-completed action/continuity/readiness tuple is exact.
  *
- * @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair —
- * distinguish the sole late fixed failure at its producer observation point. */
+ * @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
+ * — distinguish the sole late fixed failure at its producer observation point.
+ */
 static inline int expose_qmi_nas_auto_register_cellular_done_syshealth(
         unsigned int syshealth_stop_attempted, int syshealth_status,
         unsigned int other_cellular_fixed_ok, int dms_status,

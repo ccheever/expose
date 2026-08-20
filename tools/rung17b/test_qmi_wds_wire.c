@@ -2564,6 +2564,7 @@ static int test_nas_auto_register_package(void) {
     uint8_t technology[4];
     size_t packet_length;
     size_t index;
+    ptrdiff_t sent_length;
     unsigned int strategy;
     unsigned int slot;
     unsigned int ordinal;
@@ -2596,6 +2597,12 @@ static int test_nas_auto_register_package(void) {
         EXPOSE_QMI_NAS_AUTO_REGISTER_COMMON_TAIL_REQUESTS == 24u &&
         EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_TOTAL_REQUESTS == 30u &&
         EXPOSE_QMI_NAS_AUTO_REGISTER_OMIT_TOTAL_REQUESTS == 29u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_POLL24_TOTAL_REQUESTS == 29u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_POLL24_TOTAL_RESPONSES == 29u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_POLL24_TOTAL_RESERVATIONS == 1u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE24_TOTAL_REQUESTS == 5u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE24_TOTAL_RESPONSES == 5u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE24_TOTAL_RESERVATIONS == 25u &&
         EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_SLOTS == 2u &&
         EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_SLOT_MS == 1000u &&
         EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_REQUEST_WINDOW_MS == 900u &&
@@ -2607,10 +2614,36 @@ static int test_nas_auto_register_package(void) {
     CHECK(strcmp(expose_qmi_nas_auto_register_strategy_name(
         EXPOSE_QMI_NAS_AUTO_REGISTER_OMIT),
         "omit-nas-auto-register") == 0);
+    CHECK(strcmp(expose_qmi_nas_auto_register_strategy_name(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_POLL_TAIL_24),
+        "poll-nas-tail-24") == 0);
+    CHECK(strcmp(expose_qmi_nas_auto_register_strategy_name(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE_TAIL_24),
+        "reserve-nas-tail-24") == 0);
     CHECK(expose_qmi_nas_auto_register_strategy_name(
         (enum expose_qmi_nas_auto_register_strategy)-1) == NULL);
     CHECK(expose_qmi_nas_auto_register_strategy_name(
-        (enum expose_qmi_nas_auto_register_strategy)2) == NULL);
+        (enum expose_qmi_nas_auto_register_strategy)4) == NULL);
+    CHECK(expose_qmi_nas_auto_register_treatment_sends(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_ONCE) == 1);
+    CHECK(expose_qmi_nas_auto_register_treatment_sends(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_OMIT) == 0);
+    CHECK(expose_qmi_nas_auto_register_treatment_sends(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_POLL_TAIL_24) == 0);
+    CHECK(expose_qmi_nas_auto_register_treatment_sends(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE_TAIL_24) == 0);
+    CHECK(expose_qmi_nas_auto_register_tail_sends(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_ONCE) == 1);
+    CHECK(expose_qmi_nas_auto_register_tail_sends(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_OMIT) == 1);
+    CHECK(expose_qmi_nas_auto_register_tail_sends(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_POLL_TAIL_24) == 1);
+    CHECK(expose_qmi_nas_auto_register_tail_sends(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE_TAIL_24) == 0);
+    CHECK(expose_qmi_nas_auto_register_treatment_sends(
+        (enum expose_qmi_nas_auto_register_strategy)4) == -1);
+    CHECK(expose_qmi_nas_auto_register_tail_sends(
+        (enum expose_qmi_nas_auto_register_strategy)4) == -1);
     for (index = 0u; index < sizeof(boundary_names) /
             sizeof(boundary_names[0]); index++)
         CHECK(strcmp(expose_qmi_nas_auto_register_boundary_name(
@@ -2707,20 +2740,31 @@ static int test_nas_auto_register_package(void) {
     CHECK(!expose_qmi_nas_auto_register_tlv_is_exact(NULL,
         sizeof(exact_tlv)));
     CHECK(!expose_qmi_nas_auto_register_tlv_is_exact(exact_tlv, 3u));
-    CHECK(expose_qmi_nas_auto_register_datagram_complete(11u, 11));
-    CHECK(!expose_qmi_nas_auto_register_datagram_complete(11u, 10));
-    CHECK(!expose_qmi_nas_auto_register_datagram_complete(11u, -1));
+    for (index = 0u; index <= 32u; index++) {
+        for (sent_length = -1; sent_length <= 33; sent_length++)
+            CHECK(!!expose_qmi_nas_auto_register_datagram_complete(index,
+                sent_length) ==
+                (sent_length >= 0 && (size_t)sent_length == index));
+    }
+    CHECK(!expose_qmi_nas_auto_register_datagram_complete(11u,
+        PTRDIFF_MAX));
 
-    for (strategy = 0u; strategy <= 1u; strategy++) {
+    for (strategy = 0u; strategy <= 3u; strategy++) {
         for (slot = 0u; slot <= EXPOSE_QMI_NAS_AUTO_REGISTER_SLOTS; slot++) {
             enum expose_qmi_nas_auto_register_strategy strategy_value =
                 (enum expose_qmi_nas_auto_register_strategy)strategy;
             unsigned int treatment = slot != 0u;
+            unsigned int tail_groups = treatment ? slot - 1u : 0u;
+            unsigned int treatment_send = treatment &&
+                expose_qmi_nas_auto_register_treatment_sends(
+                    strategy_value) == 1;
+            unsigned int treatment_reserve = treatment && !treatment_send;
+            unsigned int tail_send =
+                expose_qmi_nas_auto_register_tail_sends(strategy_value) == 1;
             unsigned int expected_sent = 5u +
-                (treatment && strategy == 0u) +
-                (treatment ? (slot - 1u) * 4u : 0u);
-            unsigned int expected_reserved =
-                treatment && strategy == 1u;
+                treatment_send + (tail_send ? tail_groups * 4u : 0u);
+            unsigned int expected_reserved = treatment_reserve +
+                (tail_send ? 0u : tail_groups * 4u);
             uint16_t expected_next = slot == 0u ? 6u :
                 (uint16_t)(7u + (slot - 1u) * 4u);
 
@@ -2785,14 +2829,18 @@ static int test_nas_auto_register_package(void) {
             changed = progress;
             changed.nas_legacy_registration_one = 1u;
             CHECK(!!expose_qmi_nas_auto_register_progress_is_exact(
-                strategy_value, 0u, &changed) == (slot > 1u));
+                strategy_value, 0u, &changed) ==
+                (slot > 1u && tail_send));
         }
         CHECK(expose_qmi_nas_auto_register_expected_progress(
             (enum expose_qmi_nas_auto_register_strategy)strategy, 7u, 1u,
             &progress) == 0);
-        CHECK(progress.nas_requests_sent == (strategy == 0u ? 30u : 29u) &&
+        CHECK(progress.nas_requests_sent ==
+                (strategy == 0u ? 30u : strategy == 1u || strategy == 2u ?
+                    29u : 5u) &&
             progress.nas_responses == progress.nas_requests_sent &&
-            progress.nas_transactions_reserved == (strategy == 1u) &&
+            progress.nas_transactions_reserved ==
+                (strategy == 0u ? 0u : strategy == 3u ? 25u : 1u) &&
             progress.nas_drain_checkpoints == 15u &&
             progress.nas_next_transaction == 31u &&
             progress.owner_closed == 1u &&
@@ -2800,8 +2848,32 @@ static int test_nas_auto_register_package(void) {
                 (enum expose_qmi_nas_auto_register_strategy)strategy, 1u,
                 &progress));
     }
+    /* Pin the v23 causal lattice independently of the strategy helpers used
+     * by the producer.  In particular, reserve24 never acquires a sixth send
+     * or response while its local cursor still reaches transaction 31. */
+    for (slot = 0u; slot <= EXPOSE_QMI_NAS_AUTO_REGISTER_SLOTS; slot++) {
+        unsigned int tail_groups = slot == 0u ? 0u : slot - 1u;
+        uint16_t expected_next = slot == 0u ? 6u :
+            (uint16_t)(7u + tail_groups * 4u);
+
+        CHECK(expose_qmi_nas_auto_register_expected_progress(
+            EXPOSE_QMI_NAS_AUTO_REGISTER_POLL_TAIL_24, slot, 0u,
+            &progress) == 0);
+        CHECK(progress.nas_requests_sent == 5u + tail_groups * 4u &&
+            progress.nas_responses == 5u + tail_groups * 4u &&
+            progress.nas_transactions_reserved == (slot == 0u ? 0u : 1u) &&
+            progress.nas_next_transaction == expected_next);
+        CHECK(expose_qmi_nas_auto_register_expected_progress(
+            EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE_TAIL_24, slot, 0u,
+            &progress) == 0);
+        CHECK(progress.nas_requests_sent == 5u &&
+            progress.nas_responses == 5u &&
+            progress.nas_transactions_reserved ==
+                (slot == 0u ? 0u : 1u + tail_groups * 4u) &&
+            progress.nas_next_transaction == expected_next);
+    }
     CHECK(expose_qmi_nas_auto_register_expected_progress(
-        (enum expose_qmi_nas_auto_register_strategy)2, 0u, 0u,
+        (enum expose_qmi_nas_auto_register_strategy)4, 0u, 0u,
         &progress) != 0);
     CHECK(expose_qmi_nas_auto_register_expected_progress(
         EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_ONCE, 8u, 0u, &progress) != 0);
