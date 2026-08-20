@@ -204,18 +204,18 @@
 #if (defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE) || \
         defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE)) && \
         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE)
-#error "a v30 IMS WDS second-Start strategy requires the common package"
+#error "a v36 IMS WDS second-Start strategy requires the common package"
 #endif
 #if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE) && \
         defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE)
-#error "v30 IMS WDS second-Start strategies are mutually exclusive"
+#error "v36 IMS WDS second-Start strategies are mutually exclusive"
 #endif
 #if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE) && \
         ((!defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE) && \
           !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE)) || \
          (defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE) && \
           defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE)))
-#error "the common v30 IMS WDS second-Start package requires exactly one strategy"
+#error "the common v36 IMS WDS second-Start package requires exactly one strategy"
 #endif
 #if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE) && \
         (!defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE) || \
@@ -223,7 +223,16 @@
          defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY) || \
          !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE) || \
          !defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24))
-#error "v30 requires fixed reserve-tail, reserve-late-RS, and close-at-cutoff support"
+#error "v36 requires fixed reserve-tail, reserve-late-RS, and close-at-cutoff support"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE) && \
+        (!defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION) || \
+         EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION != 1)
+#error "the v36 second-Start package requires the closed rejection-class projection"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION) && \
+        !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE)
+#error "the v36 rejection-class projection requires the second-Start package"
 #endif
 
 #ifndef AF_QIPCRTR
@@ -9018,11 +9027,14 @@ static void close_ims_link_liveness_socket_quiet(void) {
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
 struct ims_wds_second_start_runtime {
     unsigned int status;
+    enum expose_qmi_ims_wds_second_start_rejection_class rejection_class;
     struct expose_qmi_ims_wds_second_start_progress progress;
 };
 
 static struct ims_wds_second_start_runtime ims_wds_second_start_runtime = {
     .status = EXPOSE_QMI_IMS_WDS_SECOND_START_NOT_ATTEMPTED,
+    .rejection_class =
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE,
 };
 
 static enum expose_qmi_ims_wds_second_start_strategy
@@ -10206,7 +10218,8 @@ consume_ims_wds_second_start_packet_nowait(struct qmi_client *client,
         return IMS_WDS_SECOND_START_RECEIVE_PUMP_INVALID;
     switch (expose_qmi_ims_wds_second_start_response(packet,
             (size_t)length,
-            EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION)) {
+            EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
+            &ims_wds_second_start_runtime.rejection_class)) {
     case EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_ACCEPTED:
         *response_seen = 1u;
         ims_wds_second_start_runtime.progress.response_successes = 1u;
@@ -10291,6 +10304,9 @@ drain_ims_wds_second_start_nowait(struct qmi_client *client,
     }
 }
 
+/* @ref LLP 0157#v36-privacy-closed-ims-wds-second-start-rejection-class-projection
+ * — every invalid row carries one universal closed class field; only the
+ * rejected Start-result site may carry a non-N/A value. */
 static int report_ims_wds_second_start_invalid(
         const struct expose_qmi_nas_auto_register_progress *nas_progress,
         enum expose_qmi_ims_wds_second_start_boundary boundary,
@@ -10309,15 +10325,20 @@ static int report_ims_wds_second_start_invalid(
         expose_qmi_ims_wds_second_start_invalid_reason_name(reason);
     const char *failed_check_name =
         expose_qmi_ims_wds_second_start_failed_check_name(failed_check);
+    const char *rejection_class_name =
+        expose_qmi_ims_wds_second_start_rejection_class_name(
+            ims_wds_second_start_runtime.rejection_class);
     uint16_t ims_wds_next_transaction = nas_progress == NULL ? 0u :
         nas_progress->ims_wds_next_transaction;
 
     if (strategy_name == NULL || boundary_name == NULL ||
             reason_name == NULL || failed_check_name == NULL ||
+            rejection_class_name == NULL ||
             !expose_qmi_ims_wds_second_start_nas_progress_is_exact(
                 ims_wds_next_transaction, nas_progress) ||
             !expose_qmi_ims_wds_second_start_invalid_tuple_is_exact(strategy,
-                boundary, reason, failed_check, status,
+                boundary, reason, failed_check,
+                ims_wds_second_start_runtime.rejection_class, status,
                 ims_wds_next_transaction,
                 &ims_wds_second_start_runtime.progress))
         return EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID;
@@ -10326,8 +10347,9 @@ static int report_ims_wds_second_start_invalid(
     if (cellular_action_state != NULL)
         *cellular_action_state =
             EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_IMS_WDS_SECOND_START;
-    printf("ims_wds_second_start phase=invalid strategy=%s slot=5 boundary=%s reason=%s failed_check=%s second_start_status=%u nas_requests_sent=5 nas_responses=5 nas_transactions_reserved=21 nas_slots_completed=5 nas_drain_checkpoints=12 nas_next_transaction=27 ims_wds_next_transaction=%u imsa_next_transaction=3 action_origin_offset_ms=46000 send_deadline_ms=100 response_window_ms=900 action_deadline_ms=1000 deadline_met=%u wds_drains=%u transactions_reserved=%u requests_sent=%u response_successes=%u accepted=%u\n",
-        strategy_name, boundary_name, reason_name, failed_check_name, status,
+    printf("ims_wds_second_start phase=invalid strategy=%s slot=5 boundary=%s reason=%s failed_check=%s rejection_class=%s second_start_status=%u nas_requests_sent=5 nas_responses=5 nas_transactions_reserved=21 nas_slots_completed=5 nas_drain_checkpoints=12 nas_next_transaction=27 ims_wds_next_transaction=%u imsa_next_transaction=3 action_origin_offset_ms=46000 send_deadline_ms=100 response_window_ms=900 action_deadline_ms=1000 deadline_met=%u wds_drains=%u transactions_reserved=%u requests_sent=%u response_successes=%u accepted=%u\n",
+        strategy_name, boundary_name, reason_name, failed_check_name,
+        rejection_class_name, status,
         ims_wds_next_transaction,
         ims_wds_second_start_runtime.progress.deadline_met,
         ims_wds_second_start_runtime.progress.wds_drains,
@@ -10908,6 +10930,8 @@ static int run_nas_auto_register_package(
         sizeof(ims_wds_second_start_runtime));
     ims_wds_second_start_runtime.status =
         EXPOSE_QMI_IMS_WDS_SECOND_START_NOT_ATTEMPTED;
+    ims_wds_second_start_runtime.rejection_class =
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE;
 #endif
     if (client_open(&client, 3u) != 0)
         return report_nas_auto_register_invalid(&client, strategy, -1,

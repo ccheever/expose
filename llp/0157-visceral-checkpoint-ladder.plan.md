@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-20 (risk-retirement rungs added; rung 10 candidate 318 attended pre-PM failure classified and candidate 319 staged for a narrower attended Linux-freeze retry; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminators advanced through the v25 matched NAS-tail result, the v26 C0-plus-110-second IMS-link-liveness discriminator, the v27 closed NAS-order checkpoint, and the v28 closed PID1 payload-completion tail projection)
+**Revised:** 2026-08-21 (risk-retirement rungs added; rung 10 candidate 322 classified the phone UDC string as stale, candidate 323 classified as coordination-unexercised, and candidate 324 staged with Count: 0 as the final live cue plus local-touch and pinned-host-token link evidence; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminators advanced through the v25 matched NAS-tail result, the v26 C0-plus-110-second IMS-link-liveness discriminator, the v27 closed NAS-order checkpoint, and the v28 closed PID1 payload-completion tail projection)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -1069,8 +1069,106 @@ received no physical disconnect before the 60-second request expired. It
 emitted no `usb-link-quiesced` or PM-entry checkpoint, replayed only the four
 pre-disconnect markers, and safely returned exact stock; the mechanism was not
 exercised and the run has neither failure attribution nor rung credit. Five
-more pinned exact-stock samples passed through `20260820T210541Z`. Candidate
-319 now awaits attended execution.
+more pinned exact-stock samples passed through `20260820T210541Z`.
+
+Two 2026-08-21 controls hit the same attended-coordination deadline. Run
+`20260821T070555Z` registered physical removal at `20260821T070726Z`, but its
+recovery `last_kmsg` placed the request at kernel time 10.795 and teardown at
+70.816, with no `usb-link-quiesced` or PM entry. Its bugreport and `last_kmsg`
+SHA-256 values are `d16e0716...` and `024bc194...`. Run `20260821T071212Z`
+reported marker-ready at `20260821T071250Z`, while removal registered at
+`20260821T071352Z` after the bounded replay. Neither run entered suspend or
+attributes a failure to the power mechanism.
+
+Candidate 320 changes only the attended disconnect bound from 60 to 300
+seconds; the rtc0 interval remains five seconds and the 600-second stage-0
+watchdog remains the outer bound. All 25 host tests pass. Its host-source,
+unstripped-host, stripped-host, and PID-1 SHA-256 values are respectively
+`bc654e552ca69e4cb7d073154f0f3e1599a0967ab9bd2562067f8b75038b00d3`,
+`6dc78b5edffaea423fa21c9eebfd6cb034fce890918ba8d2f57d9845d8a5f1a9`,
+`a224b2d01be5235b6cf07602ba8d3d9f05feda1a110fc23f87ab77fda40d8b2a`,
+and `3a77da02815f349fb9641e3fc2a5760583e1db77570b9915e4e054dde5a6cca7`.
+The payload is unchanged at `04673e5b...`; the kernel source diff is empty,
+`Module.symvers` remains `5139c877...`, and no fatal build diagnostic appears.
+The kernel Image and `boot.img` SHA-256 values are `57093746...` and
+`b787d97c7f0fc125d27e33d4a9a3b6ab10580e7807ac2e60a315c1941fc66d78`.
+The verified image and runner are staged at
+`/home/ccheever/n-silver-rung10-system-freeze-physical-usb-320`. Five pinned
+exact-stock samples through `20260821T072146Z` confirm N-SILVER remains healthy.
+
+Candidate 320's `20260821T083052Z` attended run registered the Minisforum ACM
+close at `20260821T083203Z` and reopen at `20260821T083332Z`, while the owner
+observed Count: 0 continuously and an unresponsive DONE button. The five-minute
+bound replayed no checkpoint after `physical-usb-disconnect-required`, no PM
+entry, and no wake marker before automatic exact-stock recovery. Its ACM log,
+review, and post-failure bugreport SHA-256 values are `27d99029...`,
+`85c9f1ea...`, and `a80d4dca...`. The bugreport's newest recovery `last_kmsg`
+is stale candidate-319 data, so it is not candidate-320 evidence. This
+classifies an overly narrow phone-side `not attached` gate before Linux PM and
+earns no rung credit.
+
+Candidate 321 admitted a sustained `suspended` or `not attached` UDC report and
+added independent Minisforum ACM-close/reopen evidence, but its
+`20260821T085319Z` control received no physical removal because the request
+marker was buffered until the 300-second bound returned. It safely returned
+exact stock with no PM entry; the mechanism was unexercised. Candidate 322
+removes the unnecessary pre-prompt UDC read and uses the already-live Count: 0
+readiness marker as the operator cue. All 25 tests pass. Its host-source,
+unstripped-host, stripped-host, PID-1, kernel-Image, and `boot.img` SHA-256
+values are `aaa4ff03...`, `9c8390c8...`, `159a135d...`, `6f6d4915...`,
+`f07d4aa0...`, and `0f1f9f3a...`; its kernel source diff is empty,
+`Module.symvers` remains `5139c877...`, and no fatal build diagnostic appears.
+The verified image and runner were staged at
+`/home/ccheever/n-silver-rung10-system-freeze-physical-usb-322`. Five pinned
+exact-stock samples after candidate 321 through `20260821T090039Z` confirmed
+N-SILVER remained healthy before execution.
+
+Candidate 322's attended run at
+`/home/ccheever/n-silver-rung10-system-freeze-physical-usb-322/runs/20260821T102538Z`
+delivered the live Count: 0 cue and registered the exact Minisforum ACM close
+on pinned `usb:3-2` at `20260821T102730Z`. The owner left the cable absent and
+observed Count: 0 continuously; the panel never blanked. The five-minute gate
+emitted no disconnect-admission, PM-entry, or wake marker before failing
+closed. Reconnection at `20260821T103112Z` enabled bounded replay and exact
+stock return by `20260821T103200Z`; five spaced follow-up samples through
+`20260821T104039Z` remained clean. ACM/review SHA-256 values are
+`cc636f6c...` and `85c9f1ea...`. This classifies the phone-side UDC string as a
+stale physical-removal oracle on this lane: it can remain `configured` while
+the serial/port-pinned host independently loses ACM.
+
+Candidate 323 replaces that UDC admission in both directions. After the owner
+physically unplugs N-SILVER, the still-local Count: 0 surface requires a real
+DONE tap before touch is quiesced and Linux PM begins. After wake, Count: 1,
+haptic, and the second DONE, the re-enumerated pinned Minisforum ACM endpoint
+sends a serial-bound token back to the resident host. Independent ACM
+close/reopen remains mandatory in the run review, so neither the local tap nor
+the token alone can manufacture physical-link evidence. The phone-side UDC
+string is retained only as a diagnostic field.
+
+Candidate 323's attended run at
+`/home/ccheever/n-silver-rung10-system-freeze-physical-usb-323/runs/20260821T104821Z`
+displayed Count: 0 and emitted `session=initial-frame-ready`, but its following
+disconnect prompt did not arrive live. No attended removal or local DONE tap
+occurred before the 300-second bound; the prompt appeared only in bounded
+replay, and ACM closed at `20260821T105402Z` during automatic return. With no
+disconnect-confirmed, PM-entry, wake, touch, or haptic evidence, this is an
+unexercised coordination attempt rather than a suspend failure and earns no
+rung credit. Review/postflight/timeline SHA-256 values are `e384f499...`,
+`0f83f7cf...`, and `0a2ea48b...`.
+
+Candidate 324 makes `session=initial-frame-ready` the final live marker by
+disabling direct stage-0 ACM output before the subsequent file/kmsg-only
+disconnect prompt. Count: 0 is therefore the sole attended cue, eliminating
+the last potentially blocking prompt write. All 25 tests pass. Its host-source,
+unstripped-host, stripped-host, PID-1, kernel-Image, and `boot.img` SHA-256
+values are `929ca36e...`, `69d320e6...`, `6ac13cf8...`, `52aa5ed5...`,
+`a0f6cfbe...`, and `c8fd23d5...`; the kernel diff is empty,
+`Module.symvers` remains `5139c877...`, and no fatal build diagnostic appears.
+The verified image and runner (SHA-256 `6fa3cb12...`) are staged at
+`/home/ccheever/n-silver-rung10-system-freeze-physical-usb-324`. Three
+post-reconnection exact-stock samples through `20260821T110314Z` preserved
+serial `00339362A000940`, build `2601281407`, slot `_a`, completed boot, and
+pinned `usb:3-2` before the next attended start.
 
 #### 10b. Event wake from idle
 
@@ -5235,6 +5333,896 @@ plus durable exact-stock restoration releases Image 168:
 This section specifies source, reducer, host, build, and release contracts only.
 It authorizes no build, seal, transfer, boot, device access, retry, or call by
 itself.
+
+The first v30 arm completed at
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-167-v30-reserve-second-same-owner-ims-wds-start/runs/20260820T222459Z.nclear-ims.YC5FPO`.
+Its exact 132-field summary and result reported
+`primary-disconnect-observed`, second-Start status 0, the admitted reserve tuple
+`1/0/1/1/2/1/0/0/0`, and endpoint boundary/status/final-age/slots/drains
+`2/3/4/3/6`. Exact stock was restored and proved.
+
+The second arm did not produce a semantic result. Its sole run was
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-168-v30-send-second-same-owner-ims-wds-start-once/runs/20260820T224746Z.nclear-ims.DJDjI5`.
+The runner returned 1 after the privacy-filtered reducer emitted exactly:
+
+```text
+native IMS diagnostic reduction failed code=ims_wds_second_start_order
+```
+
+The launch receipt was
+`9ff749e522340ad2335fcc43684bb6b4abce3426f396db4fb78af76513c5fefc/2198`,
+the fastboot receipt was
+`ac6c90392398e183496fac4ef50dc3ed56b8cf3a4b6fc9befc5c91533db3fa51/164`,
+the reducer-status receipt was
+`ef1b97845c57891508e2bd695e84c5840c96243814ace331036fb19318c4f580/71`,
+and the empty summary had SHA-256
+`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+and size 0. Failure-v10 was durably published as
+`0213452c6123a09b11c4b42d0a04b2a7cb921510fbcb4d49e6c56eb9912d673a/2679`
+with primary/final/ACM/reducer statuses `1/1/13/1`, validation `closed`, child
+outcome `reducer-closed-acm-auxiliary-failure`, and stock state
+`restored-and-proved`. `LATEST` was absent; `LATEST_FAILURE` was
+`4df911e32e71b7b74d6680c552f0c0c16b72118b49aed1fa7a4a163fc31aa33b/136`.
+
+The send failure arrived 130.657992 seconds after its fastboot receipt; the
+reserve summary arrived 174.464314 seconds after its fastboot receipt. That
+timing localizes the send failure to the slot-5 second-Start action boundary,
+but it does not identify a packet, response, source branch, or causal outcome.
+The v30 fieldless order code cannot distinguish a missing action record from a
+rejected terminal/invalid row, a private WDS-predecessor relation, or a later
+parent-order failure. The v30 pair is therefore invalid and supports no
+treatment inference, release credit, reinterpretation, or retry.
+
+##### v31 closed IMS-WDS second-Start order checkpoint projection
+
+V31 is a host-only observability repair for that fieldless closure. It does not
+change or rebuild the producer, boot image, action, timing, QMI request, raw
+capture, or treatment. It deliberately adds no producer fallback. The exact
+v30 experiment string remains authoritative so the existing Image 167 and 168
+build identities continue to validate:
+
+```text
+ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only
+```
+
+The reused producer bytes remain SHA-256
+`e6dbf9d29e2a5d4af83394ef1028e8bee288b0a5bf553c0d0c45ba0d77f2781d`
+for the C source,
+`9d3c6cbe8e99709d8dd1a653c11720aa771783c66999336c8a0f5d29d4a98e94`
+for the WDS header, and
+`5fba728e156018c923842dc26954b19c5554eea3b9ca636ed4330af814ed7cc8`
+for the native producer test. Any drift in those bytes, either boot, the exact
+experiment, or the v30 treatment contract invalidates the host-only reuse.
+
+The canonical host admission schema advances to
+`nclear-rung17b-ims-diagnostic-admission-v31`. It adds exactly this admitted
+host fact:
+
+```text
+ims_wds_second_start_order_projection=closed-checkpoint-subordinate-error-code-no-raw-v1
+```
+
+The value is appended after the v30 second-Start projection as the reducer's
+thirteenth and final user argument; the program therefore sees `argc == 14`.
+All preceding arguments, including the experiment and selected treatment arm,
+retain their v30 values and positions. V30 arity does not silently enable the
+structured projection, and v31 rejects a missing, stale, or wrong final value.
+Success output remains the exact 132-field `V30_OUTPUT_ORDER`; no success field
+or meaning changes.
+
+Only `ims_wds_second_start_order` changes public shape under this admission.
+It moves from a v30 fieldless code to a v31 structured code whose exact ordered
+detail is `checkpoint subordinate_code`. The complete finite relation contains
+these 20 pairs and no Cartesian expansion:
+
+| Checkpoint | Admitted subordinate codes |
+| --- | --- |
+| `action-await` | `unexpected-parent-record` |
+| `action-terminal` | `producer-state`; `strategy-tuple` |
+| `action-invalid` | `producer-state`; `row-tuple`; `predecessor-relation` |
+| `wds-predecessor` | `producer-state`; `continuity-relation`; `invalid-adjacency` |
+| `post-terminal-slot` | `next-parent-record` |
+| `invalid-tail` | `voice-gate`; `marker-order`; `buffered-result`; `wlan0-absence`; `payload-done` |
+| `cellular-join` | `nonaxis-status`; `marker-state`; `done-relation`; `qmi-status` |
+| `terminal-eof` | `incomplete` |
+
+Every pair names a reducer checkpoint and a frozen subordinate error class. It
+contains no raw line, packet value, handle, counter, timestamp, or private
+transport detail. Bare status, reordered fields, extra fields, unknown pairs,
+and cross-version structured status are rejected. In particular,
+`action-await/unexpected-parent-record` means only that the next exact-framed
+observed non-syshealth parent line arrived while the reducer still awaited the
+action record. The line is discarded at that checkpoint without body-specific
+validation. The checkpoint cannot distinguish producer reporter self-rejection
+from loss or absence in the observed transport, and must not be described as
+either cause.
+
+Launch and failure receipts advance to
+`nclear-rung17b-ims-diagnostic-launch-v11` and
+`nclear-rung17b-ims-diagnostic-failure-v11`; success advances to
+`nclear-rung17b-ims-diagnostic-result-v14`. Their selected strategy, expected
+nine-field treatment tuple, successful status-0 observed tuple, restoration,
+and artifact joins retain the v30 semantics. The admission hash, reducer hash,
+runner hash, and new receipt schemas close the added order projection. A
+failure receipt still treats the exact structured reducer-status file as the
+authoritative observation; it does not fabricate a treatment status or success
+tuple.
+
+The existing image identity is intentionally distinct from the new host
+admission. The nine reused product roles continue to validate their frozen v30
+identity facts, including launch-v10, failure-v10, and result-v13 literals in
+the build identity. The v31 admission and runner independently require
+launch-v11, failure-v11, and result-v14 for new runtime receipts. Rewriting the
+old identity to claim host bytes that did not exist at build time is forbidden;
+equally, accepting a v30 admission document as v31 is forbidden.
+
+No builder or product artifact changes. Each host-only capsule reuses exactly
+`boot_image`, `build_identity`, `integration_inputs`, `qmi_binary`,
+`qmi_source`, `payload`, `builder`, `kernel_manifest`, and
+`builtin_initramfs_manifest`; it replaces only `runner`, `reducer`, and
+`admission_tool`, then generates its own v31 admission document. The exact
+private capsule names are:
+
+```text
+nclear-rung17b-ims-diagnostic-167-v31-reserve-second-same-owner-ims-wds-start-closed-order-checkpoint
+nclear-rung17b-ims-diagnostic-168-v31-send-second-same-owner-ims-wds-start-once-closed-order-checkpoint
+```
+
+These are fresh no-replace namespaces associated with the existing image
+numbers, not Images 169 and 170. The v30 capsule finals and all durable v30 run
+evidence remain immutable. Each v31 capsule and candidate must be absent before
+private creation; own admission validation, rooted artifact-only validation,
+wrong-arm and v30-schema rejection, exact origin joins, and no-replace
+publication must pass independently.
+
+The reserve wrapper runs first. Only a valid semantic reserve result plus
+durable exact-stock restoration releases the send wrapper. Any structured
+order checkpoint, other invalid result, missing durable receipt, or unproved
+restoration stops the pair without send. If reserve releases send, a valid
+semantic send result may be compared under the unchanged v30 release table. A
+structured send checkpoint is observability evidence only: it localizes the
+host reducer boundary but leaves the experiment pair invalid and permits no
+retry or treatment claim. No v31 step authorizes a call, device access, seal,
+transfer, boot, or invocation by itself.
+
+The v31 reserve wrapper ran once with the unchanged 600-second capture
+envelope at
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-167-v31-reserve-second-same-owner-ims-wds-start-closed-order-checkpoint/runs/20260821T000227Z.nclear-ims.IgNhbm`.
+It returned 0 with `primary-disconnect-observed`, an exact 132-field summary,
+second-Start status 0 and reserve tuple `1/0/1/1/2/1/0/0/0`, endpoint
+boundary/status/final-age/slots/drains `2/3/5/4/8`, and exact-stock restoration.
+The durable launch, fastboot, summary, result-v14, and `LATEST` receipts were,
+respectively:
+
+```text
+a0319182a9534924f314d2eb178ef2cc76a3f3370c247f70fd5f60ff0afc5cdc/2196
+78c2e88c88c1a79f3f7825bcba3158745dd16c958a43470ea0a86e8611ce88dd/164
+810315022fba6a979bfa42a9fc18d85e023e53b417b1d1623440e9c040c2c66d/4570
+e9fd09f46aef67e24fe90ccf1e39df6a87d438c6a5c73e4fa022193298188080/3437
+1b5e5fd4f0d976f03e000ca20077610609227d6cec101c78e82d6d015a6c43e2/158
+```
+
+That valid semantic result and restoration released the v31 send wrapper. Its
+sole 600-second-envelope run was
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-168-v31-send-second-same-owner-ims-wds-start-once-closed-order-checkpoint/runs/20260821T001537Z.nclear-ims.8cBtbl`.
+It returned 1 with the exact structured status:
+
+```text
+native IMS diagnostic reduction failed code=ims_wds_second_start_order checkpoint=invalid-tail subordinate_code=wlan0-absence
+```
+
+The launch receipt was
+`3b1529c57eb68449d599df0e9963f25c0423ea267fd8b0173691714e1c3a0276/2198`,
+the fastboot receipt was
+`b3b57b16406a7e2b809cd1d0d55b3a5a44e1e870ddb67d660b476660ad2e4ce6/164`,
+the empty summary retained the standard SHA-256
+`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+and size 0, and reducer status was
+`974d95c054628e43d86917ede95dca5b07e459523543ba8d4e3720452feb0c95/126`.
+Failure-v11 was
+`9c3dc7459b9988947e867bcd891947f48c35bb3a26b2d467eb1b344ba19d7f98/2680`,
+`LATEST` was absent, `LATEST_FAILURE` was
+`b556ff075068062ce666e495ee1982d36b637295daf7f88ae8b18574e22f586c/160`,
+and stock restoration was durably proved.
+
+This checkpoint proves that a source-lattice second-Start invalid record was
+parsed and held, and that the exact invalid gate, 21-field marker, QMI/call
+join, and failure buffered-result tail were consumed. It proves only that the
+next exact-framed non-syshealth wrapper line did not equal the reducer's fixed
+`payload_stat_optional_missing` expectation. The line was discarded before
+body validation. It does not prove that `wlan0` existed, identify which source
+branch ran, reveal a stat value, or expose the held treatment triple. The v31
+pair therefore remains invalid and permits no retry or treatment inference.
+
+##### v32 post-QMI wlan0 optional-stat tail normalization
+
+V32 is a second host-only wrapper repair for that now-localized tail mismatch.
+It preserves the exact v30 experiment, producer, header, native producer test,
+Images 167/168, action, schedule, QMI traffic, and 600-second run envelope. It
+adds no producer fallback and changes no builder product. V30 and v31 direct
+adapters remain unchanged.
+
+The unchanged experiment literal is:
+
+```text
+ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only
+```
+
+The source command is `stat-optional` over the fixed label
+`wlan0_absent_after_qmi` and fixed path `/sys/class/net/wlan0`. Its first
+`path_exists_quiet` call maps *every* `stat` error, not only `ENOENT`, to the
+exact `payload_stat_optional_missing` marker. That marker therefore means only
+the source's optional-missing branch; it is not proof of path absence. If the
+first `stat` succeeds, the command makes a second `stat` and emits one exact
+fixed-label/path success record:
+
+```text
+EXPOSE payload event=payload_stat label=wlan0_absent_after_qmi mode=<octal> dir=<0|1> reg=<0|1> blk=<0|1> size=<signed-int64> path=/sys/class/net/wlan0
+```
+
+V32 admits and discards either the exact optional-missing marker or that exact
+stat-success record. For success, `mode` is canonical octal in
+`0..0177777`; `dir`, `reg`, and `blk` are canonical booleans that must equal
+the corresponding `S_IFMT` relations; and `size` is canonical signed int64.
+The reducer retains only a private neutral `optional_stat_seen` state bit. It
+publishes neither branch identity nor any mode, type, size, label, or path
+value. It then requires the existing exact `payload_done`, PID1 tail, and EOF
+before surfacing the already-held second-Start invalid triple. A second-stat
+`payload_stat_failed` record is the distinct closed race/error path and is not
+part of the success union. Malformed values, wrong relations, wrong labels or
+paths, duplicates, and reordered records fail closed.
+
+The canonical admission schema is
+`nclear-rung17b-ims-diagnostic-admission-v32`. It retains the v31 order fact and
+adds exactly this host reduction fact:
+
+```text
+post_qmi_wlan0_optional_stat_projection=fixed-label-path-optional-missing-marker-or-stat-success-values-validated-dropped-no-raw-v1
+```
+
+The admitted projection value is passed positionally after the v31 order
+projection as the fourteenth and final user argument. The reducer program
+therefore sees `argc == 15`. V31 arity (`argc == 14`), including omission of
+this final argument, is `experiment_contract`. With `argc == 15`, a wrong,
+stale, or swapped final projection is
+`nas_primary_projection_invalid`. Output remains the exact 132-field v30/v31
+order. No stat branch, stat value, raw line, or new success meaning enters it.
+
+Runtime receipts advance to
+`nclear-rung17b-ims-diagnostic-launch-v12`,
+`nclear-rung17b-ims-diagnostic-failure-v12`, and
+`nclear-rung17b-ims-diagnostic-result-v15`. Their strategy, expected treatment
+tuple, successful status-0 observed tuple, artifact joins, and restoration
+semantics are unchanged. The reused product identities remain the exact v30
+identity and continue to require launch-v10, failure-v10, and result-v13.
+Neither `ims_wds_second_start_order_projection` nor
+`post_qmi_wlan0_optional_stat_projection` is fabricated in that old identity;
+both live only in the new host admission. V31 and older admission schemas are
+rejected by the v32 wrapper.
+
+Each v32 host capsule reuses the same nine product roles as v31, replaces only
+`runner`, `reducer`, and `admission_tool`, and creates one canonical v32
+admission. Its exact private names are:
+
+```text
+nclear-rung17b-ims-diagnostic-167-v32-reserve-second-same-owner-ims-wds-start-post-qmi-wlan0-optional-stat-tail-normalization
+nclear-rung17b-ims-diagnostic-168-v32-send-second-same-owner-ims-wds-start-once-post-qmi-wlan0-optional-stat-tail-normalization
+```
+
+They are fresh no-replace host namespaces over the unchanged Images 167/168,
+not new image numbers. Exact origin joins, own and rooted admission validation,
+wrong-arm rejection, v30/v31-schema rejection, cross-splice rejection, and
+no-replace publication are mandatory. Reserve runs first under the matched
+600-second envelope. Only a valid semantic reserve result plus durable
+exact-stock restoration releases send. Any reserve failure stops the pair.
+After release, send follows the unchanged v30 semantic release table; a held
+invalid result or any wrapper failure keeps the pair invalid and authorizes no
+retry or treatment claim. This section does not itself authorize sealing,
+transfer, boot, device access, or invocation.
+
+The v32 reserve wrapper ran once under the unchanged 600-second envelope at
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-167-v32-reserve-second-same-owner-ims-wds-start-post-qmi-wlan0-optional-stat-tail-normalization/runs/20260821T013120Z.nclear-ims.E0nyl0`.
+It returned 0 with `primary-disconnect-observed`, an exact 132-field summary,
+second-Start status 0 and reserve tuple `1/0/1/1/2/1/0/0/0`, endpoint
+boundary/status/final-age/slots/drains `3/3/5/4/9`, and exact-stock
+restoration. Its durable launch, fastboot, summary, result-v15, and `LATEST`
+receipts were:
+
+```text
+dbee581efc03bc1b8bed94f553ff58d8d2c9ff0473b2f0c0fe214a6f0c725fc2/2196
+5e92f112a8bda26d17ea6cdbdca2a827f7903d49198ab645b1c8a3f72f255939/164
+f3681399e8d9d1814f6b526d5e93310c9b85b10e5e2168dfc6790ad1643471b2/4570
+0d18090008154ff53f505848260f7d2cb1fc5d94767ac98d6e2bf983bc31d33a/3437
+92f00bff75f71aa191a6d414aa3ea9fb9f361acc30f229147ae3414d8636eded/182
+```
+
+That valid semantic result and restoration released the v32 send wrapper. Its
+sole run was
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-168-v32-send-second-same-owner-ims-wds-start-once-post-qmi-wlan0-optional-stat-tail-normalization/runs/20260821T014618Z.nclear-ims.kMYzdZ`.
+It returned 1 with the code-only reducer status
+`nas_auto_register_continuity_order`; its summary was empty. The exact launch,
+fastboot, reducer-status, failure-v12, and `LATEST_FAILURE` receipts were:
+
+```text
+259d395c7fb8ac77491f72d893488a4b7a1d03b2dbe5af77696e0ddeeb56c59e/2198
+db108604488bbfeac4a35cfe5528d013452b9a4f9b9defee9813426b8c8ba091/164
+6f8b4be04c19ea170a8ec30c834f4838ffdab8b8186e943e2afb1e1f7192da2e/79
+754cd3c19f4e3751e12d331647daed09d6ce57203fd3c261733059187e277fea/2679
+419643ab3b24aa66a214cb05824a84c549e934a60caf42b6533602019f16bab8/184
+```
+
+`LATEST` was absent. The failure receipt closes primary and final status 1,
+ACM status 13, reducer status 1, `validation=closed`, child outcome
+`reducer-closed-acm-auxiliary-failure`, and
+`stock_state=restored-and-proved`; it makes no treatment claim. The status
+timing does not locate the failed relation: the same public code covers 25
+current direct or caught continuity-order sites. In particular it does not
+prove that the optional-stat tail, `payload_done`, or any later wrapper state
+was crossed. The v32 pair is invalid and inconclusive; it permits no retry,
+treatment comparison, causal inference, or rung credit.
+
+##### v33 closed NAS auto-register continuity-order checkpoint projection
+
+V33 is a host-only observability wrapper for the v32 code-only failure. It
+preserves the exact v30 experiment, producer, header, native producer test,
+Images 167/168, second-Start action, schedule, QMI traffic, exact 132-field
+success output, and 600-second capture envelope. It changes no product or
+builder artifact and adds no producer fallback. V30-v32 direct reducer
+adapters remain unchanged.
+
+The v32 status timing does not locate the failed relation and is not used to
+select a v33 checkpoint. It does not prove that the optional-stat tail,
+`payload_done`, or any later wrapper state was crossed; only the new finite
+checkpoint relation may classify a fresh run.
+
+The unchanged experiment literal is:
+
+```text
+ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only
+```
+
+The canonical admission schema is
+`nclear-rung17b-ims-diagnostic-admission-v33`. It retains both earlier
+host-only projections and adds exactly:
+
+```text
+nas_auto_register_continuity_order_projection=closed-checkpoint-subordinate-error-code-no-raw-v1
+```
+
+That admitted value is passed positionally after the v32 optional-stat
+projection as the fifteenth and final user argument; the reducer program sees
+`argc == 16`. V32 arity (`argc == 15`), including a missing final projection,
+is `experiment_contract`. With `argc == 16`, a wrong, stale, or
+non-identically swapped final projection is `nas_primary_projection_invalid`.
+The v31 and v33 literals intentionally have identical bytes, so exchanging
+only those equal values cannot encode or reveal a positional swap; their
+separate admission keys still bind their distinct roles. Swapping the final
+value with the unequal v32 optional-stat projection is rejected. The public
+outer code remains `nas_auto_register_continuity_order`, but under v33 it is
+structured-only with exact ordered fields `checkpoint subordinate_code`.
+
+The reducer binds a subordinate `ErrorCode` at all 25 current direct or mapped
+continuity-order sites and validates it against this finite relation. The 21
+direct sites use the outer `nas_auto_register_continuity_order` code; the four
+mapped catches preserve the caught `ErrorCode`. In either case it publishes
+the full closed `.value`. The 21 singleton checkpoints below admit only
+subordinate code `nas_auto_register_continuity_order`:
+
+```text
+continuity-terminal-position
+continuity-terminal-wds-required
+continuity-invalid-position-or-final-record
+continuity-invalid-final-relation
+voice-gate-to-continuity-entry
+cutoff-to-voice-gate
+final-wds-to-final-invalid
+voice-gate-state
+continuity-entry-state
+final-wds-state
+final-invalid-duplicate
+final-invalid-translation
+continuity-terminal-state
+continuity-terminal-final-kind
+continuity-terminal-final-invalid-required
+continuity-terminal-final-invalid-relation
+continuity-invalid-state
+continuity-invalid-private-start
+continuity-invalid-private-unexpected-success
+payload-done-state
+finish-observed-unexpected-success
+```
+
+The four mapped checkpoints use the exact closed 63-code v27 private-adapter
+domain listed above, with only these typed catches:
+
+| Checkpoint | Admitted subordinate `ErrorCode` domain | Count |
+| --- | --- | ---: |
+| `continuity-invalid-private-core` | private 63 minus `imsa_final_observation_invalid` and `ims_wds_continuity_invalid` | 61 |
+| `finish-actual-core` | private 63 unchanged | 63 |
+| `finish-observed-core` | private 63 minus `ims_wds_continuity_invalid` | 62 |
+| `finish-synthetic-core` | private 63 unchanged | 63 |
+
+The allowlist therefore contains exactly 270 pairs, not the 273-pair
+Cartesian expansion. The three excluded pairs are precisely the two removed
+from `continuity-invalid-private-core` and the one removed from
+`finish-observed-core`. Unknown, missing, extra, reordered, cross-checkpoint,
+or excluded values fail closed. No rejected record, line body, counter, field
+value, timestamp, packet, identifier, raw text, semantic outcome, or source
+timing inference enters public detail.
+
+Runtime receipts advance to
+`nclear-rung17b-ims-diagnostic-launch-v13`,
+`nclear-rung17b-ims-diagnostic-failure-v13`, and
+`nclear-rung17b-ims-diagnostic-result-v16`. Their artifact joins, selected and
+expected second-Start tuple, successful status-0 observed tuple, and durable
+restoration semantics remain unchanged. The reused product identities remain
+the exact v30 identities with launch-v10, failure-v10, and result-v13. The
+three host-only keys `ims_wds_second_start_order_projection`,
+`post_qmi_wlan0_optional_stat_projection`, and
+`nas_auto_register_continuity_order_projection` remain absent from that image
+identity and live only in the v33 admission. V32 and older admission schemas
+are rejected by the v33 wrapper.
+
+Each fresh v33 capsule reuses the matching v32 capsule's nine immutable
+product roles, replaces only `runner`, `reducer`, and `admission_tool`, and
+generates a canonical v33 admission. The exact private names are:
+
+```text
+nclear-rung17b-ims-diagnostic-167-v33-reserve-second-same-owner-ims-wds-start-closed-nas-auto-register-continuity-order-checkpoint
+nclear-rung17b-ims-diagnostic-168-v33-send-second-same-owner-ims-wds-start-once-closed-nas-auto-register-continuity-order-checkpoint
+```
+
+They are fresh no-replace host namespaces over unchanged Images 167/168, not
+new image numbers. Exact origin joins, own and rooted admission validation,
+wrong-arm and v30-v32 schema rejection, cross-splice rejection, and
+no-replace publication are mandatory. Reserve runs first once under the
+matched 600-second envelope. Only a valid semantic reserve result plus
+durable exact-stock restoration releases send. Any reserve failure stops the
+pair. A structured checkpoint from either arm is observability evidence only:
+it leaves the pair invalid, permits no retry or treatment inference, and must
+be followed by a new explicitly admitted host axis if another run is lawful.
+This section authorizes no sealing, transfer, boot, device access, invocation,
+call, or rung credit by itself.
+
+The single reserve-v33 run is durably closed at
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-167-v33-reserve-second-same-owner-ims-wds-start-closed-nas-auto-register-continuity-order-checkpoint/runs/20260821T032133Z.nclear-ims.10EhHx`.
+Its empty summary and closed reducer status
+`nas_auto_register_continuity_order checkpoint=voice-gate-state
+subordinate_code=nas_auto_register_continuity_order` identify only the
+composite reducer check. The launch, fastboot, status, failure-v13, and
+`LATEST_FAILURE` SHA-256 values are respectively
+`967fb9e744c3c062a44c49a07e812a441ab174921da3e734e9f3ee25164425df`,
+`61df95ace0231d5e38e403006759c20160628966495ad74f2c68224899263e12`,
+`63784095ea346b94fbb90aa1efafa1bb3443000460b9117da50e6ff44f4e77cb`,
+`d63468040c3886f59556c432260af8a7e746ef421e6111008d6544b1850b6370`,
+and `41bdb0a42bc68b182bac976570b4744cdcb35343676ff0620c9c69c699c158b0`.
+Their sizes are exactly 2,196, 164, 159, 2,678, and 187 bytes; the summary is
+the empty SHA-256 object at zero bytes, `LATEST` is absent, and
+`LATEST_FAILURE` names only that run.
+The failure receipt proves exact-stock restoration to
+`145da45aeccd8cddb2d5b5f2cd15b24bddddcf3d98e66a810ac6e822c55579ab`.
+
+That checkpoint proves only that an exact-framed observed parent body with
+the `voice_dial_gate ` prefix reached a composite state guard and at least one
+of six predicates failed: exact gate-0 body, gate required, gate not already
+seen, gate not already pending, action at cutoff, or continuity before entry.
+It does not identify which predicate failed and does not prove the gate value,
+a duplicate, missing cutoff, second-Start status, continuity state, treatment
+outcome, or causal ordering. Its timing is not used to choose the next check.
+The v33 pair is invalid and inconclusive; there is no v33 retry, no send-v33
+transfer or run, no treatment comparison, and no rung credit.
+
+##### v34 closed voice-gate-state source-ordered first-failed-check projection
+
+V34 is a host-only observability refinement of that one v33 composite. It
+preserves the exact v30 experiment, producer, header, native producer test,
+Images 167/168, second-Start action, schedule, QMI traffic, exact 132-field
+success output, and 600-second capture envelope. It changes no product or
+builder artifact, adds no producer fallback, and retains the v30-v33 direct
+reducer adapters unchanged.
+
+The unchanged experiment literal is:
+
+```text
+ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only
+```
+
+The canonical admission schema is
+`nclear-rung17b-ims-diagnostic-admission-v34`. It retains the three earlier
+host-only projections and adds exactly:
+
+```text
+nas_auto_register_voice_gate_state_projection=closed-checkpoint-subordinate-error-code-source-ordered-first-failed-check-no-raw-v1
+```
+
+That admitted value is passed positionally after the v33 continuity-order
+projection as the sixteenth and final user argument; the reducer program sees
+`argc == 17`. V33 arity (`argc == 16`), including a missing final projection,
+is `experiment_contract`. With `argc == 17`, a wrong, stale, or
+non-identically swapped final projection is `nas_primary_projection_invalid`.
+There is no named projection option. The admission keys bind the equal v31 and
+v33 projection bytes to their separate roles; exchanging only those equal
+bytes still cannot encode or reveal a positional swap. The new final v34
+literal is distinct, and swapping it with an earlier unequal projection is
+rejected.
+
+The public outer code remains `nas_auto_register_continuity_order`; v34 adds
+no public `ErrorCode`. It preserves the exact v33 relation of 25 checkpoints
+and 270 `(checkpoint, subordinate_code)` pairs. Every v34 structured status
+uses exact ordered detail fields `checkpoint subordinate_code failed_check`.
+The 269 non-voice-gate pairs admit only `failed_check=not-applicable`. The sole
+outer pair
+`(voice-gate-state, nas_auto_register_continuity_order)` instead admits these
+six first-failed checks in exact source order:
+
+```text
+gate-record-exact
+gate-required
+gate-not-seen
+gate-not-pending
+action-cutoff
+continuity-before-entry
+```
+
+The flattened v34 allowlist therefore has exactly 275 triples. The target pair
+does not admit `not-applicable`, and no other pair admits any of the six target
+checks. Missing, extra, reordered, duplicate, cross-checkpoint, unknown, or
+excluded detail fails closed. The gate-success body remains exactly
+`voice_dial_gate prerequisites_ok=0`. Only the alternate source-valid closed
+formatter-domain body with value 1 can reach `gate-record-exact`; the frozen
+product's compile-time minus-one selector makes that branch
+invariant-unreachable. A malformed, extended, or noncanonical gate body
+remains `nas_auto_register_continuity_shape`, not a structured v34 check.
+No producer body, parsed value, state value, counter, timestamp, packet,
+identifier, raw text, treatment result, or source timing enters public detail.
+
+Runtime receipts advance to
+`nclear-rung17b-ims-diagnostic-launch-v14`,
+`nclear-rung17b-ims-diagnostic-failure-v14`, and
+`nclear-rung17b-ims-diagnostic-result-v17`. Their artifact joins, selected and
+expected second-Start tuple, successful status-0 observed tuple, and durable
+restoration semantics remain unchanged. The reused product identities remain
+the exact v30 identities with launch-v10, failure-v10, and result-v13. The four
+host-only keys `ims_wds_second_start_order_projection`,
+`post_qmi_wlan0_optional_stat_projection`,
+`nas_auto_register_continuity_order_projection`, and
+`nas_auto_register_voice_gate_state_projection` remain absent from that image
+identity and live only in the v34 admission. V33 and older admission schemas
+are rejected by the v34 wrapper.
+
+Each fresh v34 capsule reuses the matching v33 capsule's nine immutable
+product roles, replaces only `runner`, `reducer`, and `admission_tool`, and
+generates a canonical v34 admission. The exact private names are:
+
+```text
+nclear-rung17b-ims-diagnostic-167-v34-reserve-second-same-owner-ims-wds-start-closed-voice-gate-state-source-ordered-first-failed-check
+nclear-rung17b-ims-diagnostic-168-v34-send-second-same-owner-ims-wds-start-once-closed-voice-gate-state-source-ordered-first-failed-check
+```
+
+They are fresh no-replace host namespaces over unchanged Images 167/168, not
+new image numbers. Seal and independently audit both capsules before use;
+publish send before reserve if namespace ordering needs a fixed convention,
+but transfer and run reserve first once under the matched 600-second envelope.
+Only a valid semantic reserve result plus durable exact-stock restoration
+releases send. Any reserve structured, code-only, or infrastructure failure
+stops the pair and permits no retry. A structured v34 result is localization
+evidence only and permits no treatment inference or rung credit; a valid send
+run after reserve release is still required for a pair conclusion. This
+section authorizes no sealing, transfer, boot, device access, invocation, call,
+or rung credit by itself.
+
+The reserve-v34 capsule ran exactly once at
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-167-v34-reserve-second-same-owner-ims-wds-start-closed-voice-gate-state-source-ordered-first-failed-check/runs/20260821T042736Z.nclear-ims.ezcYEL`.
+It returned `primary-disconnect-observed` with an exact 132-field summary and
+durably proved stock restoration. Its launch, fastboot, summary, result, and
+`LATEST` SHA-256/size pins are respectively:
+
+```text
+9d314095be8b8c9b1884c1f977efdc9d1815db0c20d64829cc8003b675258606/2196
+eb786bfec53a696fb8c7c5bfa424aa82afec76c2b619b1a5370fd0c6a5e817d8/164
+810315022fba6a979bfa42a9fc18d85e023e53b417b1d1623440e9c040c2c66d/4570
+eb7e81eb515189285027ae17244f2473f22b0af3822ff90e7cdd67c30b0c3dbb/3437
+196c57d2e0983b155b76d6512fb7d5c88588a27b6d58f6088ff4f2a0742f2189/192
+```
+
+That valid reserve result released only the send-v34 run. The sole send run is
+durably closed at
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-168-v34-send-second-same-owner-ims-wds-start-once-closed-voice-gate-state-source-ordered-first-failed-check/runs/20260821T050615Z.nclear-ims.txieQ5`.
+It returned 1 with the exact closed reducer status:
+
+```text
+native IMS diagnostic reduction failed code=ims_wds_second_start_order checkpoint=invalid-tail subordinate_code=wlan0-absence
+```
+
+The launch, fastboot, empty summary, reducer status, failure-v14 receipt, and
+`LATEST_FAILURE` pins are respectively:
+
+```text
+1d47792917336808ad0143e025a4e3d19c7f6cbae4254a6e6fe1d3bd1d41b3ef/2198
+8dcdfafe3f68f49ca6b7c33adb5b6a1db007085a18573b5d753759b07008a4e9/164
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855/0
+974d95c054628e43d86917ede95dca5b07e459523543ba8d4e3720452feb0c95/126
+4571105d6118d46d65da75bda959a0414d647b9f98e33a835252947f4452c7a0/2680
+7a0a484b59887b15e9467a65305cb2c36d43cb8eea13808287c2ee0e3840496c/194
+```
+
+`LATEST` is absent and failure-v14 proves restoration to exact stock
+`145da45aeccd8cddb2d5b5f2cd15b24bddddcf3d98e66a810ac6e822c55579ab`.
+The checkpoint proves that one source-lattice second-Start-invalid row was
+parsed and held, and that the exact invalid gate, cellular marker/QMI/call
+join, and status-1 buffered-result record were consumed. It does not expose
+the held row, prove which invalid reason occurred, or establish any treatment
+outcome. V34's voice-gate refinement is not implicated by this earlier
+second-Start tail failure. The v34 pair is invalid; there is no v34 retry,
+treatment comparison, causal claim, or rung credit.
+
+The frozen source gives a bounded prediction for the next-record mismatch
+without using timing or retained raw input; the v34 receipt does not validate
+the downstream chain. A status-1 result from `wait-qmi-cellular-buffered`
+makes recipe line 79 return failure. Because that line is explicitly optional,
+the wrapper attempts the fixed marker:
+
+```text
+EXPOSE payload event=payload_command_failed line=79 optional=1 text=wait-qmi-cellular-buffered ims_diagnostic /tmp/expose-control/qmi-cellular.txt
+```
+
+That failure increments the recipe failure count to at least one. If line 80
+reaches one admitted record from the unchanged `stat-optional` union and no
+other recipe or marker write fails, the source then emits `payload_done` with
+`lines=81 failures=1` and exits 1; PID1 consequently emits
+`stage0_payload_exit` with `timed_out=0 status=1`. V34 instead expects the v32
+optional-stat union immediately after the buffered result, so its
+`invalid-tail/wlan0-absence` checkpoint discards the next body before
+validation. The source predicts the fixed line-79 marker there, but the v34
+receipt does not prove that body, line-80 success, the sole failure count, or
+the later exit. A fresh v35 transcript must validate every link. Normalizing
+only the marker would be incomplete: the exact failure-valued payload-done and
+PID1-exit relations must remain joined when that complete chain is observed.
+
+##### v35 post-QMI failed buffered-wait wrapper tail normalization
+
+V35 is a host-only normalization of that one linked, held
+second-Start-invalid wrapper tail. It preserves the exact v30 experiment,
+producer, header, native producer test, Images 167/168, second-Start action,
+schedule, QMI traffic, exact 132-field success output, and 600-second capture
+envelope. It changes no product or builder artifact, adds no producer
+fallback, and retains the v30-v34 direct reducer adapters unchanged.
+
+The unchanged experiment literal is:
+
+```text
+ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only
+```
+
+The canonical admission schema is
+`nclear-rung17b-ims-diagnostic-admission-v35`. It retains the four earlier
+host-only projections and adds exactly:
+
+```text
+post_qmi_cellular_failed_wait_tail_projection=fixed-status1-buffered-wait-command-failed-line79-payload-done-failures1-stage0-exit-status1-values-validated-dropped-no-raw-v1
+```
+
+The admitted value is passed positionally after the v34 voice-gate-state
+projection as the seventeenth and final user argument; the reducer program
+sees `argc == 18`. V34 arity (`argc == 17`), including a missing final
+projection, is `experiment_contract`. With `argc == 18`, a wrong, stale, or
+non-identically swapped final projection is `nas_primary_projection_invalid`.
+There is no named projection option. Admission binds every equal-valued key to
+its separate role even though exchanging positionally identical v31 and v33
+literal bytes cannot encode or reveal a swap. The new v35 literal differs from
+every earlier projection, and each non-identical swap is rejected.
+
+The v35 FSM applies only after one exact held second-Start-invalid record and
+its exact status-1 buffered result. In source order it requires exactly one
+fixed line-79 command-failure marker, then one record from the unchanged v32
+line-80 optional-stat union, exact
+`payload_done script=/expose-rc lines=81 failures=1`, and a bounded PID1
+`stage0_payload_exit` record whose existing PID/elapsed domains hold and whose
+relation is exactly `timed_out=0 status=1`. It then requires the unchanged PID1
+snapshot, control-done, tick-through-10, and EOF suffix before surfacing the
+already-held second-Start-invalid triple. The ordinary failures-0/status-0
+wrapper lane remains exact and unchanged. Missing, mutated, duplicate, or
+reordered line-79 markers; a failed or malformed line-80 stat; and any other
+failure count or exit relation remain closed. No unrelated lane gains the v35
+linked normalization; legacy generic-line behavior remains unchanged.
+
+The fixed marker, its presence bit, optional-stat branch and values, failure
+count, PID, elapsed value, source body, and raw input are all discarded. V35
+adds no public `ErrorCode`; `ims_wds_second_start_order` keeps ordered detail
+fields `checkpoint subordinate_code`. Its v34 allowlist of 20 pairs is
+unchanged except for the single v35-only pair
+`invalid-tail/failed-wait-marker`, for exactly 21 pairs. Every other public
+error map and the 132-field success order remain unchanged.
+
+Runtime receipts advance to
+`nclear-rung17b-ims-diagnostic-launch-v15`,
+`nclear-rung17b-ims-diagnostic-failure-v15`, and
+`nclear-rung17b-ims-diagnostic-result-v18`. The reused product identities
+remain the exact v30 identities with launch-v10, failure-v10, and result-v13.
+All five host-only projection keys, including
+`post_qmi_cellular_failed_wait_tail_projection`, remain absent from that image
+identity and live only in the v35 admission. V34 and older admission schemas
+are rejected.
+
+Each fresh v35 capsule reuses the matching v34 capsule's nine immutable
+product roles, replaces only `runner`, `reducer`, and `admission_tool`, and
+generates a canonical v35 admission. The exact private names are:
+
+```text
+nclear-rung17b-ims-diagnostic-167-v35-reserve-second-same-owner-ims-wds-start-post-qmi-failed-buffered-wait-wrapper-tail-normalization
+nclear-rung17b-ims-diagnostic-168-v35-send-second-same-owner-ims-wds-start-once-post-qmi-failed-buffered-wait-wrapper-tail-normalization
+```
+
+They are fresh no-replace host namespaces over unchanged Images 167/168, not
+new image numbers. Seal and independently audit both capsules before use;
+publish send before reserve if namespace ordering needs a fixed convention,
+but transfer and run reserve first once under the matched 600-second envelope.
+Only a valid semantic reserve result plus durable exact-stock restoration
+releases send. Any reserve failure stops the pair and permits no retry. A
+structured result is localization evidence only and permits no treatment
+inference or rung credit; a valid send run after reserve release is still
+required for a pair conclusion. This section authorizes no sealing, transfer,
+boot, device access, invocation, call, or rung credit by itself.
+
+The reserve-v35 run completed at
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-167-v35-reserve-second-same-owner-ims-wds-start-post-qmi-failed-buffered-wait-wrapper-tail-normalization/runs/20260821T075216Z.nclear-ims.092b3z`
+with a valid `primary-disconnect-observed` result and durable exact-stock
+restoration. Its launch, fastboot, exact 132-field summary, result, and
+`LATEST` SHA-256/size pins are respectively:
+
+```text
+f18c5d94d06913c2f41f89293200e578273cdc5b2e6b28227947f8f57792360b/2196
+00b8a0146dec0352ec8c4b99d2d4bddee53c4e65289b7bfee460a5dce81c9881/164
+d5de8ca8f5e7569adf4bdbd88195e6e6cb8dc43732d24d2b538af9b02f08da22/4570
+c617292e045beb1f65922aee00db3b77f7d84c0f274f15a028ed2562da07d752/3437
+a5c924e899b790d993eea84bf0fe4be6c0f11d22305d9c6087cf680b26bdd3b0/191
+```
+
+That valid reserve result released only the send-v35 run. The sole send-v35
+run is durably closed at
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-168-v35-send-second-same-owner-ims-wds-start-once-post-qmi-failed-buffered-wait-wrapper-tail-normalization/runs/20260821T094902Z.nclear-ims.YuE4Ql`.
+It returned 1 with the exact closed reducer status:
+
+```text
+native IMS diagnostic reduction failed code=ims_wds_second_start_invalid boundary=action-window reason=start-rejected failed_check=start-result
+```
+
+The launch, fastboot, empty summary, reducer status, failure-v15 receipt, and
+`LATEST_FAILURE` SHA-256/size pins are respectively:
+
+```text
+7a93ba8baa24528f5c9dc03618b6839665d0aca69e0874881219d2018d503e31/2198
+cfcf473f132b65acd1e25ddec878b687c532d6c244abe19ecf9c721381b2e0f8/164
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855/0
+ea9fc2cea9075e007f7000d1099f3be0dcd9faa69a93586c65c3f476ab8a9a48/144
+716e54e28457937f8584a20da575a8e6d60bb34a8e194fc7cc320334e7d995df/2657
+3058bbcf44250c4b972fe2985ed9c577597104f8dd8dfe69875e27249ae31548/193
+```
+
+`LATEST` is absent, and failure-v15 proves exact-stock restoration to
+`145da45aeccd8cddb2d5b5f2cd15b24bddddcf3d98e66a810ac6e822c55579ab`.
+The status proves that the producer parsed a structurally valid matching
+second-Start response whose result/error pair was rejected. That response is
+not credited as received or accepted. The v35 public row does not retain the
+result, error, handle, packet, timestamp, or raw response and therefore cannot
+distinguish QMI no-effect from another QMI error or a noncanonical rejected
+result/error pair. It proves no treatment outcome. The v35 pair is invalid;
+there is no v35 retry, pair inference, rung credit, or Stop-then-Start action.
+
+##### v36 privacy-closed IMS WDS second-Start rejection-class projection
+
+V36 is a fresh product-and-host observability epoch that classifies only the
+already-rejected second-Start response without retaining its values. It keeps
+the exact v30 experiment literal, second-Start actions, schedule, QMI traffic,
+exact 132-field success output, and 600-second capture envelope. It uses fresh
+Images 169/170; it does not reuse the v30 product identity or the v35 boots.
+
+The unchanged experiment literal is:
+
+```text
+ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only
+```
+
+The canonical admission schema is
+`nclear-rung17b-ims-diagnostic-admission-v36`. It retains all five historical
+host-only projections and adds this product/runtime projection in both
+`safety` and `host_reduction`, with byte-identical values:
+
+```text
+ims_wds_second_start_rejection_class_projection=result1-error26-no-effect-result1-other-nonzero-error-noncanonical-rejected-pair-values-validated-dropped-no-raw-v1
+```
+
+The fresh product safety and immutable build identity also bind exactly:
+
+```text
+ims_wds_second_start_rejection_class_field_position=after-failed-check-universal-v1
+ims_wds_second_start_rejection_class_raw_retention=none
+```
+
+The builder requires the named pair
+`--ims-wds-second-start-rejection-class-projection` plus that exact literal,
+alongside the selected second-Start strategy; this is a build-time selector,
+not a runner option. At runtime the admission-selected projection value is
+passed positionally after the v35 failed-wait-tail projection as the eighteenth
+and final user argument, so the reducer program sees `argc == 19`. V35 arity
+(`argc == 18`), including a missing final projection, is
+`experiment_contract`. With `argc == 19`, a wrong, stale, or
+non-identically swapped final projection is
+`nas_primary_projection_invalid`. The v30-v35 direct reducer adapters and
+their three-field second-Start-invalid detail remain unchanged.
+
+The producer appends `rejection_class` immediately after `failed_check` on
+every v36 second-Start-invalid row. Its exact finite values are:
+
+```text
+not-applicable
+canonical-no-effect
+canonical-other-error
+noncanonical-rejected-pair
+```
+
+Result and error are decoded unsigned-16-bit fields. Classification is total
+over every pair except 0/0, which remains an accepted-path candidate rather
+than a rejected response.
+
+Only the send-arm row
+`action-window/start-rejected/start-result` may use a non-`not-applicable`
+class. A canonical result 1/error 26 pair maps to `canonical-no-effect`; a
+canonical result 1/other nonzero error maps to `canonical-other-error`; every
+other structurally valid rejected pair (`result != 0` or `error != 0`) maps to
+`noncanonical-rejected-pair`. Every other reserve or send invalid row must use
+`not-applicable`. Missing, extra, reordered, unknown, cross-row, or
+relation-invalid classes fail closed.
+
+The raw producer domain has exactly 12 reserve rows and 21 send rows, for 33
+rows. Projection drops repeated raw variants and yields exact per-arm public
+maps of 11 reserve quadruples and 18 send quadruples, 29 total; erasing the arm
+yields 19 distinct public quadruples. The public code remains
+`ims_wds_second_start_invalid` with exact ordered detail fields
+`boundary reason failed_check rejection_class`. No result, error, handle,
+packet, response body, numeric private value, identifier, timestamp, source
+line, or raw input enters the public status or receipts. Every other public
+error map and the exact 132-field success order remain unchanged.
+
+Runtime receipts advance to
+`nclear-rung17b-ims-diagnostic-launch-v16`,
+`nclear-rung17b-ims-diagnostic-failure-v16`, and
+`nclear-rung17b-ims-diagnostic-result-v19`. Unlike v31-v35, v36 uses a fresh
+product identity containing the projection, field-position, raw-retention,
+and receipt-schema values. The five historical host-only projection keys stay
+excluded from immutable identity. Admission asserts equality between the
+product-safety and host-reduction copies of the new projection. V30-v35 image
+identities and admission schemas are rejected by the v36 wrapper; their
+frozen historical tools and direct reducer adapters remain unchanged.
+
+The product build requires
+`EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION=1`.
+The fresh no-replace source namespace is
+`/home/ccheever/expose-build/nclear-source-ims-wds-second-start-v36-169`;
+its final and candidate paths must be absent before staging. The reserve arm
+maps Image 169 to
+`bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-from-acm163-169`,
+and the send arm maps Image 170 to
+`bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-from-acm163-170`.
+Any crossed arm, image number, output label, selector, or identity is rejected.
+
+The two fresh no-replace capsules use exact private names:
+
+```text
+nclear-rung17b-ims-diagnostic-169-v36-reserve-second-same-owner-ims-wds-start-closed-second-start-rejection-class
+nclear-rung17b-ims-diagnostic-170-v36-send-second-same-owner-ims-wds-start-once-closed-second-start-rejection-class
+```
+
+Build and independently audit both fresh images and capsules before use.
+Publish the send capsule before reserve if a fixed namespace order is needed,
+but transfer and run reserve169 first exactly once under the 600-second
+envelope. Send170 remains held until reserve produces a valid semantic result
+and durable exact-stock restoration. Any reserve structured, code-only, or
+infrastructure failure stops the pair and permits no retry. A rejection class
+is localization evidence only: it permits no treatment conclusion, causal
+claim, pair inference, Stop-then-Start change, or rung credit. This section
+authorizes no build, sealing, transfer, boot, device access, invocation, call,
+or rung credit by itself.
 
 ### 17c. SMS
 

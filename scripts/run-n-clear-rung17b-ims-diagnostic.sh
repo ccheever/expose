@@ -59,6 +59,26 @@ NAS_AUTO_REGISTER_ORDER_PROJECTION="closed-checkpoint-subordinate-error-code-no-
 STAGE0_PAYLOAD_COMPLETION_PROJECTION="pid1-exit-snapshot-control-done-consecutive-ticks-through10-eof-no-raw-v1"
 NAS_OWNER_LIFETIME_PROJECTION="producer-a0-plus63000-clean-wds-close-vs-retain-through-continuity-no-raw-closed-v1"
 IMS_WDS_SECOND_START_PROJECTION="same-owner-tx8-reserve-vs-accepted-start-a0-plus46000-two-drains-no-raw-closed-v1"
+IMS_WDS_SECOND_START_ORDER_PROJECTION="closed-checkpoint-subordinate-error-code-no-raw-v1"
+# @ref LLP 0157#v32-post-qmi-wlan0-optional-stat-tail-normalization — the
+# reducer validates either closed source branch and drops its branch and values.
+POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION="fixed-label-path-optional-missing-marker-or-stat-success-values-validated-dropped-no-raw-v1"
+# @ref LLP 0157#v33-closed-nas-auto-register-continuity-order-checkpoint-projection
+# — publish only a frozen reducer checkpoint and caught finite subordinate
+# error code for the otherwise code-only continuity-order surface.
+NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION="closed-checkpoint-subordinate-error-code-no-raw-v1"
+# @ref LLP 0157#v34-closed-voice-gate-state-source-ordered-first-failed-check-projection
+# — refine only the composite voice-gate checkpoint into one source-ordered
+# first failed check; the rejected record and its values remain private.
+NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION="closed-checkpoint-subordinate-error-code-source-ordered-first-failed-check-no-raw-v1"
+# @ref LLP 0157#v35-post-qmi-failed-buffered-wait-wrapper-tail-normalization
+# — validate and drop the one fixed failed-wait marker and its causally linked
+# failure-valued wrapper/PID1 tail before surfacing the held invalid result.
+POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION="fixed-status1-buffered-wait-command-failed-line79-payload-done-failures1-stage0-exit-status1-values-validated-dropped-no-raw-v1"
+# @ref LLP 0157#v36-privacy-closed-ims-wds-second-start-rejection-class-projection
+# — the fresh producer validates one closed rejection class and discards the
+# result/error pair, handle, packet, and branch-local values.
+IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION="result1-error26-no-effect-result1-other-nonzero-error-noncanonical-rejected-pair-values-validated-dropped-no-raw-v1"
 LOCK_PATH="/home/ccheever/n-clear-phone.lock"
 PYTHON_BIN="/usr/bin/python3"
 PYTHON_LAUNCH=(
@@ -422,23 +442,23 @@ CODE_ONLY_REDUCER_CODES = {
     "input_bytes_bound", "input_line_bound", "experiment_contract",
     "final_observation_strategy_contract", "nas_auto_register_shape",
     "nas_auto_register_continuity_shape",
-    "nas_auto_register_continuity_order",
     "nas_auto_register_readiness_shape", "nas_auto_register_readiness_order",
     "imsa_pre_window_shape", "imsa_pre_window_order",
     "cellular_done_shape", "call_done_shape",
     "ims_link_liveness_shape", "ims_link_liveness_order",
     "nas_owner_lifetime_shape", "nas_owner_lifetime_order",
-    "ims_wds_second_start_shape", "ims_wds_second_start_order",
+    "ims_wds_second_start_shape",
     "nas_primary_projection_invalid", "io", "internal",
 }
 STRUCTURED_REDUCER_CODES = {
     "nas_auto_register_order",
+    "nas_auto_register_continuity_order",
     "imsa_pre_window_invalid", "nas_auto_register_invalid",
     "nas_auto_register_continuity_invalid",
     "nas_auto_register_readiness_invalid",
     "cellular_done_invalid", "ims_link_liveness_invalid",
     "stage0_payload_completion_invalid", "nas_owner_lifetime_invalid",
-    "ims_wds_second_start_invalid",
+    "ims_wds_second_start_invalid", "ims_wds_second_start_order",
 }
 REDUCER_CODES = CODE_ONLY_REDUCER_CODES | STRUCTURED_REDUCER_CODES
 # @ref LLP 0157#v27-closed-nas-order-checkpoint-projection — Public NAS
@@ -592,11 +612,135 @@ V30_IMS_WDS_SECOND_START_ALLOWED = {
         ("action-terminal", "deadline-missed", "action-deadline"),
     }),
 }
+# @ref LLP 0157#v36-privacy-closed-ims-wds-second-start-rejection-class-projection
+# — append one producer-validated class to every v36 public invalid detail.
+V36_IMS_WDS_SECOND_START_ALLOWED = {
+    strategy: frozenset(
+        (*detail, "not-applicable") for detail in details
+    )
+    for strategy, details in V30_IMS_WDS_SECOND_START_ALLOWED.items()
+}
+_V36_REJECTION_TARGET = (
+    "action-window", "start-rejected", "start-result", "not-applicable",
+)
+V36_IMS_WDS_SECOND_START_ALLOWED[
+    "send-second-same-owner-ims-wds-start-once"
+] = (
+    V36_IMS_WDS_SECOND_START_ALLOWED[
+        "send-second-same-owner-ims-wds-start-once"
+    ]
+    - {_V36_REJECTION_TARGET}
+    | {
+        ("action-window", "start-rejected", "start-result", value)
+        for value in (
+            "canonical-no-effect",
+            "canonical-other-error",
+            "noncanonical-rejected-pair",
+        )
+    }
+)
+# @ref LLP 0157#v31-closed-ims-wds-second-start-order-checkpoint-projection
+# — v31 exposes only the reducer throw-site class and its finite subordinate
+# relation; the rejected record and all dynamic fields remain discarded.
+V31_IMS_WDS_SECOND_START_ORDER_ALLOWED = {
+    "action-await": frozenset({"unexpected-parent-record"}),
+    "action-terminal": frozenset({"producer-state", "strategy-tuple"}),
+    "action-invalid": frozenset({
+        "producer-state", "row-tuple", "predecessor-relation",
+    }),
+    "wds-predecessor": frozenset({
+        "producer-state", "continuity-relation", "invalid-adjacency",
+    }),
+    "post-terminal-slot": frozenset({"next-parent-record"}),
+    "invalid-tail": frozenset({
+        "voice-gate", "marker-order", "buffered-result", "wlan0-absence",
+        "payload-done",
+    }),
+    "cellular-join": frozenset({
+        "nonaxis-status", "marker-state", "done-relation", "qmi-status",
+    }),
+    "terminal-eof": frozenset({"incomplete"}),
+}
+# @ref LLP 0157#v35-post-qmi-failed-buffered-wait-wrapper-tail-normalization
+# — v35 adds one closed relation for the fixed marker that follows the held
+# status-1 buffered wait; every v31-v34 pair remains byte-for-byte unchanged.
+V35_IMS_WDS_SECOND_START_ORDER_ALLOWED = {
+    checkpoint: subordinate_codes
+    for checkpoint, subordinate_codes
+    in V31_IMS_WDS_SECOND_START_ORDER_ALLOWED.items()
+}
+V35_IMS_WDS_SECOND_START_ORDER_ALLOWED["invalid-tail"] = (
+    V31_IMS_WDS_SECOND_START_ORDER_ALLOWED["invalid-tail"]
+    | {"failed-wait-marker"}
+)
+# @ref LLP 0157#v33-closed-nas-auto-register-continuity-order-checkpoint-projection
+# — close every direct or mapped v32 continuity-order throw site over its
+# caught finite ErrorCode domain without retaining rejected input.
+V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED = {
+    checkpoint: frozenset({"nas_auto_register_continuity_order"})
+    for checkpoint in (
+        "continuity-terminal-position",
+        "continuity-terminal-wds-required",
+        "continuity-invalid-position-or-final-record",
+        "continuity-invalid-final-relation",
+        "voice-gate-to-continuity-entry",
+        "cutoff-to-voice-gate",
+        "final-wds-to-final-invalid",
+        "voice-gate-state",
+        "continuity-entry-state",
+        "final-wds-state",
+        "final-invalid-duplicate",
+        "final-invalid-translation",
+        "continuity-terminal-state",
+        "continuity-terminal-final-kind",
+        "continuity-terminal-final-invalid-required",
+        "continuity-terminal-final-invalid-relation",
+        "continuity-invalid-state",
+        "continuity-invalid-private-start",
+        "continuity-invalid-private-unexpected-success",
+        "payload-done-state",
+        "finish-observed-unexpected-success",
+    )
+}
+V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED.update({
+    "continuity-invalid-private-core": (
+        V27_PRIVATE_ADAPTER_SUBORDINATE_CODES
+        - {"imsa_final_observation_invalid", "ims_wds_continuity_invalid"}
+    ),
+    "finish-actual-core": V27_PRIVATE_ADAPTER_SUBORDINATE_CODES,
+    "finish-observed-core": (
+        V27_PRIVATE_ADAPTER_SUBORDINATE_CODES
+        - {"ims_wds_continuity_invalid"}
+    ),
+    "finish-synthetic-core": V27_PRIVATE_ADAPTER_SUBORDINATE_CODES,
+})
+# @ref LLP 0157#v34-closed-voice-gate-state-source-ordered-first-failed-check-projection
+# — v34 preserves the v33 checkpoint/subordinate relation and appends one
+# closed failed-check value to every admitted status row.
+V34_NAS_AUTO_REGISTER_VOICE_GATE_STATE_FAILED_CHECKS = frozenset({
+    "gate-record-exact", "gate-required", "gate-not-seen",
+    "gate-not-pending", "action-cutoff", "continuity-before-entry",
+})
+V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED = {
+    (checkpoint, subordinate_code): frozenset({"not-applicable"})
+    for checkpoint, subordinate_codes
+    in V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED.items()
+    for subordinate_code in subordinate_codes
+}
+V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED[
+    ("voice-gate-state", "nas_auto_register_continuity_order")
+] = V34_NAS_AUTO_REGISTER_VOICE_GATE_STATE_FAILED_CHECKS
 V19_DETAIL_FIELDS = {
     "nas_auto_register_order": ("checkpoint", "subordinate_code"),
+    "nas_auto_register_continuity_order": (
+        "checkpoint", "subordinate_code", "failed_check",
+    ),
     "stage0_payload_completion_invalid": ("checkpoint", "reason"),
     "nas_owner_lifetime_invalid": ("boundary", "reason", "failed_check"),
-    "ims_wds_second_start_invalid": ("boundary", "reason", "failed_check"),
+    "ims_wds_second_start_invalid": (
+        "boundary", "reason", "failed_check", "rejection_class",
+    ),
+    "ims_wds_second_start_order": ("checkpoint", "subordinate_code"),
     "cellular_done_invalid": (
         "strategy", "failed_gate", "pre_window_entry_blocker",
         "action_state", "action_slots_completed",
@@ -1851,10 +1995,33 @@ def closed_reducer_status(
                     field_values.get("boundary"),
                     field_values.get("reason"),
                     field_values.get("failed_check"),
+                    field_values.get("rejection_class"),
                 )
-                in V30_IMS_WDS_SECOND_START_ALLOWED[
+                in V36_IMS_WDS_SECOND_START_ALLOWED[
                     selected_second_start_strategy
                 ]
+            )
+        if code == "ims_wds_second_start_order":
+            return (
+                tuple(fields) == expected
+                and field_values.get("subordinate_code") in (
+                    V35_IMS_WDS_SECOND_START_ORDER_ALLOWED.get(
+                        field_values.get("checkpoint"), frozenset()
+                    )
+                )
+            )
+        if code == "nas_auto_register_continuity_order":
+            return (
+                tuple(fields) == expected
+                and field_values.get("failed_check") in (
+                    V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED.get(
+                        (
+                            field_values.get("checkpoint"),
+                            field_values.get("subordinate_code"),
+                        ),
+                        frozenset(),
+                    )
+                )
             )
         return (
             tuple(fields) == expected
@@ -2234,7 +2401,7 @@ try:
                             or reducer_status_validation != "closed"):
                         fail()
                 lines = (
-                    "schema=nclear-rung17b-ims-diagnostic-failure-v10",
+                    "schema=nclear-rung17b-ims-diagnostic-failure-v16",
                     f"timestamp_utc={stamp}",
                     f"primary_exit_status={primary_status}",
                     f"final_exit_status={final_status}",
@@ -2607,7 +2774,7 @@ try:
             "nas_tail_strategy", "safety", "schema"}:
         fail()
     if (
-        document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v30"
+        document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v36"
         or experiment
         != "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only"
         or document["experiment"] != experiment
@@ -2691,6 +2858,18 @@ try:
                 "producer-a0-plus63000-clean-wds-close-vs-retain-through-continuity-no-raw-closed-v1",
             "ims_wds_second_start_projection":
                 "same-owner-tx8-reserve-vs-accepted-start-a0-plus46000-two-drains-no-raw-closed-v1",
+            "ims_wds_second_start_order_projection":
+                "closed-checkpoint-subordinate-error-code-no-raw-v1",
+            "post_qmi_wlan0_optional_stat_projection":
+                "fixed-label-path-optional-missing-marker-or-stat-success-values-validated-dropped-no-raw-v1",
+            "nas_auto_register_continuity_order_projection":
+                "closed-checkpoint-subordinate-error-code-no-raw-v1",
+            "nas_auto_register_voice_gate_state_projection":
+                "closed-checkpoint-subordinate-error-code-source-ordered-first-failed-check-no-raw-v1",
+            "post_qmi_cellular_failed_wait_tail_projection":
+                "fixed-status1-buffered-wait-command-failed-line79-payload-done-failures1-stage0-exit-status1-values-validated-dropped-no-raw-v1",
+            "ims_wds_second_start_rejection_class_projection":
+                "result1-error26-no-effect-result1-other-nonzero-error-noncanonical-rejected-pair-values-validated-dropped-no-raw-v1",
             "producer_explicit_qmi_request_delta": 1,
             "producer_explicit_qmi_response_delta": 1,
             "producer_application_packet_delta": 0,
@@ -2903,6 +3082,11 @@ try:
         "ims_wds_second_start_status_field_position":
             "after-nas-owner-lifetime-status-v1",
         "ims_wds_second_start_raw_retention": "none",
+        "ims_wds_second_start_rejection_class_projection":
+            "result1-error26-no-effect-result1-other-nonzero-error-noncanonical-rejected-pair-values-validated-dropped-no-raw-v1",
+        "ims_wds_second_start_rejection_class_field_position":
+            "after-failed-check-universal-v1",
+        "ims_wds_second_start_rejection_class_raw_retention": "none",
         "continuity_primary_endpoint":
             "persistent-strict-disconnected-after-second-start-terminal-through-final-v1",
         "continuity_primary_endpoint_boundary_match_required": 0,
@@ -2929,11 +3113,11 @@ try:
             "compile-time-minus1-call-admission-blocked-v1",
         "runner_child_status_contract": "closed-reducer-primary-v3",
         "runner_launch_receipt_schema":
-            "nclear-rung17b-ims-diagnostic-launch-v10",
+            "nclear-rung17b-ims-diagnostic-launch-v16",
         "runner_failure_receipt_schema":
-            "nclear-rung17b-ims-diagnostic-failure-v10",
+            "nclear-rung17b-ims-diagnostic-failure-v16",
         "runner_result_receipt_schema":
-            "nclear-rung17b-ims-diagnostic-result-v13",
+            "nclear-rung17b-ims-diagnostic-result-v19",
         "runner_success_summary_field_count": 132,
         "nas_owner_lifetime_receipt_projection":
             "launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1",
@@ -2964,6 +3148,11 @@ try:
             for key, value in critical.items()
         )
         or "qmi_tx_wire_delta_from_v18" in safety
+    ):
+        fail()
+    if (
+        host_reduction["ims_wds_second_start_rejection_class_projection"]
+        != safety["ims_wds_second_start_rejection_class_projection"]
     ):
         fail()
     if not isinstance(document["files"], dict) or set(document["files"]) != EXPECTED_ROLES:
@@ -3027,6 +3216,42 @@ try:
     print(
         "ims_wds_second_start_projection="
         + document["host_reduction"]["ims_wds_second_start_projection"]
+    )
+    print(
+        "ims_wds_second_start_order_projection="
+        + document["host_reduction"][
+            "ims_wds_second_start_order_projection"
+        ]
+    )
+    print(
+        "post_qmi_wlan0_optional_stat_projection="
+        + document["host_reduction"][
+            "post_qmi_wlan0_optional_stat_projection"
+        ]
+    )
+    print(
+        "nas_auto_register_continuity_order_projection="
+        + document["host_reduction"][
+            "nas_auto_register_continuity_order_projection"
+        ]
+    )
+    print(
+        "nas_auto_register_voice_gate_state_projection="
+        + document["host_reduction"][
+            "nas_auto_register_voice_gate_state_projection"
+        ]
+    )
+    print(
+        "post_qmi_cellular_failed_wait_tail_projection="
+        + document["host_reduction"][
+            "post_qmi_cellular_failed_wait_tail_projection"
+        ]
+    )
+    print(
+        "ims_wds_second_start_rejection_class_projection="
+        + document["host_reduction"][
+            "ims_wds_second_start_rejection_class_projection"
+        ]
     )
 except (OSError, UnicodeError, ValueError, TypeError, KeyError):
     fail()
@@ -3141,23 +3366,23 @@ CODE_ONLY_REDUCER_CODES = {
     "input_bytes_bound", "input_line_bound", "experiment_contract",
     "final_observation_strategy_contract", "nas_auto_register_shape",
     "nas_auto_register_continuity_shape",
-    "nas_auto_register_continuity_order",
     "nas_auto_register_readiness_shape", "nas_auto_register_readiness_order",
     "imsa_pre_window_shape", "imsa_pre_window_order",
     "cellular_done_shape", "call_done_shape",
     "ims_link_liveness_shape", "ims_link_liveness_order",
     "nas_owner_lifetime_shape", "nas_owner_lifetime_order",
-    "ims_wds_second_start_shape", "ims_wds_second_start_order",
+    "ims_wds_second_start_shape",
     "nas_primary_projection_invalid", "io", "internal",
 }
 STRUCTURED_REDUCER_CODES = {
     "nas_auto_register_order",
+    "nas_auto_register_continuity_order",
     "imsa_pre_window_invalid", "nas_auto_register_invalid",
     "nas_auto_register_continuity_invalid",
     "nas_auto_register_readiness_invalid",
     "cellular_done_invalid", "ims_link_liveness_invalid",
     "stage0_payload_completion_invalid", "nas_owner_lifetime_invalid",
-    "ims_wds_second_start_invalid",
+    "ims_wds_second_start_invalid", "ims_wds_second_start_order",
 }
 REDUCER_CODES = CODE_ONLY_REDUCER_CODES | STRUCTURED_REDUCER_CODES
 # @ref LLP 0157#v27-closed-nas-order-checkpoint-projection — Public NAS
@@ -3311,11 +3536,135 @@ V30_IMS_WDS_SECOND_START_ALLOWED = {
         ("action-terminal", "deadline-missed", "action-deadline"),
     }),
 }
+# @ref LLP 0157#v36-privacy-closed-ims-wds-second-start-rejection-class-projection
+# — append one producer-validated class to every v36 public invalid detail.
+V36_IMS_WDS_SECOND_START_ALLOWED = {
+    strategy: frozenset(
+        (*detail, "not-applicable") for detail in details
+    )
+    for strategy, details in V30_IMS_WDS_SECOND_START_ALLOWED.items()
+}
+_V36_REJECTION_TARGET = (
+    "action-window", "start-rejected", "start-result", "not-applicable",
+)
+V36_IMS_WDS_SECOND_START_ALLOWED[
+    "send-second-same-owner-ims-wds-start-once"
+] = (
+    V36_IMS_WDS_SECOND_START_ALLOWED[
+        "send-second-same-owner-ims-wds-start-once"
+    ]
+    - {_V36_REJECTION_TARGET}
+    | {
+        ("action-window", "start-rejected", "start-result", value)
+        for value in (
+            "canonical-no-effect",
+            "canonical-other-error",
+            "noncanonical-rejected-pair",
+        )
+    }
+)
+# @ref LLP 0157#v31-closed-ims-wds-second-start-order-checkpoint-projection
+# — v31 exposes only the reducer throw-site class and its finite subordinate
+# relation; the rejected record and all dynamic fields remain discarded.
+V31_IMS_WDS_SECOND_START_ORDER_ALLOWED = {
+    "action-await": frozenset({"unexpected-parent-record"}),
+    "action-terminal": frozenset({"producer-state", "strategy-tuple"}),
+    "action-invalid": frozenset({
+        "producer-state", "row-tuple", "predecessor-relation",
+    }),
+    "wds-predecessor": frozenset({
+        "producer-state", "continuity-relation", "invalid-adjacency",
+    }),
+    "post-terminal-slot": frozenset({"next-parent-record"}),
+    "invalid-tail": frozenset({
+        "voice-gate", "marker-order", "buffered-result", "wlan0-absence",
+        "payload-done",
+    }),
+    "cellular-join": frozenset({
+        "nonaxis-status", "marker-state", "done-relation", "qmi-status",
+    }),
+    "terminal-eof": frozenset({"incomplete"}),
+}
+# @ref LLP 0157#v35-post-qmi-failed-buffered-wait-wrapper-tail-normalization
+# — v35 adds one closed relation for the fixed marker that follows the held
+# status-1 buffered wait; every v31-v34 pair remains byte-for-byte unchanged.
+V35_IMS_WDS_SECOND_START_ORDER_ALLOWED = {
+    checkpoint: subordinate_codes
+    for checkpoint, subordinate_codes
+    in V31_IMS_WDS_SECOND_START_ORDER_ALLOWED.items()
+}
+V35_IMS_WDS_SECOND_START_ORDER_ALLOWED["invalid-tail"] = (
+    V31_IMS_WDS_SECOND_START_ORDER_ALLOWED["invalid-tail"]
+    | {"failed-wait-marker"}
+)
+# @ref LLP 0157#v33-closed-nas-auto-register-continuity-order-checkpoint-projection
+# — close every direct or mapped v32 continuity-order throw site over its
+# caught finite ErrorCode domain without retaining rejected input.
+V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED = {
+    checkpoint: frozenset({"nas_auto_register_continuity_order"})
+    for checkpoint in (
+        "continuity-terminal-position",
+        "continuity-terminal-wds-required",
+        "continuity-invalid-position-or-final-record",
+        "continuity-invalid-final-relation",
+        "voice-gate-to-continuity-entry",
+        "cutoff-to-voice-gate",
+        "final-wds-to-final-invalid",
+        "voice-gate-state",
+        "continuity-entry-state",
+        "final-wds-state",
+        "final-invalid-duplicate",
+        "final-invalid-translation",
+        "continuity-terminal-state",
+        "continuity-terminal-final-kind",
+        "continuity-terminal-final-invalid-required",
+        "continuity-terminal-final-invalid-relation",
+        "continuity-invalid-state",
+        "continuity-invalid-private-start",
+        "continuity-invalid-private-unexpected-success",
+        "payload-done-state",
+        "finish-observed-unexpected-success",
+    )
+}
+V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED.update({
+    "continuity-invalid-private-core": (
+        V27_PRIVATE_ADAPTER_SUBORDINATE_CODES
+        - {"imsa_final_observation_invalid", "ims_wds_continuity_invalid"}
+    ),
+    "finish-actual-core": V27_PRIVATE_ADAPTER_SUBORDINATE_CODES,
+    "finish-observed-core": (
+        V27_PRIVATE_ADAPTER_SUBORDINATE_CODES
+        - {"ims_wds_continuity_invalid"}
+    ),
+    "finish-synthetic-core": V27_PRIVATE_ADAPTER_SUBORDINATE_CODES,
+})
+# @ref LLP 0157#v34-closed-voice-gate-state-source-ordered-first-failed-check-projection
+# — v34 preserves the v33 checkpoint/subordinate relation and appends one
+# closed failed-check value to every admitted status row.
+V34_NAS_AUTO_REGISTER_VOICE_GATE_STATE_FAILED_CHECKS = frozenset({
+    "gate-record-exact", "gate-required", "gate-not-seen",
+    "gate-not-pending", "action-cutoff", "continuity-before-entry",
+})
+V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED = {
+    (checkpoint, subordinate_code): frozenset({"not-applicable"})
+    for checkpoint, subordinate_codes
+    in V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED.items()
+    for subordinate_code in subordinate_codes
+}
+V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED[
+    ("voice-gate-state", "nas_auto_register_continuity_order")
+] = V34_NAS_AUTO_REGISTER_VOICE_GATE_STATE_FAILED_CHECKS
 V19_DETAIL_FIELDS = {
     "nas_auto_register_order": ("checkpoint", "subordinate_code"),
+    "nas_auto_register_continuity_order": (
+        "checkpoint", "subordinate_code", "failed_check",
+    ),
     "stage0_payload_completion_invalid": ("checkpoint", "reason"),
     "nas_owner_lifetime_invalid": ("boundary", "reason", "failed_check"),
-    "ims_wds_second_start_invalid": ("boundary", "reason", "failed_check"),
+    "ims_wds_second_start_invalid": (
+        "boundary", "reason", "failed_check", "rejection_class",
+    ),
+    "ims_wds_second_start_order": ("checkpoint", "subordinate_code"),
     "cellular_done_invalid": (
         "strategy", "failed_gate", "pre_window_entry_blocker",
         "action_state", "action_slots_completed",
@@ -4570,10 +4919,33 @@ def closed_reducer_status(
                     field_values.get("boundary"),
                     field_values.get("reason"),
                     field_values.get("failed_check"),
+                    field_values.get("rejection_class"),
                 )
-                in V30_IMS_WDS_SECOND_START_ALLOWED[
+                in V36_IMS_WDS_SECOND_START_ALLOWED[
                     selected_second_start_strategy
                 ]
+            )
+        if code == "ims_wds_second_start_order":
+            return (
+                tuple(fields) == expected
+                and field_values.get("subordinate_code") in (
+                    V35_IMS_WDS_SECOND_START_ORDER_ALLOWED.get(
+                        field_values.get("checkpoint"), frozenset()
+                    )
+                )
+            )
+        if code == "nas_auto_register_continuity_order":
+            return (
+                tuple(fields) == expected
+                and field_values.get("failed_check") in (
+                    V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED.get(
+                        (
+                            field_values.get("checkpoint"),
+                            field_values.get("subordinate_code"),
+                        ),
+                        frozenset(),
+                    )
+                )
             )
         return (
             tuple(fields) == expected
@@ -5020,7 +5392,7 @@ for artifact in "$BOOT_IMAGE" "$BUILD_IDENTITY" "$INTEGRATION_INPUTS" \
 done
 admission_values="$(verify_admission)" || die "diagnostic artifact admission failed"
 mapfile -t admission_lines <<<"$admission_values"
-[ "${#admission_lines[@]}" -eq 11 ] || die "diagnostic admission output changed"
+[ "${#admission_lines[@]}" -eq 17 ] || die "diagnostic admission output changed"
 [[ "${admission_lines[0]}" =~ ^boot_image=([0-9a-f]{64})$ ]] ||
     die "diagnostic boot admission is malformed"
 ADMITTED_BOOT_SHA256="${BASH_REMATCH[1]}"
@@ -5061,6 +5433,30 @@ ADMITTED_NAS_OWNER_LIFETIME_PROJECTION="${admission_lines[9]#*=}"
         "ims_wds_second_start_projection=$IMS_WDS_SECOND_START_PROJECTION" ] ||
     die "diagnostic admission IMS-WDS second-Start projection changed"
 ADMITTED_IMS_WDS_SECOND_START_PROJECTION="${admission_lines[10]#*=}"
+[ "${admission_lines[11]}" = \
+        "ims_wds_second_start_order_projection=$IMS_WDS_SECOND_START_ORDER_PROJECTION" ] ||
+    die "diagnostic admission IMS-WDS second-Start order projection changed"
+ADMITTED_IMS_WDS_SECOND_START_ORDER_PROJECTION="${admission_lines[11]#*=}"
+[ "${admission_lines[12]}" = \
+        "post_qmi_wlan0_optional_stat_projection=$POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION" ] ||
+    die "diagnostic admission post-QMI wlan0 optional-stat projection changed"
+ADMITTED_POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION="${admission_lines[12]#*=}"
+[ "${admission_lines[13]}" = \
+        "nas_auto_register_continuity_order_projection=$NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION" ] ||
+    die "diagnostic admission NAS continuity-order projection changed"
+ADMITTED_NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION="${admission_lines[13]#*=}"
+[ "${admission_lines[14]}" = \
+        "nas_auto_register_voice_gate_state_projection=$NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION" ] ||
+    die "diagnostic admission voice-gate-state projection changed"
+ADMITTED_NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION="${admission_lines[14]#*=}"
+[ "${admission_lines[15]}" = \
+        "post_qmi_cellular_failed_wait_tail_projection=$POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION" ] ||
+    die "diagnostic admission failed-wait tail projection changed"
+ADMITTED_POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION="${admission_lines[15]#*=}"
+[ "${admission_lines[16]}" = \
+        "ims_wds_second_start_rejection_class_projection=$IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION" ] ||
+    die "diagnostic admission second-Start rejection-class projection changed"
+ADMITTED_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION="${admission_lines[16]#*=}"
 grep -Fqx "diagnostic_experiment=$EXPECTED_EXPERIMENT" "$BUILD_IDENTITY" ||
     die "build identity does not match the selected experiment"
 grep -Fqx "nas_tail_strategy=$EXPECTED_NAS_TAIL_STRATEGY" "$BUILD_IDENTITY" ||
@@ -5223,6 +5619,9 @@ for identity_contract in \
         "ims_wds_second_start_status_contract=complete0-infrastructure-invalid1-semantic-continuity-loss-invalid2-not-attempted3-v1" \
         "ims_wds_second_start_status_field_position=after-nas-owner-lifetime-status-v1" \
         "ims_wds_second_start_raw_retention=none" \
+        "ims_wds_second_start_rejection_class_projection=$IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION" \
+        "ims_wds_second_start_rejection_class_field_position=after-failed-check-universal-v1" \
+        "ims_wds_second_start_rejection_class_raw_retention=none" \
         "continuity_primary_endpoint=persistent-strict-disconnected-after-second-start-terminal-through-final-v1" \
         "continuity_primary_endpoint_boundary_match_required=0" \
         "continuity_event_time=host-consumption-secondary" \
@@ -5243,9 +5642,9 @@ for identity_contract in \
         "pdc_qms_contract=bootstrap-vs-call-admission-v1" \
         "pdc_target_selector_contract=compile-time-minus1-call-admission-blocked-v1" \
         "runner_child_status_contract=closed-reducer-primary-v3" \
-        "runner_launch_receipt_schema=nclear-rung17b-ims-diagnostic-launch-v10" \
-        "runner_failure_receipt_schema=nclear-rung17b-ims-diagnostic-failure-v10" \
-        "runner_result_receipt_schema=nclear-rung17b-ims-diagnostic-result-v13" \
+        "runner_launch_receipt_schema=nclear-rung17b-ims-diagnostic-launch-v16" \
+        "runner_failure_receipt_schema=nclear-rung17b-ims-diagnostic-failure-v16" \
+        "runner_result_receipt_schema=nclear-rung17b-ims-diagnostic-result-v19" \
         "runner_success_summary_field_count=132" \
         "nas_owner_lifetime_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1" \
         "ims_wds_second_start_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1" \
@@ -5365,7 +5764,7 @@ stock_kernel_sha="$(printf '%s' "$stock_kernel_before" | sha256sum | awk '{ prin
     die "N-CLEAR stock kernel differs from its external admission"
 
 {
-    echo "schema=nclear-rung17b-ims-diagnostic-launch-v10"
+    echo "schema=nclear-rung17b-ims-diagnostic-launch-v16"
     echo "timestamp_utc=$STAMP"
     echo "serial=$SERIAL"
     echo "usb_port=$USB_PORT"
@@ -5452,6 +5851,12 @@ trap 'defer_child_signal 143' TERM HUP
     "$ADMITTED_STAGE0_PAYLOAD_COMPLETION_PROJECTION" \
     "$ADMITTED_NAS_OWNER_LIFETIME_PROJECTION" \
     "$ADMITTED_IMS_WDS_SECOND_START_PROJECTION" \
+    "$ADMITTED_IMS_WDS_SECOND_START_ORDER_PROJECTION" \
+    "$ADMITTED_POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION" \
+    "$ADMITTED_NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION" \
+    "$ADMITTED_NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION" \
+    "$ADMITTED_POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION" \
+    "$ADMITTED_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION" \
     <"$FIFO_PATH" >"$EVIDENCE_ROOT/ims-summary.txt" \
     2>"$EVIDENCE_ROOT/reducer-status.txt" &
 REDUCER_PID=$!
@@ -5770,7 +6175,7 @@ stock_identity_matches || die "final exact-stock identity was not proved"
 trap '' INT TERM HUP
 
 {
-    echo "schema=nclear-rung17b-ims-diagnostic-result-v13"
+    echo "schema=nclear-rung17b-ims-diagnostic-result-v19"
     echo "result=$result"
     echo "experiment=$EXPECTED_EXPERIMENT"
     echo "nas_tail_strategy=$EXPECTED_NAS_TAIL_STRATEGY"

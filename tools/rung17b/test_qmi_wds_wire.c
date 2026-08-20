@@ -88,6 +88,25 @@ static int begin_qmi_success_response(uint8_t *packet, size_t capacity,
         (uint16_t)sizeof(success));
 }
 
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+static int begin_qmi_result_response(uint8_t *packet, size_t capacity,
+        size_t *length, uint16_t transaction, uint16_t message,
+        uint16_t result, uint16_t error) {
+    uint8_t status[4];
+
+    if (packet == NULL || length == NULL || capacity < 14u) return -1;
+    put_le16(status, result);
+    put_le16(status + 2u, error);
+    memset(packet, 0, capacity);
+    packet[0] = 0x02u;
+    put_le16(packet + 1u, transaction);
+    put_le16(packet + 3u, message);
+    *length = EXPOSE_QMI_WIRE_HEADER_SIZE;
+    return append_tlv(packet, capacity, length, 0x02u, status,
+        (uint16_t)sizeof(status));
+}
+#endif
+
 static int nas_terminal_matrix_expected(
         enum expose_qmi_nas_terminal_phase phase,
         enum expose_qmi_nas_terminal_outcome outcome,
@@ -4268,6 +4287,7 @@ struct ims_wds_second_start_invalid_fixture {
     enum expose_qmi_ims_wds_second_start_boundary boundary;
     enum expose_qmi_ims_wds_second_start_invalid_reason reason;
     enum expose_qmi_ims_wds_second_start_failed_check failed_check;
+    enum expose_qmi_ims_wds_second_start_rejection_class rejection_class;
     unsigned int status;
     uint16_t ims_wds_next_transaction;
     struct expose_qmi_ims_wds_second_start_progress progress;
@@ -4277,8 +4297,16 @@ struct ims_wds_second_start_invalid_fixture {
         check_value, status_value, transaction_value, drain, reserved, sent, \
         responses, accepted_value) \
     { (strategy_value), (boundary_value), (reason_value), (check_value), \
+      EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE, \
       (status_value), (transaction_value), \
       { 0u, (drain), (reserved), (sent), (responses), (accepted_value) } }
+
+#define SECOND_START_REJECTION_FIXTURE(class_value) \
+    { EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE, \
+      EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_WINDOW, \
+      EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_START_REJECTED, \
+      EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_RESULT, (class_value), \
+      1u, 9u, { 0u, 1u, 0u, 1u, 0u, 0u } }
 
 #define SECOND_START_COMMON_ROWS(strategy_value) \
     SECOND_START_FIXTURE(strategy_value, \
@@ -4383,9 +4411,12 @@ ims_wds_second_start_invalid_fixtures[] = {
     SECOND_START_SEND_RESPONSE_ROW(
         EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_START_RESPONSE,
         EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_RESPONSE),
-    SECOND_START_SEND_RESPONSE_ROW(
-        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_START_REJECTED,
-        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_RESULT),
+    SECOND_START_REJECTION_FIXTURE(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_NO_EFFECT),
+    SECOND_START_REJECTION_FIXTURE(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_OTHER_ERROR),
+    SECOND_START_REJECTION_FIXTURE(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NONCANONICAL_REJECTED_PAIR),
     SECOND_START_SEND_RESPONSE_ROW(
         EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_START_RESPONSE,
         EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_HANDLE),
@@ -4406,6 +4437,7 @@ ims_wds_second_start_invalid_fixtures[] = {
         EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_DEADLINE, 1u, 9u,
         2u, 0u, 1u, 1u, 1u),
 };
+#undef SECOND_START_REJECTION_FIXTURE
 #undef SECOND_START_COMMON_ROWS
 #undef SECOND_START_FIXTURE
 
@@ -4414,6 +4446,7 @@ static int ims_wds_second_start_fixture_expected(
         enum expose_qmi_ims_wds_second_start_boundary boundary,
         enum expose_qmi_ims_wds_second_start_invalid_reason reason,
         enum expose_qmi_ims_wds_second_start_failed_check failed_check,
+        enum expose_qmi_ims_wds_second_start_rejection_class rejection_class,
         unsigned int status, uint16_t ims_wds_next_transaction,
         const struct expose_qmi_ims_wds_second_start_progress *progress) {
     size_t index;
@@ -4427,6 +4460,7 @@ static int ims_wds_second_start_fixture_expected(
         if (fixture->strategy == strategy && fixture->boundary == boundary &&
                 fixture->reason == reason &&
                 fixture->failed_check == failed_check &&
+                fixture->rejection_class == rejection_class &&
                 fixture->status == status &&
                 fixture->ims_wds_next_transaction ==
                     ims_wds_next_transaction &&
@@ -4460,6 +4494,10 @@ static int test_ims_wds_second_start_package(void) {
         "start-response", "start-result", "start-handle",
         "exit-wds-drain", "exit-wds-continuity", "action-deadline",
     };
+    static const char *const rejection_class_names[] = {
+        "not-applicable", "canonical-no-effect", "canonical-other-error",
+        "noncanonical-rejected-pair",
+    };
     struct expose_qmi_nas_auto_register_progress nas_progress = {
         .nas_requests_sent = 5u,
         .nas_responses = 5u,
@@ -4489,11 +4527,15 @@ static int test_ims_wds_second_start_package(void) {
     uint8_t packet[128];
     uint8_t mutated_request[sizeof(exact_request)];
     uint8_t handle[4];
-    uint8_t error_status[4];
     uint8_t success_status[4] = { 0u, 0u, 0u, 0u };
     uint8_t unknown = 0u;
+    enum expose_qmi_ims_wds_second_start_rejection_class rejection_class =
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE;
     size_t packet_length;
     size_t index;
+    size_t reserve_invalid_rows = 0u;
+    size_t send_invalid_rows = 0u;
+    size_t rejection_class_rows[4] = { 0u, 0u, 0u, 0u };
 
     CHECK(EXPOSE_QMI_IMS_WDS_SECOND_START_ACTION_AGE_MS == 46000u);
     CHECK(EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_DEADLINE_MS == 100u);
@@ -4505,7 +4547,7 @@ static int test_ims_wds_second_start_package(void) {
     CHECK(EXPOSE_QMI_IMS_WDS_SECOND_START_REQUEST_SIZE ==
         sizeof(exact_request));
     CHECK(sizeof(ims_wds_second_start_invalid_fixtures) /
-        sizeof(ims_wds_second_start_invalid_fixtures[0]) == 31u);
+        sizeof(ims_wds_second_start_invalid_fixtures[0]) == 33u);
     CHECK(strcmp(expose_qmi_ims_wds_second_start_strategy_name(
         EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE),
         "reserve-second-same-owner-ims-wds-start") == 0);
@@ -4535,6 +4577,55 @@ static int test_ims_wds_second_start_package(void) {
         CHECK(strcmp(expose_qmi_ims_wds_second_start_failed_check_name(
             (enum expose_qmi_ims_wds_second_start_failed_check)index),
             check_names[index]) == 0);
+    for (index = 0u; index < sizeof(rejection_class_names) /
+            sizeof(rejection_class_names[0]); index++)
+        CHECK(strcmp(expose_qmi_ims_wds_second_start_rejection_class_name(
+            (enum expose_qmi_ims_wds_second_start_rejection_class)index),
+            rejection_class_names[index]) == 0);
+    CHECK(expose_qmi_ims_wds_second_start_rejection_class_name(
+        (enum expose_qmi_ims_wds_second_start_rejection_class)-1) == NULL);
+    CHECK(expose_qmi_ims_wds_second_start_rejection_class_name(
+        (enum expose_qmi_ims_wds_second_start_rejection_class)4) == NULL);
+    CHECK(sizeof(ims_wds_second_start_invalid_fixtures) /
+        sizeof(ims_wds_second_start_invalid_fixtures[0]) == 33u);
+    for (index = 0u; index < sizeof(ims_wds_second_start_invalid_fixtures) /
+            sizeof(ims_wds_second_start_invalid_fixtures[0]); index++) {
+        if (ims_wds_second_start_invalid_fixtures[index].strategy ==
+                EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE)
+            reserve_invalid_rows++;
+        else if (ims_wds_second_start_invalid_fixtures[index].strategy ==
+                EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE)
+            send_invalid_rows++;
+        else
+            CHECK(0);
+        CHECK(ims_wds_second_start_invalid_fixtures[index].rejection_class >=
+            EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE);
+        CHECK(ims_wds_second_start_invalid_fixtures[index].rejection_class <=
+            EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NONCANONICAL_REJECTED_PAIR);
+        rejection_class_rows[
+            ims_wds_second_start_invalid_fixtures[index].rejection_class]++;
+        {
+            size_t other;
+
+            for (other = index + 1u;
+                    other < sizeof(ims_wds_second_start_invalid_fixtures) /
+                        sizeof(ims_wds_second_start_invalid_fixtures[0]);
+                    other++)
+                CHECK(memcmp(&ims_wds_second_start_invalid_fixtures[index],
+                    &ims_wds_second_start_invalid_fixtures[other],
+                    sizeof(ims_wds_second_start_invalid_fixtures[index])) != 0);
+        }
+    }
+    CHECK(reserve_invalid_rows == 12u);
+    CHECK(send_invalid_rows == 21u);
+    CHECK(rejection_class_rows[
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE] == 30u);
+    CHECK(rejection_class_rows[
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_NO_EFFECT] == 1u);
+    CHECK(rejection_class_rows[
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_OTHER_ERROR] == 1u);
+    CHECK(rejection_class_rows[
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NONCANONICAL_REJECTED_PAIR] == 1u);
 
     CHECK(expose_qmi_ims_wds_second_start_request_is_exact(exact_request,
         sizeof(exact_request)));
@@ -4549,49 +4640,106 @@ static int test_ims_wds_second_start_package(void) {
             mutated_request, sizeof(mutated_request)));
     }
 
+    {
+        unsigned int value;
+        static const uint16_t representative_errors[] = {
+            0u, 1u, 26u, UINT16_MAX,
+        };
+
+        rejection_class =
+            EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_NO_EFFECT;
+        CHECK(expose_qmi_ims_wds_second_start_classify_rejection(
+            0u, 0u, &rejection_class) == -1);
+        CHECK(rejection_class ==
+            EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE);
+        CHECK(expose_qmi_ims_wds_second_start_classify_rejection(
+            1u, 26u, NULL) == -1);
+        for (value = 0u; value <= UINT16_MAX; value++) {
+            enum expose_qmi_ims_wds_second_start_rejection_class expected =
+                value == 26u ?
+                    EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_NO_EFFECT :
+                value == 0u ?
+                    EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NONCANONICAL_REJECTED_PAIR :
+                    EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_OTHER_ERROR;
+
+            CHECK(expose_qmi_ims_wds_second_start_classify_rejection(
+                1u, (uint16_t)value, &rejection_class) == 0);
+            CHECK(rejection_class == expected);
+        }
+        for (value = 1u; value <= UINT16_MAX; value++) {
+            CHECK(expose_qmi_ims_wds_second_start_classify_rejection(
+                0u, (uint16_t)value, &rejection_class) == 0);
+            CHECK(rejection_class ==
+                EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NONCANONICAL_REJECTED_PAIR);
+        }
+        for (value = 2u; value <= UINT16_MAX; value++) {
+            size_t error_index;
+
+            for (error_index = 0u;
+                    error_index < sizeof(representative_errors) /
+                        sizeof(representative_errors[0]); error_index++) {
+                CHECK(expose_qmi_ims_wds_second_start_classify_rejection(
+                    (uint16_t)value, representative_errors[error_index],
+                    &rejection_class) == 0);
+                CHECK(rejection_class ==
+                    EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NONCANONICAL_REJECTED_PAIR);
+            }
+        }
+    }
+
+#define CHECK_SECOND_START_RESPONSE(expected_result, expected_class) do { \
+    rejection_class = \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_OTHER_ERROR; \
+    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION, &rejection_class) == \
+        (expected_result)); \
+    CHECK(rejection_class == (expected_class)); \
+} while (0)
+#define CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(expected_result) \
+    CHECK_SECOND_START_RESPONSE((expected_result), \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE)
+
     CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
         EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
         EXPOSE_QMI_WDS_START_NETWORK) == 0);
     put_le32(handle, 0x12345678u);
     CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
         handle, sizeof(handle)) == 0);
-    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
-        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
         EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_ACCEPTED);
     CHECK(expose_qmi_ims_wds_second_start_response(NULL, 0u,
-        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION, &rejection_class) ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
+    CHECK(rejection_class ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE);
+    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION, NULL) ==
         EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
     packet[1] = 9u;
-    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
-        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
         EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
     packet[1] = 8u;
     packet[0] = 4u;
-    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
-        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
         EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
     packet[0] = 2u;
     put_le16(packet + 3u, EXPOSE_QMI_WDS_GET_PACKET_SERVICE_STATUS);
-    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
-        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
         EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
     put_le16(packet + 3u, EXPOSE_QMI_WDS_START_NETWORK);
     packet[5]++;
-    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
-        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
         EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
     packet[5]--;
     packet[8] = 0xffu;
-    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
-        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
         EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
     packet[8] = 0x04u;
-
     CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x02u,
         success_status, sizeof(success_status)) == 0);
-    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
-        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
         EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
+
     CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
         EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
         EXPOSE_QMI_WDS_START_NETWORK) == 0);
@@ -4600,16 +4748,14 @@ static int test_ims_wds_second_start_package(void) {
         handle, sizeof(handle)) == 0);
     CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
         handle, sizeof(handle)) == 0);
-    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
-        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
         EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_HANDLE);
     CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
         EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
         EXPOSE_QMI_WDS_START_NETWORK) == 0);
     CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
         handle, 3u) == 0);
-    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
-        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
         EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_HANDLE);
     CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
         EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
@@ -4618,37 +4764,112 @@ static int test_ims_wds_second_start_package(void) {
         &unknown, sizeof(unknown)) == 0);
     CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
         handle, sizeof(handle)) == 0);
-    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
-        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
         EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
-
     CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
         EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
         EXPOSE_QMI_WDS_START_NETWORK) == 0);
     memset(handle, 0, sizeof(handle));
     CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
         handle, sizeof(handle)) == 0);
-    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
-        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
         EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_HANDLE);
     CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
         EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
         EXPOSE_QMI_WDS_START_NETWORK) == 0);
-    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
-        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
         EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_HANDLE);
-    put_le16(error_status, 1u);
-    put_le16(error_status + 2u, 26u);
-    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
-        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
-        EXPOSE_QMI_WDS_START_NETWORK) == 0);
-    memcpy(packet + 10u, error_status, sizeof(error_status));
+    memset(packet, 0, sizeof(packet));
+    packet[0] = 0x02u;
+    put_le16(packet + 1u, EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION);
+    put_le16(packet + 3u, EXPOSE_QMI_WDS_START_NETWORK);
+    packet_length = EXPOSE_QMI_WIRE_HEADER_SIZE;
     put_le32(handle, 0x12345678u);
     CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
         handle, sizeof(handle)) == 0);
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
+
+#define CHECK_REJECTED_PAIR(result_value, error_value, expected_class) do { \
+    CHECK(begin_qmi_result_response(packet, sizeof(packet), &packet_length, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION, \
+        EXPOSE_QMI_WDS_START_NETWORK, (result_value), (error_value)) == 0); \
+    CHECK_SECOND_START_RESPONSE( \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_REJECTED, \
+        (expected_class)); \
+} while (0)
+    CHECK_REJECTED_PAIR(1u, 26u,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_NO_EFFECT);
+    put_le32(handle, 0x12345678u);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        handle, sizeof(handle)) == 0);
+    CHECK_SECOND_START_RESPONSE(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_REJECTED,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_NO_EFFECT);
+    memset(handle, 0, sizeof(handle));
+    CHECK(begin_qmi_result_response(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
+        EXPOSE_QMI_WDS_START_NETWORK, 1u, 26u) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        handle, sizeof(handle)) == 0);
+    CHECK_SECOND_START_RESPONSE(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_REJECTED,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_NO_EFFECT);
+    CHECK_REJECTED_PAIR(1u, 1u,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_OTHER_ERROR);
+    CHECK_REJECTED_PAIR(1u, UINT16_MAX,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_OTHER_ERROR);
+    CHECK_REJECTED_PAIR(1u, 0u,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NONCANONICAL_REJECTED_PAIR);
+    CHECK_REJECTED_PAIR(0u, 26u,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NONCANONICAL_REJECTED_PAIR);
+    CHECK_REJECTED_PAIR(2u, 0u,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NONCANONICAL_REJECTED_PAIR);
+
+    CHECK(begin_qmi_result_response(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
+        EXPOSE_QMI_WDS_START_NETWORK, 1u, 26u) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x02u,
+        success_status, sizeof(success_status)) == 0);
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
+    CHECK(begin_qmi_result_response(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
+        EXPOSE_QMI_WDS_START_NETWORK, 1u, 26u) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x7fu,
+        &unknown, sizeof(unknown)) == 0);
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
+    CHECK(begin_qmi_result_response(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
+        EXPOSE_QMI_WDS_START_NETWORK, 1u, 26u) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        handle, 3u) == 0);
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_HANDLE);
+    CHECK(begin_qmi_result_response(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
+        EXPOSE_QMI_WDS_START_NETWORK, 1u, 26u) == 0);
+    put_le32(handle, 0x12345678u);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        handle, sizeof(handle)) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        handle, sizeof(handle)) == 0);
+    CHECK_SECOND_START_RESPONSE_UNCLASSIFIED(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_HANDLE);
+    CHECK(begin_qmi_result_response(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
+        EXPOSE_QMI_WDS_START_NETWORK, 1u, 26u) == 0);
+    rejection_class =
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_OTHER_ERROR;
     CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
-        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
-        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_REJECTED);
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION + 1u,
+        &rejection_class) == EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
+    CHECK(rejection_class ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE);
+#undef CHECK_REJECTED_PAIR
+#undef CHECK_SECOND_START_RESPONSE_UNCLASSIFIED
+#undef CHECK_SECOND_START_RESPONSE
 
     CHECK(expose_qmi_ims_wds_second_start_progress_is_exact(
         EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE, &reserve_terminal));
@@ -4808,7 +5029,7 @@ static int test_ims_wds_second_start_package(void) {
 
         CHECK(expose_qmi_ims_wds_second_start_invalid_tuple_is_exact(
             fixture->strategy, fixture->boundary, fixture->reason,
-            fixture->failed_check, fixture->status,
+            fixture->failed_check, fixture->rejection_class, fixture->status,
             fixture->ims_wds_next_transaction, &fixture->progress));
         for (field = 0u; field < sizeof(changed) / sizeof(unsigned int);
                 field++) {
@@ -4817,7 +5038,8 @@ static int test_ims_wds_second_start_package(void) {
             fields[field] += 2u;
             CHECK(!expose_qmi_ims_wds_second_start_invalid_tuple_is_exact(
                 fixture->strategy, fixture->boundary, fixture->reason,
-                fixture->failed_check, fixture->status,
+                fixture->failed_check, fixture->rejection_class,
+                fixture->status,
                 fixture->ims_wds_next_transaction, &changed));
         }
     }
@@ -4829,6 +5051,7 @@ static int test_ims_wds_second_start_package(void) {
         unsigned int boundary;
         unsigned int reason;
         unsigned int check;
+        unsigned int rejection;
         unsigned int status;
         uint16_t transaction;
 
@@ -4836,9 +5059,10 @@ static int test_ims_wds_second_start_package(void) {
             for (boundary = 0u; boundary < 3u; boundary++)
                 for (reason = 0u; reason < 9u; reason++)
                     for (check = 0u; check < 17u; check++)
-                        for (status = 0u; status < 4u; status++)
-                            for (transaction = 8u; transaction <= 9u;
-                                    transaction++) {
+                        for (rejection = 0u; rejection < 4u; rejection++)
+                            for (status = 0u; status < 4u; status++)
+                                for (transaction = 8u; transaction <= 9u;
+                                        transaction++) {
                                 int expected =
                                     ims_wds_second_start_fixture_expected(
                                         (enum expose_qmi_ims_wds_second_start_strategy)
@@ -4849,6 +5073,8 @@ static int test_ims_wds_second_start_package(void) {
                                             reason,
                                         (enum expose_qmi_ims_wds_second_start_failed_check)
                                             check,
+                                        (enum expose_qmi_ims_wds_second_start_rejection_class)
+                                            rejection,
                                         status, transaction, progress);
                                 int actual =
                                     expose_qmi_ims_wds_second_start_invalid_tuple_is_exact(
@@ -4860,6 +5086,8 @@ static int test_ims_wds_second_start_package(void) {
                                             reason,
                                         (enum expose_qmi_ims_wds_second_start_failed_check)
                                             check,
+                                        (enum expose_qmi_ims_wds_second_start_rejection_class)
+                                            rejection,
                                         status, transaction, progress);
 
                                 CHECK(actual == expected);
@@ -4870,7 +5098,24 @@ static int test_ims_wds_second_start_package(void) {
         EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
         EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_CLOCK,
         EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_ORIGIN,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE,
         EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID, 8u, NULL));
+    CHECK(!expose_qmi_ims_wds_second_start_invalid_tuple_is_exact(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_CLOCK,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_ORIGIN,
+        (enum expose_qmi_ims_wds_second_start_rejection_class)-1,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID, 8u,
+        &ims_wds_second_start_invalid_fixtures[0].progress));
+    CHECK(!expose_qmi_ims_wds_second_start_invalid_tuple_is_exact(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_CLOCK,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_ORIGIN,
+        (enum expose_qmi_ims_wds_second_start_rejection_class)4,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID, 8u,
+        &ims_wds_second_start_invalid_fixtures[0].progress));
 
     CHECK(expose_qmi_nas_auto_register_cellular_done_second_start_invalid(
         0, EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE, 0,

@@ -409,6 +409,20 @@ enum expose_qmi_ims_wds_second_start_response_result {
     EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_HANDLE,
 };
 
+/* A rejected second Start's public projection retains only this closed class.
+ * The numeric QMI result/error pair stays inside the wire classifier; it and
+ * the handle/packet bytes must not cross into the producer reporter state.
+ *
+ * @ref LLP 0157#v36-privacy-closed-ims-wds-second-start-rejection-class-projection
+ * — distinguish the one observed rejected-result site without treating a
+ * canonical NO_EFFECT response as an accepted Start or treatment result. */
+enum expose_qmi_ims_wds_second_start_rejection_class {
+    EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE = 0,
+    EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_NO_EFFECT,
+    EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_OTHER_ERROR,
+    EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NONCANONICAL_REJECTED_PAIR,
+};
+
 struct expose_qmi_ims_wds_second_start_progress {
     unsigned int deadline_met;
     unsigned int wds_drains;
@@ -2214,6 +2228,42 @@ static inline const char *expose_qmi_ims_wds_second_start_failed_check_name(
     }
 }
 
+static inline const char *expose_qmi_ims_wds_second_start_rejection_class_name(
+        enum expose_qmi_ims_wds_second_start_rejection_class rejection_class) {
+    switch (rejection_class) {
+    case EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE:
+        return "not-applicable";
+    case EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_NO_EFFECT:
+        return "canonical-no-effect";
+    case EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_OTHER_ERROR:
+        return "canonical-other-error";
+    case EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NONCANONICAL_REJECTED_PAIR:
+        return "noncanonical-rejected-pair";
+    default:
+        return NULL;
+    }
+}
+
+static inline int expose_qmi_ims_wds_second_start_classify_rejection(
+        uint16_t result, uint16_t error,
+        enum expose_qmi_ims_wds_second_start_rejection_class
+            *rejection_class) {
+    if (rejection_class == NULL) return -1;
+    *rejection_class =
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE;
+    if (result == 0u && error == 0u) return -1;
+    if (result == 1u && error == 26u)
+        *rejection_class =
+            EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_NO_EFFECT;
+    else if (result == 1u && error != 0u)
+        *rejection_class =
+            EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_CANONICAL_OTHER_ERROR;
+    else
+        *rejection_class =
+            EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NONCANONICAL_REJECTED_PAIR;
+    return 0;
+}
+
 static inline int expose_qmi_ims_wds_second_start_request_is_exact(
         const uint8_t *tlvs, size_t tlv_length) {
     static const uint8_t exact[] = {
@@ -2229,7 +2279,9 @@ static inline int expose_qmi_ims_wds_second_start_request_is_exact(
 
 static inline enum expose_qmi_ims_wds_second_start_response_result
 expose_qmi_ims_wds_second_start_response(const uint8_t *packet,
-        size_t packet_length, uint16_t expected_transaction) {
+        size_t packet_length, uint16_t expected_transaction,
+        enum expose_qmi_ims_wds_second_start_rejection_class
+            *rejection_class) {
     size_t offset;
     unsigned int result_seen = 0u;
     unsigned int handle_seen = 0u;
@@ -2237,6 +2289,10 @@ expose_qmi_ims_wds_second_start_response(const uint8_t *packet,
     uint16_t error = UINT16_MAX;
     uint32_t handle = 0u;
 
+    if (rejection_class == NULL)
+        return EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE;
+    *rejection_class =
+        EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE;
     if (expose_qmi_wire_validate(packet, packet_length) != 0 ||
             packet[0] != 0x02u ||
             expose_qmi_wire_le16(packet + 1u) != expected_transaction ||
@@ -2267,8 +2323,12 @@ expose_qmi_ims_wds_second_start_response(const uint8_t *packet,
     }
     if (result_seen != 1u)
         return EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE;
-    if (result != 0u || error != 0u)
+    if (result != 0u || error != 0u) {
+        if (expose_qmi_ims_wds_second_start_classify_rejection(result, error,
+                rejection_class) != 0)
+            return EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE;
         return EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_REJECTED;
+    }
     if (handle_seen != 1u || handle == 0u)
         return EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_HANDLE;
     return EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_ACCEPTED;
@@ -2342,17 +2402,22 @@ static inline int expose_qmi_ims_wds_second_start_nas_progress_is_exact(
         progress->imsa_next_transaction == 3u;
 }
 
-/* The only public v30 failures are this finite source-callsite lattice.
- * Accepted handles, QMI errors, packet bytes, peers, errno, and timestamps
- * remain private.
+/* The base public failures are the finite v30 source-callsite lattice; v36
+ * expands only the rejected Start-result row by its closed class.
+ * Accepted handles, numeric QMI result/error values, packet bytes, peers,
+ * errno, and timestamps remain private.  V36 retains only the closed
+ * rejection class at the sole rejected Start-result site.
  *
  * @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
- * — credit an accepted second Start only after a clean fixed receive window. */
+ * — credit an accepted second Start only after a clean fixed receive window.
+ * @ref LLP 0157#v36-privacy-closed-ims-wds-second-start-rejection-class-projection
+ * — expose a finite rejected-response class while dropping the numeric pair. */
 static inline int expose_qmi_ims_wds_second_start_invalid_tuple_is_exact(
         enum expose_qmi_ims_wds_second_start_strategy strategy,
         enum expose_qmi_ims_wds_second_start_boundary boundary,
         enum expose_qmi_ims_wds_second_start_invalid_reason reason,
         enum expose_qmi_ims_wds_second_start_failed_check failed_check,
+        enum expose_qmi_ims_wds_second_start_rejection_class rejection_class,
         unsigned int status, uint16_t ims_wds_next_transaction,
         const struct expose_qmi_ims_wds_second_start_progress *progress) {
     int sends = expose_qmi_ims_wds_second_start_strategy_sends(strategy);
@@ -2365,11 +2430,24 @@ static inline int expose_qmi_ims_wds_second_start_invalid_tuple_is_exact(
     int sent2;
 
     if (sends < 0 || progress == NULL ||
+            expose_qmi_ims_wds_second_start_rejection_class_name(
+                rejection_class) == NULL ||
             (status !=
                 EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID &&
              status !=
                 EXPOSE_QMI_IMS_WDS_SECOND_START_SEMANTIC_CONTINUITY_LOSS_INVALID))
         return 0;
+    if (sends == 1 &&
+            boundary == EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_WINDOW &&
+            reason == EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_START_REJECTED &&
+            failed_check == EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_RESULT) {
+        if (rejection_class ==
+                EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE)
+            return 0;
+    } else if (rejection_class !=
+            EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NOT_APPLICABLE) {
+        return 0;
+    }
     p0 = expose_qmi_ims_wds_second_start_progress_matches(progress,
         0u, 0u, 0u, 0u, 0u, 0u);
     p1 = expose_qmi_ims_wds_second_start_progress_matches(progress,

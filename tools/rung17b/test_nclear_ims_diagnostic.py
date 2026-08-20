@@ -19,6 +19,7 @@ from tools.rung17b import nclear_ims_admission as admission
 from tools.rung17b import reduce_nclear_native_ims as reducer
 from tools.rung17b import test_nclear_ims_admission as admission_tests
 from tools.rung17b.test_reduce_nclear_native_ims import (
+    V26_INVALID_WLAN0_ABSENT,
     V29_SYSHEALTH_ACKNOWLEDGED_1,
     V29_SYSHEALTH_ACKNOWLEDGED_2,
     V29_SYSHEALTH_DONE_0,
@@ -55,15 +56,16 @@ from tools.rung17b.test_reduce_nclear_native_ims import (
     v29_relocate_syshealth_child_records,
     v29_stream,
     V30_SECOND_START_INVALID_CASES,
+    V32_POST_QMI_WLAN0_STAT_SUCCESS,
     reduced_v30,
     v30_cellular_done_invalid_marker,
-    v30_ims_wds_second_start_invalid,
     v30_ims_wds_second_start_terminal,
     v30_invalid_stream,
     v30_nas_action_invalid_marker,
     v30_nas_action_invalid_stream,
     v30_second_start_invalid_rows,
     v30_stream,
+    v36_invalid_stream,
     with_v30_successful_second_start,
     with_v28_pid1_completion,
     with_v29_clean_syshealth,
@@ -77,6 +79,9 @@ REDUCER = ROOT / "tools/rung17b/reduce_nclear_native_ims.py"
 ADMISSION = ROOT / "tools/rung17b/nclear_ims_admission.py"
 PRODUCER = ROOT / "src/phase0/nothing-builtin-init/payload/expose-qmi-cellular.c"
 WIRE = ROOT / "src/phase0/nothing-builtin-init/payload/expose-qmi-wds-wire.h"
+EXPOSE_TOOL = (
+    ROOT / "src/phase0/nothing-builtin-init/payload/expose-tool.c"
+)
 PAYLOAD = (
     ROOT
     / "src/phase0/nothing-builtin-init/payload"
@@ -118,6 +123,28 @@ NAS_OWNER_LIFETIME_PROJECTION = (
 IMS_WDS_SECOND_START_PROJECTION = (
     "same-owner-tx8-reserve-vs-accepted-start-a0-plus46000-two-drains-"
     "no-raw-closed-v1"
+)
+IMS_WDS_SECOND_START_ORDER_PROJECTION = (
+    "closed-checkpoint-subordinate-error-code-no-raw-v1"
+)
+POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION = (
+    "fixed-label-path-optional-missing-marker-or-stat-success-values-"
+    "validated-dropped-no-raw-v1"
+)
+NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION = (
+    "closed-checkpoint-subordinate-error-code-no-raw-v1"
+)
+NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION = (
+    "closed-checkpoint-subordinate-error-code-source-ordered-first-failed-"
+    "check-no-raw-v1"
+)
+POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION = (
+    "fixed-status1-buffered-wait-command-failed-line79-payload-done-"
+    "failures1-stage0-exit-status1-values-validated-dropped-no-raw-v1"
+)
+IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION = (
+    "result1-error26-no-effect-result1-other-nonzero-error-"
+    "noncanonical-rejected-pair-values-validated-dropped-no-raw-v1"
 )
 STRATEGIES = (
     "close-nas-owner-at-cutoff",
@@ -493,7 +520,7 @@ def reduced_current(strategy: str, **kwargs: object) -> bytes:
     for old, new in replacements.items():
         if old in source:
             source = source.replace(old, new, 1)
-    return reducer.reduce_stream(
+    return reducer.reduce_v31_stream(
         BytesIO(source),
         EXPERIMENT,
         NAS_STRATEGY,
@@ -507,6 +534,7 @@ def reduced_current(strategy: str, **kwargs: object) -> bytes:
         STAGE0_PAYLOAD_COMPLETION_PROJECTION,
         NAS_OWNER_LIFETIME_PROJECTION,
         IMS_WDS_SECOND_START_PROJECTION,
+        IMS_WDS_SECOND_START_ORDER_PROJECTION,
     )
 
 
@@ -701,6 +729,12 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 STAGE0_PAYLOAD_COMPLETION_PROJECTION,
                 NAS_OWNER_LIFETIME_PROJECTION,
                 IMS_WDS_SECOND_START_PROJECTION,
+                IMS_WDS_SECOND_START_ORDER_PROJECTION,
+                POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+                NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+                NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+                POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+                IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
             ],
             input=source,
             check=False,
@@ -738,7 +772,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             )
         )
 
-    def test_shell_syntax_and_v29_host_contracts(self) -> None:
+    def test_shell_syntax_and_v36_host_contracts(self) -> None:
         for path in (BUILDER, RUNNER):
             with self.subTest(path=path.name):
                 completed = subprocess.run(
@@ -770,10 +804,27 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             with self.subTest(stage0_source_default=forbidden):
                 self.assertNotIn(forbidden, self.builder)
         for token in (
-            "nclear-rung17b-ims-diagnostic-admission-v30",
+            "nclear-rung17b-ims-diagnostic-admission-v36",
             EXPERIMENT,
             HOST_CONTRACT,
             "EXPECTED_NAS_OWNER_LIFETIME_STRATEGY",
+            "nclear-rung17b-ims-diagnostic-launch-v16",
+            "nclear-rung17b-ims-diagnostic-failure-v16",
+            "nclear-rung17b-ims-diagnostic-result-v19",
+            "post_qmi_wlan0_optional_stat_projection",
+            POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+            "nas_auto_register_continuity_order_projection",
+            NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+            "nas_auto_register_voice_gate_state_projection",
+            NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+            "post_qmi_cellular_failed_wait_tail_projection",
+            POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+            "ims_wds_second_start_rejection_class_projection",
+            IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
+            "ims_wds_second_start_rejection_class_field_position",
+            "after-failed-check-universal-v1",
+            "ims_wds_second_start_rejection_class_raw_retention",
+            # Historical adapters retain the byte-for-byte v30 identity.
             "nclear-rung17b-ims-diagnostic-launch-v10",
             "nclear-rung17b-ims-diagnostic-failure-v10",
             "nclear-rung17b-ims-diagnostic-result-v13",
@@ -1001,10 +1052,19 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 self.assertIn(f'"{key}": {python_value}', self.runner)
                 self.assertIn(f'"{key}={value}"', self.runner)
 
-    def test_builder_selector_is_exactly_once_and_cli_only_for_v30(self) -> None:
+    def test_builder_selector_is_exactly_once_and_cli_only_for_v36(self) -> None:
         for token in (
             "--ims-wds-second-start-strategy",
             "diagnostic_ims_wds_second_start_strategy_argument_count",
+            "--ims-wds-second-start-rejection-class-projection",
+            "diagnostic_ims_wds_second_start_rejection_class_projection_"
+            "argument_count",
+            "expected_v36_image_number=169",
+            "expected_v36_image_number=170",
+            "bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-"
+            "from-acm163-169",
+            "bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-"
+            "from-acm163-170",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1",
@@ -1017,6 +1077,12 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE=1",
         ):
             self.assertIn(token, self.builder)
+        exact_pair = (
+            "--ims-wds-second-start-strategy",
+            SECOND_START_STRATEGIES[0],
+            "--ims-wds-second-start-rejection-class-projection",
+            IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
+        )
         cases = (
             (
                 {"RUNG17B_IMS_DIAGNOSTIC": "1"}, (),
@@ -1024,8 +1090,21 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             ),
             (
                 {"RUNG17B_IMS_DIAGNOSTIC": "1"},
-                ("--ims-wds-second-start-strategy", "bad"),
+                exact_pair[:2],
+                "requires --ims-wds-second-start-rejection-class-projection",
+            ),
+            (
+                {"RUNG17B_IMS_DIAGNOSTIC": "1"},
+                (
+                    "--ims-wds-second-start-strategy", "bad",
+                    *exact_pair[2:],
+                ),
                 "--ims-wds-second-start-strategy is invalid",
+            ),
+            (
+                {"RUNG17B_IMS_DIAGNOSTIC": "1"},
+                (*exact_pair[:3], "wrong-projection"),
+                "--ims-wds-second-start-rejection-class-projection is invalid",
             ),
             (
                 {"RUNG17B_IMS_DIAGNOSTIC": "1"},
@@ -1034,6 +1113,16 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                     SECOND_START_STRATEGIES[0],
                     "--ims-wds-second-start-strategy",
                     SECOND_START_STRATEGIES[0],
+                    *exact_pair[2:],
+                ),
+                "exactly once",
+            ),
+            (
+                {"RUNG17B_IMS_DIAGNOSTIC": "1"},
+                (
+                    *exact_pair,
+                    "--ims-wds-second-start-rejection-class-projection",
+                    IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
                 ),
                 "exactly once",
             ),
@@ -1046,8 +1135,24 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 (
                     "--ims-wds-second-start-strategy",
                     SECOND_START_STRATEGIES[0],
+                    *exact_pair[2:],
                 ),
                 "conflicts with the inherited selector",
+            ),
+            (
+                {
+                    "RUNG17B_IMS_DIAGNOSTIC": "1",
+                    "RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_"
+                    "REJECTION_CLASS_PROJECTION": "wrong-projection",
+                },
+                exact_pair,
+                "conflicts with the inherited selector",
+            ),
+            (
+                {},
+                exact_pair,
+                "IMS WDS second-Start selectors are valid only in IMS "
+                "diagnostic mode",
             ),
             (
                 {"RUNG17B_IMS_DIAGNOSTIC": "1"},
@@ -1077,7 +1182,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 self.assertIn(expected, completed.stderr)
 
     def test_builder_identity_and_noncredit_share_admission_contract(self) -> None:
-        start = self.builder.index("emit_v30_diagnostic_contract() {")
+        start = self.builder.index("emit_v36_diagnostic_contract() {")
         end = self.builder.index("\n}", start)
         block = self.builder[start:end]
         emitted: dict[str, str] = {}
@@ -1088,14 +1193,43 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             key, value = stripped[6:-1].split("=", 1)
             self.assertNotIn(key, emitted)
             emitted[key] = value
-        for key, value in admission.COMMON_SAFETY.items():
+        for key, value in admission.V36_IDENTITY_COMMON_SAFETY.items():
             with self.subTest(key=key):
-                self.assertEqual(emitted[key], str(value))
-        self.assertEqual(self.builder.count("emit_v30_diagnostic_contract"), 3)
+                if key == "ims_wds_second_start_rejection_class_projection":
+                    self.assertEqual(
+                        emitted[key],
+                        "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_"
+                        "REJECTION_CLASS_PROJECTION",
+                    )
+                    self.assertIn(
+                        'IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION="'
+                        + str(value) + '"',
+                        self.builder,
+                    )
+                else:
+                    self.assertEqual(emitted[key], str(value))
+        for host_only_key in (
+            "ims_wds_second_start_order_projection",
+            "post_qmi_wlan0_optional_stat_projection",
+            "nas_auto_register_continuity_order_projection",
+            "nas_auto_register_voice_gate_state_projection",
+            "post_qmi_cellular_failed_wait_tail_projection",
+        ):
+            with self.subTest(host_only_identity_key=host_only_key):
+                self.assertNotIn(host_only_key, emitted)
+                self.assertNotIn(host_only_key, admission.IDENTITY_KEYS)
+                self.assertIn(host_only_key, admission.HOST_REDUCTION)
+        projection_key = "ims_wds_second_start_rejection_class_projection"
+        self.assertEqual(
+            admission.V36_IDENTITY_COMMON_SAFETY[projection_key],
+            admission.HOST_REDUCTION[projection_key],
+        )
+        self.assertIn(projection_key, admission.IDENTITY_KEYS)
+        self.assertEqual(self.builder.count("emit_v36_diagnostic_contract"), 3)
         self.assertIn("jq -Rn 'reduce inputs as $line", self.builder)
         self.assertNotIn("qmi_tx_wire_delta_from_v18", self.builder)
 
-    def test_builder_proves_production_tu_v30_branches_before_link(self) -> None:
+    def test_builder_proves_production_tu_v36_branches_before_link(self) -> None:
         for literal in (
             'AARCH64_NM="${AARCH64_NM:-aarch64-linux-gnu-nm}"',
             '"$AARCH64_CC" -E -P -Os -Wall -Wextra -Werror',
@@ -1426,7 +1560,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             CELLULAR_DONE_INVALID_FIELDS,
         )
 
-    def test_v30_reducer_projection_arguments_are_separate_and_closed(self) -> None:
+    def test_v36_reducer_projection_arguments_are_separate_and_closed(self) -> None:
         invocation = (
             '"$EXPECTED_NAS_TAIL_STRATEGY" "$EXPECTED_IMS_LINK_LIVENESS_STRATEGY" \\\n'
             '    "$EXPECTED_NAS_OWNER_LIFETIME_STRATEGY" \\\n'
@@ -1438,6 +1572,12 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             '    "$ADMITTED_STAGE0_PAYLOAD_COMPLETION_PROJECTION" \\\n'
             '    "$ADMITTED_NAS_OWNER_LIFETIME_PROJECTION" \\\n'
             '    "$ADMITTED_IMS_WDS_SECOND_START_PROJECTION" \\\n'
+            '    "$ADMITTED_IMS_WDS_SECOND_START_ORDER_PROJECTION" \\\n'
+            '    "$ADMITTED_POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION" \\\n'
+            '    "$ADMITTED_NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION" \\\n'
+            '    "$ADMITTED_NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION" \\\n'
+            '    "$ADMITTED_POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION" \\\n'
+            '    "$ADMITTED_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION" \\\n'
         )
         self.assertIn(invocation, self.runner)
         base = (
@@ -1447,6 +1587,12 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             NAS_AUTO_REGISTER_ORDER_PROJECTION,
             STAGE0_PAYLOAD_COMPLETION_PROJECTION,
             NAS_OWNER_LIFETIME_PROJECTION, IMS_WDS_SECOND_START_PROJECTION,
+            IMS_WDS_SECOND_START_ORDER_PROJECTION,
+            POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+            NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+            NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+            POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+            IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
         )
         cases: list[tuple[tuple[str, ...], str]] = [
             (base[:-1], "experiment_contract"),
@@ -1468,10 +1614,24 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             9: "nas_primary_projection_invalid",
             10: "nas_primary_projection_invalid",
             11: "nas_primary_projection_invalid",
+            12: "nas_primary_projection_invalid",
+            13: "nas_primary_projection_invalid",
+            14: "nas_primary_projection_invalid",
+            15: "nas_primary_projection_invalid",
+            16: "nas_primary_projection_invalid",
+            17: "nas_primary_projection_invalid",
         }.items():
             mutated = list(base)
             mutated[index] = "wrong-projection"
             cases.append((tuple(mutated), code))
+        swapped = list(base)
+        swapped[13], swapped[16] = swapped[16], swapped[13]
+        cases.append((tuple(swapped), "nas_primary_projection_invalid"))
+        swapped_final = list(base)
+        swapped_final[16], swapped_final[17] = (
+            swapped_final[17], swapped_final[16]
+        )
+        cases.append((tuple(swapped_final), "nas_primary_projection_invalid"))
         for arguments, expected_code in cases:
             with self.subTest(expected_code=expected_code):
                 completed = subprocess.run(
@@ -3843,16 +4003,16 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         namespace: dict[str, object] = {}
         exec(declarations, namespace)
         structured = {
-            code.value for code in reducer.PUBLIC_V30_STRUCTURED_ERROR_CODES
+            code.value for code in reducer.PUBLIC_V36_STRUCTURED_ERROR_CODES
         }
         code_only = {
-            code.value for code in reducer.PUBLIC_V30_CODE_ONLY_ERROR_CODES
+            code.value for code in reducer.PUBLIC_V36_CODE_ONLY_ERROR_CODES
         }
         unreachable = {
             code.value for code in reducer.ErrorCode
         } - structured - code_only
-        self.assertEqual(len(code_only), 22)
-        self.assertEqual(len(structured), 10)
+        self.assertEqual(len(code_only), 20)
+        self.assertEqual(len(structured), 12)
         self.assertEqual(namespace["CODE_ONLY_REDUCER_CODES"], code_only)
         self.assertEqual(namespace["STRUCTURED_REDUCER_CODES"], structured)
         self.assertEqual(namespace["REDUCER_CODES"], code_only | structured)
@@ -3955,19 +4115,238 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             receipt_namespace["V30_IMS_WDS_SECOND_START_ALLOWED"],
             expected_second_start_invalid,
         )
+        expected_v36_second_start_invalid = {
+            strategy: frozenset(details)
+            for strategy, details in (
+                reducer.V36_IMS_WDS_SECOND_START_INVALID_ARM_DETAIL_ALLOWLIST
+            )
+        }
+        self.assertEqual(
+            {
+                key: len(value)
+                for key, value in expected_v36_second_start_invalid.items()
+            },
+            {
+                "reserve-second-same-owner-ims-wds-start": 11,
+                "send-second-same-owner-ims-wds-start-once": 18,
+            },
+        )
+        for classifier in (namespace, receipt_namespace):
+            self.assertEqual(
+                classifier["V36_IMS_WDS_SECOND_START_ALLOWED"],
+                expected_v36_second_start_invalid,
+            )
         self.assertEqual(
             namespace["V19_DETAIL_FIELDS"]["ims_wds_second_start_invalid"],
-            reducer.IMS_WDS_SECOND_START_INVALID_DETAIL_FIELDS,
+            reducer.V36_IMS_WDS_SECOND_START_INVALID_DETAIL_FIELDS,
         )
         self.assertEqual(
             receipt_namespace["V19_DETAIL_FIELDS"][
                 "ims_wds_second_start_invalid"
             ],
-            reducer.IMS_WDS_SECOND_START_INVALID_DETAIL_FIELDS,
+            reducer.V36_IMS_WDS_SECOND_START_INVALID_DETAIL_FIELDS,
         )
+        for strategy, details in expected_v36_second_start_invalid.items():
+            for boundary, reason, failed_check, rejection_class in details:
+                record = (
+                    "native IMS diagnostic reduction failed "
+                    "code=ims_wds_second_start_invalid "
+                    f"boundary={boundary} reason={reason} "
+                    f"failed_check={failed_check} "
+                    f"rejection_class={rejection_class}\n"
+                ).encode("ascii")
+                with self.subTest(
+                    v36_second_start_strategy=strategy,
+                    v36_second_start_detail=(
+                        boundary, reason, failed_check, rejection_class,
+                    ),
+                ):
+                    self.assertEqual(
+                        self.classify_status(
+                            record,
+                            selected_second_start_strategy=strategy,
+                        ),
+                        "closed",
+                    )
+                    self.assertTrue(
+                        self.failure_receipt_classifies(
+                            record,
+                            selected_second_start_strategy=strategy,
+                        )
+                    )
+        expected_second_start_order = {
+            checkpoint: frozenset(subordinate_codes)
+            for checkpoint, subordinate_codes in (
+                reducer.V31_IMS_WDS_SECOND_START_ORDER_SUBORDINATE_ALLOWLIST
+            )
+        }
+        self.assertEqual(
+            sum(len(values) for values in expected_second_start_order.values()),
+            20,
+        )
+        expected_v35_second_start_order = {
+            checkpoint: frozenset(subordinate_codes)
+            for checkpoint, subordinate_codes in (
+                reducer.V35_IMS_WDS_SECOND_START_ORDER_SUBORDINATE_ALLOWLIST
+            )
+        }
+        self.assertEqual(
+            sum(
+                len(values)
+                for values in expected_v35_second_start_order.values()
+            ),
+            21,
+        )
+        self.assertEqual(
+            expected_v35_second_start_order["invalid-tail"],
+            expected_second_start_order["invalid-tail"]
+            | {"failed-wait-marker"},
+        )
+        self.assertEqual(
+            {
+                checkpoint: values
+                for checkpoint, values
+                in expected_v35_second_start_order.items()
+                if checkpoint != "invalid-tail"
+            },
+            {
+                checkpoint: values
+                for checkpoint, values in expected_second_start_order.items()
+                if checkpoint != "invalid-tail"
+            },
+        )
+        for classifier in (namespace, receipt_namespace):
+            self.assertEqual(
+                classifier["V31_IMS_WDS_SECOND_START_ORDER_ALLOWED"],
+                expected_second_start_order,
+            )
+            self.assertEqual(
+                classifier["V35_IMS_WDS_SECOND_START_ORDER_ALLOWED"],
+                expected_v35_second_start_order,
+            )
+            self.assertEqual(
+                classifier["V19_DETAIL_FIELDS"][
+                    "ims_wds_second_start_order"
+                ],
+                reducer.V35_IMS_WDS_SECOND_START_ORDER_DETAIL_FIELDS,
+            )
         self.assertEqual(
             self.runner.count("V30_IMS_WDS_SECOND_START_ALLOWED = {"), 2
         )
+        self.assertEqual(
+            self.runner.count("V36_IMS_WDS_SECOND_START_ALLOWED = {"), 2
+        )
+        self.assertEqual(
+            self.runner.count("V31_IMS_WDS_SECOND_START_ORDER_ALLOWED = {"),
+            2,
+        )
+        self.assertEqual(
+            self.runner.count("V35_IMS_WDS_SECOND_START_ORDER_ALLOWED = {"),
+            2,
+        )
+        expected_continuity_order = {
+            checkpoint: frozenset(code.value for code in subordinate_codes)
+            for checkpoint, subordinate_codes in (
+                reducer.V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_SUBORDINATE_ALLOWLIST
+            )
+        }
+        self.assertEqual(len(expected_continuity_order), 25)
+        self.assertEqual(
+            sum(len(values) for values in expected_continuity_order.values()),
+            270,
+        )
+        expected_v34_continuity_order = {
+            (checkpoint, subordinate_code): frozenset({"not-applicable"})
+            for checkpoint, subordinate_codes in expected_continuity_order.items()
+            for subordinate_code in subordinate_codes
+        }
+        expected_v34_continuity_order[
+            ("voice-gate-state", "nas_auto_register_continuity_order")
+        ] = frozenset(reducer.V34_VOICE_GATE_STATE_FAILED_CHECKS)
+        self.assertEqual(len(expected_v34_continuity_order), 270)
+        self.assertEqual(
+            sum(len(values) for values in expected_v34_continuity_order.values()),
+            275,
+        )
+        for classifier in (namespace, receipt_namespace):
+            self.assertEqual(
+                classifier[
+                    "V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED"
+                ],
+                expected_continuity_order,
+            )
+            self.assertEqual(
+                classifier["V19_DETAIL_FIELDS"][
+                    "nas_auto_register_continuity_order"
+                ],
+                reducer.V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_DETAIL_FIELDS,
+            )
+            self.assertEqual(
+                classifier[
+                    "V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED"
+                ],
+                expected_v34_continuity_order,
+            )
+            self.assertEqual(
+                classifier[
+                    "V34_NAS_AUTO_REGISTER_VOICE_GATE_STATE_FAILED_CHECKS"
+                ],
+                frozenset(reducer.V34_VOICE_GATE_STATE_FAILED_CHECKS),
+            )
+        self.assertEqual(
+            self.runner.count(
+                "V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED = {"
+            ),
+            2,
+        )
+        self.assertEqual(
+            self.runner.count(
+                "V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED = {"
+            ),
+            2,
+        )
+        self.assertNotIn(
+            "nas_auto_register_continuity_order",
+            namespace["CODE_ONLY_REDUCER_CODES"],
+        )
+        self.assertIn(
+            "nas_auto_register_continuity_order",
+            namespace["STRUCTURED_REDUCER_CODES"],
+        )
+        for checkpoint, subordinate_codes in sorted(
+            expected_v35_second_start_order.items()
+        ):
+            for subordinate_code in sorted(subordinate_codes):
+                record = (
+                    "native IMS diagnostic reduction failed "
+                    "code=ims_wds_second_start_order "
+                    f"checkpoint={checkpoint} "
+                    f"subordinate_code={subordinate_code}\n"
+                ).encode("ascii")
+                with self.subTest(
+                    order_checkpoint=checkpoint,
+                    subordinate_code=subordinate_code,
+                ):
+                    self.assertEqual(self.classify_status(record), "closed")
+                    self.assertTrue(self.failure_receipt_classifies(record))
+        for malformed in (
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_second_start_order\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_second_start_order "
+            b"subordinate_code=unexpected-parent-record "
+            b"checkpoint=action-await\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_second_start_order "
+            b"checkpoint=action-await "
+            b"subordinate_code=unexpected-parent-record extra=1\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_second_start_order "
+            b"checkpoint=action-await subordinate_code=producer-state\n",
+        ):
+            with self.subTest(malformed_order_status=malformed):
+                self.assertEqual(self.classify_status(malformed), "invalid")
+                self.assertFalse(self.failure_receipt_classifies(malformed))
         classifier_trees = tuple(
             ast.parse(embedded_python(self.runner, function))
             for function in ("classify_reducer_status", "persist_failure_receipt")
@@ -4017,7 +4396,134 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 self.assertEqual(self.classify_status(bare), "invalid")
                 self.assertFalse(self.failure_receipt_classifies(bare))
 
-    def test_v30_second_start_invalid_union_is_exact_in_both_classifiers(
+    def test_v34_continuity_order_allowlist_is_exact_in_both_classifiers(
+        self,
+    ) -> None:
+        outer = {
+            checkpoint: tuple(code.value for code in subordinate_codes)
+            for checkpoint, subordinate_codes in (
+                reducer.V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_SUBORDINATE_ALLOWLIST
+            )
+        }
+        self.assertEqual(len(outer), 25)
+        self.assertEqual(
+            {checkpoint: len(outer[checkpoint]) for checkpoint in (
+                "continuity-invalid-private-core",
+                "finish-actual-core",
+                "finish-observed-core",
+                "finish-synthetic-core",
+            )},
+            {
+                "continuity-invalid-private-core": 61,
+                "finish-actual-core": 63,
+                "finish-observed-core": 62,
+                "finish-synthetic-core": 63,
+            },
+        )
+        self.assertEqual(sum(map(len, outer.values())), 270)
+        triples = tuple(
+            (checkpoint, subordinate_code.value, failed_check)
+            for checkpoint, subordinate_code, failed_check in (
+                reducer.V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_DETAIL_ALLOWLIST
+            )
+        )
+        self.assertEqual(len(triples), 275)
+        self.assertEqual(len(set(triples)), 275)
+        self.assertEqual(
+            tuple(reducer.V34_VOICE_GATE_STATE_FAILED_CHECKS),
+            (
+                "gate-record-exact",
+                "gate-required",
+                "gate-not-seen",
+                "gate-not-pending",
+                "action-cutoff",
+                "continuity-before-entry",
+            ),
+        )
+        self.assertEqual(
+            sum(failed_check == "not-applicable" for _, _, failed_check in triples),
+            269,
+        )
+        for checkpoint, subordinate_code, failed_check in triples:
+            record = (
+                "native IMS diagnostic reduction failed "
+                "code=nas_auto_register_continuity_order "
+                f"checkpoint={checkpoint} "
+                f"subordinate_code={subordinate_code} "
+                f"failed_check={failed_check}\n"
+            ).encode("ascii")
+            with self.subTest(
+                checkpoint=checkpoint,
+                subordinate_code=subordinate_code,
+                failed_check=failed_check,
+            ):
+                self.assertEqual(self.classify_status(record), "closed")
+                self.assertTrue(self.failure_receipt_classifies(record))
+
+        for checkpoint, subordinate_code in (
+            (
+                "continuity-invalid-private-core",
+                "imsa_final_observation_invalid",
+            ),
+            (
+                "continuity-invalid-private-core",
+                "ims_wds_continuity_invalid",
+            ),
+            ("finish-observed-core", "ims_wds_continuity_invalid"),
+        ):
+            self.assertNotIn(subordinate_code, outer[checkpoint])
+            record = (
+                "native IMS diagnostic reduction failed "
+                "code=nas_auto_register_continuity_order "
+                f"checkpoint={checkpoint} "
+                f"subordinate_code={subordinate_code} "
+                "failed_check=not-applicable\n"
+            ).encode("ascii")
+            with self.subTest(
+                excluded_checkpoint=checkpoint,
+                excluded_subordinate_code=subordinate_code,
+            ):
+                self.assertEqual(self.classify_status(record), "invalid")
+                self.assertFalse(self.failure_receipt_classifies(record))
+
+        for malformed in (
+            b"native IMS diagnostic reduction failed "
+            b"code=nas_auto_register_continuity_order\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=nas_auto_register_continuity_order "
+            b"subordinate_code=nas_auto_register_continuity_order "
+            b"checkpoint=continuity-terminal-position "
+            b"failed_check=not-applicable\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=nas_auto_register_continuity_order "
+            b"checkpoint=unknown "
+            b"subordinate_code=nas_auto_register_continuity_order "
+            b"failed_check=not-applicable\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=nas_auto_register_continuity_order "
+            b"checkpoint=continuity-terminal-position "
+            b"subordinate_code=nas_auto_register_continuity_order "
+            b"failed_check=not-applicable extra=1\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=nas_auto_register_continuity_order "
+            b"checkpoint=continuity-terminal-position "
+            b"subordinate_code=nas_auto_register_continuity_order\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=nas_auto_register_continuity_order "
+            b"checkpoint=voice-gate-state "
+            b"subordinate_code=nas_auto_register_continuity_order "
+            b"failed_check=not-applicable\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=nas_auto_register_continuity_order "
+            b"checkpoint=continuity-terminal-position "
+            b"subordinate_code=nas_auto_register_continuity_order "
+            b"failed_check=gate-required\n",
+        ):
+            with self.subTest(malformed_continuity_order=malformed):
+                self.assertEqual(self.classify_status(malformed), "invalid")
+                self.assertFalse(self.failure_receipt_classifies(malformed))
+
+    def test_v36_second_start_invalid_union_is_exact_in_both_classifiers(
         self,
     ) -> None:
         self.assertEqual(len(V30_SECOND_START_INVALID_CASES), 31)
@@ -4041,18 +4547,30 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             )
             for row in rows:
                 boundary, reason, failed_check, _status, _progress = row
-                source = v30_invalid_stream(strategy, row)
+                rejection_class = (
+                    "canonical-no-effect"
+                    if strategy == SECOND_START_STRATEGIES[1]
+                    and row[:3]
+                    == ("action-window", "start-rejected", "start-result")
+                    else "not-applicable"
+                )
+                source = v36_invalid_stream(strategy, row, rejection_class)
                 with self.subTest(strategy=strategy, row=row):
                     if failed_check in {
                         "entry-wds-drain", "entry-wds-continuity",
                         "action-window-continuity", "exit-wds-drain",
                         "exit-wds-continuity",
                     }:
-                        invalid = v30_ims_wds_second_start_invalid(
-                            strategy, row
-                        )
                         lines = source.splitlines()
-                        invalid_index = lines.index(invalid)
+                        invalid_indexes = [
+                            index
+                            for index, line in enumerate(lines)
+                            if line.startswith(
+                                b"ims_wds_second_start phase=invalid "
+                            )
+                        ]
+                        self.assertEqual(len(invalid_indexes), 1)
+                        invalid_index = invalid_indexes[0]
                         self.assertTrue(
                             lines[invalid_index - 1].startswith(
                                 b"ims_wds "
@@ -4080,21 +4598,42 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                                 ),
                                 1,
                             )
-                            for damaged in (missing, wrong):
+                            damaged_cases = (
+                                (
+                                    missing,
+                                    b"checkpoint=action-invalid "
+                                    b"subordinate_code=predecessor-relation",
+                                ),
+                                (
+                                    wrong,
+                                    b"checkpoint=wds-predecessor "
+                                    b"subordinate_code=continuity-relation",
+                                ),
+                            )
+                            for damaged, order_detail in damaged_cases:
                                 damaged_status = self.reducer_failure(
                                     damaged, strategy
                                 )
                                 self.assertEqual(
                                     damaged_status,
                                     b"native IMS diagnostic reduction failed "
-                                    b"code=ims_wds_second_start_order\n",
+                                    b"code=ims_wds_second_start_order "
+                                    + order_detail + b"\n",
+                                )
+                                self.assertEqual(
+                                    self.classify_status(
+                                        damaged_status,
+                                        selected_second_start_strategy=strategy,
+                                    ),
+                                    "closed",
                                 )
                     status = self.reducer_failure(source, strategy)
                     expected = (
                         "native IMS diagnostic reduction failed "
                         "code=ims_wds_second_start_invalid "
                         f"boundary={boundary} reason={reason} "
-                        f"failed_check={failed_check}\n"
+                        f"failed_check={failed_check} "
+                        f"rejection_class={rejection_class}\n"
                     ).encode("ascii")
                     self.assertEqual(status, expected)
                     self.assertEqual(
@@ -4117,11 +4656,19 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         ):
             arm_only = next(iter(projected[strategy] - projected[other]))
             boundary, reason, failed_check = arm_only
+            rejection_class = (
+                "canonical-no-effect"
+                if strategy == SECOND_START_STRATEGIES[1]
+                and arm_only
+                == ("action-window", "start-rejected", "start-result")
+                else "not-applicable"
+            )
             record = (
                 "native IMS diagnostic reduction failed "
                 "code=ims_wds_second_start_invalid "
                 f"boundary={boundary} reason={reason} "
-                f"failed_check={failed_check}\n"
+                f"failed_check={failed_check} "
+                f"rejection_class={rejection_class}\n"
             ).encode("ascii")
             with self.subTest(cross_arm=strategy):
                 self.assertEqual(
@@ -4141,13 +4688,16 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             b"code=ims_wds_second_start_invalid\n",
             b"native IMS diagnostic reduction failed "
             b"code=ims_wds_second_start_invalid reason=clock-invalid "
-            b"boundary=action-entry failed_check=action-origin\n",
+            b"boundary=action-entry failed_check=action-origin "
+            b"rejection_class=not-applicable\n",
             b"native IMS diagnostic reduction failed "
             b"code=ims_wds_second_start_invalid boundary=action-entry "
-            b"reason=unknown failed_check=action-origin\n",
+            b"reason=unknown failed_check=action-origin "
+            b"rejection_class=not-applicable\n",
             b"native IMS diagnostic reduction failed "
             b"code=ims_wds_second_start_invalid boundary=action-entry "
-            b"reason=clock-invalid failed_check=action-origin raw=secret\n",
+            b"reason=clock-invalid failed_check=action-origin "
+            b"rejection_class=not-applicable raw=secret\n",
         )
         for record in rejected:
             for strategy in SECOND_START_STRATEGIES:
@@ -4165,6 +4715,54 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                             selected_second_start_strategy=strategy,
                         )
                     )
+
+    def test_v36_stat_success_tail_surfaces_the_classified_second_start_invalid(
+        self,
+    ) -> None:
+        strategy = "send-second-same-owner-ims-wds-start-once"
+        row = next(
+            candidate
+            for candidate in v30_second_start_invalid_rows(strategy)
+            if candidate[:3]
+            == ("action-window", "start-rejected", "start-result")
+        )
+        source = v36_invalid_stream(
+            strategy,
+            row,
+            "canonical-no-effect",
+            optional_stat=V32_POST_QMI_WLAN0_STAT_SUCCESS,
+        )
+        status = self.reducer_failure(source, strategy)
+        self.assertEqual(
+            status,
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_second_start_invalid boundary=action-window "
+            b"reason=start-rejected failed_check=start-result "
+            b"rejection_class=canonical-no-effect\n",
+        )
+        self.assertEqual(
+            self.classify_status(
+                status, selected_second_start_strategy=strategy
+            ),
+            "closed",
+        )
+        self.assertTrue(
+            self.failure_receipt_classifies(
+                status, selected_second_start_strategy=strategy
+            )
+        )
+        for private in (
+            b"wlan0",
+            b"payload_stat",
+            b"mode=",
+            b"dir=",
+            b"reg=",
+            b"blk=",
+            b"size=",
+            b"path=",
+        ):
+            with self.subTest(private=private):
+                self.assertNotIn(private, status)
 
     def test_v30_generic_nas_cursor_and_defensive_projection_match_both_classifiers(
         self,
@@ -4448,6 +5046,518 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             with self.subTest(rejected=record):
                 self.assertEqual(self.classify_status(record), "invalid")
                 self.assertFalse(self.failure_receipt_classifies(record))
+
+    def test_v31_llp_host_only_order_contract_and_anchor_are_exact(self) -> None:
+        llp = (
+            ROOT / "llp/0157-visceral-checkpoint-ladder.plan.md"
+        ).read_text(encoding="utf-8")
+        heading = (
+            "##### v31 closed IMS-WDS second-Start order checkpoint projection"
+        )
+        self.assertEqual(llp.count(heading), 1)
+        section = llp[
+            llp.index(heading):llp.index(
+                "\n##### v35 post-QMI failed buffered-wait wrapper tail "
+                "normalization"
+            )
+        ]
+        for token in (
+            EXPERIMENT,
+            "nclear-rung17b-ims-diagnostic-admission-v31",
+            "ims_wds_second_start_order_projection="
+            + IMS_WDS_SECOND_START_ORDER_PROJECTION,
+            "nclear-rung17b-ims-diagnostic-launch-v11",
+            "nclear-rung17b-ims-diagnostic-failure-v11",
+            "nclear-rung17b-ims-diagnostic-result-v14",
+            "nclear-rung17b-ims-diagnostic-167-v31-reserve-second-same-owner-"
+            "ims-wds-start-closed-order-checkpoint",
+            "nclear-rung17b-ims-diagnostic-168-v31-send-second-same-owner-"
+            "ims-wds-start-once-closed-order-checkpoint",
+            "program therefore sees `argc == 14`",
+            "No builder or product artifact changes.",
+            "next exact-framed\nobserved non-syshealth parent line",
+            "discarded at that checkpoint without body-specific\nvalidation",
+        ):
+            with self.subTest(v31_llp_token=token):
+                self.assertIn(token, section)
+        expected_order = {
+            checkpoint: tuple(subordinate_codes)
+            for checkpoint, subordinate_codes in (
+                reducer.V31_IMS_WDS_SECOND_START_ORDER_SUBORDINATE_ALLOWLIST
+            )
+        }
+        self.assertEqual(sum(map(len, expected_order.values())), 20)
+        for checkpoint, subordinate_codes in expected_order.items():
+            row = "| `" + checkpoint + "` | " + "; ".join(
+                "`" + code + "`" for code in subordinate_codes
+            ) + " |"
+            with self.subTest(v31_llp_checkpoint=checkpoint):
+                self.assertIn(row, section)
+        anchor = (
+            "#v31-closed-ims-wds-second-start-order-checkpoint-projection"
+        )
+        referenced = ADMISSION.read_text(encoding="utf-8") + self.runner
+        self.assertEqual(referenced.count(anchor), 3)
+
+    def test_v32_llp_optional_stat_contract_and_anchor_are_exact(self) -> None:
+        llp = (
+            ROOT / "llp/0157-visceral-checkpoint-ladder.plan.md"
+        ).read_text(encoding="utf-8")
+        heading = "##### v32 post-QMI wlan0 optional-stat tail normalization"
+        self.assertEqual(llp.count(heading), 1)
+        section = llp[llp.index(heading):llp.index("\n### 17c. SMS")]
+        for token in (
+            EXPERIMENT,
+            "nclear-rung17b-ims-diagnostic-admission-v32",
+            "post_qmi_wlan0_optional_stat_projection="
+            + POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+            "passed positionally after the v31 order\nprojection",
+            "reducer program\ntherefore sees `argc == 15`",
+            "V31 arity (`argc == 14`)",
+            "`experiment_contract`",
+            "`nas_primary_projection_invalid`",
+            "nclear-rung17b-ims-diagnostic-launch-v12",
+            "nclear-rung17b-ims-diagnostic-failure-v12",
+            "nclear-rung17b-ims-diagnostic-result-v15",
+            "nclear-rung17b-ims-diagnostic-167-v32-reserve-second-same-owner-"
+            "ims-wds-start-post-qmi-wlan0-optional-stat-tail-normalization",
+            "nclear-rung17b-ims-diagnostic-168-v32-send-second-same-owner-"
+            "ims-wds-start-once-post-qmi-wlan0-optional-stat-tail-"
+            "normalization",
+            "maps *every* `stat` error, not only `ENOENT`",
+            "it is not proof of path absence",
+            "A second-stat\n`payload_stat_failed` record",
+            "exact 132-field v30/v31\norder",
+            "600-second envelope",
+            "replaces only\n`runner`, `reducer`, and `admission_tool`",
+            "not new image numbers",
+        ):
+            with self.subTest(v32_llp_token=token):
+                self.assertIn(token, section)
+        anchor = "#v32-post-qmi-wlan0-optional-stat-tail-normalization"
+        referenced = (
+            ADMISSION.read_text(encoding="utf-8")
+            + self.runner
+            + REDUCER.read_text(encoding="utf-8")
+        )
+        self.assertEqual(referenced.count(anchor), 3)
+        self.assertNotIn(POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION, self.builder)
+
+    def test_v33_llp_continuity_order_contract_and_anchor_are_exact(
+        self,
+    ) -> None:
+        llp = (
+            ROOT / "llp/0157-visceral-checkpoint-ladder.plan.md"
+        ).read_text(encoding="utf-8")
+        heading = (
+            "##### v33 closed NAS auto-register continuity-order checkpoint "
+            "projection"
+        )
+        self.assertEqual(llp.count(heading), 1)
+        section = llp[llp.index(heading):llp.index("\n### 17c. SMS")]
+        for token in (
+            EXPERIMENT,
+            "nclear-rung17b-ims-diagnostic-admission-v33",
+            "nas_auto_register_continuity_order_projection="
+            + NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+            "fifteenth and final user argument",
+            "`argc == 16`",
+            "V32 arity (`argc == 15`)",
+            "`experiment_contract`",
+            "`nas_primary_projection_invalid`",
+            "wrong, stale, or\nnon-identically swapped final projection",
+            "v31 and v33 literals intentionally have identical bytes",
+            "Swapping the final\nvalue with the unequal v32 optional-stat "
+            "projection is rejected",
+            "exact 132-field\nsuccess output",
+            "600-second capture envelope",
+            "all 25 current direct or mapped\ncontinuity-order sites",
+            "21\ndirect sites use the outer",
+            "four\nmapped catches preserve the caught `ErrorCode`",
+            "exactly 270 pairs, not the 273-pair\nCartesian expansion",
+            "nclear-rung17b-ims-diagnostic-launch-v13",
+            "nclear-rung17b-ims-diagnostic-failure-v13",
+            "nclear-rung17b-ims-diagnostic-result-v16",
+            "nclear-rung17b-ims-diagnostic-167-v33-reserve-second-same-owner-"
+            "ims-wds-start-closed-nas-auto-register-continuity-order-"
+            "checkpoint",
+            "nclear-rung17b-ims-diagnostic-168-v33-send-second-same-owner-"
+            "ims-wds-start-once-closed-nas-auto-register-continuity-order-"
+            "checkpoint",
+            "The v32 status timing does not locate the failed relation",
+            "does not prove that the optional-stat tail,\n`payload_done`",
+            "replaces only `runner`, `reducer`, and `admission_tool`",
+        ):
+            with self.subTest(v33_llp_token=token):
+                self.assertIn(token, section)
+        expected = {
+            checkpoint: tuple(code.value for code in subordinate_codes)
+            for checkpoint, subordinate_codes in (
+                reducer.V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_SUBORDINATE_ALLOWLIST
+            )
+        }
+        self.assertEqual(len(expected), 25)
+        self.assertEqual(sum(map(len, expected.values())), 270)
+        for checkpoint in expected:
+            with self.subTest(v33_llp_checkpoint=checkpoint):
+                self.assertIn(checkpoint, section)
+        for checkpoint, count in (
+            ("continuity-invalid-private-core", 61),
+            ("finish-actual-core", 63),
+            ("finish-observed-core", 62),
+            ("finish-synthetic-core", 63),
+        ):
+            row = re.compile(
+                rf"\| `{re.escape(checkpoint)}` \| .* \| {count} \|"
+            )
+            self.assertRegex(section, row)
+        anchor = (
+            "#v33-closed-nas-auto-register-continuity-order-checkpoint-"
+            "projection"
+        )
+        referenced = (
+            ADMISSION.read_text(encoding="utf-8")
+            + self.runner
+            + REDUCER.read_text(encoding="utf-8")
+        )
+        self.assertEqual(referenced.count(anchor), 5)
+        self.assertNotIn(
+            NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+            self.builder,
+        )
+
+    def test_v34_llp_voice_gate_state_contract_and_anchor_are_exact(
+        self,
+    ) -> None:
+        llp = (
+            ROOT / "llp/0157-visceral-checkpoint-ladder.plan.md"
+        ).read_text(encoding="utf-8")
+        heading = (
+            "##### v34 closed voice-gate-state source-ordered "
+            "first-failed-check projection"
+        )
+        self.assertEqual(llp.count(heading), 1)
+        section = llp[llp.index(heading):llp.index("\n### 17c. SMS")]
+        for token in (
+            EXPERIMENT,
+            "nclear-rung17b-ims-diagnostic-admission-v34",
+            "nas_auto_register_voice_gate_state_projection="
+            + NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+            "sixteenth and final user argument",
+            "`argc == 17`",
+            "V33 arity (`argc == 16`)",
+            "`experiment_contract`",
+            "`nas_primary_projection_invalid`",
+            "exact v33 relation of 25 checkpoints\nand 270",
+            "exact ordered detail fields `checkpoint subordinate_code "
+            "failed_check`",
+            "269 non-voice-gate pairs admit only "
+            "`failed_check=not-applicable`",
+            "exactly 275 triples",
+            "voice_dial_gate prerequisites_ok=0",
+            "invariant-unreachable",
+            "remains `nas_auto_register_continuity_shape`",
+            "nclear-rung17b-ims-diagnostic-launch-v14",
+            "nclear-rung17b-ims-diagnostic-failure-v14",
+            "nclear-rung17b-ims-diagnostic-result-v17",
+            "nclear-rung17b-ims-diagnostic-167-v34-reserve-second-same-owner-"
+            "ims-wds-start-closed-voice-gate-state-source-ordered-first-"
+            "failed-check",
+            "nclear-rung17b-ims-diagnostic-168-v34-send-second-same-owner-"
+            "ims-wds-start-once-closed-voice-gate-state-source-ordered-first-"
+            "failed-check",
+            "changes no product or\nbuilder artifact",
+            "exact 132-field\nsuccess output",
+            "600-second capture envelope",
+            "replaces only `runner`, `reducer`, and `admission_tool`",
+            "Only a valid semantic reserve result plus durable exact-stock "
+            "restoration\nreleases send",
+        ):
+            with self.subTest(v34_llp_token=token):
+                self.assertIn(token, section)
+        for token in (
+            "20260821T032133Z.nclear-ims.10EhHx",
+            "checkpoint=voice-gate-state\nsubordinate_code="
+            "nas_auto_register_continuity_order",
+            "The v33 pair is invalid and inconclusive; there is no v33 retry",
+            "does not prove the gate value,\na duplicate, missing cutoff, "
+            "second-Start status",
+            "the summary is\nthe empty SHA-256 object at zero bytes, "
+            "`LATEST` is absent",
+        ):
+            with self.subTest(v33_durable_closure=token):
+                self.assertIn(token, llp)
+        for failed_check in reducer.V34_VOICE_GATE_STATE_FAILED_CHECKS:
+            with self.subTest(v34_llp_failed_check=failed_check):
+                self.assertEqual(section.count("\n" + failed_check + "\n"), 1)
+        self.assertEqual(
+            len(reducer.V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_DETAIL_ALLOWLIST),
+            275,
+        )
+        anchor = (
+            "#v34-closed-voice-gate-state-source-ordered-first-failed-check-"
+            "projection"
+        )
+        referenced = (
+            ADMISSION.read_text(encoding="utf-8")
+            + self.runner
+            + REDUCER.read_text(encoding="utf-8")
+        )
+        self.assertEqual(referenced.count(anchor), 5)
+        self.assertNotIn(
+            NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+            self.builder,
+        )
+
+    def test_v35_llp_failed_wait_tail_contract_and_anchor_are_exact(
+        self,
+    ) -> None:
+        llp = (
+            ROOT / "llp/0157-visceral-checkpoint-ladder.plan.md"
+        ).read_text(encoding="utf-8")
+        heading = (
+            "##### v35 post-QMI failed buffered-wait wrapper tail "
+            "normalization"
+        )
+        self.assertEqual(llp.count(heading), 1)
+        section = llp[llp.index(heading):llp.index("\n### 17c. SMS")]
+        for token in (
+            EXPERIMENT,
+            "nclear-rung17b-ims-diagnostic-admission-v35",
+            "post_qmi_cellular_failed_wait_tail_projection="
+            + POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+            "seventeenth and final user argument",
+            "`argc == 18`",
+            "V34 arity (`argc == 17`)",
+            "`experiment_contract`",
+            "`nas_primary_projection_invalid`",
+            "requires exactly one\nfixed line-79 command-failure marker",
+            "payload_done script=/expose-rc lines=81 failures=1",
+            "`timed_out=0 status=1`",
+            "ordinary failures-0/status-0\nwrapper lane remains exact",
+            "No unrelated lane gains the v35\nlinked normalization; legacy "
+            "generic-line behavior remains unchanged",
+            "`invalid-tail/failed-wait-marker`, for exactly 21 pairs",
+            "nclear-rung17b-ims-diagnostic-launch-v15",
+            "nclear-rung17b-ims-diagnostic-failure-v15",
+            "nclear-rung17b-ims-diagnostic-result-v18",
+            "nclear-rung17b-ims-diagnostic-167-v35-reserve-second-same-owner-"
+            "ims-wds-start-post-qmi-failed-buffered-wait-wrapper-tail-"
+            "normalization",
+            "nclear-rung17b-ims-diagnostic-168-v35-send-second-same-owner-"
+            "ims-wds-start-once-post-qmi-failed-buffered-wait-wrapper-tail-"
+            "normalization",
+            "changes no product or builder artifact",
+            "exact 132-field success output",
+            "600-second capture\nenvelope",
+            "replaces only `runner`, `reducer`, and `admission_tool`",
+            "Only a valid semantic reserve result plus durable exact-stock "
+            "restoration\nreleases send",
+        ):
+            with self.subTest(v35_llp_token=token):
+                self.assertIn(token, section)
+        for token in (
+            "20260821T050615Z.nclear-ims.txieQ5",
+            "checkpoint=invalid-tail subordinate_code=wlan0-absence",
+            "The v34 pair is invalid; there is no v34 retry",
+            "It does not expose\nthe held row, prove which invalid reason "
+            "occurred",
+            "LATEST` is absent and failure-v14 proves restoration",
+            "payload_command_failed line=79 optional=1 text=wait-qmi-"
+            "cellular-buffered ims_diagnostic /tmp/expose-control/"
+            "qmi-cellular.txt",
+            "the v34 receipt does not validate\nthe downstream chain",
+            "failure increments the recipe failure count to at least one",
+            "A fresh v35 transcript must validate every link",
+        ):
+            with self.subTest(v34_durable_closure=token):
+                self.assertIn(token, llp)
+        self.assertEqual(
+            reducer.POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+            POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+        )
+        self.assertEqual(reducer.V35_OUTPUT_ORDER, reducer.V34_OUTPUT_ORDER)
+        self.assertEqual(len(reducer.V35_OUTPUT_ORDER), 132)
+        v35_order = {
+            checkpoint: tuple(subordinate_codes)
+            for checkpoint, subordinate_codes in (
+                reducer.V35_IMS_WDS_SECOND_START_ORDER_SUBORDINATE_ALLOWLIST
+            )
+        }
+        self.assertEqual(sum(map(len, v35_order.values())), 21)
+        self.assertIn("failed-wait-marker", v35_order["invalid-tail"])
+        self.assertEqual(
+            reducer.V35_INVALID_WAIT_COMMAND_FAILED,
+            b"EXPOSE payload event=payload_command_failed line=79 optional=1 "
+            b"text=wait-qmi-cellular-buffered ims_diagnostic "
+            b"/tmp/expose-control/qmi-cellular.txt",
+        )
+        self.assertEqual(
+            reducer.V35_INVALID_PAYLOAD_DONE,
+            b"EXPOSE payload event=payload_done script=/expose-rc lines=81 "
+            b"failures=1",
+        )
+        recipe_lines = self.payload_bytes.splitlines()
+        self.assertEqual(
+            recipe_lines[78],
+            b"optional:wait-qmi-cellular-buffered ims_diagnostic "
+            b"/tmp/expose-control/qmi-cellular.txt",
+        )
+        self.assertEqual(
+            recipe_lines[79],
+            b"optional:stat-optional wlan0_absent_after_qmi "
+            b"/sys/class/net/wlan0",
+        )
+        expose_tool = EXPOSE_TOOL.read_text(encoding="utf-8")
+        for token in (
+            'payload_acm_markerf("event=payload_command_failed line=%d '
+            'optional=%d text=%.160s",',
+            'payload_acm_markerf("event=payload_done script=%s lines=%d '
+            'failures=%d",',
+            "return failures == 0 && !payload_acm_required_write_failed ? "
+            "0 : 1;",
+        ):
+            self.assertIn(token, expose_tool)
+        anchor = (
+            "#v35-post-qmi-failed-buffered-wait-wrapper-tail-normalization"
+        )
+        for path in (ADMISSION, RUNNER, REDUCER):
+            with self.subTest(v35_ref_path=path.name):
+                self.assertIn(anchor, path.read_text(encoding="utf-8"))
+        self.assertNotIn(
+            POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+            self.builder,
+        )
+        self.assertNotIn(
+            "--post-qmi-cellular-failed-wait-tail-projection",
+            self.runner + section,
+        )
+
+    def test_v36_llp_rejection_class_contract_and_anchor_are_exact(
+        self,
+    ) -> None:
+        llp = (
+            ROOT / "llp/0157-visceral-checkpoint-ladder.plan.md"
+        ).read_text(encoding="utf-8")
+        heading = (
+            "##### v36 privacy-closed IMS WDS second-Start "
+            "rejection-class projection"
+        )
+        self.assertEqual(llp.count(heading), 1)
+        section = llp[llp.index(heading):llp.index("\n### 17c. SMS")]
+        for token in (
+            EXPERIMENT,
+            "nclear-rung17b-ims-diagnostic-admission-v36",
+            "ims_wds_second_start_rejection_class_projection="
+            + IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
+            "ims_wds_second_start_rejection_class_field_position="
+            "after-failed-check-universal-v1",
+            "ims_wds_second_start_rejection_class_raw_retention=none",
+            "eighteenth\nand final user argument",
+            "`argc == 19`",
+            "V35 arity\n(`argc == 18`)",
+            "`experiment_contract`",
+            "`nas_primary_projection_invalid`",
+            "exactly 12 reserve rows and 21 send rows, for 33",
+            "11 reserve quadruples and 18 send quadruples, 29 total",
+            "yields 19 distinct public quadruples",
+            "`boundary reason failed_check rejection_class`",
+            "nclear-rung17b-ims-diagnostic-launch-v16",
+            "nclear-rung17b-ims-diagnostic-failure-v16",
+            "nclear-rung17b-ims-diagnostic-result-v19",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_"
+            "CLASS_PROJECTION=1",
+            "/home/ccheever/expose-build/nclear-source-ims-wds-second-"
+            "start-v36-169",
+            "bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-"
+            "from-acm163-169",
+            "bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-"
+            "from-acm163-170",
+            "nclear-rung17b-ims-diagnostic-169-v36-reserve-second-same-"
+            "owner-ims-wds-start-closed-second-start-rejection-class",
+            "nclear-rung17b-ims-diagnostic-170-v36-send-second-same-owner-"
+            "ims-wds-start-once-closed-second-start-rejection-class",
+            "fresh\nImages 169/170",
+            "exact 132-field success output",
+            "600-second capture envelope",
+            "transfer and run reserve169 first exactly once",
+            "Send170 remains held",
+        ):
+            with self.subTest(v36_llp_token=token):
+                self.assertIn(token, section)
+        for rejection_class in (
+            "not-applicable",
+            "canonical-no-effect",
+            "canonical-other-error",
+            "noncanonical-rejected-pair",
+        ):
+            with self.subTest(v36_llp_rejection_class=rejection_class):
+                self.assertIn(rejection_class, section)
+        for token in (
+            "20260821T094902Z.nclear-ims.YuE4Ql",
+            "20260821T075216Z.nclear-ims.092b3z",
+            "boundary=action-window reason=start-rejected "
+            "failed_check=start-result",
+            "The v35 pair is invalid;\nthere is no v35 retry",
+            "not credited as received or accepted",
+            "cannot\ndistinguish QMI no-effect from another QMI error",
+            "LATEST` is absent, and failure-v15 proves exact-stock",
+            "3058bbcf44250c4b972fe2985ed9c577597104f8dd8dfe69875e27249ae31548/193",
+        ):
+            with self.subTest(v35_durable_closure=token):
+                self.assertIn(token, llp)
+        self.assertEqual(
+            reducer.IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
+            IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
+        )
+        self.assertEqual(reducer.V36_OUTPUT_ORDER, reducer.V35_OUTPUT_ORDER)
+        self.assertEqual(len(reducer.V36_OUTPUT_ORDER), 132)
+        self.assertEqual(
+            len(reducer._V36_IMS_WDS_SECOND_START_INVALID_ROWS), 33
+        )
+        arm_maps = dict(
+            reducer.V36_IMS_WDS_SECOND_START_INVALID_ARM_DETAIL_ALLOWLIST
+        )
+        self.assertEqual(
+            {key: len(value) for key, value in arm_maps.items()},
+            {
+                SECOND_START_STRATEGIES[0]: 11,
+                SECOND_START_STRATEGIES[1]: 18,
+            },
+        )
+        self.assertEqual(
+            len(reducer.V36_IMS_WDS_SECOND_START_INVALID_DETAIL_ALLOWLIST),
+            19,
+        )
+        projection_key = "ims_wds_second_start_rejection_class_projection"
+        self.assertEqual(
+            admission.HOST_REDUCTION[projection_key],
+            admission.V36_IDENTITY_COMMON_SAFETY[projection_key],
+        )
+        self.assertIn(projection_key, admission.IDENTITY_KEYS)
+        for host_only_key in (
+            "ims_wds_second_start_order_projection",
+            "post_qmi_wlan0_optional_stat_projection",
+            "nas_auto_register_continuity_order_projection",
+            "nas_auto_register_voice_gate_state_projection",
+            "post_qmi_cellular_failed_wait_tail_projection",
+        ):
+            self.assertNotIn(host_only_key, admission.IDENTITY_KEYS)
+        anchor = (
+            "#v36-privacy-closed-ims-wds-second-start-rejection-class-"
+            "projection"
+        )
+        for path in (ADMISSION, RUNNER, REDUCER, PRODUCER, WIRE, BUILDER):
+            with self.subTest(v36_ref_path=path.name):
+                self.assertIn(anchor, path.read_text(encoding="utf-8"))
+        self.assertIn(
+            "--ims-wds-second-start-rejection-class-projection",
+            self.builder,
+        )
+        self.assertNotIn(
+            "--ims-wds-second-start-rejection-class-projection",
+            self.runner,
+        )
 
     def test_v28_stage0_completion_failure_projection_is_exact_in_both_classifiers(self) -> None:
         allowed = {
@@ -5030,7 +6140,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         self.assertEqual(self.classify_status(extra), "invalid")
         self.assertFalse(self.failure_receipt_classifies(extra))
 
-    def test_failure_receipt_v10_is_private_restoration_proved_and_axes_bound(self) -> None:
+    def test_failure_receipt_v16_is_private_restoration_proved_and_axes_bound(self) -> None:
         body = embedded_python(self.runner, "persist_failure_receipt")
         with tempfile.TemporaryDirectory() as temporary:
             run_root = Path(temporary) / "run"
@@ -5084,7 +6194,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 for row in receipt.read_text(encoding="ascii").splitlines()
             )
             self.assertEqual(
-                values["schema"], "nclear-rung17b-ims-diagnostic-failure-v10"
+                values["schema"], "nclear-rung17b-ims-diagnostic-failure-v16"
             )
             self.assertEqual(values["nas_tail_strategy"], NAS_STRATEGY)
             self.assertEqual(
@@ -5228,7 +6338,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         finally:
             fixture.tearDown()
 
-    def test_verify_artifacts_only_accepts_each_v30_arm_and_rejects_old_selectors(self) -> None:
+    def test_verify_artifacts_only_accepts_each_v36_arm_and_rejects_old_selectors(self) -> None:
         for strategy in SECOND_START_STRATEGIES:
             with self.subTest(strategy=strategy):
                 with tempfile.TemporaryDirectory() as temporary:
@@ -5397,6 +6507,54 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
     def test_runner_rejects_old_or_mutated_payload_normalization_contract(self) -> None:
         mutations = (
             (
+                "admission-v35",
+                lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v35"
+                ),
+            ),
+            (
+                "admission-v34",
+                lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v34"
+                ),
+            ),
+            (
+                "admission-v33",
+                lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v33"
+                ),
+            ),
+            (
+                "admission-v32",
+                lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v32"
+                ),
+            ),
+            (
+                "admission-v31",
+                lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v31"
+                ),
+            ),
+            (
+                "admission-v30",
+                lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v30"
+                ),
+            ),
+            (
+                "admission-v29",
+                lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v29"
+                ),
+            ),
+            (
+                "admission-v28",
+                lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v28"
+                ),
+            ),
+            (
                 "admission-v27",
                 lambda document: document.__setitem__(
                     "schema", "nclear-rung17b-ims-diagnostic-admission-v27"
@@ -5509,6 +6667,117 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 "wrong-type-stage0-payload-completion-projection",
                 lambda document: document["host_reduction"].__setitem__(
                     "stage0_payload_completion_projection", 0
+                ),
+            ),
+            (
+                "missing-post-qmi-wlan0-optional-stat-projection",
+                lambda document: document["host_reduction"].pop(
+                    "post_qmi_wlan0_optional_stat_projection"
+                ),
+            ),
+            (
+                "mutated-post-qmi-wlan0-optional-stat-projection",
+                lambda document: document["host_reduction"].__setitem__(
+                    "post_qmi_wlan0_optional_stat_projection",
+                    "fixed-label-path-missing-or-present-values-validated-"
+                    "dropped-no-raw-v1",
+                ),
+            ),
+            (
+                "missing-nas-continuity-order-projection",
+                lambda document: document["host_reduction"].pop(
+                    "nas_auto_register_continuity_order_projection"
+                ),
+            ),
+            (
+                "mutated-nas-continuity-order-projection",
+                lambda document: document["host_reduction"].__setitem__(
+                    "nas_auto_register_continuity_order_projection",
+                    "code-only-no-raw-v0",
+                ),
+            ),
+            (
+                "wrong-type-nas-continuity-order-projection",
+                lambda document: document["host_reduction"].__setitem__(
+                    "nas_auto_register_continuity_order_projection", 0
+                ),
+            ),
+            (
+                "missing-voice-gate-state-projection",
+                lambda document: document["host_reduction"].pop(
+                    "nas_auto_register_voice_gate_state_projection"
+                ),
+            ),
+            (
+                "mutated-voice-gate-state-projection",
+                lambda document: document["host_reduction"].__setitem__(
+                    "nas_auto_register_voice_gate_state_projection",
+                    "closed-first-failed-check-no-raw-v0",
+                ),
+            ),
+            (
+                "wrong-type-voice-gate-state-projection",
+                lambda document: document["host_reduction"].__setitem__(
+                    "nas_auto_register_voice_gate_state_projection", 0
+                ),
+            ),
+            (
+                "missing-failed-wait-tail-projection",
+                lambda document: document["host_reduction"].pop(
+                    "post_qmi_cellular_failed_wait_tail_projection"
+                ),
+            ),
+            (
+                "mutated-failed-wait-tail-projection",
+                lambda document: document["host_reduction"].__setitem__(
+                    "post_qmi_cellular_failed_wait_tail_projection",
+                    "fixed-command-failed-marker-only-no-raw-v0",
+                ),
+            ),
+            (
+                "wrong-type-failed-wait-tail-projection",
+                lambda document: document["host_reduction"].__setitem__(
+                    "post_qmi_cellular_failed_wait_tail_projection", 0
+                ),
+            ),
+            (
+                "missing-rejection-class-host-projection",
+                lambda document: document["host_reduction"].pop(
+                    "ims_wds_second_start_rejection_class_projection"
+                ),
+            ),
+            (
+                "mutated-rejection-class-host-projection",
+                lambda document: document["host_reduction"].__setitem__(
+                    "ims_wds_second_start_rejection_class_projection",
+                    "raw-result-error-v0",
+                ),
+            ),
+            (
+                "missing-rejection-class-safety-projection",
+                lambda document: document["safety"].pop(
+                    "ims_wds_second_start_rejection_class_projection"
+                ),
+            ),
+            (
+                "cross-role-rejection-class-projection-mismatch",
+                lambda document: document["safety"].__setitem__(
+                    "ims_wds_second_start_rejection_class_projection",
+                    "raw-result-error-v0",
+                ),
+            ),
+            (
+                "mutated-rejection-class-field-position",
+                lambda document: document["safety"].__setitem__(
+                    "ims_wds_second_start_rejection_class_field_position",
+                    "after-second-start-status-v0",
+                ),
+            ),
+            (
+                "mutated-rejection-class-raw-retention",
+                lambda document: document["safety"].__setitem__(
+                    "ims_wds_second_start_rejection_class_raw_retention",
+                    "retained",
                 ),
             ),
             (

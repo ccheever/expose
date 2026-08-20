@@ -20,6 +20,8 @@ MAX_LINE_BYTES = 64 * 1024
 UINT32_MAX = (1 << 32) - 1
 INT32_MIN = -(1 << 31)
 INT32_MAX = (1 << 31) - 1
+INT64_MIN = -(1 << 63)
+INT64_MAX = (1 << 63) - 1
 
 # @ref LLP 0157#17b-phone-call — TLV presence is independent of every u32 value.
 IMSA_PRE_RE = re.compile(
@@ -123,6 +125,9 @@ V26_INVALID_VOICE_DIAL_GATE = b"voice_dial_gate prerequisites_ok=0"
 # but target admission is deliberately false, so the exact successful lane is
 # also zero. Keep the semantic names distinct even though the bytes coincide.
 V27_SUCCESS_VOICE_DIAL_GATE = b"voice_dial_gate prerequisites_ok=0"
+V34_VOICE_DIAL_GATE_RE = re.compile(
+    rb"voice_dial_gate prerequisites_ok=(0|1)"
+)
 V26_INVALID_BUFFERED_RESULT = (
     b"EXPOSE payload event=payload_qmi_cellular_buffered_result status=1 "
     b"signal=0 timed_out=0 group_quiescent=yes replay=exact "
@@ -132,6 +137,52 @@ V26_INVALID_WLAN0_ABSENT = (
     b"EXPOSE payload event=payload_stat_optional_missing "
     b"label=wlan0_absent_after_qmi path=/sys/class/net/wlan0"
 )
+# @ref LLP 0157#v35-post-qmi-failed-buffered-wait-wrapper-tail-normalization
+# — validate and discard the one source-linked wrapper failure closure rather
+# than treating its fixed command marker, recipe count, and child status as
+# three independently admissible relaxations.
+V35_INVALID_WAIT_COMMAND_FAILED = (
+    b"EXPOSE payload event=payload_command_failed line=79 optional=1 "
+    b"text=wait-qmi-cellular-buffered ims_diagnostic "
+    b"/tmp/expose-control/qmi-cellular.txt"
+)
+V35_INVALID_PAYLOAD_DONE = (
+    b"EXPOSE payload event=payload_done script=/expose-rc "
+    b"lines=81 failures=1"
+)
+# @ref LLP 0157#v32-post-qmi-wlan0-optional-stat-tail-normalization — accept
+# both command-success branches while retaining neither the branch nor values.
+V32_POST_QMI_WLAN0_STAT_SUCCESS_RE = re.compile(
+    rb"EXPOSE payload event=payload_stat "
+    rb"label=wlan0_absent_after_qmi mode=(0|[1-7][0-7]{0,5}) "
+    rb"dir=([01]) reg=([01]) blk=([01]) "
+    rb"size=(0|-?[1-9][0-9]{0,18}) "
+    rb"path=/sys/class/net/wlan0"
+)
+
+
+def _v32_post_qmi_wlan0_optional_stat_valid(body: bytes) -> bool:
+    """Validate either successful stat-optional ACM shape; retain no branch."""
+    if body == V26_INVALID_WLAN0_ABSENT:
+        return True
+    match = V32_POST_QMI_WLAN0_STAT_SUCCESS_RE.fullmatch(body)
+    if match is None:
+        return False
+    mode = int(match.group(1), 8)
+    is_dir, is_reg, is_block = (
+        int(value) for value in match.groups()[1:4]
+    )
+    size = int(match.group(5))
+    file_type = mode & 0o170000
+    return (
+        mode <= 0o177777
+        and INT64_MIN <= size <= INT64_MAX
+        and is_dir == int(file_type == 0o040000)
+        and is_reg == int(file_type == 0o100000)
+        and is_block == int(file_type == 0o060000)
+    )
+
+
 # @ref LLP 0157#v28-closed-pid1-payload-completion-tail-projection — validate
 # the pinned PID1 completion sequence while retaining none of its transient
 # process identifiers, elapsed values, directory counts, or tick values.
@@ -308,6 +359,28 @@ NAS_OWNER_LIFETIME_PROJECTION = (
 IMS_WDS_SECOND_START_PROJECTION = (
     "same-owner-tx8-reserve-vs-accepted-start-a0-plus46000-two-drains-"
     "no-raw-closed-v1"
+)
+IMS_WDS_SECOND_START_ORDER_PROJECTION = (
+    "closed-checkpoint-subordinate-error-code-no-raw-v1"
+)
+POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION = (
+    "fixed-label-path-optional-missing-marker-or-stat-success-values-"
+    "validated-dropped-no-raw-v1"
+)
+NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION = (
+    "closed-checkpoint-subordinate-error-code-no-raw-v1"
+)
+NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION = (
+    "closed-checkpoint-subordinate-error-code-source-ordered-"
+    "first-failed-check-no-raw-v1"
+)
+POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION = (
+    "fixed-status1-buffered-wait-command-failed-line79-payload-done-"
+    "failures1-stage0-exit-status1-values-validated-dropped-no-raw-v1"
+)
+IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION = (
+    "result1-error26-no-effect-result1-other-nonzero-error-noncanonical-"
+    "rejected-pair-values-validated-dropped-no-raw-v1"
 )
 POLL_NAS_TAIL_STRATEGY = "poll-nas-tail-24"
 RESERVE_NAS_TAIL_STRATEGY = "reserve-nas-tail-24"
@@ -765,6 +838,33 @@ IMS_WDS_SECOND_START_INVALID_FIELD_NAMES = (
     "response_successes",
     "accepted",
 )
+V36_IMS_WDS_SECOND_START_REJECTION_CLASSES = (
+    "not-applicable",
+    "canonical-no-effect",
+    "canonical-other-error",
+    "noncanonical-rejected-pair",
+)
+V36_IMS_WDS_SECOND_START_INVALID_RE = re.compile(
+    rb"ims_wds_second_start phase=invalid "
+    rb"strategy=(reserve-second-same-owner-ims-wds-start|send-second-same-owner-ims-wds-start-once) "
+    rb"slot=5 boundary=(action-entry|action-window|action-terminal) "
+    rb"reason=(internal-contract|clock-invalid|deadline-missed|wds-drain-invalid|wds-continuity-loss|wds-pump-invalid|start-send-failed|start-response-invalid|start-rejected) "
+    rb"failed_check=(action-entry|action-origin|send-deadline|entry-wds-drain|entry-wds-continuity|start-reserve|start-request|start-send|action-window-rx|action-window-continuity|start-response-deadline|start-response|start-result|start-handle|exit-wds-drain|exit-wds-continuity|action-deadline) "
+    rb"rejection_class=(not-applicable|canonical-no-effect|canonical-other-error|noncanonical-rejected-pair) "
+    rb"second_start_status=([12]) nas_requests_sent=5 nas_responses=5 "
+    rb"nas_transactions_reserved=21 nas_slots_completed=5 "
+    rb"nas_drain_checkpoints=12 nas_next_transaction=27 "
+    rb"ims_wds_next_transaction=([89]) imsa_next_transaction=3 "
+    rb"action_origin_offset_ms=46000 send_deadline_ms=100 "
+    rb"response_window_ms=900 action_deadline_ms=1000 deadline_met=0 "
+    rb"wds_drains=([0-2]) transactions_reserved=([01]) "
+    rb"requests_sent=([01]) response_successes=([01]) accepted=([01])"
+)
+V36_IMS_WDS_SECOND_START_INVALID_FIELD_NAMES = (
+    *IMS_WDS_SECOND_START_INVALID_FIELD_NAMES[:5],
+    "rejection_class",
+    *IMS_WDS_SECOND_START_INVALID_FIELD_NAMES[5:],
+)
 IMS_WDS_SECOND_START_INVALID_ALLOWLIST = (
     (
         "action-entry",
@@ -891,6 +991,88 @@ _V30_IMS_WDS_SECOND_START_INVALID_ROWS = frozenset(
             )
         ),
     }
+)
+
+_V36_IMS_WDS_SECOND_START_REJECTION_TARGET = (
+    SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY,
+    "action-window",
+    "start-rejected",
+    "start-result",
+    1,
+    (9, 1, 0, 1, 0, 0),
+)
+_V36_IMS_WDS_SECOND_START_TARGET_REJECTION_CLASSES = (
+    "canonical-no-effect",
+    "canonical-other-error",
+    "noncanonical-rejected-pair",
+)
+_V36_IMS_WDS_SECOND_START_INVALID_ROWS = frozenset(
+    (
+        strategy,
+        boundary,
+        reason,
+        failed_check,
+        rejection_class,
+        status,
+        progress,
+    )
+    for strategy, boundary, reason, failed_check, status, progress
+    in _V30_IMS_WDS_SECOND_START_INVALID_ROWS
+    for rejection_class in (
+        _V36_IMS_WDS_SECOND_START_TARGET_REJECTION_CLASSES
+        if (
+            strategy,
+            boundary,
+            reason,
+            failed_check,
+            status,
+            progress,
+        )
+        == _V36_IMS_WDS_SECOND_START_REJECTION_TARGET
+        else ("not-applicable",)
+    )
+)
+V36_IMS_WDS_SECOND_START_INVALID_ARM_DETAIL_ALLOWLIST = tuple(
+    (
+        strategy,
+        tuple(
+            sorted(
+                {
+                    (boundary, reason, failed_check, rejection_class)
+                    for (
+                        row_strategy,
+                        boundary,
+                        reason,
+                        failed_check,
+                        rejection_class,
+                        _status,
+                        _progress,
+                    ) in _V36_IMS_WDS_SECOND_START_INVALID_ROWS
+                    if row_strategy == strategy
+                }
+            )
+        ),
+    )
+    for strategy in IMS_WDS_SECOND_START_STRATEGIES
+)
+V36_IMS_WDS_SECOND_START_INVALID_DETAIL_ALLOWLIST = tuple(
+    sorted(
+        {
+            detail
+            for _strategy, details
+            in V36_IMS_WDS_SECOND_START_INVALID_ARM_DETAIL_ALLOWLIST
+            for detail in details
+        }
+    )
+)
+_V36_IMS_WDS_SECOND_START_INVALID_ALLOWED = frozenset(
+    V36_IMS_WDS_SECOND_START_INVALID_DETAIL_ALLOWLIST
+)
+V36_IMS_WDS_SECOND_START_INVALID_DETAIL_FIELDS = (
+    "boundary",
+    "reason",
+    "failed_check",
+    "rejection_class",
 )
 
 IMS_WDS_SECOND_START_CONTINUITY_INVALID_RE = re.compile(
@@ -2038,6 +2220,12 @@ V30_OUTPUT_ORDER = (
     *V30_IMS_WDS_SECOND_START_OUTPUT_FIELDS,
     *V29_OUTPUT_ORDER[_V30_IMS_WDS_SECOND_START_OUTPUT_INDEX:],
 )
+V31_OUTPUT_ORDER = V30_OUTPUT_ORDER
+V32_OUTPUT_ORDER = V31_OUTPUT_ORDER
+V33_OUTPUT_ORDER = V32_OUTPUT_ORDER
+V34_OUTPUT_ORDER = V33_OUTPUT_ORDER
+V35_OUTPUT_ORDER = V34_OUTPUT_ORDER
+V36_OUTPUT_ORDER = V35_OUTPUT_ORDER
 
 QMI_CALL_DONE_KEYS = (
     "imss_primary",
@@ -2386,6 +2574,131 @@ class ImsWdsSecondStartError(ReduceError):
         super().__init__(ErrorCode.IMS_WDS_SECOND_START_INVALID)
 
 
+# @ref LLP 0157#v36-privacy-closed-ims-wds-second-start-rejection-class-projection
+# — expose only the producer-validated rejection class; the result/error pair,
+# handle, packet, and branch-local values remain private.
+class V36ImsWdsSecondStartError(ImsWdsSecondStartError):
+    """One v36 second-Start failure with one closed rejection class."""
+
+    def __init__(
+        self,
+        boundary: str,
+        reason: str,
+        failed_check: str,
+        rejection_class: str,
+    ):
+        if (
+            boundary,
+            reason,
+            failed_check,
+            rejection_class,
+        ) not in _V36_IMS_WDS_SECOND_START_INVALID_ALLOWED:
+            raise TypeError("invalid v36 second-Start failure detail")
+        self.boundary = boundary
+        self.reason = reason
+        self.failed_check = failed_check
+        self.rejection_class = rejection_class
+        self.detail = (
+            f"boundary={boundary} reason={reason} failed_check={failed_check} "
+            f"rejection_class={rejection_class}"
+        )
+        ReduceError.__init__(self, ErrorCode.IMS_WDS_SECOND_START_INVALID)
+
+
+# @ref LLP 0157#v31-closed-ims-wds-second-start-order-checkpoint-projection
+# — expose only the frozen throw site and subordinate closed class; parsed
+# values and producer text remain private.
+V31_IMS_WDS_SECOND_START_ORDER_SUBORDINATE_ALLOWLIST = (
+    ("action-await", ("unexpected-parent-record",)),
+    ("action-terminal", ("producer-state", "strategy-tuple")),
+    (
+        "action-invalid",
+        ("producer-state", "row-tuple", "predecessor-relation"),
+    ),
+    (
+        "wds-predecessor",
+        ("producer-state", "continuity-relation", "invalid-adjacency"),
+    ),
+    ("post-terminal-slot", ("next-parent-record",)),
+    (
+        "invalid-tail",
+        (
+            "voice-gate",
+            "marker-order",
+            "buffered-result",
+            "wlan0-absence",
+            "payload-done",
+        ),
+    ),
+    (
+        "cellular-join",
+        (
+            "nonaxis-status",
+            "marker-state",
+            "done-relation",
+            "qmi-status",
+        ),
+    ),
+    ("terminal-eof", ("incomplete",)),
+)
+_V31_IMS_WDS_SECOND_START_ORDER_ALLOWED = {
+    checkpoint: frozenset(subordinate_codes)
+    for checkpoint, subordinate_codes
+    in V31_IMS_WDS_SECOND_START_ORDER_SUBORDINATE_ALLOWLIST
+}
+V35_IMS_WDS_SECOND_START_ORDER_SUBORDINATE_ALLOWLIST = tuple(
+    (
+        checkpoint,
+        (
+            *subordinate_codes[:3],
+            "failed-wait-marker",
+            *subordinate_codes[3:],
+        )
+        if checkpoint == "invalid-tail"
+        else subordinate_codes,
+    )
+    for checkpoint, subordinate_codes
+    in V31_IMS_WDS_SECOND_START_ORDER_SUBORDINATE_ALLOWLIST
+)
+_V35_IMS_WDS_SECOND_START_ORDER_ALLOWED = {
+    checkpoint: frozenset(subordinate_codes)
+    for checkpoint, subordinate_codes
+    in V35_IMS_WDS_SECOND_START_ORDER_SUBORDINATE_ALLOWLIST
+}
+V31_IMS_WDS_SECOND_START_ORDER_DETAIL_FIELDS = (
+    "checkpoint",
+    "subordinate_code",
+)
+V35_IMS_WDS_SECOND_START_ORDER_DETAIL_FIELDS = (
+    V31_IMS_WDS_SECOND_START_ORDER_DETAIL_FIELDS
+)
+
+
+class ImsWdsSecondStartOrderError(ReduceError):
+    """One v31 closed second-Start throw-site receipt with no raw value."""
+
+    _allowed = _V31_IMS_WDS_SECOND_START_ORDER_ALLOWED
+
+    def __init__(self, checkpoint: str, subordinate_code: str):
+        allowed = self._allowed.get(checkpoint)
+        if allowed is None or subordinate_code not in allowed:
+            raise TypeError(
+                "invalid v31 second-Start order checkpoint/subordinate pair"
+            )
+        self.checkpoint = checkpoint
+        self.subordinate_code = subordinate_code
+        self.detail = (
+            f"checkpoint={checkpoint} subordinate_code={subordinate_code}"
+        )
+        super().__init__(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+
+
+class V35ImsWdsSecondStartOrderError(ImsWdsSecondStartOrderError):
+    """One v35 extended order receipt; all detail remains closed."""
+
+    _allowed = _V35_IMS_WDS_SECOND_START_ORDER_ALLOWED
+
+
 # The three private-v18 adapters may retain only the caught closed ErrorCode;
 # all private exception detail is deliberately discarded.  This is the exact
 # source-static error domain of the sealed v18 reducer call graph, including
@@ -2466,6 +2779,218 @@ _V27_PRE_WINDOW_ADAPTER_SUBORDINATE_CODES = tuple(
         ErrorCode.IMSA_PRE_WINDOW_SHAPE,
     }
 )
+_V33_CONTINUITY_INVALID_PRIVATE_ADAPTER_SUBORDINATE_CODES = tuple(
+    code
+    for code in V27_PRIVATE_ADAPTER_SUBORDINATE_CODES
+    if code
+    not in {
+        ErrorCode.IMSA_FINAL_OBSERVATION_INVALID,
+        ErrorCode.IMS_WDS_CONTINUITY_INVALID,
+    }
+)
+_V33_FINISH_OBSERVED_CORE_SUBORDINATE_CODES = tuple(
+    code
+    for code in V27_PRIVATE_ADAPTER_SUBORDINATE_CODES
+    if code != ErrorCode.IMS_WDS_CONTINUITY_INVALID
+)
+
+
+# @ref LLP 0157#v33-closed-nas-auto-register-continuity-order-checkpoint-projection
+# — retain only the unique reducer throw site and a closed subordinate ErrorCode;
+# all producer records, parsed values, and private exception detail vanish.
+V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_SUBORDINATE_ALLOWLIST = (
+    (
+        "continuity-terminal-position",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "continuity-terminal-wds-required",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "continuity-invalid-position-or-final-record",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "continuity-invalid-final-relation",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "voice-gate-to-continuity-entry",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "cutoff-to-voice-gate",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "final-wds-to-final-invalid",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "voice-gate-state",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "continuity-entry-state",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "final-wds-state",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "final-invalid-duplicate",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "final-invalid-translation",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "continuity-terminal-state",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "continuity-terminal-final-kind",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "continuity-terminal-final-invalid-required",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "continuity-terminal-final-invalid-relation",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "continuity-invalid-state",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "continuity-invalid-private-start",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "continuity-invalid-private-core",
+        _V33_CONTINUITY_INVALID_PRIVATE_ADAPTER_SUBORDINATE_CODES,
+    ),
+    (
+        "continuity-invalid-private-unexpected-success",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    (
+        "payload-done-state",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    ("finish-actual-core", V27_PRIVATE_ADAPTER_SUBORDINATE_CODES),
+    (
+        "finish-observed-core",
+        _V33_FINISH_OBSERVED_CORE_SUBORDINATE_CODES,
+    ),
+    (
+        "finish-observed-unexpected-success",
+        (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,),
+    ),
+    ("finish-synthetic-core", V27_PRIVATE_ADAPTER_SUBORDINATE_CODES),
+)
+_V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED = {
+    checkpoint: frozenset(subordinate_codes)
+    for checkpoint, subordinate_codes
+    in V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_SUBORDINATE_ALLOWLIST
+}
+V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_DETAIL_FIELDS = (
+    "checkpoint",
+    "subordinate_code",
+)
+
+
+class NasAutoRegisterContinuityOrderError(ReduceError):
+    """One v33 closed continuity-order receipt with no producer value."""
+
+    def __init__(self, checkpoint: str, subordinate_code: ErrorCode):
+        allowed = _V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED.get(
+            checkpoint
+        )
+        if allowed is None or subordinate_code not in allowed:
+            raise TypeError(
+                "invalid v33 continuity-order checkpoint/subordinate pair"
+            )
+        self.checkpoint = checkpoint
+        self.subordinate_code = subordinate_code
+        self.detail = (
+            f"checkpoint={checkpoint} subordinate_code={subordinate_code.value}"
+        )
+        super().__init__(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+
+
+# @ref LLP 0157#v34-closed-voice-gate-state-source-ordered-first-failed-check-projection
+# — refine only the composite voice-gate checkpoint; every other v33 pair
+# receives the neutral closed value and no producer record or state value.
+V34_VOICE_GATE_STATE_FAILED_CHECKS = (
+    "gate-record-exact",
+    "gate-required",
+    "gate-not-seen",
+    "gate-not-pending",
+    "action-cutoff",
+    "continuity-before-entry",
+)
+V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_DETAIL_ALLOWLIST = tuple(
+    (
+        checkpoint,
+        subordinate_code,
+        failed_check,
+    )
+    for checkpoint, subordinate_codes
+    in V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_SUBORDINATE_ALLOWLIST
+    for subordinate_code in subordinate_codes
+    for failed_check in (
+        V34_VOICE_GATE_STATE_FAILED_CHECKS
+        if (
+            checkpoint == "voice-gate-state"
+            and subordinate_code
+            == ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+        )
+        else ("not-applicable",)
+    )
+)
+_V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED = frozenset(
+    V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_DETAIL_ALLOWLIST
+)
+V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_DETAIL_FIELDS = (
+    "checkpoint",
+    "subordinate_code",
+    "failed_check",
+)
+
+
+class V34NasAutoRegisterContinuityOrderError(
+    NasAutoRegisterContinuityOrderError
+):
+    """One v34 closed continuity-order receipt with a finite failed check."""
+
+    def __init__(
+        self,
+        checkpoint: str,
+        subordinate_code: ErrorCode,
+        failed_check: str,
+    ):
+        if (
+            checkpoint,
+            subordinate_code,
+            failed_check,
+        ) not in _V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_ALLOWED:
+            raise TypeError(
+                "invalid v34 continuity-order checkpoint/subordinate/check pair"
+            )
+        super().__init__(checkpoint, subordinate_code)
+        self.failed_check = failed_check
+        self.detail = (
+            f"checkpoint={checkpoint} subordinate_code={subordinate_code.value} "
+            f"failed_check={failed_check}"
+        )
+
+
 _V27_DIRECT_NAS_ORDER_CHECKPOINTS = (
     "cellular-before-prefix-state",
     "cellular-dms-relation",
@@ -2530,6 +3055,81 @@ def _nas_auto_register_order_error(
     if projection != NAS_AUTO_REGISTER_ORDER_PROJECTION:
         return ReduceError(ErrorCode.INTERNAL)
     return NasAutoRegisterOrderError(checkpoint, subordinate_code)
+
+
+def _ims_wds_second_start_order_error(
+    projection: str | None,
+    checkpoint: str,
+    subordinate_code: str,
+) -> ReduceError:
+    """Keep v30 code-only behavior; structure only the admitted v31 lane."""
+    if projection is None:
+        return ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+    if projection != IMS_WDS_SECOND_START_ORDER_PROJECTION:
+        return ReduceError(ErrorCode.INTERNAL)
+    return ImsWdsSecondStartOrderError(checkpoint, subordinate_code)
+
+
+def _v35_ims_wds_second_start_order_error(
+    failed_wait_tail_projection: str | None,
+    checkpoint: str,
+    subordinate_code: str,
+) -> ReduceError:
+    """Admit v35's sole new pair only under its exact final projection."""
+    if (
+        failed_wait_tail_projection
+        != POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION
+    ):
+        return ReduceError(ErrorCode.INTERNAL)
+    return V35ImsWdsSecondStartOrderError(checkpoint, subordinate_code)
+
+
+def _nas_auto_register_continuity_order_error(
+    projection: str | None,
+    checkpoint: str,
+    subordinate_code: ErrorCode = ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+) -> ReduceError:
+    """Keep v32 code-only behavior; structure only the admitted v33 lane."""
+    if projection is None:
+        return ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+    if projection != NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION:
+        return ReduceError(ErrorCode.INTERNAL)
+    return NasAutoRegisterContinuityOrderError(checkpoint, subordinate_code)
+
+
+def _v34_nas_auto_register_continuity_order_error(
+    checkpoint: str,
+    subordinate_code: ErrorCode,
+    failed_check: str = "not-applicable",
+) -> V34NasAutoRegisterContinuityOrderError:
+    """Construct only one of v34's finite checkpoint/detail triples."""
+    return V34NasAutoRegisterContinuityOrderError(
+        checkpoint,
+        subordinate_code,
+        failed_check,
+    )
+
+
+def _v34_voice_gate_state_failed_check(
+    body: bytes,
+    voice_dial_gate_required: bool,
+    voice_dial_gate_seen: bool,
+    voice_dial_gate_pending: bool,
+    action_state: str,
+    continuity_state: str,
+) -> str | None:
+    """Return the first failed closed gate check; retain no parsed value."""
+    if V34_VOICE_DIAL_GATE_RE.fullmatch(body) is None:
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
+    checks = (
+        ("gate-record-exact", body == V27_SUCCESS_VOICE_DIAL_GATE),
+        ("gate-required", voice_dial_gate_required),
+        ("gate-not-seen", not voice_dial_gate_seen),
+        ("gate-not-pending", not voice_dial_gate_pending),
+        ("action-cutoff", action_state == "cutoff"),
+        ("continuity-before-entry", continuity_state == "before-entry"),
+    )
+    return next((name for name, passed in checks if not passed), None)
 
 
 # Public v19 never exposes a private v18 detailed exception.  Keep this small
@@ -2623,6 +3223,36 @@ PUBLIC_V30_STRUCTURED_ERROR_CODES = frozenset(
         ErrorCode.IMS_WDS_SECOND_START_INVALID,
     }
 )
+PUBLIC_V31_CODE_ONLY_ERROR_CODES = frozenset(
+    code
+    for code in PUBLIC_V30_CODE_ONLY_ERROR_CODES
+    if code != ErrorCode.IMS_WDS_SECOND_START_ORDER
+)
+PUBLIC_V31_STRUCTURED_ERROR_CODES = frozenset(
+    {
+        *PUBLIC_V30_STRUCTURED_ERROR_CODES,
+        ErrorCode.IMS_WDS_SECOND_START_ORDER,
+    }
+)
+PUBLIC_V32_CODE_ONLY_ERROR_CODES = PUBLIC_V31_CODE_ONLY_ERROR_CODES
+PUBLIC_V32_STRUCTURED_ERROR_CODES = PUBLIC_V31_STRUCTURED_ERROR_CODES
+PUBLIC_V33_CODE_ONLY_ERROR_CODES = frozenset(
+    code
+    for code in PUBLIC_V32_CODE_ONLY_ERROR_CODES
+    if code != ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+)
+PUBLIC_V33_STRUCTURED_ERROR_CODES = frozenset(
+    {
+        *PUBLIC_V32_STRUCTURED_ERROR_CODES,
+        ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+    }
+)
+PUBLIC_V34_CODE_ONLY_ERROR_CODES = PUBLIC_V33_CODE_ONLY_ERROR_CODES
+PUBLIC_V34_STRUCTURED_ERROR_CODES = PUBLIC_V33_STRUCTURED_ERROR_CODES
+PUBLIC_V35_CODE_ONLY_ERROR_CODES = PUBLIC_V34_CODE_ONLY_ERROR_CODES
+PUBLIC_V35_STRUCTURED_ERROR_CODES = PUBLIC_V34_STRUCTURED_ERROR_CODES
+PUBLIC_V36_CODE_ONLY_ERROR_CODES = PUBLIC_V35_CODE_ONLY_ERROR_CODES
+PUBLIC_V36_STRUCTURED_ERROR_CODES = PUBLIC_V35_STRUCTURED_ERROR_CODES
 
 
 class ContinuityError(ReduceError):
@@ -7117,6 +7747,7 @@ def _v19_wds_projection(
 def _v19_validate_continuity_terminal(
     match: re.Match[bytes],
     wds: tuple[int, str, str, tuple[int, ...], tuple[str, ...]] | None,
+    nas_auto_register_continuity_order_projection: str | None = None,
 ) -> dict[str, int | str]:
     boundary = match.group(2).decode("ascii")
     result = match.group(3).decode("ascii")
@@ -7137,7 +7768,10 @@ def _v19_validate_continuity_terminal(
         boundary, slots, drains, survived=survived
     )
     if position is None:
-        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+        raise _nas_auto_register_continuity_order_error(
+            nas_auto_register_continuity_order_projection,
+            "continuity-terminal-position",
+        )
     if survived:
         if (
             wds is not None
@@ -7150,7 +7784,10 @@ def _v19_validate_continuity_terminal(
             raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
     else:
         if wds is None:
-            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+            raise _nas_auto_register_continuity_order_error(
+                nas_auto_register_continuity_order_projection,
+                "continuity-terminal-wds-required",
+            )
         wds_attempt, wds_boundary, wds_status, wds_flags, wds_cause = wds
         terminal_flags = (*flags, 0, 0)
         if (
@@ -7199,6 +7836,7 @@ def _v19_validate_continuity_invalid(
     match: re.Match[bytes],
     wds: tuple[int, str, str, tuple[int, ...], tuple[str, ...]] | None,
     final_invalid: dict[str, int | str] | None,
+    nas_auto_register_continuity_order_projection: str | None = None,
 ) -> None:
     boundary = match.group(2).decode("ascii")
     slots = int(match.group(3))
@@ -7216,7 +7854,10 @@ def _v19_validate_continuity_invalid(
         )
     )
     if position is None or final_invalid is None:
-        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+        raise _nas_auto_register_continuity_order_error(
+            nas_auto_register_continuity_order_projection,
+            "continuity-invalid-position-or-final-record",
+        )
     attempt, old_boundary = position
     if (
         final_invalid["slot"] != attempt
@@ -7231,7 +7872,10 @@ def _v19_validate_continuity_invalid(
         or not _continuity_cause_state_reachable(status, *cause[:5])
         or not _final_age_reachable(status, attempt, old_boundary, cause[5])
     ):
-        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+        raise _nas_auto_register_continuity_order_error(
+            nas_auto_register_continuity_order_projection,
+            "continuity-invalid-final-relation",
+        )
     expected_drain = int(final_invalid["reason"] == "wds-drain")
     if flags[5] != expected_drain:
         raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
@@ -9352,6 +9996,7 @@ def _v30_cellular_done_invalid_fields(
     cellular: dict[str, int],
     call: dict[str, int],
     nas_auto_register_order_projection: str | None = None,
+    ims_wds_second_start_order_projection: str | None = None,
 ) -> tuple[tuple[str, object], ...] | None:
     second_start_status = cellular["ims_wds_second_start_status"]
     legacy_cellular = {
@@ -9396,7 +10041,11 @@ def _v30_cellular_done_invalid_fields(
         )
         expected_status = 0 if ims_wds_second_start_state == "terminal" else 3
         if second_start_status != expected_status:
-            raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+            raise _ims_wds_second_start_order_error(
+                ims_wds_second_start_order_projection,
+                "cellular-join",
+                "nonaxis-status",
+            )
         return marker_fields if result is not None else None
 
     if (
@@ -9420,7 +10069,11 @@ def _v30_cellular_done_invalid_fields(
             ims_wds_second_start_invalid_fields,
         )
     ):
-        raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+        raise _ims_wds_second_start_order_error(
+            ims_wds_second_start_order_projection,
+            "cellular-join",
+            "marker-state",
+        )
     _v19_done_numeric_domains_reachable(legacy_cellular, call)
     invalid_status = int(
         dict(ims_wds_second_start_invalid_fields)["second_start_status"]
@@ -9464,7 +10117,11 @@ def _v30_cellular_done_invalid_fields(
             }.items()
         )
     ):
-        raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+        raise _ims_wds_second_start_order_error(
+            ims_wds_second_start_order_projection,
+            "cellular-join",
+            "done-relation",
+        )
     return marker_fields
 
 
@@ -9831,7 +10488,9 @@ def _parse_v29_nas_owner_lifetime_invalid(
 
 
 def _parse_v30_ims_wds_second_start_terminal(
-    body: bytes, expected_strategy: str
+    body: bytes,
+    expected_strategy: str,
+    order_projection: str | None = None,
 ) -> dict[str, int | str]:
     match = IMS_WDS_SECOND_START_TERMINAL_RE.fullmatch(body)
     if match is None:
@@ -9870,12 +10529,16 @@ def _parse_v30_ims_wds_second_start_terminal(
         or fields["response_successes"] != contract["response_successes"]
         or fields["accepted"] != contract["accepted"]
     ):
-        raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+        raise _ims_wds_second_start_order_error(
+            order_projection, "action-terminal", "strategy-tuple"
+        )
     return fields
 
 
 def _parse_v30_ims_wds_second_start_invalid(
-    body: bytes, expected_strategy: str
+    body: bytes,
+    expected_strategy: str,
+    order_projection: str | None = None,
 ) -> tuple[tuple[str, object], ...]:
     match = IMS_WDS_SECOND_START_INVALID_RE.fullmatch(body)
     if match is None:
@@ -9898,7 +10561,9 @@ def _parse_v30_ims_wds_second_start_invalid(
         )
         not in _V30_IMS_WDS_SECOND_START_INVALID_ROWS
     ):
-        raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+        raise _ims_wds_second_start_order_error(
+            order_projection, "action-invalid", "row-tuple"
+        )
     values: tuple[object, ...] = (
         strategy,
         5,
@@ -9926,8 +10591,71 @@ def _parse_v30_ims_wds_second_start_invalid(
     )
 
 
+def _parse_v36_ims_wds_second_start_invalid(
+    body: bytes,
+    expected_strategy: str,
+    order_projection: str | None = None,
+) -> tuple[tuple[str, object], ...]:
+    """Validate v36's producer-classified row without retaining wire values."""
+    match = V36_IMS_WDS_SECOND_START_INVALID_RE.fullmatch(body)
+    if match is None:
+        raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_SHAPE)
+    strategy = match.group(1).decode("ascii")
+    boundary = match.group(2).decode("ascii")
+    reason = match.group(3).decode("ascii")
+    failed_check = match.group(4).decode("ascii")
+    rejection_class = match.group(5).decode("ascii")
+    status = int(match.group(6))
+    progress = tuple(int(match.group(index)) for index in range(7, 13))
+    if (
+        strategy != expected_strategy
+        or (
+            strategy,
+            boundary,
+            reason,
+            failed_check,
+            rejection_class,
+            status,
+            progress,
+        )
+        not in _V36_IMS_WDS_SECOND_START_INVALID_ROWS
+    ):
+        if order_projection != IMS_WDS_SECOND_START_ORDER_PROJECTION:
+            raise ReduceError(ErrorCode.INTERNAL)
+        raise ImsWdsSecondStartOrderError(
+            "action-invalid", "row-tuple"
+        )
+    values: tuple[object, ...] = (
+        strategy,
+        5,
+        boundary,
+        reason,
+        failed_check,
+        rejection_class,
+        status,
+        5,
+        5,
+        21,
+        5,
+        12,
+        27,
+        progress[0],
+        3,
+        46000,
+        100,
+        900,
+        1000,
+        0,
+        *progress[1:],
+    )
+    return _v19_failure_fields(
+        V36_IMS_WDS_SECOND_START_INVALID_FIELD_NAMES, values
+    )
+
+
 def _parse_v30_ims_wds_second_start_wds_invalid(
     body: bytes,
+    order_projection: str | None = None,
 ) -> tuple[str, str]:
     """Classify the exact private WDS predecessor for v30 WDS rows."""
     match = IMS_WDS_SECOND_START_CONTINUITY_INVALID_RE.fullmatch(body)
@@ -9946,7 +10674,9 @@ def _parse_v30_ims_wds_second_start_wds_invalid(
         or not _continuity_cause_state_reachable(status, *cause)
         or not (semantic or infrastructure)
     ):
-        raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+        raise _ims_wds_second_start_order_error(
+            order_projection, "wds-predecessor", "continuity-relation"
+        )
     return ("infrastructure" if infrastructure else "semantic", boundary)
 
 
@@ -10082,8 +10812,11 @@ def _consume_v28_stage0_payload_completion(
     state: str,
     metadata_entries: int | None,
     next_tick: int | None,
+    expected_payload_exit_status: int = 0,
 ) -> tuple[str, int | None, int | None]:
     """Consume one exact PID1 tail record and retain only FSM-local values."""
+    if expected_payload_exit_status not in {0, 1}:
+        raise ReduceError(ErrorCode.INTERNAL)
     if state == "terminal-eof":
         raise Stage0PayloadCompletionError("terminal-eof", "order")
     expected_prefix = _V28_STAGE0_PAYLOAD_COMPLETION_EXPECTED_PREFIX.get(state)
@@ -10102,7 +10835,7 @@ def _consume_v28_stage0_payload_completion(
         if not (
             1 <= pid <= INT32_MAX
             and timed_out == 0
-            and status == 0
+            and status == expected_payload_exit_status
             and 0 <= elapsed <= 420
         ):
             raise Stage0PayloadCompletionError(state, "relation")
@@ -10164,18 +10897,60 @@ def _prepare_v19_stream(
     nas_owner_lifetime_projection: str | None = None,
     ims_wds_second_start_strategy: str | None = None,
     ims_wds_second_start_projection: str | None = None,
+    ims_wds_second_start_order_projection: str | None = None,
+    post_qmi_wlan0_optional_stat_projection: str | None = None,
+    nas_auto_register_continuity_order_projection: str | None = None,
+    nas_auto_register_voice_gate_state_projection: str | None = None,
+    post_qmi_cellular_failed_wait_tail_projection: str | None = None,
+    ims_wds_second_start_rejection_class_projection: str | None = None,
 ) -> tuple[io.BytesIO, io.BytesIO | None, dict[str, int], dict[str, int | str]]:
     contract = NAS_STRATEGIES[nas_strategy]
     v26 = ims_link_liveness_strategy is not None
     v28 = stage0_payload_completion_projection is not None
     v29 = nas_owner_lifetime_projection is not None
     v30 = ims_wds_second_start_projection is not None
+    v32 = post_qmi_wlan0_optional_stat_projection is not None
+    v34 = nas_auto_register_voice_gate_state_projection is not None
+    v35 = post_qmi_cellular_failed_wait_tail_projection is not None
+    v36 = ims_wds_second_start_rejection_class_projection is not None
     if v26 and ims_link_liveness_strategy not in IMS_LINK_LIVENESS_STRATEGIES:
         raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
     if v29 and nas_owner_lifetime_strategy not in NAS_OWNER_LIFETIME_STRATEGIES:
         raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
     if v30 and ims_wds_second_start_strategy not in IMS_WDS_SECOND_START_STRATEGIES:
         raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if (
+        v34
+        and nas_auto_register_voice_gate_state_projection
+        != NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.INTERNAL)
+    if (
+        v34
+        and nas_auto_register_continuity_order_projection
+        != NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.INTERNAL)
+    if (
+        v35
+        and (
+            post_qmi_cellular_failed_wait_tail_projection
+            != POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION
+            or not v30
+            or not v32
+            or not v34
+        )
+    ):
+        raise ReduceError(ErrorCode.INTERNAL)
+    if (
+        v36
+        and (
+            ims_wds_second_start_rejection_class_projection
+            != IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION
+            or not v35
+        )
+    ):
+        raise ReduceError(ErrorCode.INTERNAL)
     transformed: list[bytes] = []
     consumed = 0
     action_state = "before-prefix"
@@ -10247,7 +11022,9 @@ def _prepare_v19_stream(
     ims_wds_second_start_invalid_done = False
     ims_wds_second_start_invalid_voice_gate_seen = False
     ims_wds_second_start_invalid_buffered_result_seen = False
-    ims_wds_second_start_invalid_wlan0_absent_seen = False
+    ims_wds_second_start_invalid_failed_wait_marker_seen = False
+    ims_wds_second_start_invalid_wlan0_optional_stat_seen = False
+    ims_wds_second_start_invalid_payload_failure_seen = False
     ims_wds_second_start_wds_invalid: tuple[str, str] | None = None
     v29_syshealth_parent_state = "before"
     v29_syshealth_child_state = "before-setup"
@@ -10426,6 +11203,11 @@ def _prepare_v19_stream(
                 stage0_payload_completion_state,
                 stage0_payload_completion_metadata_entries,
                 stage0_payload_completion_next_tick,
+                int(
+                    v35
+                    and ims_wds_second_start_state == "invalid"
+                    and ims_wds_second_start_invalid_payload_failure_seen
+                ),
             )
             continue
 
@@ -10454,7 +11236,11 @@ def _prepare_v19_stream(
                 b"nas_auto_register phase=invalid ",
             )
         ):
-            raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+            raise _ims_wds_second_start_order_error(
+                ims_wds_second_start_order_projection,
+                "post-terminal-slot",
+                "next-parent-record",
+            )
 
         if (
             v29
@@ -10473,12 +11259,18 @@ def _prepare_v19_stream(
         if voice_dial_gate_pending and not body.startswith(
             b"nas_auto_register_continuity phase=entry "
         ):
-            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+            raise _nas_auto_register_continuity_order_error(
+                nas_auto_register_continuity_order_projection,
+                "voice-gate-to-continuity-entry",
+            )
 
         if voice_dial_gate_required and not body.startswith(
             b"voice_dial_gate "
         ):
-            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+            raise _nas_auto_register_continuity_order_error(
+                nas_auto_register_continuity_order_projection,
+                "cutoff-to-voice-gate",
+            )
 
         if nas_owner_lifetime_post_release_expected is not None:
             expected_prefixes = {
@@ -10529,7 +11321,11 @@ def _prepare_v19_stream(
             ims_wds_second_start_wds_invalid is not None
             and not body.startswith(b"ims_wds_second_start phase=invalid ")
         ):
-            raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+            raise _ims_wds_second_start_order_error(
+                ims_wds_second_start_order_projection,
+                "wds-predecessor",
+                "invalid-adjacency",
+            )
 
         if (
             v30
@@ -10547,7 +11343,11 @@ def _prepare_v19_stream(
                 )
             )
         ):
-            raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+            raise _ims_wds_second_start_order_error(
+                ims_wds_second_start_order_projection,
+                "action-await",
+                "unexpected-parent-record",
+            )
 
         if (
             v29
@@ -10637,29 +11437,66 @@ def _prepare_v19_stream(
         if v30 and ims_wds_second_start_state == "invalid":
             if not ims_wds_second_start_invalid_voice_gate_seen:
                 if body != V26_INVALID_VOICE_DIAL_GATE:
-                    raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+                    raise _ims_wds_second_start_order_error(
+                        ims_wds_second_start_order_projection,
+                        "invalid-tail",
+                        "voice-gate",
+                    )
                 ims_wds_second_start_invalid_voice_gate_seen = True
                 continue
             if (
                 not cellular_invalid_marker_seen
                 and not body.startswith(b"nas_auto_register_cellular_done ")
             ):
-                raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+                raise _ims_wds_second_start_order_error(
+                    ims_wds_second_start_order_projection,
+                    "invalid-tail",
+                    "marker-order",
+                )
             if ims_wds_second_start_invalid_done:
                 if not ims_wds_second_start_invalid_buffered_result_seen:
                     if body != V26_INVALID_BUFFERED_RESULT:
-                        raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+                        raise _ims_wds_second_start_order_error(
+                            ims_wds_second_start_order_projection,
+                            "invalid-tail",
+                            "buffered-result",
+                        )
                     ims_wds_second_start_invalid_buffered_result_seen = True
                     continue
-                if not ims_wds_second_start_invalid_wlan0_absent_seen:
-                    if body != V26_INVALID_WLAN0_ABSENT:
-                        raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
-                    ims_wds_second_start_invalid_wlan0_absent_seen = True
+                if (
+                    v35
+                    and not ims_wds_second_start_invalid_failed_wait_marker_seen
+                ):
+                    if body != V35_INVALID_WAIT_COMMAND_FAILED:
+                        raise _v35_ims_wds_second_start_order_error(
+                            post_qmi_cellular_failed_wait_tail_projection,
+                            "invalid-tail",
+                            "failed-wait-marker",
+                        )
+                    ims_wds_second_start_invalid_failed_wait_marker_seen = True
+                    continue
+                if not ims_wds_second_start_invalid_wlan0_optional_stat_seen:
+                    optional_stat_valid = (
+                        _v32_post_qmi_wlan0_optional_stat_valid(body)
+                        if v32
+                        else body == V26_INVALID_WLAN0_ABSENT
+                    )
+                    if not optional_stat_valid:
+                        raise _ims_wds_second_start_order_error(
+                            ims_wds_second_start_order_projection,
+                            "invalid-tail",
+                            "wlan0-absence",
+                        )
+                    ims_wds_second_start_invalid_wlan0_optional_stat_seen = True
                     continue
                 if not payload_done_seen and not body.startswith(
                     b"EXPOSE payload event=payload_done"
                 ):
-                    raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+                    raise _ims_wds_second_start_order_error(
+                        ims_wds_second_start_order_projection,
+                        "invalid-tail",
+                        "payload-done",
+                    )
 
         if (
             pending_cellular_invalid_fields is not None
@@ -10687,7 +11524,10 @@ def _prepare_v19_stream(
                 b"ims_final_observation phase=invalid "
             )
         ):
-            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+            raise _nas_auto_register_continuity_order_error(
+                nas_auto_register_continuity_order_projection,
+                "final-wds-to-final-invalid",
+            )
 
         if action_entry_wds is not None and not body.startswith(
             b"nas_auto_register phase=invalid "
@@ -10825,9 +11665,15 @@ def _prepare_v19_stream(
                 or ims_link_liveness_state != "terminal"
                 or nas_owner_lifetime_state != "before"
             ):
-                raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+                raise _ims_wds_second_start_order_error(
+                    ims_wds_second_start_order_projection,
+                    "wds-predecessor",
+                    "producer-state",
+                )
             ims_wds_second_start_wds_invalid = (
-                _parse_v30_ims_wds_second_start_wds_invalid(body)
+                _parse_v30_ims_wds_second_start_wds_invalid(
+                    body, ims_wds_second_start_order_projection
+                )
             )
             continue
 
@@ -10843,9 +11689,15 @@ def _prepare_v19_stream(
                 or nas_owner_lifetime_state != "before"
                 or ims_wds_second_start_wds_invalid is not None
             ):
-                raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+                raise _ims_wds_second_start_order_error(
+                    ims_wds_second_start_order_projection,
+                    "action-terminal",
+                    "producer-state",
+                )
             fields = _parse_v30_ims_wds_second_start_terminal(
-                body, ims_wds_second_start_strategy
+                body,
+                ims_wds_second_start_strategy,
+                ims_wds_second_start_order_projection,
             )
             ims_wds_second_start_state = "terminal"
             ims_wds_second_start_terminal_pending = True
@@ -10884,9 +11736,23 @@ def _prepare_v19_stream(
                 or ims_link_liveness_state != "terminal"
                 or nas_owner_lifetime_state != "before"
             ):
-                raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
-            fields = _parse_v30_ims_wds_second_start_invalid(
-                body, ims_wds_second_start_strategy
+                raise _ims_wds_second_start_order_error(
+                    ims_wds_second_start_order_projection,
+                    "action-invalid",
+                    "producer-state",
+                )
+            fields = (
+                _parse_v36_ims_wds_second_start_invalid(
+                    body,
+                    ims_wds_second_start_strategy,
+                    ims_wds_second_start_order_projection,
+                )
+                if v36
+                else _parse_v30_ims_wds_second_start_invalid(
+                    body,
+                    ims_wds_second_start_strategy,
+                    ims_wds_second_start_order_projection,
+                )
             )
             invalid = dict(fields)
             failed_check = str(invalid["failed_check"])
@@ -10914,7 +11780,11 @@ def _prepare_v19_stream(
                     and predecessor_boundary != invalid["boundary"]
                 )
             ):
-                raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+                raise _ims_wds_second_start_order_error(
+                    ims_wds_second_start_order_projection,
+                    "action-invalid",
+                    "predecessor-relation",
+                )
             ims_wds_second_start_wds_invalid = None
             ims_wds_second_start_state = "invalid"
             ims_wds_second_start_invalid_fields = fields
@@ -11612,7 +12482,22 @@ def _prepare_v19_stream(
             )
 
         if body.startswith(b"voice_dial_gate "):
-            if (
+            if v34:
+                failed_check = _v34_voice_gate_state_failed_check(
+                    body,
+                    voice_dial_gate_required,
+                    voice_dial_gate_seen,
+                    voice_dial_gate_pending,
+                    action_state,
+                    continuity_state,
+                )
+                if failed_check is not None:
+                    raise _v34_nas_auto_register_continuity_order_error(
+                        "voice-gate-state",
+                        ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+                        failed_check,
+                    )
+            elif (
                 nas_auto_register_order_projection is None
                 or body != V27_SUCCESS_VOICE_DIAL_GATE
                 or not voice_dial_gate_required
@@ -11621,8 +12506,9 @@ def _prepare_v19_stream(
                 or action_state != "cutoff"
                 or continuity_state != "before-entry"
             ):
-                raise ReduceError(
-                    ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+                raise _nas_auto_register_continuity_order_error(
+                    nas_auto_register_continuity_order_projection,
+                    "voice-gate-state",
                 )
             voice_dial_gate_required = False
             voice_dial_gate_seen = True
@@ -11653,7 +12539,10 @@ def _prepare_v19_stream(
                     )
                 )
             ):
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+                raise _nas_auto_register_continuity_order_error(
+                    nas_auto_register_continuity_order_projection,
+                    "continuity-entry-state",
+                )
             voice_dial_gate_pending = False
             _require_v19_completed_action_prefix(
                 transformed,
@@ -11672,7 +12561,10 @@ def _prepare_v19_stream(
                 or continuity_wds is not None
                 or final_invalid_seen
             ):
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+                raise _nas_auto_register_continuity_order_error(
+                    nas_auto_register_continuity_order_projection,
+                    "final-wds-state",
+                )
             continuity_wds = parsed_wds
             transformed.append(body + b"\n")
             continue
@@ -11700,7 +12592,10 @@ def _prepare_v19_stream(
                 final_terminal_seen = True
             elif phase == b"invalid":
                 if final_invalid_seen:
-                    raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+                    raise _nas_auto_register_continuity_order_error(
+                        nas_auto_register_continuity_order_projection,
+                        "final-invalid-duplicate",
+                    )
                 try:
                     translated, _ = _translate_v17_final_record(
                         body, "quiet-imsa-rx-60x1s", True
@@ -11713,7 +12608,10 @@ def _prepare_v19_stream(
                     translated[:-1]
                 )
                 if invalid_match is None:
-                    raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+                    raise _nas_auto_register_continuity_order_error(
+                        nas_auto_register_continuity_order_projection,
+                        "final-invalid-translation",
+                    )
                 final_invalid_seen = True
                 final_invalid_projection = {
                     "slot": int(invalid_match.group(2)),
@@ -11743,13 +12641,26 @@ def _prepare_v19_stream(
                 continuity_state != "active"
                 or match.group(1).decode("ascii") != nas_strategy
             ):
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
-            continuity = _v19_validate_continuity_terminal(match, continuity_wds)
+                raise _nas_auto_register_continuity_order_error(
+                    nas_auto_register_continuity_order_projection,
+                    "continuity-terminal-state",
+                )
+            continuity = _v19_validate_continuity_terminal(
+                match,
+                continuity_wds,
+                nas_auto_register_continuity_order_projection,
+            )
             survived = continuity["result"] == "survived"
             if survived != final_terminal_seen or survived == final_invalid_seen:
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+                raise _nas_auto_register_continuity_order_error(
+                    nas_auto_register_continuity_order_projection,
+                    "continuity-terminal-final-kind",
+                )
             if not survived and not final_invalid_seen:
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+                raise _nas_auto_register_continuity_order_error(
+                    nas_auto_register_continuity_order_projection,
+                    "continuity-terminal-final-invalid-required",
+                )
             if (
                 not survived
                 and (
@@ -11758,7 +12669,10 @@ def _prepare_v19_stream(
                     or final_invalid_projection["reason"] != "wds-continuity"
                 )
             ):
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+                raise _nas_auto_register_continuity_order_error(
+                    nas_auto_register_continuity_order_projection,
+                    "continuity-terminal-final-invalid-relation",
+                )
             continuity_state = "terminal"
             private_final_end = len(transformed)
             if v29:
@@ -11778,14 +12692,23 @@ def _prepare_v19_stream(
                 or match.group(1).decode("ascii") != nas_strategy
                 or not final_invalid_seen
             ):
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+                raise _nas_auto_register_continuity_order_error(
+                    nas_auto_register_continuity_order_projection,
+                    "continuity-invalid-state",
+                )
             boundary = match.group(2).decode("ascii")
             slots, drains = int(match.group(3)), int(match.group(4))
             _v19_validate_continuity_invalid(
-                match, continuity_wds, final_invalid_projection
+                match,
+                continuity_wds,
+                final_invalid_projection,
+                nas_auto_register_continuity_order_projection,
             )
             if private_final_start is None:
-                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+                raise _nas_auto_register_continuity_order_error(
+                    nas_auto_register_continuity_order_projection,
+                    "continuity-invalid-private-start",
+                )
             private = io.BytesIO(
                 b"".join((*transformed, *_private_v18_done_suffix(legacy_one)))
             )
@@ -11800,12 +12723,15 @@ def _prepare_v19_stream(
             except (FinalObservationError, ContinuityError):
                 pass
             except ReduceError as error:
-                raise ReduceError(
-                    ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+                raise _nas_auto_register_continuity_order_error(
+                    nas_auto_register_continuity_order_projection,
+                    "continuity-invalid-private-core",
+                    error.code,
                 ) from error
             else:
-                raise ReduceError(
-                    ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+                raise _nas_auto_register_continuity_order_error(
+                    nas_auto_register_continuity_order_projection,
+                    "continuity-invalid-private-unexpected-success",
                 )
             names = (
                 "strategy", "boundary", "result", "continuity_status",
@@ -12074,7 +13000,11 @@ def _prepare_v19_stream(
                     fields["ims_wds_second_start_status"]
                     != expected_second_start_status
                 ):
-                    raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+                    raise _ims_wds_second_start_order_error(
+                        ims_wds_second_start_order_projection,
+                        "cellular-join",
+                        "qmi-status",
+                    )
             # qmi_call_done is the first public record that carries the PRE
             # status.  Hold this exact parsed record for one adjacent line so
             # a no-action producer path can name its first failed gate.
@@ -12116,6 +13046,7 @@ def _prepare_v19_stream(
                     pending_cellular_fields,
                     call_fields,
                     nas_auto_register_order_projection,
+                    ims_wds_second_start_order_projection,
                 )
                 if v30
                 else _v29_cellular_done_invalid_fields(
@@ -12256,17 +13187,32 @@ def _prepare_v19_stream(
             continue
 
         if body.startswith(b"EXPOSE payload event=payload_done"):
+            v35_failed_wait_tail = (
+                v35
+                and ims_wds_second_start_state == "invalid"
+                and ims_wds_second_start_invalid_failed_wait_marker_seen
+                and ims_wds_second_start_invalid_wlan0_optional_stat_seen
+            )
+            expected_payload_done = (
+                V35_INVALID_PAYLOAD_DONE
+                if v35_failed_wait_tail
+                else V19_PAYLOAD_DONE
+            )
             if (
-                body != V19_PAYLOAD_DONE
+                body != expected_payload_done
                 or payload_done_seen
                 or not cellular_done_seen
                 or not call_done_seen
             ):
-                raise ReduceError(
-                    ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+                raise _nas_auto_register_continuity_order_error(
+                    nas_auto_register_continuity_order_projection,
+                    "payload-done-state",
                 )
             transformed.append(PAYLOAD_DONE + b"\n")
             payload_done_seen = True
+            ims_wds_second_start_invalid_payload_failure_seen = (
+                v35_failed_wait_tail
+            )
             if v28:
                 stage0_payload_completion_state = "payload-exit"
             continue
@@ -12288,7 +13234,15 @@ def _prepare_v19_stream(
             or not ims_wds_second_start_invalid_done
             or not ims_wds_second_start_invalid_voice_gate_seen
             or not ims_wds_second_start_invalid_buffered_result_seen
-            or not ims_wds_second_start_invalid_wlan0_absent_seen
+            or (
+                v35
+                and not ims_wds_second_start_invalid_failed_wait_marker_seen
+            )
+            or not ims_wds_second_start_invalid_wlan0_optional_stat_seen
+            or (
+                v35
+                and not ims_wds_second_start_invalid_payload_failure_seen
+            )
             or not cellular_invalid_marker_seen
             or not cellular_done_seen
             or not call_done_seen
@@ -12302,8 +13256,19 @@ def _prepare_v19_stream(
             or readiness_terminal
             or nas_owner_lifetime_state != "before"
         ):
-            raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)
+            raise _ims_wds_second_start_order_error(
+                ims_wds_second_start_order_projection,
+                "terminal-eof",
+                "incomplete",
+            )
         invalid = dict(ims_wds_second_start_invalid_fields)
+        if v36:
+            raise V36ImsWdsSecondStartError(
+                str(invalid["boundary"]),
+                str(invalid["reason"]),
+                str(invalid["failed_check"]),
+                str(invalid["rejection_class"]),
+            )
         raise ImsWdsSecondStartError(
             str(invalid["boundary"]),
             str(invalid["reason"]),
@@ -12500,6 +13465,7 @@ def _finish_v19_projection(
     projection: dict[str, int],
     continuity: dict[str, int | str],
     output_order: tuple[str, ...],
+    nas_auto_register_continuity_order_projection: str | None = None,
 ) -> bytes:
     if synthetic is None:
         try:
@@ -12510,8 +13476,10 @@ def _finish_v19_projection(
                 _V18_HOST_REDUCTION_CONTRACT,
             )
         except ReduceError as error:
-            raise ReduceError(
-                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+            raise _nas_auto_register_continuity_order_error(
+                nas_auto_register_continuity_order_projection,
+                "finish-actual-core",
+                error.code,
             ) from error
     else:
         try:
@@ -12524,11 +13492,16 @@ def _finish_v19_projection(
         except ContinuityError:
             pass
         except ReduceError as error:
-            raise ReduceError(
-                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+            raise _nas_auto_register_continuity_order_error(
+                nas_auto_register_continuity_order_projection,
+                "finish-observed-core",
+                error.code,
             ) from error
         else:
-            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+            raise _nas_auto_register_continuity_order_error(
+                nas_auto_register_continuity_order_projection,
+                "finish-observed-unexpected-success",
+            )
         try:
             core = _reduce_v18_stream(
                 synthetic,
@@ -12537,8 +13510,10 @@ def _finish_v19_projection(
                 _V18_HOST_REDUCTION_CONTRACT,
             )
         except ReduceError as error:
-            raise ReduceError(
-                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+            raise _nas_auto_register_continuity_order_error(
+                nas_auto_register_continuity_order_projection,
+                "finish-synthetic-core",
+                error.code,
             ) from error
     values = {
         key: int(value)
@@ -12865,9 +13840,628 @@ def reduce_stream(
     )
 
 
+def reduce_v31_stream(
+    source: BinaryIO,
+    expected_experiment: str | None = None,
+    expected_nas_tail_strategy: str | None = None,
+    expected_ims_link_liveness_strategy: str | None = None,
+    expected_nas_owner_lifetime_strategy: str | None = None,
+    expected_ims_wds_second_start_strategy: str | None = None,
+    expected_host_contract: str | None = None,
+    expected_cellular_done_invalid_projection: str | None = None,
+    expected_ims_link_liveness_projection: str | None = None,
+    expected_nas_auto_register_order_projection: str | None = None,
+    expected_stage0_payload_completion_projection: str | None = None,
+    expected_nas_owner_lifetime_projection: str | None = None,
+    expected_ims_wds_second_start_projection: str | None = None,
+    expected_ims_wds_second_start_order_projection: str | None = None,
+) -> bytes:
+    """Reduce v31's host-only closed second-Start order projection."""
+    if expected_experiment != FINAL_OBSERVATION_EXPERIMENT:
+        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    if expected_nas_tail_strategy != RESERVE_NAS_TAIL_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_ims_link_liveness_strategy != RESERVE_LATE_IMS_RS_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_nas_owner_lifetime_strategy != CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if (
+        expected_ims_wds_second_start_strategy
+        not in IMS_WDS_SECOND_START_STRATEGIES
+    ):
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_host_contract != HOST_REDUCTION_CONTRACT:
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_cellular_done_invalid_projection
+        != CELLULAR_DONE_INVALID_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
+    if expected_ims_link_liveness_projection != IMS_LINK_LIVENESS_PROJECTION:
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
+    if (
+        expected_nas_auto_register_order_projection
+        != NAS_AUTO_REGISTER_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_stage0_payload_completion_projection
+        != STAGE0_PAYLOAD_COMPLETION_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_nas_owner_lifetime_projection
+        != NAS_OWNER_LIFETIME_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_ims_wds_second_start_projection
+        != IMS_WDS_SECOND_START_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_ims_wds_second_start_order_projection
+        != IMS_WDS_SECOND_START_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    return _finish_v19_projection(
+        *_prepare_v19_stream(
+            source,
+            expected_nas_tail_strategy,
+            expected_ims_link_liveness_strategy,
+            expected_nas_auto_register_order_projection,
+            expected_stage0_payload_completion_projection,
+            expected_nas_owner_lifetime_strategy,
+            expected_nas_owner_lifetime_projection,
+            expected_ims_wds_second_start_strategy,
+            expected_ims_wds_second_start_projection,
+            expected_ims_wds_second_start_order_projection,
+        ),
+        V31_OUTPUT_ORDER,
+    )
+
+
+def reduce_v32_stream(
+    source: BinaryIO,
+    expected_experiment: str | None = None,
+    expected_nas_tail_strategy: str | None = None,
+    expected_ims_link_liveness_strategy: str | None = None,
+    expected_nas_owner_lifetime_strategy: str | None = None,
+    expected_ims_wds_second_start_strategy: str | None = None,
+    expected_host_contract: str | None = None,
+    expected_cellular_done_invalid_projection: str | None = None,
+    expected_ims_link_liveness_projection: str | None = None,
+    expected_nas_auto_register_order_projection: str | None = None,
+    expected_stage0_payload_completion_projection: str | None = None,
+    expected_nas_owner_lifetime_projection: str | None = None,
+    expected_ims_wds_second_start_projection: str | None = None,
+    expected_ims_wds_second_start_order_projection: str | None = None,
+    expected_post_qmi_wlan0_optional_stat_projection: str | None = None,
+) -> bytes:
+    """Reduce v32's host-only optional-stat tail normalization."""
+    if expected_experiment != FINAL_OBSERVATION_EXPERIMENT:
+        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    if expected_nas_tail_strategy != RESERVE_NAS_TAIL_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_ims_link_liveness_strategy != RESERVE_LATE_IMS_RS_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_nas_owner_lifetime_strategy != CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if (
+        expected_ims_wds_second_start_strategy
+        not in IMS_WDS_SECOND_START_STRATEGIES
+    ):
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_host_contract != HOST_REDUCTION_CONTRACT:
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_cellular_done_invalid_projection
+        != CELLULAR_DONE_INVALID_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
+    if expected_ims_link_liveness_projection != IMS_LINK_LIVENESS_PROJECTION:
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
+    if (
+        expected_nas_auto_register_order_projection
+        != NAS_AUTO_REGISTER_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_stage0_payload_completion_projection
+        != STAGE0_PAYLOAD_COMPLETION_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_nas_owner_lifetime_projection
+        != NAS_OWNER_LIFETIME_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_ims_wds_second_start_projection
+        != IMS_WDS_SECOND_START_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_ims_wds_second_start_order_projection
+        != IMS_WDS_SECOND_START_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_post_qmi_wlan0_optional_stat_projection
+        != POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    return _finish_v19_projection(
+        *_prepare_v19_stream(
+            source,
+            expected_nas_tail_strategy,
+            expected_ims_link_liveness_strategy,
+            expected_nas_auto_register_order_projection,
+            expected_stage0_payload_completion_projection,
+            expected_nas_owner_lifetime_strategy,
+            expected_nas_owner_lifetime_projection,
+            expected_ims_wds_second_start_strategy,
+            expected_ims_wds_second_start_projection,
+            expected_ims_wds_second_start_order_projection,
+            expected_post_qmi_wlan0_optional_stat_projection,
+        ),
+        V32_OUTPUT_ORDER,
+    )
+
+
+def reduce_v33_stream(
+    source: BinaryIO,
+    expected_experiment: str | None = None,
+    expected_nas_tail_strategy: str | None = None,
+    expected_ims_link_liveness_strategy: str | None = None,
+    expected_nas_owner_lifetime_strategy: str | None = None,
+    expected_ims_wds_second_start_strategy: str | None = None,
+    expected_host_contract: str | None = None,
+    expected_cellular_done_invalid_projection: str | None = None,
+    expected_ims_link_liveness_projection: str | None = None,
+    expected_nas_auto_register_order_projection: str | None = None,
+    expected_stage0_payload_completion_projection: str | None = None,
+    expected_nas_owner_lifetime_projection: str | None = None,
+    expected_ims_wds_second_start_projection: str | None = None,
+    expected_ims_wds_second_start_order_projection: str | None = None,
+    expected_post_qmi_wlan0_optional_stat_projection: str | None = None,
+    expected_nas_auto_register_continuity_order_projection: str | None = None,
+) -> bytes:
+    """Reduce v33's host-only closed continuity-order projection."""
+    if expected_experiment != FINAL_OBSERVATION_EXPERIMENT:
+        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    if expected_nas_tail_strategy != RESERVE_NAS_TAIL_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_ims_link_liveness_strategy != RESERVE_LATE_IMS_RS_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_nas_owner_lifetime_strategy != CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if (
+        expected_ims_wds_second_start_strategy
+        not in IMS_WDS_SECOND_START_STRATEGIES
+    ):
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_host_contract != HOST_REDUCTION_CONTRACT:
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_cellular_done_invalid_projection
+        != CELLULAR_DONE_INVALID_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
+    if expected_ims_link_liveness_projection != IMS_LINK_LIVENESS_PROJECTION:
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
+    if (
+        expected_nas_auto_register_order_projection
+        != NAS_AUTO_REGISTER_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_stage0_payload_completion_projection
+        != STAGE0_PAYLOAD_COMPLETION_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_nas_owner_lifetime_projection
+        != NAS_OWNER_LIFETIME_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_ims_wds_second_start_projection
+        != IMS_WDS_SECOND_START_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_ims_wds_second_start_order_projection
+        != IMS_WDS_SECOND_START_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_post_qmi_wlan0_optional_stat_projection
+        != POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_nas_auto_register_continuity_order_projection
+        != NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    return _finish_v19_projection(
+        *_prepare_v19_stream(
+            source,
+            expected_nas_tail_strategy,
+            expected_ims_link_liveness_strategy,
+            expected_nas_auto_register_order_projection,
+            expected_stage0_payload_completion_projection,
+            expected_nas_owner_lifetime_strategy,
+            expected_nas_owner_lifetime_projection,
+            expected_ims_wds_second_start_strategy,
+            expected_ims_wds_second_start_projection,
+            expected_ims_wds_second_start_order_projection,
+            expected_post_qmi_wlan0_optional_stat_projection,
+            expected_nas_auto_register_continuity_order_projection,
+        ),
+        V33_OUTPUT_ORDER,
+        expected_nas_auto_register_continuity_order_projection,
+    )
+
+
+def reduce_v34_stream(
+    source: BinaryIO,
+    expected_experiment: str | None = None,
+    expected_nas_tail_strategy: str | None = None,
+    expected_ims_link_liveness_strategy: str | None = None,
+    expected_nas_owner_lifetime_strategy: str | None = None,
+    expected_ims_wds_second_start_strategy: str | None = None,
+    expected_host_contract: str | None = None,
+    expected_cellular_done_invalid_projection: str | None = None,
+    expected_ims_link_liveness_projection: str | None = None,
+    expected_nas_auto_register_order_projection: str | None = None,
+    expected_stage0_payload_completion_projection: str | None = None,
+    expected_nas_owner_lifetime_projection: str | None = None,
+    expected_ims_wds_second_start_projection: str | None = None,
+    expected_ims_wds_second_start_order_projection: str | None = None,
+    expected_post_qmi_wlan0_optional_stat_projection: str | None = None,
+    expected_nas_auto_register_continuity_order_projection: str | None = None,
+    expected_nas_auto_register_voice_gate_state_projection: str | None = None,
+) -> bytes:
+    """Reduce v34's host-only closed voice-gate-state projection."""
+    if expected_experiment != FINAL_OBSERVATION_EXPERIMENT:
+        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    if expected_nas_tail_strategy != RESERVE_NAS_TAIL_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_ims_link_liveness_strategy != RESERVE_LATE_IMS_RS_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_nas_owner_lifetime_strategy != CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if (
+        expected_ims_wds_second_start_strategy
+        not in IMS_WDS_SECOND_START_STRATEGIES
+    ):
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_host_contract != HOST_REDUCTION_CONTRACT:
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_cellular_done_invalid_projection
+        != CELLULAR_DONE_INVALID_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
+    if expected_ims_link_liveness_projection != IMS_LINK_LIVENESS_PROJECTION:
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
+    if (
+        expected_nas_auto_register_order_projection
+        != NAS_AUTO_REGISTER_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_stage0_payload_completion_projection
+        != STAGE0_PAYLOAD_COMPLETION_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_nas_owner_lifetime_projection
+        != NAS_OWNER_LIFETIME_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_ims_wds_second_start_projection
+        != IMS_WDS_SECOND_START_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_ims_wds_second_start_order_projection
+        != IMS_WDS_SECOND_START_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_post_qmi_wlan0_optional_stat_projection
+        != POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_nas_auto_register_continuity_order_projection
+        != NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_nas_auto_register_voice_gate_state_projection
+        != NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    try:
+        return _finish_v19_projection(
+            *_prepare_v19_stream(
+                source,
+                expected_nas_tail_strategy,
+                expected_ims_link_liveness_strategy,
+                expected_nas_auto_register_order_projection,
+                expected_stage0_payload_completion_projection,
+                expected_nas_owner_lifetime_strategy,
+                expected_nas_owner_lifetime_projection,
+                expected_ims_wds_second_start_strategy,
+                expected_ims_wds_second_start_projection,
+                expected_ims_wds_second_start_order_projection,
+                expected_post_qmi_wlan0_optional_stat_projection,
+                expected_nas_auto_register_continuity_order_projection,
+                expected_nas_auto_register_voice_gate_state_projection,
+            ),
+            V34_OUTPUT_ORDER,
+            expected_nas_auto_register_continuity_order_projection,
+        )
+    except V34NasAutoRegisterContinuityOrderError:
+        raise
+    except NasAutoRegisterContinuityOrderError as error:
+        raise _v34_nas_auto_register_continuity_order_error(
+            error.checkpoint,
+            error.subordinate_code,
+        ) from error
+
+
+def reduce_v35_stream(
+    source: BinaryIO,
+    expected_experiment: str | None = None,
+    expected_nas_tail_strategy: str | None = None,
+    expected_ims_link_liveness_strategy: str | None = None,
+    expected_nas_owner_lifetime_strategy: str | None = None,
+    expected_ims_wds_second_start_strategy: str | None = None,
+    expected_host_contract: str | None = None,
+    expected_cellular_done_invalid_projection: str | None = None,
+    expected_ims_link_liveness_projection: str | None = None,
+    expected_nas_auto_register_order_projection: str | None = None,
+    expected_stage0_payload_completion_projection: str | None = None,
+    expected_nas_owner_lifetime_projection: str | None = None,
+    expected_ims_wds_second_start_projection: str | None = None,
+    expected_ims_wds_second_start_order_projection: str | None = None,
+    expected_post_qmi_wlan0_optional_stat_projection: str | None = None,
+    expected_nas_auto_register_continuity_order_projection: str | None = None,
+    expected_nas_auto_register_voice_gate_state_projection: str | None = None,
+    expected_post_qmi_cellular_failed_wait_tail_projection: str | None = None,
+) -> bytes:
+    """Reduce v35's source-linked failed buffered-wait wrapper tail."""
+    if expected_experiment != FINAL_OBSERVATION_EXPERIMENT:
+        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    if expected_nas_tail_strategy != RESERVE_NAS_TAIL_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_ims_link_liveness_strategy != RESERVE_LATE_IMS_RS_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_nas_owner_lifetime_strategy != CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if (
+        expected_ims_wds_second_start_strategy
+        not in IMS_WDS_SECOND_START_STRATEGIES
+    ):
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_host_contract != HOST_REDUCTION_CONTRACT:
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_cellular_done_invalid_projection
+        != CELLULAR_DONE_INVALID_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
+    if expected_ims_link_liveness_projection != IMS_LINK_LIVENESS_PROJECTION:
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
+    if (
+        expected_nas_auto_register_order_projection
+        != NAS_AUTO_REGISTER_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_stage0_payload_completion_projection
+        != STAGE0_PAYLOAD_COMPLETION_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_nas_owner_lifetime_projection
+        != NAS_OWNER_LIFETIME_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_ims_wds_second_start_projection
+        != IMS_WDS_SECOND_START_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_ims_wds_second_start_order_projection
+        != IMS_WDS_SECOND_START_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_post_qmi_wlan0_optional_stat_projection
+        != POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_nas_auto_register_continuity_order_projection
+        != NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_nas_auto_register_voice_gate_state_projection
+        != NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_post_qmi_cellular_failed_wait_tail_projection
+        != POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    try:
+        return _finish_v19_projection(
+            *_prepare_v19_stream(
+                source,
+                expected_nas_tail_strategy,
+                expected_ims_link_liveness_strategy,
+                expected_nas_auto_register_order_projection,
+                expected_stage0_payload_completion_projection,
+                expected_nas_owner_lifetime_strategy,
+                expected_nas_owner_lifetime_projection,
+                expected_ims_wds_second_start_strategy,
+                expected_ims_wds_second_start_projection,
+                expected_ims_wds_second_start_order_projection,
+                expected_post_qmi_wlan0_optional_stat_projection,
+                expected_nas_auto_register_continuity_order_projection,
+                expected_nas_auto_register_voice_gate_state_projection,
+                expected_post_qmi_cellular_failed_wait_tail_projection,
+            ),
+            V35_OUTPUT_ORDER,
+            expected_nas_auto_register_continuity_order_projection,
+        )
+    except V34NasAutoRegisterContinuityOrderError:
+        raise
+    except NasAutoRegisterContinuityOrderError as error:
+        raise _v34_nas_auto_register_continuity_order_error(
+            error.checkpoint,
+            error.subordinate_code,
+        ) from error
+
+
+def reduce_v36_stream(
+    source: BinaryIO,
+    expected_experiment: str | None = None,
+    expected_nas_tail_strategy: str | None = None,
+    expected_ims_link_liveness_strategy: str | None = None,
+    expected_nas_owner_lifetime_strategy: str | None = None,
+    expected_ims_wds_second_start_strategy: str | None = None,
+    expected_host_contract: str | None = None,
+    expected_cellular_done_invalid_projection: str | None = None,
+    expected_ims_link_liveness_projection: str | None = None,
+    expected_nas_auto_register_order_projection: str | None = None,
+    expected_stage0_payload_completion_projection: str | None = None,
+    expected_nas_owner_lifetime_projection: str | None = None,
+    expected_ims_wds_second_start_projection: str | None = None,
+    expected_ims_wds_second_start_order_projection: str | None = None,
+    expected_post_qmi_wlan0_optional_stat_projection: str | None = None,
+    expected_nas_auto_register_continuity_order_projection: str | None = None,
+    expected_nas_auto_register_voice_gate_state_projection: str | None = None,
+    expected_post_qmi_cellular_failed_wait_tail_projection: str | None = None,
+    expected_ims_wds_second_start_rejection_class_projection: str | None = None,
+) -> bytes:
+    """Reduce v36's producer-classified second-Start rejection surface."""
+    if expected_experiment != FINAL_OBSERVATION_EXPERIMENT:
+        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    if expected_nas_tail_strategy != RESERVE_NAS_TAIL_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_ims_link_liveness_strategy != RESERVE_LATE_IMS_RS_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_nas_owner_lifetime_strategy != CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if (
+        expected_ims_wds_second_start_strategy
+        not in IMS_WDS_SECOND_START_STRATEGIES
+    ):
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_host_contract != HOST_REDUCTION_CONTRACT:
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_cellular_done_invalid_projection
+        != CELLULAR_DONE_INVALID_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
+    if expected_ims_link_liveness_projection != IMS_LINK_LIVENESS_PROJECTION:
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
+    if (
+        expected_nas_auto_register_order_projection
+        != NAS_AUTO_REGISTER_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_stage0_payload_completion_projection
+        != STAGE0_PAYLOAD_COMPLETION_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_nas_owner_lifetime_projection
+        != NAS_OWNER_LIFETIME_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_ims_wds_second_start_projection
+        != IMS_WDS_SECOND_START_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_ims_wds_second_start_order_projection
+        != IMS_WDS_SECOND_START_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_post_qmi_wlan0_optional_stat_projection
+        != POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_nas_auto_register_continuity_order_projection
+        != NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_nas_auto_register_voice_gate_state_projection
+        != NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_post_qmi_cellular_failed_wait_tail_projection
+        != POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_ims_wds_second_start_rejection_class_projection
+        != IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    try:
+        return _finish_v19_projection(
+            *_prepare_v19_stream(
+                source,
+                expected_nas_tail_strategy,
+                expected_ims_link_liveness_strategy,
+                expected_nas_auto_register_order_projection,
+                expected_stage0_payload_completion_projection,
+                expected_nas_owner_lifetime_strategy,
+                expected_nas_owner_lifetime_projection,
+                expected_ims_wds_second_start_strategy,
+                expected_ims_wds_second_start_projection,
+                expected_ims_wds_second_start_order_projection,
+                expected_post_qmi_wlan0_optional_stat_projection,
+                expected_nas_auto_register_continuity_order_projection,
+                expected_nas_auto_register_voice_gate_state_projection,
+                expected_post_qmi_cellular_failed_wait_tail_projection,
+                expected_ims_wds_second_start_rejection_class_projection,
+            ),
+            V36_OUTPUT_ORDER,
+            expected_nas_auto_register_continuity_order_projection,
+        )
+    except V34NasAutoRegisterContinuityOrderError:
+        raise
+    except NasAutoRegisterContinuityOrderError as error:
+        raise _v34_nas_auto_register_continuity_order_error(
+            error.checkpoint,
+            error.subordinate_code,
+        ) from error
+
+
 def main() -> int:
     try:
-        if len(sys.argv) != 13 or sys.argv[1] != FINAL_OBSERVATION_EXPERIMENT:
+        if len(sys.argv) != 19 or sys.argv[1] != FINAL_OBSERVATION_EXPERIMENT:
             raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
         if sys.argv[2] != RESERVE_NAS_TAIL_STRATEGY:
             raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
@@ -12891,8 +14485,20 @@ def main() -> int:
             raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
         if sys.argv[12] != IMS_WDS_SECOND_START_PROJECTION:
             raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+        if sys.argv[13] != IMS_WDS_SECOND_START_ORDER_PROJECTION:
+            raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+        if sys.argv[14] != POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION:
+            raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+        if sys.argv[15] != NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION:
+            raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+        if sys.argv[16] != NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION:
+            raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+        if sys.argv[17] != POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION:
+            raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+        if sys.argv[18] != IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION:
+            raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
         sys.stdout.buffer.write(
-            reduce_stream(
+            reduce_v36_stream(
                 sys.stdin.buffer,
                 sys.argv[1],
                 sys.argv[2],
@@ -12906,6 +14512,12 @@ def main() -> int:
                 sys.argv[10],
                 sys.argv[11],
                 sys.argv[12],
+                sys.argv[13],
+                sys.argv[14],
+                sys.argv[15],
+                sys.argv[16],
+                sys.argv[17],
+                sys.argv[18],
             )
         )
         sys.stdout.buffer.flush()
@@ -12935,12 +14547,18 @@ def main() -> int:
             and isinstance(error, NasOwnerLifetimeError)
         ) or (
             error.code == ErrorCode.IMS_WDS_SECOND_START_INVALID
-            and isinstance(error, ImsWdsSecondStartError)
+            and isinstance(error, V36ImsWdsSecondStartError)
+        ) or (
+            error.code == ErrorCode.IMS_WDS_SECOND_START_ORDER
+            and isinstance(error, ImsWdsSecondStartOrderError)
+        ) or (
+            error.code == ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+            and isinstance(error, V34NasAutoRegisterContinuityOrderError)
         )
-        if error.code in PUBLIC_V30_STRUCTURED_ERROR_CODES and not structured:
+        if error.code in PUBLIC_V36_STRUCTURED_ERROR_CODES and not structured:
             error = ReduceError(ErrorCode.INTERNAL)
         elif error.code not in (
-            PUBLIC_V30_CODE_ONLY_ERROR_CODES | PUBLIC_V30_STRUCTURED_ERROR_CODES
+            PUBLIC_V36_CODE_ONLY_ERROR_CODES | PUBLIC_V36_STRUCTURED_ERROR_CODES
         ):
             error = ReduceError(ErrorCode.INTERNAL)
         detail = f" {error.detail}" if structured else ""

@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v30"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v36"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
@@ -115,6 +115,28 @@ IMS_WDS_SECOND_START_PROJECTION = (
     "same-owner-tx8-reserve-vs-accepted-start-a0-plus46000-two-drains-"
     "no-raw-closed-v1"
 )
+IMS_WDS_SECOND_START_ORDER_PROJECTION = (
+    "closed-checkpoint-subordinate-error-code-no-raw-v1"
+)
+POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION = (
+    "fixed-label-path-optional-missing-marker-or-stat-success-values-"
+    "validated-dropped-no-raw-v1"
+)
+NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION = (
+    "closed-checkpoint-subordinate-error-code-no-raw-v1"
+)
+NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION = (
+    "closed-checkpoint-subordinate-error-code-source-ordered-first-failed-"
+    "check-no-raw-v1"
+)
+POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION = (
+    "fixed-status1-buffered-wait-command-failed-line79-payload-done-"
+    "failures1-stage0-exit-status1-values-validated-dropped-no-raw-v1"
+)
+IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION = (
+    "result1-error26-no-effect-result1-other-nonzero-error-noncanonical-"
+    "rejected-pair-values-validated-dropped-no-raw-v1"
+)
 # @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator — v26
 # preserves the v24 host repair and v25 PRE projection around the late RS axis.
 HOST_REDUCTION = {
@@ -165,6 +187,42 @@ HOST_REDUCTION = {
     # — validate and discard the second-Start wire detail before publishing a
     # closed endpoint projection.
     "ims_wds_second_start_projection": IMS_WDS_SECOND_START_PROJECTION,
+    # @ref LLP 0157#v31-closed-ims-wds-second-start-order-checkpoint-projection
+    # — classify the v30 code-only order surface without retaining the record
+    # that failed the reducer's closed state relation.
+    "ims_wds_second_start_order_projection": (
+        IMS_WDS_SECOND_START_ORDER_PROJECTION
+    ),
+    # @ref LLP 0157#v32-post-qmi-wlan0-optional-stat-tail-normalization —
+    # admit either the fixed optional-missing marker or one fully validated
+    # stat-success record, then discard both its branch and field values.
+    "post_qmi_wlan0_optional_stat_projection": (
+        POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION
+    ),
+    # @ref LLP 0157#v33-closed-nas-auto-register-continuity-order-checkpoint-projection
+    # — expose only a frozen checkpoint and caught finite subordinate error
+    # code for the otherwise code-only continuity-order surface.
+    "nas_auto_register_continuity_order_projection": (
+        NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION
+    ),
+    # @ref LLP 0157#v34-closed-voice-gate-state-source-ordered-first-failed-check-projection
+    # — refine only the composite voice-gate checkpoint into its first failed
+    # closed state check while every producer body and value stays private.
+    "nas_auto_register_voice_gate_state_projection": (
+        NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION
+    ),
+    # @ref LLP 0157#v35-post-qmi-failed-buffered-wait-wrapper-tail-normalization
+    # — join the held second-Start-invalid result to its one fixed optional
+    # command-failure marker and exact failure-valued wrapper/PID1 tail.
+    "post_qmi_cellular_failed_wait_tail_projection": (
+        POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION
+    ),
+    # @ref LLP 0157#v36-privacy-closed-ims-wds-second-start-rejection-class-projection
+    # — select the fresh producer-classified row grammar while retaining no
+    # QMI result/error pair, handle, packet, or branch-local value.
+    "ims_wds_second_start_rejection_class_projection": (
+        IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION
+    ),
     "producer_explicit_qmi_request_delta": 1,
     "producer_explicit_qmi_response_delta": 1,
     "producer_application_packet_delta": 0,
@@ -465,6 +523,13 @@ COMMON_SAFETY = {
         "after-nas-owner-lifetime-status-v1"
     ),
     "ims_wds_second_start_raw_retention": "none",
+    "ims_wds_second_start_rejection_class_projection": (
+        IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION
+    ),
+    "ims_wds_second_start_rejection_class_field_position": (
+        "after-failed-check-universal-v1"
+    ),
+    "ims_wds_second_start_rejection_class_raw_retention": "none",
     "continuity_primary_endpoint": (
         "persistent-strict-disconnected-after-second-start-terminal-through-"
         "final-v1"
@@ -528,13 +593,13 @@ COMMON_SAFETY = {
     ),
     "runner_child_status_contract": "closed-reducer-primary-v3",
     "runner_launch_receipt_schema": (
-        "nclear-rung17b-ims-diagnostic-launch-v10"
+        "nclear-rung17b-ims-diagnostic-launch-v16"
     ),
     "runner_failure_receipt_schema": (
-        "nclear-rung17b-ims-diagnostic-failure-v10"
+        "nclear-rung17b-ims-diagnostic-failure-v16"
     ),
     "runner_result_receipt_schema": (
-        "nclear-rung17b-ims-diagnostic-result-v13"
+        "nclear-rung17b-ims-diagnostic-result-v19"
     ),
     "runner_success_summary_field_count": 132,
     "nas_owner_lifetime_receipt_projection": (
@@ -554,6 +619,39 @@ COMMON_SAFETY = {
     "target_credit": "none",
     **EXPERIMENTS[EXPERIMENT],
 }
+# The v31-v35 admissions and receipts are host-only.  The reused Images 167/168
+# identities remain the exact v30 producer contract, including its receipt
+# schema literals.  Keep that immutable identity namespace separate from the
+# admitted host safety values rather than pretending the boot was rebuilt.
+V30_IDENTITY_COMMON_SAFETY = {
+    **{
+        key: value
+        for key, value in COMMON_SAFETY.items()
+        if key
+        not in {
+            "ims_wds_second_start_rejection_class_projection",
+            "ims_wds_second_start_rejection_class_field_position",
+            "ims_wds_second_start_rejection_class_raw_retention",
+        }
+    },
+    "runner_launch_receipt_schema": (
+        "nclear-rung17b-ims-diagnostic-launch-v10"
+    ),
+    "runner_failure_receipt_schema": (
+        "nclear-rung17b-ims-diagnostic-failure-v10"
+    ),
+    "runner_result_receipt_schema": (
+        "nclear-rung17b-ims-diagnostic-result-v13"
+    ),
+}
+V36_IDENTITY_COMMON_SAFETY = COMMON_SAFETY
+if (
+    HOST_REDUCTION["ims_wds_second_start_rejection_class_projection"]
+    != V36_IDENTITY_COMMON_SAFETY[
+        "ims_wds_second_start_rejection_class_projection"
+    ]
+):
+    raise RuntimeError("v36 producer and reducer rejection projections differ")
 ROLES = (
     "boot_image",
     "build_identity",
@@ -589,7 +687,7 @@ IDENTITY_KEYS = frozenset(
         "ims_link_liveness_strategy",
         "nas_owner_lifetime_strategy",
         "ims_wds_second_start_strategy",
-        *COMMON_SAFETY,
+        *V36_IDENTITY_COMMON_SAFETY,
         *NAS_TAIL_SAFETY,
         *IMS_LINK_LIVENESS_SAFETY,
         *NAS_OWNER_LIFETIME_SAFETY,
@@ -751,6 +849,20 @@ def _safety_values(
     }
 
 
+def _identity_safety_values(
+    ims_wds_second_start_strategy: str,
+) -> dict[str, int | str]:
+    if ims_wds_second_start_strategy not in IMS_WDS_SECOND_START_STRATEGIES:
+        raise AdmissionError("diagnostic IMS WDS second Start strategy is invalid")
+    return {
+        **V36_IDENTITY_COMMON_SAFETY,
+        **NAS_TAIL_SAFETY,
+        **IMS_LINK_LIVENESS_SAFETY,
+        **NAS_OWNER_LIFETIME_SAFETY,
+        **IMS_WDS_SECOND_START_STRATEGIES[ims_wds_second_start_strategy],
+    }
+
+
 def _identity_values(
     raw: bytes,
     experiment: str,
@@ -779,7 +891,9 @@ def _identity_values(
         "ims_wds_second_start_strategy": ims_wds_second_start_strategy,
         **{
             key: str(value)
-            for key, value in _safety_values(ims_wds_second_start_strategy).items()
+            for key, value in _identity_safety_values(
+                ims_wds_second_start_strategy
+            ).items()
         },
         "builtin_initramfs_mtime_epoch": BUILTIN_INITRAMFS_MTIME_EPOCH,
         "builtin_initramfs_entry_count": str(BUILTIN_INITRAMFS_ENTRY_COUNT),
@@ -1154,6 +1268,11 @@ def _validate_document(
         )
     ):
         raise AdmissionError("admission host-reduction contract changed")
+    if (
+        host_reduction["ims_wds_second_start_rejection_class_projection"]
+        != safety["ims_wds_second_start_rejection_class_projection"]
+    ):
+        raise AdmissionError("producer and reducer rejection projections differ")
     files = document.get("files")
     if not isinstance(files, dict) or tuple(sorted(files)) != tuple(sorted(ROLES)):
         raise AdmissionError("admission file roles changed")

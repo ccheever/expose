@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import ast
 from io import BytesIO
+from itertools import product
 from pathlib import Path
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 from tools.rung17b.reduce_nclear_native_ims import ContinuityError
 from tools.rung17b.reduce_nclear_native_ims import (
@@ -36,6 +38,12 @@ from tools.rung17b.reduce_nclear_native_ims import (
     NAS_AUTO_REGISTER_ORDER_PROJECTION,
     NAS_OWNER_LIFETIME_PROJECTION,
     IMS_WDS_SECOND_START_PROJECTION,
+    IMS_WDS_SECOND_START_ORDER_PROJECTION,
+    POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+    NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+    NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+    POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+    IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
     STAGE0_PAYLOAD_COMPLETION_PROJECTION,
     V26_CELLULAR_DONE_INVALID_PROJECTION as CELLULAR_DONE_INVALID_PROJECTION,
 )
@@ -62,6 +70,18 @@ from tools.rung17b.reduce_nclear_native_ims import (
     PUBLIC_V29_STRUCTURED_ERROR_CODES,
     PUBLIC_V30_CODE_ONLY_ERROR_CODES,
     PUBLIC_V30_STRUCTURED_ERROR_CODES,
+    PUBLIC_V31_CODE_ONLY_ERROR_CODES,
+    PUBLIC_V31_STRUCTURED_ERROR_CODES,
+    PUBLIC_V32_CODE_ONLY_ERROR_CODES,
+    PUBLIC_V32_STRUCTURED_ERROR_CODES,
+    PUBLIC_V33_CODE_ONLY_ERROR_CODES,
+    PUBLIC_V33_STRUCTURED_ERROR_CODES,
+    PUBLIC_V34_CODE_ONLY_ERROR_CODES,
+    PUBLIC_V34_STRUCTURED_ERROR_CODES,
+    PUBLIC_V35_CODE_ONLY_ERROR_CODES,
+    PUBLIC_V35_STRUCTURED_ERROR_CODES,
+    PUBLIC_V36_CODE_ONLY_ERROR_CODES,
+    PUBLIC_V36_STRUCTURED_ERROR_CODES,
 )
 from tools.rung17b.reduce_nclear_native_ims import (
     PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS,
@@ -88,11 +108,28 @@ from tools.rung17b.reduce_nclear_native_ims import V27_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V28_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V29_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V30_OUTPUT_ORDER
+from tools.rung17b.reduce_nclear_native_ims import V31_OUTPUT_ORDER
+from tools.rung17b.reduce_nclear_native_ims import V32_OUTPUT_ORDER
+from tools.rung17b.reduce_nclear_native_ims import V33_OUTPUT_ORDER
+from tools.rung17b.reduce_nclear_native_ims import V34_OUTPUT_ORDER
+from tools.rung17b.reduce_nclear_native_ims import V35_OUTPUT_ORDER
+from tools.rung17b.reduce_nclear_native_ims import V36_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V19ProjectionError
 from tools.rung17b.reduce_nclear_native_ims import NasAutoRegisterOrderError
 from tools.rung17b.reduce_nclear_native_ims import Stage0PayloadCompletionError
 from tools.rung17b.reduce_nclear_native_ims import NasOwnerLifetimeError
 from tools.rung17b.reduce_nclear_native_ims import ImsWdsSecondStartError
+from tools.rung17b.reduce_nclear_native_ims import V36ImsWdsSecondStartError
+from tools.rung17b.reduce_nclear_native_ims import ImsWdsSecondStartOrderError
+from tools.rung17b.reduce_nclear_native_ims import (
+    V35ImsWdsSecondStartOrderError,
+)
+from tools.rung17b.reduce_nclear_native_ims import (
+    NasAutoRegisterContinuityOrderError,
+)
+from tools.rung17b.reduce_nclear_native_ims import (
+    V34NasAutoRegisterContinuityOrderError,
+)
 from tools.rung17b.reduce_nclear_native_ims import (
     V19_CELLULAR_DONE_INVALID_ACTION_STATES,
     V19_CELLULAR_DONE_INVALID_CONTINUITY_RESULTS,
@@ -163,11 +200,15 @@ from tools.rung17b.reduce_nclear_native_ims import (
     V26_INVALID_BUFFERED_RESULT,
     V26_INVALID_VOICE_DIAL_GATE,
     V26_INVALID_WLAN0_ABSENT,
+    V35_INVALID_WAIT_COMMAND_FAILED,
+    V35_INVALID_PAYLOAD_DONE,
     V27_SUCCESS_VOICE_DIAL_GATE,
     V26_NAS_TAIL_STRATEGIES,
     V27_NAS_AUTO_REGISTER_ORDER_DETAIL_FIELDS,
     V27_NAS_AUTO_REGISTER_ORDER_SUBORDINATE_ALLOWLIST,
     V27_PRIVATE_ADAPTER_SUBORDINATE_CODES,
+    V28_STAGE0_PAYLOAD_EXIT_PREFIX,
+    V28_STAGE0_PAYLOAD_SNAPSHOT_PREFIX,
     V28_STAGE0_PAYLOAD_COMPLETION_ALLOWLIST,
     V28_STAGE0_PAYLOAD_COMPLETION_DETAIL_FIELDS,
     CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
@@ -188,6 +229,30 @@ from tools.rung17b.reduce_nclear_native_ims import (
     IMS_WDS_SECOND_START_TERMINAL_FIELD_NAMES,
     V30_IMS_WDS_SECOND_START_OUTPUT_FIELDS,
     _V30_IMS_WDS_SECOND_START_INVALID_ROWS,
+    _V36_IMS_WDS_SECOND_START_INVALID_ROWS,
+    V36_IMS_WDS_SECOND_START_REJECTION_CLASSES,
+    V36_IMS_WDS_SECOND_START_INVALID_ARM_DETAIL_ALLOWLIST,
+    V36_IMS_WDS_SECOND_START_INVALID_DETAIL_ALLOWLIST,
+    V36_IMS_WDS_SECOND_START_INVALID_DETAIL_FIELDS,
+    V36_IMS_WDS_SECOND_START_INVALID_FIELD_NAMES,
+    V36_IMS_WDS_SECOND_START_INVALID_RE,
+    _ims_wds_second_start_order_error,
+    V31_IMS_WDS_SECOND_START_ORDER_DETAIL_FIELDS,
+    V31_IMS_WDS_SECOND_START_ORDER_SUBORDINATE_ALLOWLIST,
+    V35_IMS_WDS_SECOND_START_ORDER_DETAIL_FIELDS,
+    V35_IMS_WDS_SECOND_START_ORDER_SUBORDINATE_ALLOWLIST,
+    V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_DETAIL_FIELDS,
+    V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_SUBORDINATE_ALLOWLIST,
+    V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_DETAIL_ALLOWLIST,
+    V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_DETAIL_FIELDS,
+    V34_VOICE_DIAL_GATE_RE,
+    V34_VOICE_GATE_STATE_FAILED_CHECKS,
+    _nas_auto_register_continuity_order_error,
+    _v34_nas_auto_register_continuity_order_error,
+    _v34_voice_gate_state_failed_check,
+    _v35_ims_wds_second_start_order_error,
+    V32_POST_QMI_WLAN0_STAT_SUCCESS_RE,
+    _v32_post_qmi_wlan0_optional_stat_valid,
     _v30_defensive_nas_progress_guard_reachable,
 )
 from tools.rung17b.reduce_nclear_native_ims import (
@@ -206,6 +271,12 @@ from tools.rung17b.reduce_nclear_native_ims import _reduce_v27_stream
 from tools.rung17b.reduce_nclear_native_ims import _reduce_v28_stream
 from tools.rung17b.reduce_nclear_native_ims import _reduce_v29_stream as reduce_v29_stream
 from tools.rung17b.reduce_nclear_native_ims import reduce_stream as reduce_v30_stream
+from tools.rung17b.reduce_nclear_native_ims import reduce_v31_stream
+from tools.rung17b.reduce_nclear_native_ims import reduce_v32_stream
+from tools.rung17b.reduce_nclear_native_ims import reduce_v33_stream
+from tools.rung17b.reduce_nclear_native_ims import reduce_v34_stream
+from tools.rung17b.reduce_nclear_native_ims import reduce_v35_stream
+from tools.rung17b.reduce_nclear_native_ims import reduce_v36_stream
 
 
 REDUCER = Path(__file__).with_name("reduce_nclear_native_ims.py")
@@ -218,6 +289,8 @@ V19_PAYLOAD = (
     / "src/phase0/nothing-builtin-init/payload"
     / "expose-rung17b-n-clear-ims-diagnostic-target.rc"
 )
+EXPOSE_TOOL = V19_PAYLOAD.with_name("expose-tool.c")
+EXPOSE_INIT = V19_PAYLOAD.parent.parent / "expose-init.c"
 
 
 def reduce_v19_stream(
@@ -7847,6 +7920,26 @@ V27_SUCCESS_WLAN0_ABSENT = (
 )
 
 
+def v32_post_qmi_wlan0_stat_success(
+    *,
+    mode: str = "40755",
+    is_dir: int = 1,
+    is_reg: int = 0,
+    is_block: int = 0,
+    size: str = "0",
+) -> bytes:
+    """Render the fixed-label/path source stat-success ACM record."""
+    return (
+        "EXPOSE payload event=payload_stat "
+        f"label=wlan0_absent_after_qmi mode={mode} dir={is_dir} "
+        f"reg={is_reg} blk={is_block} size={size} "
+        "path=/sys/class/net/wlan0"
+    ).encode("ascii")
+
+
+V32_POST_QMI_WLAN0_STAT_SUCCESS = v32_post_qmi_wlan0_stat_success()
+
+
 def v27_stream(
     ims_link_liveness_strategy: str,
     *,
@@ -8390,6 +8483,171 @@ def reduced_v30(source: bytes, strategy: str) -> dict[str, int]:
     }
 
 
+def reduced_v31(source: bytes, strategy: str) -> dict[str, int]:
+    output = reduce_v31_stream(
+        BytesIO(source),
+        V30_EXPERIMENT,
+        RESERVE_NAS_TAIL_STRATEGY,
+        RESERVE_LATE_IMS_RS_STRATEGY,
+        CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+        strategy,
+        V19_HOST_REDUCTION_CONTRACT,
+        V30_CELLULAR_DONE_INVALID_PROJECTION,
+        IMS_LINK_LIVENESS_PROJECTION,
+        NAS_AUTO_REGISTER_ORDER_PROJECTION,
+        STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+        NAS_OWNER_LIFETIME_PROJECTION,
+        IMS_WDS_SECOND_START_PROJECTION,
+        IMS_WDS_SECOND_START_ORDER_PROJECTION,
+    )
+    return {
+        key: int(value)
+        for key, value in (
+            line.split("=", 1) for line in output.decode("ascii").splitlines()
+        )
+    }
+
+
+def reduced_v32(source: bytes, strategy: str) -> dict[str, int]:
+    output = reduce_v32_stream(
+        BytesIO(source),
+        V30_EXPERIMENT,
+        RESERVE_NAS_TAIL_STRATEGY,
+        RESERVE_LATE_IMS_RS_STRATEGY,
+        CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+        strategy,
+        V19_HOST_REDUCTION_CONTRACT,
+        V30_CELLULAR_DONE_INVALID_PROJECTION,
+        IMS_LINK_LIVENESS_PROJECTION,
+        NAS_AUTO_REGISTER_ORDER_PROJECTION,
+        STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+        NAS_OWNER_LIFETIME_PROJECTION,
+        IMS_WDS_SECOND_START_PROJECTION,
+        IMS_WDS_SECOND_START_ORDER_PROJECTION,
+        POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+    )
+    return {
+        key: int(value)
+        for key, value in (
+            line.split("=", 1) for line in output.decode("ascii").splitlines()
+        )
+    }
+
+
+def reduced_v33(source: bytes, strategy: str) -> dict[str, int]:
+    output = reduce_v33_stream(
+        BytesIO(source),
+        V30_EXPERIMENT,
+        RESERVE_NAS_TAIL_STRATEGY,
+        RESERVE_LATE_IMS_RS_STRATEGY,
+        CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+        strategy,
+        V19_HOST_REDUCTION_CONTRACT,
+        V30_CELLULAR_DONE_INVALID_PROJECTION,
+        IMS_LINK_LIVENESS_PROJECTION,
+        NAS_AUTO_REGISTER_ORDER_PROJECTION,
+        STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+        NAS_OWNER_LIFETIME_PROJECTION,
+        IMS_WDS_SECOND_START_PROJECTION,
+        IMS_WDS_SECOND_START_ORDER_PROJECTION,
+        POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+        NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+    )
+    return {
+        key: int(value)
+        for key, value in (
+            line.split("=", 1) for line in output.decode("ascii").splitlines()
+        )
+    }
+
+
+def reduced_v34(source: bytes, strategy: str) -> dict[str, int]:
+    output = reduce_v34_stream(
+        BytesIO(source),
+        V30_EXPERIMENT,
+        RESERVE_NAS_TAIL_STRATEGY,
+        RESERVE_LATE_IMS_RS_STRATEGY,
+        CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+        strategy,
+        V19_HOST_REDUCTION_CONTRACT,
+        V30_CELLULAR_DONE_INVALID_PROJECTION,
+        IMS_LINK_LIVENESS_PROJECTION,
+        NAS_AUTO_REGISTER_ORDER_PROJECTION,
+        STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+        NAS_OWNER_LIFETIME_PROJECTION,
+        IMS_WDS_SECOND_START_PROJECTION,
+        IMS_WDS_SECOND_START_ORDER_PROJECTION,
+        POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+        NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+        NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+    )
+    return {
+        key: int(value)
+        for key, value in (
+            line.split("=", 1) for line in output.decode("ascii").splitlines()
+        )
+    }
+
+
+def reduced_v35(source: bytes, strategy: str) -> dict[str, int]:
+    output = reduce_v35_stream(
+        BytesIO(source),
+        V30_EXPERIMENT,
+        RESERVE_NAS_TAIL_STRATEGY,
+        RESERVE_LATE_IMS_RS_STRATEGY,
+        CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+        strategy,
+        V19_HOST_REDUCTION_CONTRACT,
+        V30_CELLULAR_DONE_INVALID_PROJECTION,
+        IMS_LINK_LIVENESS_PROJECTION,
+        NAS_AUTO_REGISTER_ORDER_PROJECTION,
+        STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+        NAS_OWNER_LIFETIME_PROJECTION,
+        IMS_WDS_SECOND_START_PROJECTION,
+        IMS_WDS_SECOND_START_ORDER_PROJECTION,
+        POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+        NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+        NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+        POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+    )
+    return {
+        key: int(value)
+        for key, value in (
+            line.split("=", 1) for line in output.decode("ascii").splitlines()
+        )
+    }
+
+
+def reduced_v36(source: bytes, strategy: str) -> dict[str, int]:
+    output = reduce_v36_stream(
+        BytesIO(source),
+        V30_EXPERIMENT,
+        RESERVE_NAS_TAIL_STRATEGY,
+        RESERVE_LATE_IMS_RS_STRATEGY,
+        CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+        strategy,
+        V19_HOST_REDUCTION_CONTRACT,
+        V30_CELLULAR_DONE_INVALID_PROJECTION,
+        IMS_LINK_LIVENESS_PROJECTION,
+        NAS_AUTO_REGISTER_ORDER_PROJECTION,
+        STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+        NAS_OWNER_LIFETIME_PROJECTION,
+        IMS_WDS_SECOND_START_PROJECTION,
+        IMS_WDS_SECOND_START_ORDER_PROJECTION,
+        POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+        NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+        NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+        POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+        IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
+    )
+    return {
+        key: int(value)
+        for key, value in (
+            line.split("=", 1) for line in output.decode("ascii").splitlines()
+        )
+    }
+
+
 V30_SECOND_START_INVALID_CASES = (
     *(
         (
@@ -8609,6 +8867,62 @@ def v30_invalid_stream(
     return b"\n".join(records) + b"\n" + v28_pid1_completion_tail(
         first_tick=first_tick
     )
+
+
+def v35_invalid_stream(
+    strategy: str,
+    row: tuple[str, str, str, int, tuple[int, int, int, int, int, int]],
+    *,
+    optional_stat: bytes = V26_INVALID_WLAN0_ABSENT,
+    first_tick: int = 1,
+) -> bytes:
+    """Render the exact source-linked status-1 wrapper failure closure."""
+    source = v30_invalid_stream(strategy, row, first_tick=first_tick)
+    source = source.replace(
+        V26_INVALID_BUFFERED_RESULT + b"\n",
+        V26_INVALID_BUFFERED_RESULT
+        + b"\n"
+        + V35_INVALID_WAIT_COMMAND_FAILED
+        + b"\n",
+        1,
+    )
+    source = source.replace(V26_INVALID_WLAN0_ABSENT, optional_stat, 1)
+    source = source.replace(V19_PAYLOAD_DONE, V35_INVALID_PAYLOAD_DONE, 1)
+    source = source.replace(
+        b"timed_out=0 status=0 elapsed=",
+        b"timed_out=0 status=1 elapsed=",
+        1,
+    )
+    return source
+
+
+def v36_invalid_stream(
+    strategy: str,
+    row: tuple[str, str, str, int, tuple[int, int, int, int, int, int]],
+    rejection_class: str,
+    *,
+    optional_stat: bytes = V26_INVALID_WLAN0_ABSENT,
+    first_tick: int = 1,
+) -> bytes:
+    """Render one exact v36 universally classified invalid row."""
+    source = v35_invalid_stream(
+        strategy,
+        row,
+        optional_stat=optional_stat,
+        first_tick=first_tick,
+    )
+    failed_check = row[2].encode("ascii")
+    needle = b"failed_check=" + failed_check + b" second_start_status="
+    replacement = (
+        b"failed_check="
+        + failed_check
+        + b" rejection_class="
+        + rejection_class.encode("ascii")
+        + b" second_start_status="
+    )
+    if source.count(needle) != 1:
+        raise AssertionError("v36 invalid fixture field insertion changed")
+    return source.replace(needle, replacement, 1)
 
 
 V29_OWNER_INVALID_CASES = (
@@ -10048,6 +10362,376 @@ class NativeImsReducerV19Test(unittest.TestCase):
             )
         self.assertEqual(raised.exception.code, code)
         return raised.exception
+
+    def assert_v31_error(
+        self, source: bytes, strategy: str, code: ErrorCode
+    ) -> ReduceError:
+        with self.assertRaises(ReduceError) as raised:
+            reduce_v31_stream(
+                BytesIO(source),
+                V30_EXPERIMENT,
+                RESERVE_NAS_TAIL_STRATEGY,
+                RESERVE_LATE_IMS_RS_STRATEGY,
+                CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+                strategy,
+                V19_HOST_REDUCTION_CONTRACT,
+                V30_CELLULAR_DONE_INVALID_PROJECTION,
+                IMS_LINK_LIVENESS_PROJECTION,
+                NAS_AUTO_REGISTER_ORDER_PROJECTION,
+                STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+                NAS_OWNER_LIFETIME_PROJECTION,
+                IMS_WDS_SECOND_START_PROJECTION,
+                IMS_WDS_SECOND_START_ORDER_PROJECTION,
+            )
+        self.assertEqual(raised.exception.code, code)
+        return raised.exception
+
+    def assert_v31_second_start_order(
+        self,
+        source: bytes,
+        strategy: str,
+        checkpoint: str,
+        subordinate_code: str,
+    ) -> ImsWdsSecondStartOrderError:
+        error = self.assert_v31_error(
+            source, strategy, ErrorCode.IMS_WDS_SECOND_START_ORDER
+        )
+        self.assertIsInstance(error, ImsWdsSecondStartOrderError)
+        self.assertEqual(
+            error.detail,
+            f"checkpoint={checkpoint} subordinate_code={subordinate_code}",
+        )
+        self.assertEqual(
+            tuple(token.split("=", 1)[0] for token in error.detail.split()),
+            V31_IMS_WDS_SECOND_START_ORDER_DETAIL_FIELDS,
+        )
+        for private in (
+            "status=", "slot=", "requests", "responses", "reserved",
+            "drains", "transaction", "offset", "accepted",
+            "errno", "packet", "handle", "raw", "timestamp", "pid",
+        ):
+            self.assertNotIn(private, error.detail)
+        return error
+
+    def assert_v32_error(
+        self, source: bytes, strategy: str, code: ErrorCode
+    ) -> ReduceError:
+        with self.assertRaises(ReduceError) as raised:
+            reduce_v32_stream(
+                BytesIO(source),
+                V30_EXPERIMENT,
+                RESERVE_NAS_TAIL_STRATEGY,
+                RESERVE_LATE_IMS_RS_STRATEGY,
+                CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+                strategy,
+                V19_HOST_REDUCTION_CONTRACT,
+                V30_CELLULAR_DONE_INVALID_PROJECTION,
+                IMS_LINK_LIVENESS_PROJECTION,
+                NAS_AUTO_REGISTER_ORDER_PROJECTION,
+                STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+                NAS_OWNER_LIFETIME_PROJECTION,
+                IMS_WDS_SECOND_START_PROJECTION,
+                IMS_WDS_SECOND_START_ORDER_PROJECTION,
+                POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+            )
+        self.assertEqual(raised.exception.code, code)
+        return raised.exception
+
+    def assert_v32_second_start_invalid(
+        self,
+        source: bytes,
+        strategy: str,
+        boundary: str,
+        reason: str,
+        failed_check: str,
+    ) -> ImsWdsSecondStartError:
+        error = self.assert_v32_error(
+            source, strategy, ErrorCode.IMS_WDS_SECOND_START_INVALID
+        )
+        self.assertIsInstance(error, ImsWdsSecondStartError)
+        self.assertEqual(
+            error.detail,
+            f"boundary={boundary} reason={reason} "
+            f"failed_check={failed_check}",
+        )
+        self.assertEqual(
+            tuple(token.split("=", 1)[0] for token in error.detail.split()),
+            IMS_WDS_SECOND_START_INVALID_DETAIL_FIELDS,
+        )
+        for private in (
+            "wlan0", "payload_stat", "mode", "dir=", "reg=", "blk=",
+            "size=", "path=", "status=", "handle=", "raw", "errno",
+        ):
+            self.assertNotIn(private, error.detail)
+        return error
+
+    def assert_v32_second_start_order(
+        self,
+        source: bytes,
+        strategy: str,
+        checkpoint: str,
+        subordinate_code: str,
+    ) -> ImsWdsSecondStartOrderError:
+        error = self.assert_v32_error(
+            source, strategy, ErrorCode.IMS_WDS_SECOND_START_ORDER
+        )
+        self.assertIsInstance(error, ImsWdsSecondStartOrderError)
+        self.assertEqual(
+            error.detail,
+            f"checkpoint={checkpoint} subordinate_code={subordinate_code}",
+        )
+        return error
+
+    def assert_v33_error(
+        self, source: bytes, strategy: str, code: ErrorCode
+    ) -> ReduceError:
+        with self.assertRaises(ReduceError) as raised:
+            reduce_v33_stream(
+                BytesIO(source),
+                V30_EXPERIMENT,
+                RESERVE_NAS_TAIL_STRATEGY,
+                RESERVE_LATE_IMS_RS_STRATEGY,
+                CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+                strategy,
+                V19_HOST_REDUCTION_CONTRACT,
+                V30_CELLULAR_DONE_INVALID_PROJECTION,
+                IMS_LINK_LIVENESS_PROJECTION,
+                NAS_AUTO_REGISTER_ORDER_PROJECTION,
+                STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+                NAS_OWNER_LIFETIME_PROJECTION,
+                IMS_WDS_SECOND_START_PROJECTION,
+                IMS_WDS_SECOND_START_ORDER_PROJECTION,
+                POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+                NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+            )
+        self.assertEqual(raised.exception.code, code)
+        return raised.exception
+
+    def assert_v33_continuity_order(
+        self,
+        source: bytes,
+        strategy: str,
+        checkpoint: str,
+        subordinate_code: ErrorCode = (
+            ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+        ),
+    ) -> NasAutoRegisterContinuityOrderError:
+        error = self.assert_v33_error(
+            source,
+            strategy,
+            ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+        )
+        self.assertIsInstance(error, NasAutoRegisterContinuityOrderError)
+        self.assertEqual(
+            error.detail,
+            f"checkpoint={checkpoint} "
+            f"subordinate_code={subordinate_code.value}",
+        )
+        self.assertEqual(
+            tuple(token.split("=", 1)[0] for token in error.detail.split()),
+            V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_DETAIL_FIELDS,
+        )
+        for private in (
+            "status=", "slot=", "boundary=", "result=", "requests",
+            "responses", "drains", "transaction", "wlan0", "payload_stat",
+            "mode=", "size=", "path=", "raw", "errno", "timestamp",
+            "handle", "packet", "pid=",
+        ):
+            self.assertNotIn(private, error.detail)
+        return error
+
+    def assert_v34_error(
+        self, source: bytes, strategy: str, code: ErrorCode
+    ) -> ReduceError:
+        with self.assertRaises(ReduceError) as raised:
+            reduce_v34_stream(
+                BytesIO(source),
+                V30_EXPERIMENT,
+                RESERVE_NAS_TAIL_STRATEGY,
+                RESERVE_LATE_IMS_RS_STRATEGY,
+                CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+                strategy,
+                V19_HOST_REDUCTION_CONTRACT,
+                V30_CELLULAR_DONE_INVALID_PROJECTION,
+                IMS_LINK_LIVENESS_PROJECTION,
+                NAS_AUTO_REGISTER_ORDER_PROJECTION,
+                STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+                NAS_OWNER_LIFETIME_PROJECTION,
+                IMS_WDS_SECOND_START_PROJECTION,
+                IMS_WDS_SECOND_START_ORDER_PROJECTION,
+                POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+                NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+                NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+            )
+        self.assertEqual(raised.exception.code, code)
+        return raised.exception
+
+    def assert_v34_continuity_order(
+        self,
+        source: bytes,
+        strategy: str,
+        checkpoint: str,
+        failed_check: str,
+        subordinate_code: ErrorCode = (
+            ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+        ),
+    ) -> V34NasAutoRegisterContinuityOrderError:
+        error = self.assert_v34_error(
+            source,
+            strategy,
+            ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+        )
+        self.assertIsInstance(error, V34NasAutoRegisterContinuityOrderError)
+        self.assertEqual(
+            error.detail,
+            f"checkpoint={checkpoint} "
+            f"subordinate_code={subordinate_code.value} "
+            f"failed_check={failed_check}",
+        )
+        self.assertEqual(
+            tuple(token.split("=", 1)[0] for token in error.detail.split()),
+            V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_DETAIL_FIELDS,
+        )
+        for private in (
+            "prerequisites_ok", "status=", "slot=", "boundary=", "result=",
+            "requests", "responses", "drains", "transaction", "wlan0",
+            "payload_stat", "mode=", "size=", "path=", "raw", "errno",
+            "timestamp", "handle", "packet", "pid=",
+        ):
+            self.assertNotIn(private, error.detail)
+        return error
+
+    def assert_v35_error(
+        self, source: bytes, strategy: str, code: ErrorCode
+    ) -> ReduceError:
+        with self.assertRaises(ReduceError) as raised:
+            reduce_v35_stream(
+                BytesIO(source),
+                V30_EXPERIMENT,
+                RESERVE_NAS_TAIL_STRATEGY,
+                RESERVE_LATE_IMS_RS_STRATEGY,
+                CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+                strategy,
+                V19_HOST_REDUCTION_CONTRACT,
+                V30_CELLULAR_DONE_INVALID_PROJECTION,
+                IMS_LINK_LIVENESS_PROJECTION,
+                NAS_AUTO_REGISTER_ORDER_PROJECTION,
+                STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+                NAS_OWNER_LIFETIME_PROJECTION,
+                IMS_WDS_SECOND_START_PROJECTION,
+                IMS_WDS_SECOND_START_ORDER_PROJECTION,
+                POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+                NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+                NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+                POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+            )
+        self.assertEqual(raised.exception.code, code)
+        return raised.exception
+
+    def assert_v35_second_start_invalid(
+        self,
+        source: bytes,
+        strategy: str,
+        boundary: str,
+        reason: str,
+        failed_check: str,
+    ) -> ImsWdsSecondStartError:
+        error = self.assert_v35_error(
+            source, strategy, ErrorCode.IMS_WDS_SECOND_START_INVALID
+        )
+        self.assertIsInstance(error, ImsWdsSecondStartError)
+        self.assertEqual(
+            error.detail,
+            f"boundary={boundary} reason={reason} "
+            f"failed_check={failed_check}",
+        )
+        for private in (
+            "line=79", "wait-qmi", "failures=1", "status=1", "wlan0",
+            "payload_stat", "mode=", "size=", "path=", "pid=", "elapsed=",
+            "raw", "errno", "timestamp", "handle=", "packet=",
+        ):
+            self.assertNotIn(private, error.detail)
+        return error
+
+    def assert_v35_second_start_order(
+        self,
+        source: bytes,
+        strategy: str,
+        checkpoint: str,
+        subordinate_code: str,
+    ) -> ImsWdsSecondStartOrderError:
+        error = self.assert_v35_error(
+            source, strategy, ErrorCode.IMS_WDS_SECOND_START_ORDER
+        )
+        self.assertIsInstance(error, ImsWdsSecondStartOrderError)
+        self.assertEqual(
+            error.detail,
+            f"checkpoint={checkpoint} subordinate_code={subordinate_code}",
+        )
+        self.assertEqual(
+            tuple(token.split("=", 1)[0] for token in error.detail.split()),
+            V35_IMS_WDS_SECOND_START_ORDER_DETAIL_FIELDS,
+        )
+        return error
+
+    def assert_v36_error(
+        self, source: bytes, strategy: str, code: ErrorCode
+    ) -> ReduceError:
+        with self.assertRaises(ReduceError) as raised:
+            reduce_v36_stream(
+                BytesIO(source),
+                V30_EXPERIMENT,
+                RESERVE_NAS_TAIL_STRATEGY,
+                RESERVE_LATE_IMS_RS_STRATEGY,
+                CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+                strategy,
+                V19_HOST_REDUCTION_CONTRACT,
+                V30_CELLULAR_DONE_INVALID_PROJECTION,
+                IMS_LINK_LIVENESS_PROJECTION,
+                NAS_AUTO_REGISTER_ORDER_PROJECTION,
+                STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+                NAS_OWNER_LIFETIME_PROJECTION,
+                IMS_WDS_SECOND_START_PROJECTION,
+                IMS_WDS_SECOND_START_ORDER_PROJECTION,
+                POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+                NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+                NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+                POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+                IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
+            )
+        self.assertEqual(raised.exception.code, code)
+        return raised.exception
+
+    def assert_v36_second_start_invalid(
+        self,
+        source: bytes,
+        strategy: str,
+        boundary: str,
+        reason: str,
+        failed_check: str,
+        rejection_class: str,
+    ) -> V36ImsWdsSecondStartError:
+        error = self.assert_v36_error(
+            source, strategy, ErrorCode.IMS_WDS_SECOND_START_INVALID
+        )
+        self.assertIsInstance(error, V36ImsWdsSecondStartError)
+        self.assertEqual(
+            error.detail,
+            f"boundary={boundary} reason={reason} "
+            f"failed_check={failed_check} rejection_class={rejection_class}",
+        )
+        self.assertEqual(
+            tuple(token.split("=", 1)[0] for token in error.detail.split()),
+            V36_IMS_WDS_SECOND_START_INVALID_DETAIL_FIELDS,
+        )
+        for private in (
+            "result=", "error=", "handle=", "packet=", "line=79",
+            "wait-qmi", "failures=1", "status=1", "wlan0",
+            "payload_stat", "mode=", "size=", "path=", "pid=",
+            "elapsed=", "raw", "errno", "timestamp",
+        ):
+            self.assertNotIn(private, error.detail)
+        return error
 
     def assert_v30_second_start_invalid(
         self,
@@ -16350,6 +17034,565 @@ class NativeImsReducerV19Test(unittest.TestCase):
             PUBLIC_V29_STRUCTURED_ERROR_CODES,
         )
 
+    def test_v31_closed_order_table_all_sites_and_pairs(self) -> None:
+        expected = (
+            ("action-await", ("unexpected-parent-record",)),
+            ("action-terminal", ("producer-state", "strategy-tuple")),
+            (
+                "action-invalid",
+                ("producer-state", "row-tuple", "predecessor-relation"),
+            ),
+            (
+                "wds-predecessor",
+                (
+                    "producer-state",
+                    "continuity-relation",
+                    "invalid-adjacency",
+                ),
+            ),
+            ("post-terminal-slot", ("next-parent-record",)),
+            (
+                "invalid-tail",
+                (
+                    "voice-gate",
+                    "marker-order",
+                    "buffered-result",
+                    "wlan0-absence",
+                    "payload-done",
+                ),
+            ),
+            (
+                "cellular-join",
+                (
+                    "nonaxis-status",
+                    "marker-state",
+                    "done-relation",
+                    "qmi-status",
+                ),
+            ),
+            ("terminal-eof", ("incomplete",)),
+        )
+        self.assertEqual(
+            V31_IMS_WDS_SECOND_START_ORDER_SUBORDINATE_ALLOWLIST,
+            expected,
+        )
+        expected_pairs = {
+            (checkpoint, subordinate)
+            for checkpoint, subordinates in expected
+            for subordinate in subordinates
+        }
+        self.assertEqual(len(expected), 8)
+        self.assertEqual(len(expected_pairs), 20)
+        self.assertEqual(
+            V31_IMS_WDS_SECOND_START_ORDER_DETAIL_FIELDS,
+            ("checkpoint", "subordinate_code"),
+        )
+        self.assertEqual(
+            IMS_WDS_SECOND_START_ORDER_PROJECTION,
+            "closed-checkpoint-subordinate-error-code-no-raw-v1",
+        )
+        self.assertEqual(V31_OUTPUT_ORDER, V30_OUTPUT_ORDER)
+        self.assertEqual(len(V31_OUTPUT_ORDER), 132)
+        self.assertIn(
+            ErrorCode.IMS_WDS_SECOND_START_ORDER,
+            PUBLIC_V30_CODE_ONLY_ERROR_CODES,
+        )
+        self.assertNotIn(
+            ErrorCode.IMS_WDS_SECOND_START_ORDER,
+            PUBLIC_V30_STRUCTURED_ERROR_CODES,
+        )
+        self.assertNotIn(
+            ErrorCode.IMS_WDS_SECOND_START_ORDER,
+            PUBLIC_V31_CODE_ONLY_ERROR_CODES,
+        )
+        self.assertIn(
+            ErrorCode.IMS_WDS_SECOND_START_ORDER,
+            PUBLIC_V31_STRUCTURED_ERROR_CODES,
+        )
+
+        reducer_text = REDUCER.read_text()
+        anchor = (
+            "v31-closed-ims-wds-second-start-order-checkpoint-projection"
+        )
+        self.assertEqual(
+            reducer_text.count(f"@ref LLP 0157#{anchor}"), 1
+        )
+        heading = next(
+            line
+            for line in LLP_0157.read_text().splitlines()
+            if line
+            == "##### v31 closed IMS-WDS second-Start order checkpoint "
+            "projection"
+        )
+        self.assertEqual(
+            "-".join(heading.lstrip("#").strip().lower().split()),
+            anchor.lower(),
+        )
+        tree = ast.parse(reducer_text)
+        tagged_pairs: list[tuple[str, str]] = []
+        for node in ast.walk(tree):
+            if not (
+                isinstance(node, ast.Raise)
+                and isinstance(node.exc, ast.Call)
+                and isinstance(node.exc.func, ast.Name)
+                and node.exc.func.id
+                == "_ims_wds_second_start_order_error"
+            ):
+                continue
+            self.assertEqual(len(node.exc.args), 3)
+            self.assertIsInstance(node.exc.args[0], ast.Name)
+            self.assertIn(
+                node.exc.args[0].id,
+                {
+                    "order_projection",
+                    "ims_wds_second_start_order_projection",
+                },
+            )
+            self.assertIsInstance(node.exc.args[1], ast.Constant)
+            self.assertIsInstance(node.exc.args[2], ast.Constant)
+            tagged_pairs.append(
+                (node.exc.args[1].value, node.exc.args[2].value)
+            )
+        self.assertEqual(len(tagged_pairs), 20)
+        self.assertEqual(set(tagged_pairs), expected_pairs)
+        self.assertEqual(len(set(tagged_pairs)), len(tagged_pairs))
+        self.assertNotIn(
+            "raise ReduceError(ErrorCode.IMS_WDS_SECOND_START_ORDER)",
+            reducer_text,
+        )
+
+        for checkpoint, subordinate in sorted(expected_pairs):
+            with self.subTest(
+                checkpoint=checkpoint, subordinate=subordinate
+            ):
+                error = ImsWdsSecondStartOrderError(
+                    checkpoint, subordinate
+                )
+                self.assertEqual(
+                    error.detail,
+                    f"checkpoint={checkpoint} "
+                    f"subordinate_code={subordinate}",
+                )
+                self.assertEqual(
+                    error.code, ErrorCode.IMS_WDS_SECOND_START_ORDER
+                )
+                old = _ims_wds_second_start_order_error(
+                    None, checkpoint, subordinate
+                )
+                self.assertIs(type(old), ReduceError)
+                self.assertFalse(hasattr(old, "detail"))
+                new = _ims_wds_second_start_order_error(
+                    IMS_WDS_SECOND_START_ORDER_PROJECTION,
+                    checkpoint,
+                    subordinate,
+                )
+                self.assertIsInstance(new, ImsWdsSecondStartOrderError)
+        with self.assertRaises(TypeError):
+            ImsWdsSecondStartOrderError("action-await", "raw-value")
+        with self.assertRaises(TypeError):
+            ImsWdsSecondStartOrderError(
+                "private-checkpoint", "unexpected-parent-record"
+            )
+        internal = _ims_wds_second_start_order_error(
+            "wrong-projection",
+            "action-await",
+            "unexpected-parent-record",
+        )
+        self.assertEqual(internal.code, ErrorCode.INTERNAL)
+
+    def test_v31_success_is_exact_v30_output_for_both_arms_and_outcomes(
+        self,
+    ) -> None:
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            for result, boundary, slot in (
+                ("survived", "final-cutoff", 16),
+                ("target-disconnected", "slot-start", 3),
+                ("non-target", "slot-post-subslots", 2),
+            ):
+                with self.subTest(strategy=strategy, result=result):
+                    source = v30_stream(
+                        strategy,
+                        result=result,
+                        boundary=boundary,
+                        slot=slot,
+                    )
+                    self.assertEqual(
+                        reduced_v31(source, strategy),
+                        reduced_v30(source, strategy),
+                    )
+
+    def test_v31_all_order_sites_are_runtime_projected_and_v30_is_bare(
+        self,
+    ) -> None:
+        import tools.rung17b.reduce_nclear_native_ims as reducer_module
+
+        strategy = SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+        reserve_strategy = RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY
+        source = v30_stream(strategy)
+        terminal = v30_ims_wds_second_start_terminal(strategy)
+        slot5 = next(
+            line
+            for line in source.splitlines()
+            if line.startswith(b"nas_auto_register phase=slot ")
+            and b" slot=5 " in line
+        )
+        invalid_row = next(
+            row
+            for row in v30_second_start_invalid_rows(strategy)
+            if row[:3]
+            == ("action-window", "start-rejected", "start-result")
+        )
+        invalid = v30_invalid_stream(strategy, invalid_row)
+        invalid_record = v30_ims_wds_second_start_invalid(
+            strategy, invalid_row
+        )
+        marker = v30_cellular_done_invalid_marker(1)
+        invalid_qmi = next(
+            line
+            for line in invalid.splitlines()
+            if line.startswith(b"qmi_cellular_done ")
+        )
+        invalid_call = next(
+            line
+            for line in invalid.splitlines()
+            if line.startswith(b"qmi_call_done ")
+        )
+        predecessor_row = next(
+            row
+            for row in v30_second_start_invalid_rows(strategy)
+            if row[:3]
+            == (
+                "action-entry",
+                "wds-continuity-loss",
+                "entry-wds-continuity",
+            )
+        )
+        predecessor_stream = v30_invalid_stream(
+            strategy, predecessor_row
+        )
+        predecessor = v30_ims_wds_second_start_wds_invalid(
+            "action-entry", semantic=True
+        )
+        truncated_invalid = (
+            b"\n".join(
+                invalid.splitlines()[
+                    : invalid.splitlines().index(invalid_record) + 1
+                ]
+            )
+            + b"\n"
+        )
+        runtime_cases = (
+            (
+                "action-await",
+                "unexpected-parent-record",
+                source.replace(terminal + b"\n", b"", 1),
+            ),
+            (
+                "action-terminal",
+                "producer-state",
+                source.replace(
+                    slot5 + b"\n",
+                    slot5 + b"\n" + terminal + b"\n",
+                    1,
+                ),
+            ),
+            (
+                "action-terminal",
+                "strategy-tuple",
+                source.replace(
+                    terminal,
+                    terminal.replace(
+                        strategy.encode("ascii"),
+                        reserve_strategy.encode("ascii"),
+                        1,
+                    ),
+                    1,
+                ),
+            ),
+            (
+                "action-invalid",
+                "producer-state",
+                source.replace(
+                    slot5 + b"\n",
+                    slot5 + b"\n" + invalid_record + b"\n",
+                    1,
+                ),
+            ),
+            (
+                "action-invalid",
+                "row-tuple",
+                invalid.replace(
+                    invalid_record,
+                    invalid_record.replace(
+                        b"requests_sent=1", b"requests_sent=0", 1
+                    ),
+                    1,
+                ),
+            ),
+            (
+                "action-invalid",
+                "predecessor-relation",
+                predecessor_stream.replace(predecessor + b"\n", b"", 1),
+            ),
+            (
+                "wds-predecessor",
+                "producer-state",
+                source.replace(
+                    slot5 + b"\n",
+                    slot5 + b"\n" + predecessor + b"\n",
+                    1,
+                ),
+            ),
+            (
+                "wds-predecessor",
+                "continuity-relation",
+                predecessor_stream.replace(
+                    predecessor,
+                    predecessor.replace(
+                        b"status=disconnected", b"status=connected", 1
+                    ),
+                    1,
+                ),
+            ),
+            (
+                "wds-predecessor",
+                "invalid-adjacency",
+                predecessor_stream.replace(
+                    predecessor + b"\n",
+                    (predecessor + b"\n") * 2,
+                    1,
+                ),
+            ),
+            (
+                "post-terminal-slot",
+                "next-parent-record",
+                source.replace(
+                    terminal + b"\n", (terminal + b"\n") * 2, 1
+                ),
+            ),
+            (
+                "invalid-tail",
+                "voice-gate",
+                invalid.replace(
+                    V26_INVALID_VOICE_DIAL_GATE,
+                    b"voice_dial_gate prerequisites_ok=1",
+                    1,
+                ),
+            ),
+            (
+                "invalid-tail",
+                "marker-order",
+                invalid.replace(marker + b"\n", b"", 1),
+            ),
+            (
+                "invalid-tail",
+                "buffered-result",
+                invalid.replace(
+                    V26_INVALID_BUFFERED_RESULT,
+                    V27_SUCCESS_BUFFERED_RESULT,
+                    1,
+                ),
+            ),
+            (
+                "invalid-tail",
+                "wlan0-absence",
+                invalid.replace(V26_INVALID_WLAN0_ABSENT + b"\n", b"", 1),
+            ),
+            (
+                "invalid-tail",
+                "payload-done",
+                invalid.replace(
+                    V19_PAYLOAD_DONE, V27_SUCCESS_GENERAL_DATA, 1
+                ),
+            ),
+            (
+                "cellular-join",
+                "done-relation",
+                invalid.replace(
+                    invalid_call,
+                    invalid_call.replace(
+                        b"prerequisites_ok=0", b"prerequisites_ok=1", 1
+                    ),
+                    1,
+                ),
+            ),
+            (
+                "cellular-join",
+                "qmi-status",
+                invalid.replace(
+                    invalid_qmi,
+                    invalid_qmi.replace(
+                        b"ims_wds_second_start_status=1",
+                        b"ims_wds_second_start_status=0",
+                        1,
+                    ),
+                    1,
+                ),
+            ),
+            ("terminal-eof", "incomplete", truncated_invalid),
+        )
+        self.assertEqual(len(runtime_cases), 18)
+        for checkpoint, subordinate, damaged in runtime_cases:
+            with self.subTest(
+                checkpoint=checkpoint, subordinate=subordinate
+            ):
+                self.assertNotEqual(damaged, source)
+                self.assert_v31_second_start_order(
+                    damaged, strategy, checkpoint, subordinate
+                )
+                old = self.assert_v30_error(
+                    damaged,
+                    strategy,
+                    ErrorCode.IMS_WDS_SECOND_START_ORDER,
+                )
+                self.assertIs(type(old), ReduceError)
+                self.assertFalse(hasattr(old, "detail"))
+
+        # The marker-state and nonaxis-status checks intentionally duplicate
+        # earlier full-stream guards at the final cellular/call join.  Exercise
+        # those defensive throw sites with fields parsed from exact producer
+        # records; no source transcript can bypass the earlier equivalent
+        # guard merely to reach them.
+        success_qmi = next(
+            line
+            for line in source.splitlines()
+            if line.startswith(b"qmi_cellular_done ")
+        )
+        success_call = next(
+            line
+            for line in source.splitlines()
+            if line.startswith(b"qmi_call_done ")
+        )
+        cellular = reducer_module._parse_fixed_int_record(
+            success_qmi,
+            b"qmi_cellular_done ",
+            reducer_module.QMI_CELLULAR_DONE_V30_KEYS,
+            canonical_decimal=True,
+        )
+        call = reducer_module._parse_fixed_int_record(
+            success_call,
+            b"qmi_call_done ",
+            reducer_module.QMI_CALL_DONE_V19_KEYS,
+            (b"android_stack=false", b"target=diagnostic-none"),
+            canonical_decimal=True,
+        )
+        self.assertIsNotNone(cellular)
+        self.assertIsNotNone(call)
+        assert cellular is not None and call is not None
+        wrong_cellular = dict(cellular)
+        wrong_cellular["ims_wds_second_start_status"] = 3
+        nonaxis_args = (
+            None,
+            RESERVE_NAS_TAIL_STRATEGY,
+            "cutoff",
+            7,
+            "terminal",
+            {"result": "survived", "continuity_status": 0},
+            2,
+            True,
+            0,
+            "terminal",
+            None,
+            "released",
+            None,
+            "terminal",
+            None,
+            wrong_cellular,
+            call,
+            NAS_AUTO_REGISTER_ORDER_PROJECTION,
+        )
+        for projection, expected_type in (
+            (None, ReduceError),
+            (
+                IMS_WDS_SECOND_START_ORDER_PROJECTION,
+                ImsWdsSecondStartOrderError,
+            ),
+        ):
+            with self.subTest(
+                checkpoint="cellular-join",
+                subordinate="nonaxis-status",
+                projection=projection,
+            ):
+                with self.assertRaises(ReduceError) as raised:
+                    reducer_module._v30_cellular_done_invalid_fields(
+                        *nonaxis_args, projection
+                    )
+                self.assertIs(type(raised.exception), expected_type)
+                if projection is not None:
+                    self.assertEqual(
+                        raised.exception.detail,
+                        "checkpoint=cellular-join "
+                        "subordinate_code=nonaxis-status",
+                    )
+
+        invalid_fields = (
+            reducer_module._parse_v30_ims_wds_second_start_invalid(
+                invalid_record, strategy
+            )
+        )
+        marker_fields = reducer_module._parse_v30_cellular_done_invalid_marker(
+            marker
+        )
+        invalid_cellular = reducer_module._parse_fixed_int_record(
+            invalid_qmi,
+            b"qmi_cellular_done ",
+            reducer_module.QMI_CELLULAR_DONE_V30_KEYS,
+            canonical_decimal=True,
+        )
+        invalid_call_fields = reducer_module._parse_fixed_int_record(
+            invalid_call,
+            b"qmi_call_done ",
+            reducer_module.QMI_CALL_DONE_V19_KEYS,
+            (b"android_stack=false", b"target=diagnostic-none"),
+            canonical_decimal=True,
+        )
+        self.assertIsNotNone(invalid_cellular)
+        self.assertIsNotNone(invalid_call_fields)
+        assert invalid_cellular is not None and invalid_call_fields is not None
+        marker_args = (
+            marker_fields,
+            RESERVE_NAS_TAIL_STRATEGY,
+            "active",
+            4,
+            "before-entry",
+            None,
+            0,
+            False,
+            0,
+            "terminal",
+            None,
+            "before",
+            None,
+            "invalid",
+            invalid_fields,
+            invalid_cellular,
+            invalid_call_fields,
+            NAS_AUTO_REGISTER_ORDER_PROJECTION,
+        )
+        for projection, expected_type in (
+            (None, ReduceError),
+            (
+                IMS_WDS_SECOND_START_ORDER_PROJECTION,
+                ImsWdsSecondStartOrderError,
+            ),
+        ):
+            with self.subTest(
+                checkpoint="cellular-join",
+                subordinate="marker-state",
+                projection=projection,
+            ):
+                with self.assertRaises(ReduceError) as raised:
+                    reducer_module._v30_cellular_done_invalid_fields(
+                        *marker_args, projection
+                    )
+                self.assertIs(type(raised.exception), expected_type)
+                if projection is not None:
+                    self.assertEqual(
+                        raised.exception.detail,
+                        "checkpoint=cellular-join "
+                        "subordinate_code=marker-state",
+                    )
+
     def test_v30_success_both_arms_all_outcomes_exact_132(self) -> None:
         expected = {
             RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY:
@@ -17586,7 +18829,339 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 error = self.assert_v30_error(damaged, strategy, code)
                 self.assertNotIsInstance(error, ImsWdsSecondStartError)
 
-    def test_v30_cross_version_cli_projection_and_structured_stderr(self) -> None:
+    def test_v32_optional_stat_contract_source_and_privacy_surface(self) -> None:
+        self.assertEqual(
+            POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+            "fixed-label-path-optional-missing-marker-or-stat-success-"
+            "values-validated-dropped-no-raw-v1",
+        )
+        self.assertEqual(V32_OUTPUT_ORDER, V31_OUTPUT_ORDER)
+        self.assertEqual(len(V32_OUTPUT_ORDER), 132)
+        self.assertEqual(
+            PUBLIC_V32_CODE_ONLY_ERROR_CODES,
+            PUBLIC_V31_CODE_ONLY_ERROR_CODES,
+        )
+        self.assertEqual(
+            PUBLIC_V32_STRUCTURED_ERROR_CODES,
+            PUBLIC_V31_STRUCTURED_ERROR_CODES,
+        )
+        self.assertTrue(
+            _v32_post_qmi_wlan0_optional_stat_valid(
+                V26_INVALID_WLAN0_ABSENT
+            )
+        )
+        self.assertTrue(
+            _v32_post_qmi_wlan0_optional_stat_valid(
+                V32_POST_QMI_WLAN0_STAT_SUCCESS
+            )
+        )
+        self.assertIsNotNone(
+            V32_POST_QMI_WLAN0_STAT_SUCCESS_RE.fullmatch(
+                V32_POST_QMI_WLAN0_STAT_SUCCESS
+            )
+        )
+
+        source = EXPOSE_TOOL.read_text(encoding="utf-8")
+        self.assertIn(
+            'payload_acm_markerf("event=payload_stat_optional_missing '
+            'label=%s path=%s",',
+            source,
+        )
+        self.assertIn(
+            'payload_acm_markerf("event=payload_stat label=%s mode=%o '
+            'dir=%d reg=%d blk=%d size=%lld path=%s",',
+            source,
+        )
+        self.assertIn("st.st_mode & 0177777", source)
+        self.assertIn("(long long)st.st_size", source)
+        self.assertIn(
+            "optional:stat-optional wlan0_absent_after_qmi "
+            "/sys/class/net/wlan0",
+            V19_PAYLOAD.read_text(encoding="utf-8"),
+        )
+        reducer_text = REDUCER.read_text(encoding="utf-8")
+        anchor = "v32-post-qmi-wlan0-optional-stat-tail-normalization"
+        self.assertEqual(reducer_text.count(f"@ref LLP 0157#{anchor}"), 1)
+        self.assertIn(
+            "##### v32 post-QMI wlan0 optional-stat tail normalization",
+            LLP_0157.read_text(encoding="utf-8"),
+        )
+
+    def test_v32_optional_stat_exact_domains_and_relations(self) -> None:
+        valid = (
+            V26_INVALID_WLAN0_ABSENT,
+            v32_post_qmi_wlan0_stat_success(
+                mode="0", is_dir=0, size=str(-(1 << 63))
+            ),
+            v32_post_qmi_wlan0_stat_success(
+                mode="177777", is_dir=0, size=str((1 << 63) - 1)
+            ),
+            v32_post_qmi_wlan0_stat_success(mode="40755", is_dir=1),
+            v32_post_qmi_wlan0_stat_success(
+                mode="100644", is_dir=0, is_reg=1
+            ),
+            v32_post_qmi_wlan0_stat_success(
+                mode="60600", is_dir=0, is_block=1
+            ),
+            v32_post_qmi_wlan0_stat_success(mode="20600", is_dir=0),
+            v32_post_qmi_wlan0_stat_success(mode="140777", is_dir=0),
+        )
+        for record in valid:
+            with self.subTest(valid=record):
+                self.assertTrue(
+                    _v32_post_qmi_wlan0_optional_stat_valid(record)
+                )
+
+        canonical = V32_POST_QMI_WLAN0_STAT_SUCCESS
+        invalid = (
+            canonical.replace(b"mode=40755", b"mode=040755", 1),
+            canonical.replace(b"mode=40755", b"mode=00", 1),
+            canonical.replace(b"mode=40755", b"mode=8", 1),
+            canonical.replace(b"mode=40755", b"mode=-1", 1),
+            canonical.replace(b"mode=40755", b"mode=+1", 1),
+            canonical.replace(b"mode=40755", b"mode=200000", 1),
+            canonical.replace(b"dir=1", b"dir=0", 1),
+            canonical.replace(b"dir=1", b"dir=2", 1),
+            canonical.replace(b"reg=0", b"reg=1", 1),
+            canonical.replace(b"blk=0", b"blk=1", 1),
+            canonical.replace(b"size=0", b"size=00", 1),
+            canonical.replace(b"size=0", b"size=-0", 1),
+            canonical.replace(b"size=0", b"size=+1", 1),
+            canonical.replace(
+                b"size=0", b"size=" + str(1 << 63).encode(), 1
+            ),
+            canonical.replace(
+                b"size=0", b"size=" + str(-(1 << 63) - 1).encode(), 1
+            ),
+            canonical.replace(
+                b"wlan0_absent_after_qmi", b"wlan0_present_after_qmi", 1
+            ),
+            canonical.replace(b"/sys/class/net/wlan0", b"/sys/class/net/wlan1", 1),
+            canonical + b" extra=1",
+            b"EXPOSE payload event=payload_stat_failed "
+            b"label=wlan0_absent_after_qmi errno=2 "
+            b"path=/sys/class/net/wlan0",
+            V26_INVALID_WLAN0_ABSENT + b" extra=1",
+        )
+        self.assertEqual(len(set(invalid)), len(invalid))
+        for record in invalid:
+            with self.subTest(invalid=record):
+                self.assertFalse(
+                    _v32_post_qmi_wlan0_optional_stat_valid(record)
+                )
+
+    def test_v32_both_optional_stat_branches_surface_all_held_invalid_rows(
+        self,
+    ) -> None:
+        row_count = 0
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            for row in v30_second_start_invalid_rows(strategy):
+                row_count += 1
+                source = v30_invalid_stream(strategy, row)
+                boundary, reason, failed_check = row[:3]
+                for branch, record in (
+                    ("optional-marker", V26_INVALID_WLAN0_ABSENT),
+                    ("stat-success", V32_POST_QMI_WLAN0_STAT_SUCCESS),
+                ):
+                    with self.subTest(
+                        strategy=strategy,
+                        row=row,
+                        branch=branch,
+                    ):
+                        candidate = source.replace(
+                            V26_INVALID_WLAN0_ABSENT, record, 1
+                        )
+                        self.assert_v32_second_start_invalid(
+                            candidate,
+                            strategy,
+                            boundary,
+                            reason,
+                            failed_check,
+                        )
+                present = source.replace(
+                    V26_INVALID_WLAN0_ABSENT,
+                    V32_POST_QMI_WLAN0_STAT_SUCCESS,
+                    1,
+                )
+                old = self.assert_v30_error(
+                    present, strategy, ErrorCode.IMS_WDS_SECOND_START_ORDER
+                )
+                self.assertIs(type(old), ReduceError)
+                self.assertFalse(hasattr(old, "detail"))
+                self.assert_v31_second_start_order(
+                    present,
+                    strategy,
+                    "invalid-tail",
+                    "wlan0-absence",
+                )
+        self.assertEqual(row_count, 31)
+
+    def test_v32_optional_stat_mutations_fail_closed_at_same_checkpoint(
+        self,
+    ) -> None:
+        strategy = SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+        row = next(
+            row
+            for row in v30_second_start_invalid_rows(strategy)
+            if row[:3]
+            == ("action-window", "start-rejected", "start-result")
+        )
+        source = v30_invalid_stream(strategy, row)
+        canonical = V32_POST_QMI_WLAN0_STAT_SUCCESS
+        mutations = (
+            canonical.replace(b"mode=40755", b"mode=100755", 1),
+            canonical.replace(b"dir=1", b"dir=0", 1),
+            canonical.replace(b"size=0", b"size=9223372036854775808", 1),
+            canonical.replace(b"label=", b"unexpected=", 1),
+            canonical.replace(b" path=", b" extra=0 path=", 1),
+            b"EXPOSE payload event=payload_stat_failed "
+            b"label=wlan0_absent_after_qmi errno=2 "
+            b"path=/sys/class/net/wlan0",
+            b"EXPOSE payload event=payload_command_failed line=80 optional=1 "
+            b"text=stat-optional wlan0_absent_after_qmi /sys/class/net/wlan0",
+            b"",
+        )
+        for record in mutations:
+            with self.subTest(record=record):
+                damaged = source.replace(
+                    V26_INVALID_WLAN0_ABSENT, record, 1
+                )
+                self.assert_v32_second_start_order(
+                    damaged,
+                    strategy,
+                    "invalid-tail",
+                    "wlan0-absence",
+                )
+
+        for record in (
+            V26_INVALID_WLAN0_ABSENT,
+            V32_POST_QMI_WLAN0_STAT_SUCCESS,
+        ):
+            with self.subTest(duplicate=record):
+                duplicate = source.replace(
+                    V26_INVALID_WLAN0_ABSENT,
+                    record + b"\n" + record,
+                    1,
+                )
+                self.assert_v32_second_start_order(
+                    duplicate,
+                    strategy,
+                    "invalid-tail",
+                    "payload-done",
+                )
+
+    def test_v32_success_output_and_prior_adapters_are_unchanged(self) -> None:
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            for result, boundary, slot in (
+                ("survived", "final-cutoff", 16),
+                ("target-disconnected", "slot-start", 3),
+                ("non-target", "slot-post-subslots", 2),
+            ):
+                with self.subTest(strategy=strategy, result=result):
+                    source = v30_stream(
+                        strategy,
+                        result=result,
+                        boundary=boundary,
+                        slot=slot,
+                    )
+                    self.assertEqual(
+                        reduced_v32(source, strategy),
+                        reduced_v31(source, strategy),
+                    )
+                    self.assertEqual(
+                        reduced_v31(source, strategy),
+                        reduced_v30(source, strategy),
+                    )
+
+    def test_v32_cli_projection_arity_cross_version_and_no_raw(self) -> None:
+        strategy = SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+        argv = [
+            sys.executable, "-B", "-I", "-S", str(REDUCER),
+            V30_EXPERIMENT, RESERVE_NAS_TAIL_STRATEGY,
+            RESERVE_LATE_IMS_RS_STRATEGY,
+            CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY, strategy,
+            V19_HOST_REDUCTION_CONTRACT,
+            V30_CELLULAR_DONE_INVALID_PROJECTION,
+            IMS_LINK_LIVENESS_PROJECTION,
+            NAS_AUTO_REGISTER_ORDER_PROJECTION,
+            STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+            NAS_OWNER_LIFETIME_PROJECTION,
+            IMS_WDS_SECOND_START_PROJECTION,
+            IMS_WDS_SECOND_START_ORDER_PROJECTION,
+            POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+            NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+            NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+            POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+            IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
+        ]
+        success = subprocess.run(
+            argv, input=v30_stream(strategy), stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, check=False,
+        )
+        self.assertEqual(success.returncode, 0, success.stderr)
+        self.assertEqual(success.stderr, b"")
+        self.assertEqual(len(success.stdout.splitlines()), 132)
+
+        missing = subprocess.run(
+            argv[:-1], input=v30_stream(strategy), stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, check=False,
+        )
+        self.assertEqual(missing.returncode, 1)
+        self.assertEqual(
+            missing.stderr,
+            b"native IMS diagnostic reduction failed code=experiment_contract\n",
+        )
+        for replacement in (
+            "wrong-post-qmi-wlan0-optional-stat-projection",
+            POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+        ):
+            with self.subTest(replacement=replacement):
+                wrong = subprocess.run(
+                    [*argv[:-1], replacement],
+                    input=v30_stream(strategy),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                )
+                self.assertEqual(wrong.returncode, 1)
+                self.assertEqual(
+                    wrong.stderr,
+                    b"native IMS diagnostic reduction failed "
+                    b"code=nas_primary_projection_invalid\n",
+                )
+
+        row = next(
+            row
+            for row in v30_second_start_invalid_rows(strategy)
+            if row[:3]
+            == ("action-window", "start-rejected", "start-result")
+        )
+        present = v36_invalid_stream(
+            strategy,
+            row,
+            "canonical-no-effect",
+            optional_stat=V32_POST_QMI_WLAN0_STAT_SUCCESS,
+        )
+        failed = subprocess.run(
+            argv, input=present, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, check=False,
+        )
+        self.assertEqual(failed.returncode, 1)
+        self.assertEqual(failed.stdout, b"")
+        self.assertEqual(
+            failed.stderr,
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_second_start_invalid boundary=action-window "
+            b"reason=start-rejected failed_check=start-result "
+            b"rejection_class=canonical-no-effect\n",
+        )
+        for private in (
+            b"wlan0", b"payload_stat", b"mode", b"dir=", b"reg=",
+            b"blk=", b"size=", b"path=", b"40755",
+        ):
+            self.assertNotIn(private, failed.stderr)
+
+    def test_v31_cross_version_cli_projection_and_structured_stderr(self) -> None:
         for strategy in IMS_WDS_SECOND_START_STRATEGIES:
             self.assert_v30_error(
                 v29_stream(CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY),
@@ -17609,6 +19184,12 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 STAGE0_PAYLOAD_COMPLETION_PROJECTION,
                 NAS_OWNER_LIFETIME_PROJECTION,
                 IMS_WDS_SECOND_START_PROJECTION,
+                IMS_WDS_SECOND_START_ORDER_PROJECTION,
+                POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+                NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+                NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+                POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+                IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
             ]
             success = subprocess.run(
                 argv, input=v30_stream(strategy), stdout=subprocess.PIPE,
@@ -17621,7 +19202,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
                     line.split(b"=", 1)[0].decode("ascii")
                     for line in success.stdout.splitlines()
                 ),
-                V30_OUTPUT_ORDER,
+                V31_OUTPUT_ORDER,
             )
             missing = subprocess.run(
                 argv[:-1], input=v30_stream(strategy), stdout=subprocess.PIPE,
@@ -17633,7 +19214,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 b"native IMS diagnostic reduction failed code=experiment_contract\n",
             )
             wrong = subprocess.run(
-                [*argv[:-1], "wrong-second-start-projection"],
+                [*argv[:-1], "wrong-second-start-order-projection"],
                 input=v30_stream(strategy), stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE, check=False,
             )
@@ -17661,9 +19242,18 @@ class NativeImsReducerV19Test(unittest.TestCase):
             STAGE0_PAYLOAD_COMPLETION_PROJECTION,
             NAS_OWNER_LIFETIME_PROJECTION,
             IMS_WDS_SECOND_START_PROJECTION,
+            IMS_WDS_SECOND_START_ORDER_PROJECTION,
+            POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+            NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+            NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+            POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+            IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
         ]
         failed = subprocess.run(
-            argv, input=v30_invalid_stream(strategy, row),
+            argv,
+            input=v36_invalid_stream(
+                strategy, row, "canonical-no-effect"
+            ),
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
         )
         self.assertEqual(failed.returncode, 1)
@@ -17672,13 +19262,2458 @@ class NativeImsReducerV19Test(unittest.TestCase):
             failed.stderr,
             b"native IMS diagnostic reduction failed "
             b"code=ims_wds_second_start_invalid boundary=action-window "
-            b"reason=start-rejected failed_check=start-result\n",
+            b"reason=start-rejected failed_check=start-result "
+            b"rejection_class=canonical-no-effect\n",
         )
         for private in (
             b"46000", b"100", b"900", b"1000", b"handle", b"qmi",
             b"status=", b"accepted", b"transaction", b"packet", b"errno",
         ):
             self.assertNotIn(private, failed.stderr)
+
+        terminal = v30_ims_wds_second_start_terminal(strategy)
+        order_source = v30_stream(strategy).replace(
+            terminal + b"\n", b"", 1
+        )
+        order_failed = subprocess.run(
+            argv,
+            input=order_source,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(order_failed.returncode, 1)
+        self.assertEqual(order_failed.stdout, b"")
+        self.assertEqual(
+            order_failed.stderr,
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_second_start_order "
+            b"checkpoint=action-await "
+            b"subordinate_code=unexpected-parent-record\n",
+        )
+        for private in (
+            b"46000", b"100", b"900", b"1000", b"handle", b"raw=",
+            b"status=", b"accepted=", b"transaction=", b"packet=",
+            b"errno=", b"pid=", b"timestamp=",
+        ):
+            self.assertNotIn(private, order_failed.stderr)
+
+    def test_v33_closed_continuity_order_map_ast_public_and_ref(self) -> None:
+        direct = (
+            "continuity-terminal-position",
+            "continuity-terminal-wds-required",
+            "continuity-invalid-position-or-final-record",
+            "continuity-invalid-final-relation",
+            "voice-gate-to-continuity-entry",
+            "cutoff-to-voice-gate",
+            "final-wds-to-final-invalid",
+            "voice-gate-state",
+            "continuity-entry-state",
+            "final-wds-state",
+            "final-invalid-duplicate",
+            "final-invalid-translation",
+            "continuity-terminal-state",
+            "continuity-terminal-final-kind",
+            "continuity-terminal-final-invalid-required",
+            "continuity-terminal-final-invalid-relation",
+            "continuity-invalid-state",
+            "continuity-invalid-private-start",
+            "continuity-invalid-private-unexpected-success",
+            "payload-done-state",
+            "finish-observed-unexpected-success",
+        )
+        private_domain = tuple(
+            code
+            for code in V27_PRIVATE_ADAPTER_SUBORDINATE_CODES
+            if code
+            not in {
+                ErrorCode.IMSA_FINAL_OBSERVATION_INVALID,
+                ErrorCode.IMS_WDS_CONTINUITY_INVALID,
+            }
+        )
+        observed_domain = tuple(
+            code
+            for code in V27_PRIVATE_ADAPTER_SUBORDINATE_CODES
+            if code != ErrorCode.IMS_WDS_CONTINUITY_INVALID
+        )
+        expected_domains = {
+            checkpoint: (ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,)
+            for checkpoint in direct
+        }
+        expected_domains.update(
+            {
+                "continuity-invalid-private-core": private_domain,
+                "finish-actual-core": V27_PRIVATE_ADAPTER_SUBORDINATE_CODES,
+                "finish-observed-core": observed_domain,
+                "finish-synthetic-core": V27_PRIVATE_ADAPTER_SUBORDINATE_CODES,
+            }
+        )
+        expected_order = (
+            "continuity-terminal-position",
+            "continuity-terminal-wds-required",
+            "continuity-invalid-position-or-final-record",
+            "continuity-invalid-final-relation",
+            "voice-gate-to-continuity-entry",
+            "cutoff-to-voice-gate",
+            "final-wds-to-final-invalid",
+            "voice-gate-state",
+            "continuity-entry-state",
+            "final-wds-state",
+            "final-invalid-duplicate",
+            "final-invalid-translation",
+            "continuity-terminal-state",
+            "continuity-terminal-final-kind",
+            "continuity-terminal-final-invalid-required",
+            "continuity-terminal-final-invalid-relation",
+            "continuity-invalid-state",
+            "continuity-invalid-private-start",
+            "continuity-invalid-private-core",
+            "continuity-invalid-private-unexpected-success",
+            "payload-done-state",
+            "finish-actual-core",
+            "finish-observed-core",
+            "finish-observed-unexpected-success",
+            "finish-synthetic-core",
+        )
+        expected = tuple(
+            (checkpoint, expected_domains[checkpoint])
+            for checkpoint in expected_order
+        )
+        self.assertEqual(len(V27_PRIVATE_ADAPTER_SUBORDINATE_CODES), 63)
+        self.assertEqual(len(private_domain), 61)
+        self.assertEqual(len(observed_domain), 62)
+        self.assertEqual(
+            V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_SUBORDINATE_ALLOWLIST,
+            expected,
+        )
+        pairs = {
+            (checkpoint, code)
+            for checkpoint, codes in expected
+            for code in codes
+        }
+        self.assertEqual(len(expected), 25)
+        self.assertEqual(len(pairs), 270)
+        self.assertEqual(len(direct), 21)
+        excluded = {
+            (
+                "continuity-invalid-private-core",
+                ErrorCode.IMSA_FINAL_OBSERVATION_INVALID,
+            ),
+            (
+                "continuity-invalid-private-core",
+                ErrorCode.IMS_WDS_CONTINUITY_INVALID,
+            ),
+            (
+                "finish-observed-core",
+                ErrorCode.IMS_WDS_CONTINUITY_INVALID,
+            ),
+        }
+        self.assertTrue(excluded.isdisjoint(pairs))
+        caught_checkpoints = {
+            "continuity-invalid-private-core",
+            "finish-actual-core",
+            "finish-observed-core",
+            "finish-synthetic-core",
+        }
+        full_cartesian = {
+            (checkpoint, code)
+            for checkpoint in caught_checkpoints
+            for code in V27_PRIVATE_ADAPTER_SUBORDINATE_CODES
+        }
+        self.assertEqual(full_cartesian - pairs, excluded)
+        self.assertEqual(
+            V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_DETAIL_FIELDS,
+            ("checkpoint", "subordinate_code"),
+        )
+        self.assertEqual(
+            NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+            "closed-checkpoint-subordinate-error-code-no-raw-v1",
+        )
+        self.assertEqual(V33_OUTPUT_ORDER, V32_OUTPUT_ORDER)
+        self.assertEqual(len(V33_OUTPUT_ORDER), 132)
+        self.assertIn(
+            ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+            PUBLIC_V32_CODE_ONLY_ERROR_CODES,
+        )
+        self.assertNotIn(
+            ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+            PUBLIC_V33_CODE_ONLY_ERROR_CODES,
+        )
+        self.assertIn(
+            ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+            PUBLIC_V33_STRUCTURED_ERROR_CODES,
+        )
+        self.assertEqual(
+            PUBLIC_V33_STRUCTURED_ERROR_CODES
+            - PUBLIC_V32_STRUCTURED_ERROR_CODES,
+            {ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER},
+        )
+
+        reducer_text = REDUCER.read_text(encoding="utf-8")
+        anchor = (
+            "v33-closed-nas-auto-register-continuity-order-"
+            "checkpoint-projection"
+        )
+        self.assertEqual(reducer_text.count(f"@ref LLP 0157#{anchor}"), 1)
+        self.assertIn(
+            "##### v33 closed NAS auto-register continuity-order "
+            "checkpoint projection",
+            LLP_0157.read_text(encoding="utf-8"),
+        )
+        tree = ast.parse(reducer_text)
+        helper_rows: list[tuple[int, str, ast.Call]] = []
+        for node in ast.walk(tree):
+            if not (
+                isinstance(node, ast.Raise)
+                and isinstance(node.exc, ast.Call)
+                and isinstance(node.exc.func, ast.Name)
+                and node.exc.func.id
+                == "_nas_auto_register_continuity_order_error"
+            ):
+                continue
+            self.assertIn(len(node.exc.args), {2, 3})
+            self.assertIsInstance(node.exc.args[0], ast.Name)
+            self.assertEqual(
+                node.exc.args[0].id,
+                "nas_auto_register_continuity_order_projection",
+            )
+            self.assertIsInstance(node.exc.args[1], ast.Constant)
+            checkpoint = node.exc.args[1].value
+            helper_rows.append((node.lineno, checkpoint, node.exc))
+        helper_rows.sort()
+        helper_raises = {
+            checkpoint: call for _, checkpoint, call in helper_rows
+        }
+        self.assertEqual(len(helper_raises), len(helper_rows))
+        self.assertEqual(
+            tuple(checkpoint for _, checkpoint, _ in helper_rows),
+            expected_order,
+        )
+        self.assertEqual(len(helper_raises), 25)
+        for checkpoint, call in helper_raises.items():
+            if checkpoint in caught_checkpoints:
+                self.assertEqual(len(call.args), 3)
+                self.assertEqual(ast.unparse(call.args[2]), "error.code")
+            else:
+                self.assertEqual(len(call.args), 2)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Raise) and node.exc is not None:
+                self.assertNotEqual(
+                    ast.unparse(node.exc),
+                    "ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)",
+                )
+
+        for checkpoint, subordinate_code in sorted(
+            pairs, key=lambda pair: (pair[0], pair[1].value)
+        ):
+            with self.subTest(
+                checkpoint=checkpoint,
+                subordinate_code=subordinate_code.value,
+            ):
+                error = NasAutoRegisterContinuityOrderError(
+                    checkpoint, subordinate_code
+                )
+                self.assertEqual(
+                    error.detail,
+                    f"checkpoint={checkpoint} "
+                    f"subordinate_code={subordinate_code.value}",
+                )
+                self.assertEqual(
+                    error.code,
+                    ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+                )
+                old = _nas_auto_register_continuity_order_error(
+                    None, checkpoint, subordinate_code
+                )
+                self.assertIs(type(old), ReduceError)
+                self.assertFalse(hasattr(old, "detail"))
+                new = _nas_auto_register_continuity_order_error(
+                    NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+                    checkpoint,
+                    subordinate_code,
+                )
+                self.assertIsInstance(
+                    new, NasAutoRegisterContinuityOrderError
+                )
+        for checkpoint, code in excluded:
+            with self.subTest(excluded=(checkpoint, code.value)):
+                with self.assertRaises(TypeError):
+                    NasAutoRegisterContinuityOrderError(checkpoint, code)
+        with self.assertRaises(TypeError):
+            NasAutoRegisterContinuityOrderError(
+                "private-checkpoint", ErrorCode.MODE_CONTRACT
+            )
+        with self.assertRaises(TypeError):
+            NasAutoRegisterContinuityOrderError(
+                "continuity-terminal-position", ErrorCode.MODE_CONTRACT
+            )
+        internal = _nas_auto_register_continuity_order_error(
+            "wrong-projection",
+            "continuity-terminal-position",
+        )
+        self.assertEqual(internal.code, ErrorCode.INTERNAL)
+
+    def test_v33_direct_checkpoint_runtime_and_v32_bare(self) -> None:
+        import tools.rung17b.reduce_nclear_native_ims as reducer_module
+
+        strategy = SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+        base = v30_stream(strategy)
+        base_lines = base.splitlines()
+        gate = V27_SUCCESS_VOICE_DIAL_GATE
+        entry = next(
+            line
+            for line in base_lines
+            if line.startswith(b"nas_auto_register_continuity phase=entry ")
+        )
+        final_terminal = next(
+            line
+            for line in base_lines
+            if line.startswith(b"ims_final_observation phase=terminal ")
+        )
+        continuity_terminal = next(
+            line
+            for line in base_lines
+            if line.startswith(
+                b"nas_auto_register_continuity phase=terminal "
+            )
+        )
+        early_anchor = base_lines[1]
+
+        semantic = v30_stream(
+            strategy,
+            result="target-disconnected",
+            boundary="slot-start",
+            slot=3,
+        )
+        semantic_lines = semantic.splitlines()
+        semantic_wds = next(
+            line
+            for line in semantic_lines
+            if line.startswith(
+                b"ims_wds result=connection-continuity-invalid "
+                b"phase=final-observation "
+            )
+        )
+        semantic_invalid = next(
+            line
+            for line in semantic_lines
+            if line.startswith(b"ims_final_observation phase=invalid ")
+        )
+        semantic_terminal = next(
+            line
+            for line in semantic_lines
+            if line.startswith(
+                b"nas_auto_register_continuity phase=terminal "
+            )
+        )
+
+        infrastructure = with_v30_successful_second_start(
+            v29_continuity_invalid_release_success_stream(
+                CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY
+            ),
+            strategy,
+        )
+        infrastructure_lines = infrastructure.splitlines()
+        infrastructure_invalid = next(
+            line
+            for line in infrastructure_lines
+            if line.startswith(b"ims_final_observation phase=invalid ")
+        )
+        infrastructure_terminal = next(
+            line
+            for line in infrastructure_lines
+            if line.startswith(b"nas_auto_register_continuity phase=invalid ")
+        )
+        cases = (
+            (
+                "continuity-terminal-position",
+                semantic.replace(
+                    semantic_terminal,
+                    semantic_terminal.replace(
+                        b"final_wds_drains=6", b"final_wds_drains=7", 1
+                    ),
+                    1,
+                ),
+            ),
+            (
+                "continuity-terminal-wds-required",
+                semantic.replace(semantic_wds + b"\n", b"", 1),
+            ),
+            (
+                "continuity-invalid-position-or-final-record",
+                infrastructure.replace(
+                    infrastructure_terminal,
+                    infrastructure_terminal.replace(
+                        b"boundary=final-entry",
+                        b"boundary=slot-post-subslots",
+                        1,
+                    ),
+                    1,
+                ),
+            ),
+            (
+                "continuity-invalid-final-relation",
+                infrastructure.replace(
+                    infrastructure_invalid,
+                    infrastructure_invalid.replace(
+                        b"slots_completed=0", b"slots_completed=1", 1
+                    ),
+                    1,
+                ),
+            ),
+            (
+                "voice-gate-to-continuity-entry",
+                base.replace(gate + b"\n", (gate + b"\n") * 2, 1),
+            ),
+            (
+                "cutoff-to-voice-gate",
+                base.replace(gate + b"\n", b"", 1),
+            ),
+            (
+                "final-wds-to-final-invalid",
+                semantic.replace(
+                    semantic_wds + b"\n", (semantic_wds + b"\n") * 2, 1
+                ),
+            ),
+            (
+                "voice-gate-state",
+                base.replace(
+                    early_anchor + b"\n",
+                    early_anchor + b"\n" + gate + b"\n",
+                    1,
+                ),
+            ),
+            (
+                "continuity-entry-state",
+                base.replace(entry + b"\n", (entry + b"\n") * 2, 1),
+            ),
+            (
+                "final-wds-state",
+                infrastructure.replace(
+                    infrastructure_invalid + b"\n",
+                    infrastructure_invalid + b"\n" + semantic_wds + b"\n",
+                    1,
+                ),
+            ),
+            (
+                "final-invalid-duplicate",
+                semantic.replace(
+                    semantic_invalid + b"\n",
+                    (semantic_invalid + b"\n") * 2,
+                    1,
+                ),
+            ),
+            (
+                "continuity-terminal-state",
+                base.replace(
+                    continuity_terminal,
+                    continuity_terminal.replace(
+                        b"strategy=reserve-nas-tail-24",
+                        b"strategy=poll-nas-tail-24",
+                        1,
+                    ),
+                    1,
+                ),
+            ),
+            (
+                "continuity-terminal-final-kind",
+                base.replace(final_terminal + b"\n", b"", 1),
+            ),
+            (
+                "continuity-terminal-final-invalid-relation",
+                semantic.replace(
+                    semantic_invalid,
+                    semantic_invalid.replace(
+                        b"reason=wds-continuity", b"reason=wds-drain", 1
+                    ),
+                    1,
+                ),
+            ),
+            (
+                "continuity-invalid-state",
+                infrastructure.replace(
+                    infrastructure_terminal,
+                    infrastructure_terminal.replace(
+                        b"strategy=reserve-nas-tail-24",
+                        b"strategy=poll-nas-tail-24",
+                        1,
+                    ),
+                    1,
+                ),
+            ),
+            (
+                "payload-done-state",
+                base.replace(
+                    early_anchor + b"\n",
+                    early_anchor + b"\n" + V19_PAYLOAD_DONE + b"\n",
+                    1,
+                ),
+            ),
+        )
+        self.assertEqual(len(cases), 16)
+        for checkpoint, damaged in cases:
+            with self.subTest(checkpoint=checkpoint):
+                self.assert_v33_continuity_order(
+                    damaged, strategy, checkpoint
+                )
+                old = self.assert_v32_error(
+                    damaged,
+                    strategy,
+                    ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+                )
+                self.assertIs(type(old), ReduceError)
+                self.assertFalse(hasattr(old, "detail"))
+
+        original_translate = reducer_module._translate_v17_final_record
+
+        def unmatched_invalid(
+            body: bytes, *args: object, **kwargs: object
+        ) -> tuple[bytes, None] | object:
+            if body.startswith(b"ims_final_observation phase=invalid "):
+                return b"not-a-final-invalid\n", None
+            return original_translate(body, *args, **kwargs)
+
+        for reducer, expected_type in (
+            (self.assert_v33_continuity_order, NasAutoRegisterContinuityOrderError),
+            (None, ReduceError),
+        ):
+            with self.subTest(
+                checkpoint="final-invalid-translation",
+                adapter="v33" if reducer is not None else "v32",
+            ):
+                with patch.object(
+                    reducer_module,
+                    "_translate_v17_final_record",
+                    side_effect=unmatched_invalid,
+                ):
+                    if reducer is not None:
+                        error = reducer(
+                            infrastructure,
+                            strategy,
+                            "final-invalid-translation",
+                        )
+                    else:
+                        error = self.assert_v32_error(
+                            infrastructure,
+                            strategy,
+                            ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+                        )
+                self.assertIs(type(error), expected_type)
+
+        original_core = reducer_module._reduce_v18_stream
+
+        def unexpected_private_success(
+            *args: object, **kwargs: object
+        ) -> bytes:
+            if kwargs.get("allow_v19_combined_final_wds_drain"):
+                return b""
+            return original_core(*args, **kwargs)
+
+        for projection, expected_type in (
+            (
+                NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+                NasAutoRegisterContinuityOrderError,
+            ),
+            (None, ReduceError),
+        ):
+            with self.subTest(
+                checkpoint="continuity-invalid-private-unexpected-success",
+                projection=projection,
+            ):
+                with patch.object(
+                    reducer_module,
+                    "_reduce_v18_stream",
+                    side_effect=unexpected_private_success,
+                ):
+                    if projection is not None:
+                        error = self.assert_v33_continuity_order(
+                            infrastructure,
+                            strategy,
+                            "continuity-invalid-private-unexpected-success",
+                        )
+                    else:
+                        error = self.assert_v32_error(
+                            infrastructure,
+                            strategy,
+                            ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+                        )
+                self.assertIs(type(error), expected_type)
+
+        prepare_args = (
+            RESERVE_NAS_TAIL_STRATEGY,
+            RESERVE_LATE_IMS_RS_STRATEGY,
+            NAS_AUTO_REGISTER_ORDER_PROJECTION,
+            STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+            CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+            NAS_OWNER_LIFETIME_PROJECTION,
+            strategy,
+            IMS_WDS_SECOND_START_PROJECTION,
+            IMS_WDS_SECOND_START_ORDER_PROJECTION,
+            POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+            NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+        )
+        prepared = reducer_module._prepare_v19_stream(
+            BytesIO(semantic), *prepare_args
+        )
+
+        def clone_prepared() -> tuple[object, ...]:
+            actual, synthetic, projection, continuity = prepared
+            return (
+                BytesIO(actual.getvalue()),
+                BytesIO(synthetic.getvalue()) if synthetic is not None else None,
+                dict(projection),
+                dict(continuity),
+            )
+
+        for projection, expected_type in (
+            (
+                NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+                NasAutoRegisterContinuityOrderError,
+            ),
+            (None, ReduceError),
+        ):
+            with self.subTest(
+                checkpoint="finish-observed-unexpected-success",
+                projection=projection,
+            ):
+                with patch.object(
+                    reducer_module, "_reduce_v18_stream", return_value=b""
+                ):
+                    with self.assertRaises(ReduceError) as raised:
+                        reducer_module._finish_v19_projection(
+                            *clone_prepared(), V33_OUTPUT_ORDER, projection
+                        )
+                self.assertIs(type(raised.exception), expected_type)
+                if projection is not None:
+                    self.assertEqual(
+                        raised.exception.detail,
+                        "checkpoint=finish-observed-unexpected-success "
+                        "subordinate_code=nas_auto_register_continuity_order",
+                    )
+
+        # These two retained defensive sites are invariant-unreachable in the
+        # source FSM.  Prove the first predicate has no Boolean witness; the
+        # second follows the unconditional entry assignment, then exercise
+        # both closed pairs through the same public constructor/helper gate.
+        witnesses = []
+        for survived in (False, True):
+            for final_terminal_seen in (False, True):
+                for final_invalid_seen in (False, True):
+                    prior_guard = (
+                        survived != final_terminal_seen
+                        or survived == final_invalid_seen
+                    )
+                    if (
+                        not prior_guard
+                        and not survived
+                        and not final_invalid_seen
+                    ):
+                        witnesses.append(
+                            (
+                                survived,
+                                final_terminal_seen,
+                                final_invalid_seen,
+                            )
+                        )
+        self.assertEqual(witnesses, [])
+        prepare_text = REDUCER.read_text(encoding="utf-8")
+        entry_assignment = (
+            '            continuity_state = "active"\n'
+            "            private_final_start = len(transformed)\n"
+        )
+        self.assertEqual(prepare_text.count('continuity_state = "active"'), 1)
+        self.assertEqual(
+            prepare_text.count("private_final_start = len(transformed)"), 1
+        )
+        self.assertEqual(prepare_text.count(entry_assignment), 1)
+        self.assertLess(
+            prepare_text.index(entry_assignment),
+            prepare_text.rindex('"continuity-invalid-state"'),
+        )
+        self.assertLess(
+            prepare_text.rindex('"continuity-invalid-state"'),
+            prepare_text.rindex('"continuity-invalid-private-start"'),
+        )
+        self.assertEqual(
+            prepare_text.count(
+                '                continuity_state != "active"\n'
+                '                or match.group(1).decode("ascii") '
+                '!= nas_strategy\n'
+                "                or not final_invalid_seen\n"
+            ),
+            1,
+        )
+        for checkpoint in (
+            "continuity-terminal-final-invalid-required",
+            "continuity-invalid-private-start",
+        ):
+            with self.subTest(invariant_unreachable=checkpoint):
+                projected = _nas_auto_register_continuity_order_error(
+                    NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+                    checkpoint,
+                )
+                self.assertIsInstance(
+                    projected, NasAutoRegisterContinuityOrderError
+                )
+                old = _nas_auto_register_continuity_order_error(
+                    None, checkpoint
+                )
+                self.assertIs(type(old), ReduceError)
+
+    def test_v33_mapped_caught_domains_runtime_and_exclusions(self) -> None:
+        import tools.rung17b.reduce_nclear_native_ims as reducer_module
+
+        strategy = SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+        domains = dict(
+            V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_SUBORDINATE_ALLOWLIST
+        )
+        infrastructure = with_v30_successful_second_start(
+            v29_continuity_invalid_release_success_stream(
+                CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY
+            ),
+            strategy,
+        )
+        original_core = reducer_module._reduce_v18_stream
+
+        for code in domains["continuity-invalid-private-core"]:
+            def private_failure(
+                *args: object,
+                _code: ErrorCode = code,
+                **kwargs: object,
+            ) -> bytes:
+                if kwargs.get("allow_v19_combined_final_wds_drain"):
+                    raise ReduceError(_code)
+                return original_core(*args, **kwargs)
+
+            with self.subTest(
+                checkpoint="continuity-invalid-private-core",
+                code=code.value,
+            ):
+                with patch.object(
+                    reducer_module,
+                    "_reduce_v18_stream",
+                    side_effect=private_failure,
+                ):
+                    self.assert_v33_continuity_order(
+                        infrastructure,
+                        strategy,
+                        "continuity-invalid-private-core",
+                        code,
+                    )
+                with patch.object(
+                    reducer_module,
+                    "_reduce_v18_stream",
+                    side_effect=private_failure,
+                ):
+                    old = self.assert_v32_error(
+                        infrastructure,
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+                    )
+                self.assertIs(type(old), ReduceError)
+                self.assertFalse(hasattr(old, "detail"))
+
+        prepare_args = (
+            RESERVE_NAS_TAIL_STRATEGY,
+            RESERVE_LATE_IMS_RS_STRATEGY,
+            NAS_AUTO_REGISTER_ORDER_PROJECTION,
+            STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+            CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+            NAS_OWNER_LIFETIME_PROJECTION,
+            strategy,
+            IMS_WDS_SECOND_START_PROJECTION,
+            IMS_WDS_SECOND_START_ORDER_PROJECTION,
+            POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+            NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+        )
+        survived = reducer_module._prepare_v19_stream(
+            BytesIO(v30_stream(strategy)), *prepare_args
+        )
+        semantic = reducer_module._prepare_v19_stream(
+            BytesIO(
+                v30_stream(
+                    strategy,
+                    result="target-disconnected",
+                    boundary="slot-start",
+                    slot=3,
+                )
+            ),
+            *prepare_args,
+        )
+
+        def clone_prepared(prepared: tuple[object, ...]) -> tuple[object, ...]:
+            actual, synthetic, projection, continuity = prepared
+            return (
+                BytesIO(actual.getvalue()),
+                BytesIO(synthetic.getvalue()) if synthetic is not None else None,
+                dict(projection),
+                dict(continuity),
+            )
+
+        for checkpoint, prepared in (
+            ("finish-actual-core", survived),
+            ("finish-observed-core", semantic),
+        ):
+            for code in domains[checkpoint]:
+                with self.subTest(checkpoint=checkpoint, code=code.value):
+                    with patch.object(
+                        reducer_module,
+                        "_reduce_v18_stream",
+                        side_effect=ReduceError(code),
+                    ):
+                        with self.assertRaises(ReduceError) as raised:
+                            reducer_module._finish_v19_projection(
+                                *clone_prepared(prepared),
+                                V33_OUTPUT_ORDER,
+                                NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+                            )
+                    self.assertIsInstance(
+                        raised.exception,
+                        NasAutoRegisterContinuityOrderError,
+                    )
+                    self.assertEqual(
+                        raised.exception.detail,
+                        f"checkpoint={checkpoint} "
+                        f"subordinate_code={code.value}",
+                    )
+                    with patch.object(
+                        reducer_module,
+                        "_reduce_v18_stream",
+                        side_effect=ReduceError(code),
+                    ):
+                        with self.assertRaises(ReduceError) as old_raised:
+                            reducer_module._finish_v19_projection(
+                                *clone_prepared(prepared),
+                                V32_OUTPUT_ORDER,
+                                None,
+                            )
+                    self.assertIs(type(old_raised.exception), ReduceError)
+                    self.assertFalse(hasattr(old_raised.exception, "detail"))
+
+        for code in domains["finish-synthetic-core"]:
+            for projection, expected_type in (
+                (
+                    NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+                    NasAutoRegisterContinuityOrderError,
+                ),
+                (None, ReduceError),
+            ):
+                calls = 0
+
+                def synthetic_failure(
+                    *args: object,
+                    _code: ErrorCode = code,
+                    **kwargs: object,
+                ) -> bytes:
+                    nonlocal calls
+                    calls += 1
+                    if calls == 1:
+                        return original_core(*args, **kwargs)
+                    raise ReduceError(_code)
+
+                with self.subTest(
+                    checkpoint="finish-synthetic-core",
+                    code=code.value,
+                    projection=projection,
+                ):
+                    with patch.object(
+                        reducer_module,
+                        "_reduce_v18_stream",
+                        side_effect=synthetic_failure,
+                    ):
+                        with self.assertRaises(ReduceError) as raised:
+                            reducer_module._finish_v19_projection(
+                                *clone_prepared(semantic),
+                                V33_OUTPUT_ORDER,
+                                projection,
+                            )
+                    self.assertEqual(calls, 2)
+                    self.assertIs(type(raised.exception), expected_type)
+                    if projection is not None:
+                        self.assertEqual(
+                            raised.exception.detail,
+                            "checkpoint=finish-synthetic-core "
+                            f"subordinate_code={code.value}",
+                        )
+                    else:
+                        self.assertFalse(
+                            hasattr(raised.exception, "detail")
+                        )
+
+        # Source-class exceptions excluded by the non-Cartesian caught domains
+        # retain their existing structured precedence rather than being
+        # relabelled as continuity order.
+        def closed_continuity_error() -> ContinuityError:
+            return ContinuityError(
+                "final-observation",
+                -1,
+                "entry",
+                "connected",
+                0,
+                0,
+                0,
+                1,
+                0,
+                1,
+                "none",
+                "absent",
+                "absent",
+                "absent",
+                "absent",
+                (0, 0, 0, 0, 0, 0, 0, 0, 0),
+            )
+
+        def closed_final_error() -> FinalObservationError:
+            return FinalObservationError(
+                QUIET_STRATEGY,
+                -1,
+                "entry",
+                "clock",
+                "internal-contract",
+                1,
+                0,
+                0,
+                0,
+                0,
+                8,
+                "absent",
+            )
+
+        for label, factory, expected_code in (
+            (
+                "continuity",
+                closed_continuity_error,
+                ErrorCode.IMS_WDS_CONTINUITY_INVALID,
+            ),
+            (
+                "final-observation",
+                closed_final_error,
+                ErrorCode.IMSA_FINAL_OBSERVATION_INVALID,
+            ),
+        ):
+            def excluded_private_failure(
+                *args: object,
+                **kwargs: object,
+            ) -> bytes:
+                if kwargs.get("allow_v19_combined_final_wds_drain"):
+                    raise factory()
+                return original_core(*args, **kwargs)
+
+            with self.subTest(private_excluded=label):
+                with patch.object(
+                    reducer_module,
+                    "_reduce_v18_stream",
+                    side_effect=excluded_private_failure,
+                ):
+                    excluded_error = self.assert_v33_error(
+                        infrastructure,
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_INVALID,
+                    )
+                self.assertIsInstance(excluded_error, V19ProjectionError)
+                self.assertNotIsInstance(
+                    excluded_error, NasAutoRegisterContinuityOrderError
+                )
+                self.assertNotIn(expected_code.value, excluded_error.detail)
+
+        error = self.assert_v33_error(
+            infrastructure,
+            strategy,
+            ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_INVALID,
+        )
+        self.assertIsInstance(error, V19ProjectionError)
+        self.assertNotIsInstance(error, NasAutoRegisterContinuityOrderError)
+
+        for projection in (
+            NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+            None,
+        ):
+            calls = 0
+
+            def observed_continuity_then_synthetic(
+                *args: object, **kwargs: object
+            ) -> bytes:
+                nonlocal calls
+                calls += 1
+                if calls == 1:
+                    raise closed_continuity_error()
+                return original_core(*args, **kwargs)
+
+            with self.subTest(finish_observed_excluded=projection):
+                with patch.object(
+                    reducer_module,
+                    "_reduce_v18_stream",
+                    side_effect=observed_continuity_then_synthetic,
+                ):
+                    output = reducer_module._finish_v19_projection(
+                        *clone_prepared(semantic),
+                        V33_OUTPUT_ORDER,
+                        projection,
+                    )
+                self.assertEqual(calls, 2)
+                self.assertEqual(len(output.splitlines()), 132)
+        self.assertEqual(
+            reduced_v33(
+                v30_stream(
+                    strategy,
+                    result="target-disconnected",
+                    boundary="slot-start",
+                    slot=3,
+                ),
+                strategy,
+            ),
+            reduced_v32(
+                v30_stream(
+                    strategy,
+                    result="target-disconnected",
+                    boundary="slot-start",
+                    slot=3,
+                ),
+                strategy,
+            ),
+        )
+
+    def test_v33_success_output_and_prior_adapters_are_unchanged(self) -> None:
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            for result, boundary, slot in (
+                ("survived", "final-cutoff", 16),
+                ("target-disconnected", "slot-start", 3),
+                ("non-target", "slot-post-subslots", 2),
+            ):
+                with self.subTest(strategy=strategy, result=result):
+                    source = v30_stream(
+                        strategy,
+                        result=result,
+                        boundary=boundary,
+                        slot=slot,
+                    )
+                    self.assertEqual(
+                        reduced_v33(source, strategy),
+                        reduced_v32(source, strategy),
+                    )
+                    self.assertEqual(
+                        tuple(reduced_v33(source, strategy)),
+                        V33_OUTPUT_ORDER,
+                    )
+                    self.assertEqual(len(reduced_v33(source, strategy)), 132)
+
+    def test_v34_closed_voice_gate_map_public_and_ref(self) -> None:
+        outer_pairs = tuple(
+            (checkpoint, subordinate_code)
+            for checkpoint, subordinate_codes
+            in V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_SUBORDINATE_ALLOWLIST
+            for subordinate_code in subordinate_codes
+        )
+        expected = tuple(
+            (checkpoint, subordinate_code, failed_check)
+            for checkpoint, subordinate_code in outer_pairs
+            for failed_check in (
+                V34_VOICE_GATE_STATE_FAILED_CHECKS
+                if (
+                    checkpoint == "voice-gate-state"
+                    and subordinate_code
+                    == ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+                )
+                else ("not-applicable",)
+            )
+        )
+        self.assertEqual(len(outer_pairs), 270)
+        self.assertEqual(len(set(outer_pairs)), 270)
+        self.assertEqual(
+            V34_VOICE_GATE_STATE_FAILED_CHECKS,
+            (
+                "gate-record-exact",
+                "gate-required",
+                "gate-not-seen",
+                "gate-not-pending",
+                "action-cutoff",
+                "continuity-before-entry",
+            ),
+        )
+        self.assertEqual(
+            V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_DETAIL_ALLOWLIST,
+            expected,
+        )
+        self.assertEqual(len(expected), 275)
+        self.assertEqual(len(set(expected)), 275)
+        self.assertEqual(
+            sum(row[2] == "not-applicable" for row in expected),
+            269,
+        )
+        self.assertEqual(
+            tuple(
+                failed_check
+                for checkpoint, subordinate_code, failed_check in expected
+                if checkpoint == "voice-gate-state"
+                and subordinate_code
+                == ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+            ),
+            V34_VOICE_GATE_STATE_FAILED_CHECKS,
+        )
+        self.assertEqual(
+            V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_DETAIL_FIELDS,
+            ("checkpoint", "subordinate_code", "failed_check"),
+        )
+        self.assertEqual(
+            NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+            "closed-checkpoint-subordinate-error-code-source-ordered-"
+            "first-failed-check-no-raw-v1",
+        )
+        self.assertEqual(V34_OUTPUT_ORDER, V33_OUTPUT_ORDER)
+        self.assertEqual(len(V34_OUTPUT_ORDER), 132)
+        self.assertEqual(
+            PUBLIC_V34_CODE_ONLY_ERROR_CODES,
+            PUBLIC_V33_CODE_ONLY_ERROR_CODES,
+        )
+        self.assertEqual(
+            PUBLIC_V34_STRUCTURED_ERROR_CODES,
+            PUBLIC_V33_STRUCTURED_ERROR_CODES,
+        )
+
+        reducer_text = REDUCER.read_text(encoding="utf-8")
+        anchor = (
+            "v34-closed-voice-gate-state-source-ordered-"
+            "first-failed-check-projection"
+        )
+        self.assertEqual(reducer_text.count(f"@ref LLP 0157#{anchor}"), 1)
+        self.assertIn(
+            "##### v34 closed voice-gate-state source-ordered "
+            "first-failed-check projection",
+            LLP_0157.read_text(encoding="utf-8"),
+        )
+        self.assertEqual(
+            reducer_text.count(
+                "V34_NAS_AUTO_REGISTER_CONTINUITY_ORDER_DETAIL_ALLOWLIST"
+            ),
+            2,
+        )
+        self.assertEqual(
+            reducer_text.count("def reduce_v34_stream("),
+            1,
+        )
+
+        for checkpoint, subordinate_code, failed_check in expected:
+            error = _v34_nas_auto_register_continuity_order_error(
+                checkpoint,
+                subordinate_code,
+                failed_check,
+            )
+            self.assertIsInstance(
+                error, V34NasAutoRegisterContinuityOrderError
+            )
+            self.assertEqual(
+                error.detail,
+                f"checkpoint={checkpoint} "
+                f"subordinate_code={subordinate_code.value} "
+                f"failed_check={failed_check}",
+            )
+        for rejected in (
+            ("unknown", ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+             "not-applicable"),
+            ("voice-gate-state", ErrorCode.MODE_CONTRACT,
+             "gate-record-exact"),
+            ("voice-gate-state",
+             ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+             "not-applicable"),
+            ("continuity-terminal-position",
+             ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+             "gate-required"),
+        ):
+            with self.subTest(rejected=rejected), self.assertRaises(TypeError):
+                _v34_nas_auto_register_continuity_order_error(*rejected)
+
+    def test_v34_voice_gate_helper_domain_and_source_order(self) -> None:
+        gate0 = V27_SUCCESS_VOICE_DIAL_GATE
+        gate1 = b"voice_dial_gate prerequisites_ok=1"
+        self.assertEqual(V34_VOICE_DIAL_GATE_RE.fullmatch(gate0).group(1), b"0")
+        self.assertEqual(V34_VOICE_DIAL_GATE_RE.fullmatch(gate1).group(1), b"1")
+
+        rows = 0
+        for body, required, seen, pending, action, continuity in product(
+            (gate0, gate1),
+            (False, True),
+            (False, True),
+            (False, True),
+            ("active", "cutoff"),
+            ("active", "before-entry"),
+        ):
+            checks = (
+                ("gate-record-exact", body == gate0),
+                ("gate-required", required),
+                ("gate-not-seen", not seen),
+                ("gate-not-pending", not pending),
+                ("action-cutoff", action == "cutoff"),
+                ("continuity-before-entry", continuity == "before-entry"),
+            )
+            expected = next(
+                (name for name, passed in checks if not passed), None
+            )
+            with self.subTest(
+                body=body,
+                required=required,
+                seen=seen,
+                pending=pending,
+                action=action,
+                continuity=continuity,
+            ):
+                self.assertEqual(
+                    _v34_voice_gate_state_failed_check(
+                        body,
+                        required,
+                        seen,
+                        pending,
+                        action,
+                        continuity,
+                    ),
+                    expected,
+                )
+            rows += 1
+        self.assertEqual(rows, 64)
+
+        malformed = (
+            b"voice_dial_gate prerequisites_ok=2",
+            b"voice_dial_gate prerequisites_ok=00",
+            b"voice_dial_gate prerequisites_ok=+0",
+            b"voice_dial_gate prerequisites_ok=-0",
+            b"voice_dial_gate prerequisites_ok=",
+            b"voice_dial_gate prerequisites_ok=0 extra=1",
+            b"voice_dial_gate prerequisites_ok=0 ",
+            b"voice_dial_gate prerequisite_ok=0",
+        )
+        self.assertEqual(len(malformed), len(set(malformed)))
+        for body in malformed:
+            with self.subTest(body=body):
+                self.assertIsNone(V34_VOICE_DIAL_GATE_RE.fullmatch(body))
+                with self.assertRaises(ReduceError) as raised:
+                    _v34_voice_gate_state_failed_check(
+                        body,
+                        True,
+                        False,
+                        False,
+                        "cutoff",
+                        "before-entry",
+                    )
+                self.assertEqual(
+                    raised.exception.code,
+                    ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE,
+                )
+
+    def test_v34_voice_gate_runtime_and_cross_version_fallback(self) -> None:
+        gate0 = V27_SUCCESS_VOICE_DIAL_GATE
+        gate1 = b"voice_dial_gate prerequisites_ok=1"
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            base = v30_stream(strategy)
+            early_anchor = base.splitlines()[1]
+            cases = (
+                (
+                    "gate-record-exact",
+                    base.replace(gate0, gate1, 1),
+                ),
+                (
+                    "gate-required",
+                    base.replace(
+                        early_anchor + b"\n",
+                        early_anchor + b"\n" + gate0 + b"\n",
+                        1,
+                    ),
+                ),
+            )
+            for failed_check, damaged in cases:
+                with self.subTest(
+                    strategy=strategy,
+                    failed_check=failed_check,
+                ):
+                    self.assert_v34_continuity_order(
+                        damaged,
+                        strategy,
+                        "voice-gate-state",
+                        failed_check,
+                    )
+                    v33 = self.assert_v33_continuity_order(
+                        damaged,
+                        strategy,
+                        "voice-gate-state",
+                    )
+                    self.assertNotIn("failed_check", v33.detail)
+                    v32 = self.assert_v32_error(
+                        damaged,
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+                    )
+                    self.assertIs(type(v32), ReduceError)
+                    self.assertFalse(hasattr(v32, "detail"))
+
+            malformed = base.replace(
+                gate0,
+                b"voice_dial_gate prerequisites_ok=00",
+                1,
+            )
+            v34 = self.assert_v34_error(
+                malformed,
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE,
+            )
+            self.assertIs(type(v34), ReduceError)
+            self.assertFalse(hasattr(v34, "detail"))
+            self.assert_v33_continuity_order(
+                malformed,
+                strategy,
+                "voice-gate-state",
+            )
+            v32 = self.assert_v32_error(
+                malformed,
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+            )
+            self.assertIs(type(v32), ReduceError)
+
+    def test_v34_all_non_voice_pairs_normalize_to_not_applicable(self) -> None:
+        import tools.rung17b.reduce_nclear_native_ims as reducer_module
+
+        strategy = RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY
+        source = v30_stream(strategy)
+        rows = 0
+        for checkpoint, subordinate_codes in (
+            V33_NAS_AUTO_REGISTER_CONTINUITY_ORDER_SUBORDINATE_ALLOWLIST
+        ):
+            for subordinate_code in subordinate_codes:
+                if (
+                    checkpoint == "voice-gate-state"
+                    and subordinate_code
+                    == ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+                ):
+                    continue
+                with self.subTest(
+                    checkpoint=checkpoint,
+                    subordinate_code=subordinate_code,
+                ):
+                    with patch.object(
+                        reducer_module,
+                        "_prepare_v19_stream",
+                        side_effect=NasAutoRegisterContinuityOrderError(
+                            checkpoint,
+                            subordinate_code,
+                        ),
+                    ):
+                        self.assert_v34_continuity_order(
+                            source,
+                            strategy,
+                            checkpoint,
+                            "not-applicable",
+                            subordinate_code,
+                        )
+                rows += 1
+        self.assertEqual(rows, 269)
+
+    def test_v34_success_output_and_v33_adapter_are_unchanged(self) -> None:
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            for result, boundary, slot in (
+                ("survived", "final-cutoff", 16),
+                ("target-disconnected", "slot-start", 3),
+                ("non-target", "slot-post-subslots", 2),
+            ):
+                with self.subTest(strategy=strategy, result=result):
+                    source = v30_stream(
+                        strategy,
+                        result=result,
+                        boundary=boundary,
+                        slot=slot,
+                    )
+                    self.assertEqual(
+                        reduced_v34(source, strategy),
+                        reduced_v33(source, strategy),
+                    )
+                    self.assertEqual(
+                        tuple(reduced_v34(source, strategy)),
+                        V34_OUTPUT_ORDER,
+                    )
+                    self.assertEqual(len(reduced_v34(source, strategy)), 132)
+
+    def test_v34_cli_argc17_projection_and_private_stderr(self) -> None:
+        strategy = SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+        program_args = [
+            V30_EXPERIMENT,
+            RESERVE_NAS_TAIL_STRATEGY,
+            RESERVE_LATE_IMS_RS_STRATEGY,
+            CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+            strategy,
+            V19_HOST_REDUCTION_CONTRACT,
+            V30_CELLULAR_DONE_INVALID_PROJECTION,
+            IMS_LINK_LIVENESS_PROJECTION,
+            NAS_AUTO_REGISTER_ORDER_PROJECTION,
+            STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+            NAS_OWNER_LIFETIME_PROJECTION,
+            IMS_WDS_SECOND_START_PROJECTION,
+            IMS_WDS_SECOND_START_ORDER_PROJECTION,
+            POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+            NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+            NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+            POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+            IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
+        ]
+        argv = [
+            sys.executable,
+            "-B",
+            "-I",
+            "-S",
+            str(REDUCER),
+            *program_args,
+        ]
+        success = subprocess.run(
+            argv,
+            input=v30_stream(strategy),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(success.returncode, 0, success.stderr)
+        self.assertEqual(success.stderr, b"")
+        self.assertEqual(len(success.stdout.splitlines()), 132)
+
+        for label, arguments in (
+            ("v33-argc16", program_args[:-1]),
+            ("extra", [*program_args, "extra-projection"]),
+        ):
+            with self.subTest(label=label):
+                failed = subprocess.run(
+                    [sys.executable, "-B", "-I", "-S", str(REDUCER), *arguments],
+                    input=v30_stream(strategy),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                )
+                self.assertEqual(failed.returncode, 1)
+                self.assertEqual(
+                    failed.stderr,
+                    b"native IMS diagnostic reduction failed "
+                    b"code=experiment_contract\n",
+                )
+
+        wrong_final = [*program_args[:-1], "wrong-voice-gate-projection"]
+        swapped = [*program_args]
+        swapped[-2], swapped[-1] = swapped[-1], swapped[-2]
+        self.assertEqual(
+            IMS_WDS_SECOND_START_ORDER_PROJECTION,
+            NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+        )
+        for label, arguments in (
+            ("wrong-final", wrong_final),
+            ("unequal-v32-neighbor-swap", swapped),
+        ):
+            with self.subTest(label=label):
+                failed = subprocess.run(
+                    [sys.executable, "-B", "-I", "-S", str(REDUCER), *arguments],
+                    input=v30_stream(strategy),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                )
+                self.assertEqual(failed.returncode, 1)
+                self.assertEqual(
+                    failed.stderr,
+                    b"native IMS diagnostic reduction failed "
+                    b"code=nas_primary_projection_invalid\n",
+                )
+
+        gate = V27_SUCCESS_VOICE_DIAL_GATE
+        private = (
+            b"private subscriber=2025550123 handle=9981 errno=77\n"
+            + v30_stream(strategy).replace(gate + b"\n", b"", 1)
+        )
+        projected = subprocess.run(
+            argv,
+            input=private,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(projected.returncode, 1)
+        self.assertEqual(projected.stdout, b"")
+        self.assertEqual(
+            projected.stderr,
+            b"native IMS diagnostic reduction failed "
+            b"code=nas_auto_register_continuity_order "
+            b"checkpoint=cutoff-to-voice-gate "
+            b"subordinate_code=nas_auto_register_continuity_order "
+            b"failed_check=not-applicable\n",
+        )
+        for private_value in (
+            b"2025550123",
+            b"9981",
+            b"77",
+            b"subscriber",
+            b"handle",
+            b"errno",
+            b"raw",
+            b"timestamp",
+            b"status=",
+        ):
+            self.assertNotIn(private_value, projected.stderr)
+
+    def test_v35_failed_wait_tail_contract_map_source_and_ref(self) -> None:
+        v31_pairs = tuple(
+            (checkpoint, subordinate_code)
+            for checkpoint, subordinate_codes
+            in V31_IMS_WDS_SECOND_START_ORDER_SUBORDINATE_ALLOWLIST
+            for subordinate_code in subordinate_codes
+        )
+        v35_pairs = tuple(
+            (checkpoint, subordinate_code)
+            for checkpoint, subordinate_codes
+            in V35_IMS_WDS_SECOND_START_ORDER_SUBORDINATE_ALLOWLIST
+            for subordinate_code in subordinate_codes
+        )
+        self.assertEqual(len(v31_pairs), 20)
+        self.assertEqual(len(v35_pairs), 21)
+        self.assertEqual(
+            set(v35_pairs) - set(v31_pairs),
+            {("invalid-tail", "failed-wait-marker")},
+        )
+        self.assertEqual(set(v31_pairs) - set(v35_pairs), set())
+        self.assertEqual(
+            dict(V35_IMS_WDS_SECOND_START_ORDER_SUBORDINATE_ALLOWLIST)[
+                "invalid-tail"
+            ],
+            (
+                "voice-gate",
+                "marker-order",
+                "buffered-result",
+                "failed-wait-marker",
+                "wlan0-absence",
+                "payload-done",
+            ),
+        )
+        self.assertEqual(
+            V35_IMS_WDS_SECOND_START_ORDER_DETAIL_FIELDS,
+            V31_IMS_WDS_SECOND_START_ORDER_DETAIL_FIELDS,
+        )
+        self.assertEqual(
+            POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+            "fixed-status1-buffered-wait-command-failed-line79-payload-"
+            "done-failures1-stage0-exit-status1-values-validated-dropped-"
+            "no-raw-v1",
+        )
+        self.assertEqual(V35_OUTPUT_ORDER, V34_OUTPUT_ORDER)
+        self.assertEqual(len(V35_OUTPUT_ORDER), 132)
+        self.assertEqual(
+            PUBLIC_V35_CODE_ONLY_ERROR_CODES,
+            PUBLIC_V34_CODE_ONLY_ERROR_CODES,
+        )
+        self.assertEqual(
+            PUBLIC_V35_STRUCTURED_ERROR_CODES,
+            PUBLIC_V34_STRUCTURED_ERROR_CODES,
+        )
+
+        for checkpoint, subordinate_code in v35_pairs:
+            error = _v35_ims_wds_second_start_order_error(
+                POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+                checkpoint,
+                subordinate_code,
+            )
+            self.assertIsInstance(error, V35ImsWdsSecondStartOrderError)
+            self.assertEqual(
+                error.detail,
+                f"checkpoint={checkpoint} subordinate_code={subordinate_code}",
+            )
+        for rejected in (
+            ("invalid-tail", "unknown"),
+            ("unknown", "failed-wait-marker"),
+            ("action-await", "failed-wait-marker"),
+        ):
+            with self.subTest(rejected=rejected), self.assertRaises(TypeError):
+                _v35_ims_wds_second_start_order_error(
+                    POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+                    *rejected,
+                )
+        internal = _v35_ims_wds_second_start_order_error(
+            "wrong-projection",
+            "invalid-tail",
+            "failed-wait-marker",
+        )
+        self.assertEqual(internal.code, ErrorCode.INTERNAL)
+
+        payload_lines = V19_PAYLOAD.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(payload_lines), 81)
+        self.assertEqual(
+            payload_lines[78],
+            "optional:wait-qmi-cellular-buffered ims_diagnostic "
+            "/tmp/expose-control/qmi-cellular.txt",
+        )
+        self.assertEqual(
+            payload_lines[79],
+            "optional:stat-optional wlan0_absent_after_qmi "
+            "/sys/class/net/wlan0",
+        )
+        self.assertEqual(
+            payload_lines[80],
+            "optional:log done rung17b n-clear ims bootstrap diagnostic "
+            "no-dial",
+        )
+        tool_source = EXPOSE_TOOL.read_text(encoding="utf-8")
+        for exact in (
+            "result = child_rc == 0 && group_rc == 0 && replay_rc == 0 ? 0 : -1;",
+            'payload_acm_markerf("event=payload_qmi_cellular_buffered_result '
+            'status=%d signal=%d timed_out=%d group_quiescent=%s replay=%s '
+            'retired_at_start=yes",',
+            'payload_acm_markerf("event=payload_command_failed line=%d '
+            'optional=%d text=%.160s",',
+            'payload_acm_markerf("event=payload_done script=%s lines=%d '
+            'failures=%d",',
+            "return failures == 0 && !payload_acm_required_write_failed ? 0 : 1;",
+        ):
+            self.assertIn(exact, tool_source)
+        init_source = EXPOSE_INIT.read_text(encoding="utf-8")
+        self.assertIn(
+            '"event=stage0_payload_exit pid=%d timed_out=%d status=%d '
+            'elapsed=%d",',
+            init_source,
+        )
+        reducer_text = REDUCER.read_text(encoding="utf-8")
+        anchor = "v35-post-qmi-failed-buffered-wait-wrapper-tail-normalization"
+        self.assertEqual(reducer_text.count(f"@ref LLP 0157#{anchor}"), 1)
+        self.assertIn(
+            "##### v35 post-QMI failed buffered-wait wrapper tail "
+            "normalization",
+            LLP_0157.read_text(encoding="utf-8"),
+        )
+        self.assertIn("if len(sys.argv) != 19", reducer_text)
+        self.assertIn("sys.argv[17]", reducer_text)
+        self.assertEqual(reducer_text.count("def reduce_v35_stream("), 1)
+
+    def test_v35_all_invalid_rows_and_stat_branches_surface_held_error(
+        self,
+    ) -> None:
+        rows = 0
+        branches = 0
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            for row in v30_second_start_invalid_rows(strategy):
+                rows += 1
+                boundary, reason, failed_check = row[:3]
+                for optional_stat in (
+                    V26_INVALID_WLAN0_ABSENT,
+                    V32_POST_QMI_WLAN0_STAT_SUCCESS,
+                ):
+                    with self.subTest(
+                        strategy=strategy,
+                        row=row,
+                        optional_stat=optional_stat,
+                    ):
+                        source = v35_invalid_stream(
+                            strategy,
+                            row,
+                            optional_stat=optional_stat,
+                        )
+                        self.assert_v35_second_start_invalid(
+                            source,
+                            strategy,
+                            boundary,
+                            reason,
+                            failed_check,
+                        )
+                    branches += 1
+
+                old = self.assert_v34_error(
+                    v35_invalid_stream(strategy, row),
+                    strategy,
+                    ErrorCode.IMS_WDS_SECOND_START_ORDER,
+                )
+                self.assertIsInstance(old, ImsWdsSecondStartOrderError)
+                self.assertEqual(
+                    old.detail,
+                    "checkpoint=invalid-tail subordinate_code=wlan0-absence",
+                )
+        self.assertEqual(rows, 31)
+        self.assertEqual(branches, 62)
+
+    def test_v35_failed_wait_marker_and_stat_union_fail_closed(self) -> None:
+        strategy = SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+        row = next(
+            row
+            for row in v30_second_start_invalid_rows(strategy)
+            if row[:3]
+            == ("action-window", "start-rejected", "start-result")
+        )
+        source = v35_invalid_stream(strategy, row)
+        marker_mutations = (
+            source.replace(V35_INVALID_WAIT_COMMAND_FAILED + b"\n", b"", 1),
+            source.replace(b"line=79", b"line=78", 1),
+            source.replace(b"optional=1", b"optional=0", 1),
+            source.replace(b"wait-qmi-cellular-buffered", b"wait-qmi-cellular", 1),
+            source.replace(b"ims_diagnostic", b"other", 1),
+            source.replace(b"/tmp/expose-control/qmi-cellular.txt", b"/tmp/other", 1),
+            source.replace(
+                V35_INVALID_WAIT_COMMAND_FAILED,
+                V35_INVALID_WAIT_COMMAND_FAILED + b" extra=1",
+                1,
+            ),
+            source.replace(
+                V35_INVALID_WAIT_COMMAND_FAILED
+                + b"\n"
+                + V26_INVALID_WLAN0_ABSENT,
+                V26_INVALID_WLAN0_ABSENT
+                + b"\n"
+                + V35_INVALID_WAIT_COMMAND_FAILED,
+                1,
+            ),
+        )
+        for damaged in marker_mutations:
+            with self.subTest(marker=damaged):
+                self.assert_v35_second_start_order(
+                    damaged,
+                    strategy,
+                    "invalid-tail",
+                    "failed-wait-marker",
+                )
+
+        duplicate = source.replace(
+            V35_INVALID_WAIT_COMMAND_FAILED + b"\n",
+            (V35_INVALID_WAIT_COMMAND_FAILED + b"\n") * 2,
+            1,
+        )
+        self.assert_v35_second_start_order(
+            duplicate,
+            strategy,
+            "invalid-tail",
+            "wlan0-absence",
+        )
+        invalid_stats = (
+            V32_POST_QMI_WLAN0_STAT_SUCCESS.replace(
+                b"mode=40755", b"mode=100755", 1
+            ),
+            V32_POST_QMI_WLAN0_STAT_SUCCESS.replace(b"dir=1", b"dir=0", 1),
+            b"EXPOSE payload event=payload_stat_failed "
+            b"label=wlan0_absent_after_qmi errno=2 "
+            b"path=/sys/class/net/wlan0",
+            V26_INVALID_WLAN0_ABSENT + b" extra=1",
+        )
+        for stat in invalid_stats:
+            with self.subTest(stat=stat):
+                damaged = source.replace(V26_INVALID_WLAN0_ABSENT, stat, 1)
+                self.assert_v35_second_start_order(
+                    damaged,
+                    strategy,
+                    "invalid-tail",
+                    "wlan0-absence",
+                )
+
+    def test_v35_payload_and_stage0_status_are_one_linked_relation(self) -> None:
+        strategy = SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+        row = next(
+            row
+            for row in v30_second_start_invalid_rows(strategy)
+            if row[:3]
+            == ("action-window", "start-rejected", "start-result")
+        )
+        source = v35_invalid_stream(strategy, row)
+        for label, payload_done in (
+            ("success-shape", V19_PAYLOAD_DONE),
+            (
+                "failures-two",
+                V35_INVALID_PAYLOAD_DONE.replace(b"failures=1", b"failures=2"),
+            ),
+            (
+                "wrong-lines",
+                V35_INVALID_PAYLOAD_DONE.replace(b"lines=81", b"lines=80"),
+            ),
+            ("extra", V35_INVALID_PAYLOAD_DONE + b" extra=1"),
+        ):
+            with self.subTest(payload=label):
+                damaged = source.replace(
+                    V35_INVALID_PAYLOAD_DONE, payload_done, 1
+                )
+                error = self.assert_v35_error(
+                    damaged,
+                    strategy,
+                    ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+                )
+                self.assertIsInstance(
+                    error, V34NasAutoRegisterContinuityOrderError
+                )
+                self.assertEqual(
+                    error.detail,
+                    "checkpoint=payload-done-state "
+                    "subordinate_code=nas_auto_register_continuity_order "
+                    "failed_check=not-applicable",
+                )
+
+        exit_anchor = b"timed_out=0 status=1 elapsed="
+        exit_mutations = (
+            source.replace(exit_anchor, b"timed_out=0 status=0 elapsed=", 1),
+            source.replace(exit_anchor, b"timed_out=0 status=2 elapsed=", 1),
+            source.replace(exit_anchor, b"timed_out=1 status=1 elapsed=", 1),
+            source.replace(
+                b"event=stage0_payload_exit pid=317",
+                b"event=stage0_payload_exit pid=0",
+                1,
+            ),
+            source.replace(b"elapsed=175", b"elapsed=421", 1),
+            source.replace(b"status=1 elapsed=", b"status=01 elapsed=", 1),
+        )
+        for damaged in exit_mutations:
+            with self.subTest(exit=damaged):
+                error = self.assert_v35_error(
+                    damaged,
+                    strategy,
+                    ErrorCode.STAGE0_PAYLOAD_COMPLETION_INVALID,
+                )
+                self.assertIsInstance(error, Stage0PayloadCompletionError)
+                self.assertEqual(error.checkpoint, "payload-exit")
+                self.assertIn(error.reason, {"shape", "relation"})
+
+        old_fixture = v30_invalid_stream(strategy, row)
+        self.assert_v35_second_start_order(
+            old_fixture,
+            strategy,
+            "invalid-tail",
+            "failed-wait-marker",
+        )
+        marker_only = old_fixture.replace(
+            V26_INVALID_BUFFERED_RESULT + b"\n",
+            V26_INVALID_BUFFERED_RESULT
+            + b"\n"
+            + V35_INVALID_WAIT_COMMAND_FAILED
+            + b"\n",
+            1,
+        )
+        error = self.assert_v35_error(
+            marker_only,
+            strategy,
+            ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+        )
+        self.assertEqual(
+            error.detail,
+            "checkpoint=payload-done-state "
+            "subordinate_code=nas_auto_register_continuity_order "
+            "failed_check=not-applicable",
+        )
+
+    def test_v35_link_adjacency_and_unchanged_pid1_suffix_close(self) -> None:
+        strategy = SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+        row = next(
+            row
+            for row in v30_second_start_invalid_rows(strategy)
+            if row[:3]
+            == ("action-window", "start-rejected", "start-result")
+        )
+        source = v35_invalid_stream(strategy, row)
+        stat = V26_INVALID_WLAN0_ABSENT
+        payload_exit = next(
+            line
+            for line in source.splitlines()
+            if line.startswith(V28_STAGE0_PAYLOAD_EXIT_PREFIX)
+        )
+        snapshot = next(
+            line
+            for line in source.splitlines()
+            if line.startswith(V28_STAGE0_PAYLOAD_SNAPSHOT_PREFIX)
+        )
+        tick10 = b"EXPOSE stage0 tick=10 command=status|reboot|panic"
+
+        pre_payload_mutations = (
+            (
+                "missing-stat",
+                source.replace(stat + b"\n", b"", 1),
+                "wlan0-absence",
+            ),
+            (
+                "duplicate-stat",
+                source.replace(stat + b"\n", (stat + b"\n") * 2, 1),
+                "payload-done",
+            ),
+            (
+                "reordered-stat",
+                source.replace(
+                    stat + b"\n" + V35_INVALID_PAYLOAD_DONE,
+                    V35_INVALID_PAYLOAD_DONE + b"\n" + stat,
+                    1,
+                ),
+                "wlan0-absence",
+            ),
+        )
+        for label, damaged, subordinate_code in pre_payload_mutations:
+            with self.subTest(pre_payload=label):
+                self.assert_v35_second_start_order(
+                    damaged,
+                    strategy,
+                    "invalid-tail",
+                    subordinate_code,
+                )
+
+        missing_payload_done = source.replace(
+            V35_INVALID_PAYLOAD_DONE + b"\n", b"", 1
+        )
+        missing_error = self.assert_v35_error(
+            missing_payload_done,
+            strategy,
+            ErrorCode.STAGE0_PAYLOAD_COMPLETION_INVALID,
+        )
+        self.assertIsInstance(missing_error, Stage0PayloadCompletionError)
+        self.assertEqual(missing_error.checkpoint, "payload-exit")
+
+        post_payload_mutations = (
+            source.replace(
+                V35_INVALID_PAYLOAD_DONE + b"\n",
+                (V35_INVALID_PAYLOAD_DONE + b"\n") * 2,
+                1,
+            ),
+            source.replace(payload_exit + b"\n", b"", 1),
+            source.replace(
+                payload_exit + b"\n",
+                (payload_exit + b"\n") * 2,
+                1,
+            ),
+            source.replace(
+                payload_exit + b"\n" + snapshot,
+                snapshot + b"\n" + payload_exit,
+                1,
+            ),
+            source.replace(tick10 + b"\n", b"", 1),
+            source.replace(tick10 + b"\n", (tick10 + b"\n") * 2, 1),
+        )
+        for damaged in post_payload_mutations:
+            with self.subTest(post_payload=damaged):
+                error = self.assert_v35_error(
+                    damaged,
+                    strategy,
+                    ErrorCode.STAGE0_PAYLOAD_COMPLETION_INVALID,
+                )
+                self.assertIsInstance(error, Stage0PayloadCompletionError)
+
+    def test_v35_success_scope_and_prior_adapters_are_unchanged(self) -> None:
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            for result, boundary, slot in (
+                ("survived", "final-cutoff", 16),
+                ("target-disconnected", "slot-start", 3),
+                ("non-target", "slot-post-subslots", 2),
+            ):
+                with self.subTest(strategy=strategy, result=result):
+                    source = v30_stream(
+                        strategy,
+                        result=result,
+                        boundary=boundary,
+                        slot=slot,
+                    )
+                    self.assertEqual(
+                        reduced_v35(source, strategy),
+                        reduced_v34(source, strategy),
+                    )
+                    self.assertEqual(
+                        tuple(reduced_v35(source, strategy)), V35_OUTPUT_ORDER
+                    )
+                    self.assertEqual(len(reduced_v35(source, strategy)), 132)
+
+            success = v30_stream(strategy)
+            injected = success.replace(
+                V27_SUCCESS_BUFFERED_RESULT + b"\n",
+                V27_SUCCESS_BUFFERED_RESULT
+                + b"\n"
+                + V35_INVALID_WAIT_COMMAND_FAILED
+                + b"\n",
+                1,
+            )
+            with self.subTest(strategy=strategy, scope="success-marker"):
+                self.assertEqual(
+                    reduced_v35(injected, strategy),
+                    reduced_v34(injected, strategy),
+                )
+
+            linked_failure_tail = injected.replace(
+                V19_PAYLOAD_DONE, V35_INVALID_PAYLOAD_DONE, 1
+            ).replace(
+                b"timed_out=0 status=0 elapsed=",
+                b"timed_out=0 status=1 elapsed=",
+                1,
+            )
+            with self.subTest(strategy=strategy, scope="success-linked-tail"):
+                error = self.assert_v35_error(
+                    linked_failure_tail,
+                    strategy,
+                    ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+                )
+                self.assertEqual(
+                    error.detail,
+                    "checkpoint=payload-done-state "
+                    "subordinate_code=nas_auto_register_continuity_order "
+                    "failed_check=not-applicable",
+                )
+
+            liveness = with_v30_second_start_status(
+                v29_liveness_invalid_stream(
+                    CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+                    failed_check="source-ready",
+                ),
+                3,
+            )
+            owner_row = v29_owner_invalid_rows(
+                CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY
+            )[0]
+            owner = with_v30_successful_second_start(
+                v29_invalid_stream(
+                    CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY, owner_row
+                ),
+                strategy,
+            )
+            for lane, source, expected, marker_error in (
+                (
+                    "liveness-invalid",
+                    liveness,
+                    ErrorCode.IMS_LINK_LIVENESS_INVALID,
+                    ErrorCode.IMS_LINK_LIVENESS_ORDER,
+                ),
+                (
+                    "owner-invalid",
+                    owner,
+                    ErrorCode.NAS_OWNER_LIFETIME_INVALID,
+                    ErrorCode.NAS_OWNER_LIFETIME_ORDER,
+                ),
+            ):
+                with self.subTest(strategy=strategy, scope=lane):
+                    self.assert_v35_error(source, strategy, expected)
+                    damaged = source.replace(
+                        V26_INVALID_BUFFERED_RESULT + b"\n",
+                        V26_INVALID_BUFFERED_RESULT
+                        + b"\n"
+                        + V35_INVALID_WAIT_COMMAND_FAILED
+                        + b"\n",
+                        1,
+                    )
+                    self.assert_v35_error(
+                        damaged, strategy, marker_error
+                    )
+
+    def test_v35_cli_argc18_projection_and_private_stderr(self) -> None:
+        strategy = SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+        program_args = [
+            V30_EXPERIMENT,
+            RESERVE_NAS_TAIL_STRATEGY,
+            RESERVE_LATE_IMS_RS_STRATEGY,
+            CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+            strategy,
+            V19_HOST_REDUCTION_CONTRACT,
+            V30_CELLULAR_DONE_INVALID_PROJECTION,
+            IMS_LINK_LIVENESS_PROJECTION,
+            NAS_AUTO_REGISTER_ORDER_PROJECTION,
+            STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+            NAS_OWNER_LIFETIME_PROJECTION,
+            IMS_WDS_SECOND_START_PROJECTION,
+            IMS_WDS_SECOND_START_ORDER_PROJECTION,
+            POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+            NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+            NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+            POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+            IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
+        ]
+        argv = [sys.executable, "-B", "-I", "-S", str(REDUCER), *program_args]
+        success = subprocess.run(
+            argv,
+            input=v30_stream(strategy),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(success.returncode, 0, success.stderr)
+        self.assertEqual(success.stderr, b"")
+        self.assertEqual(len(success.stdout.splitlines()), 132)
+
+        for label, arguments in (
+            ("v34-argc17", program_args[:-1]),
+            ("extra", [*program_args, "extra-projection"]),
+        ):
+            with self.subTest(label=label):
+                failed = subprocess.run(
+                    [sys.executable, "-B", "-I", "-S", str(REDUCER), *arguments],
+                    input=v30_stream(strategy),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                )
+                self.assertEqual(failed.returncode, 1)
+                self.assertEqual(
+                    failed.stderr,
+                    b"native IMS diagnostic reduction failed "
+                    b"code=experiment_contract\n",
+                )
+
+        wrong = [*program_args[:-1], "wrong-failed-wait-tail-projection"]
+        swapped = [*program_args]
+        swapped[-2], swapped[-1] = swapped[-1], swapped[-2]
+        for label, arguments in (("wrong", wrong), ("swapped", swapped)):
+            with self.subTest(label=label):
+                failed = subprocess.run(
+                    [sys.executable, "-B", "-I", "-S", str(REDUCER), *arguments],
+                    input=v30_stream(strategy),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                )
+                self.assertEqual(failed.returncode, 1)
+                self.assertEqual(
+                    failed.stderr,
+                    b"native IMS diagnostic reduction failed "
+                    b"code=nas_primary_projection_invalid\n",
+                )
+
+        row = next(
+            row
+            for row in v30_second_start_invalid_rows(strategy)
+            if row[:3]
+            == ("action-window", "start-rejected", "start-result")
+        )
+        invalid = subprocess.run(
+            argv,
+            input=v36_invalid_stream(
+                strategy,
+                row,
+                "canonical-no-effect",
+                optional_stat=v32_post_qmi_wlan0_stat_success(
+                    mode="100644", is_dir=0, is_reg=1, size="4096"
+                ),
+            ),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(invalid.returncode, 1)
+        self.assertEqual(invalid.stdout, b"")
+        self.assertEqual(
+            invalid.stderr,
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_second_start_invalid boundary=action-window "
+            b"reason=start-rejected failed_check=start-result "
+            b"rejection_class=canonical-no-effect\n",
+        )
+        for private in (
+            b"line=79", b"wait-qmi", b"failures=1", b"status=1",
+            b"wlan0", b"payload_stat", b"100644", b"4096", b"path=",
+            b"pid=", b"elapsed=", b"raw", b"handle", b"packet",
+        ):
+            self.assertNotIn(private, invalid.stderr)
+
+        missing_marker = v36_invalid_stream(
+            strategy, row, "canonical-no-effect"
+        ).replace(
+            V35_INVALID_WAIT_COMMAND_FAILED + b"\n", b"", 1
+        )
+        order = subprocess.run(
+            argv,
+            input=missing_marker,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(order.returncode, 1)
+        self.assertEqual(
+            order.stderr,
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_second_start_order checkpoint=invalid-tail "
+            b"subordinate_code=failed-wait-marker\n",
+        )
+        for private in (
+            b"wlan0", b"payload_stat", b"mode=", b"size=", b"path=",
+            b"raw", b"errno", b"timestamp", b"pid=", b"elapsed=",
+        ):
+            self.assertNotIn(private, order.stderr)
+
+    def test_v36_rejection_class_contract_maps_and_ref_are_exact(self) -> None:
+        self.assertEqual(
+            IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
+            "result1-error26-no-effect-result1-other-nonzero-error-"
+            "noncanonical-rejected-pair-values-validated-dropped-no-raw-v1",
+        )
+        self.assertEqual(
+            V36_IMS_WDS_SECOND_START_REJECTION_CLASSES,
+            (
+                "not-applicable",
+                "canonical-no-effect",
+                "canonical-other-error",
+                "noncanonical-rejected-pair",
+            ),
+        )
+        self.assertEqual(
+            V36_IMS_WDS_SECOND_START_INVALID_FIELD_NAMES,
+            (
+                *IMS_WDS_SECOND_START_INVALID_FIELD_NAMES[:5],
+                "rejection_class",
+                *IMS_WDS_SECOND_START_INVALID_FIELD_NAMES[5:],
+            ),
+        )
+        self.assertEqual(len(V36_IMS_WDS_SECOND_START_INVALID_FIELD_NAMES), 25)
+        self.assertEqual(len(_V36_IMS_WDS_SECOND_START_INVALID_ROWS), 33)
+        self.assertEqual(
+            [
+                (strategy, len(rows))
+                for strategy, rows
+                in V36_IMS_WDS_SECOND_START_INVALID_ARM_DETAIL_ALLOWLIST
+            ],
+            [
+                (RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY, 11),
+                (SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY, 18),
+            ],
+        )
+        self.assertEqual(
+            sum(
+                1
+                for row in _V36_IMS_WDS_SECOND_START_INVALID_ROWS
+                if row[0] == RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY
+            ),
+            12,
+        )
+        self.assertEqual(
+            sum(
+                1
+                for row in _V36_IMS_WDS_SECOND_START_INVALID_ROWS
+                if row[0] == SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+            ),
+            21,
+        )
+        self.assertEqual(
+            len(V36_IMS_WDS_SECOND_START_INVALID_DETAIL_ALLOWLIST), 19
+        )
+        self.assertEqual(
+            V36_IMS_WDS_SECOND_START_INVALID_DETAIL_FIELDS,
+            ("boundary", "reason", "failed_check", "rejection_class"),
+        )
+        self.assertEqual(V36_OUTPUT_ORDER, V35_OUTPUT_ORDER)
+        self.assertEqual(len(V36_OUTPUT_ORDER), 132)
+        self.assertEqual(
+            PUBLIC_V36_CODE_ONLY_ERROR_CODES, PUBLIC_V35_CODE_ONLY_ERROR_CODES
+        )
+        self.assertEqual(
+            PUBLIC_V36_STRUCTURED_ERROR_CODES,
+            PUBLIC_V35_STRUCTURED_ERROR_CODES,
+        )
+        reducer_text = REDUCER.read_text()
+        anchor = (
+            "v36-privacy-closed-ims-wds-second-start-rejection-class-"
+            "projection"
+        )
+        self.assertEqual(reducer_text.count(f"@ref LLP 0157#{anchor}"), 1)
+        self.assertEqual(reducer_text.count("def reduce_v36_stream("), 1)
+        self.assertIn("if len(sys.argv) != 19", reducer_text)
+
+    def test_v36_all_33_raw_rows_surface_only_the_closed_class(self) -> None:
+        target = ("action-window", "start-rejected", "start-result")
+        target_classes = (
+            "canonical-no-effect",
+            "canonical-other-error",
+            "noncanonical-rejected-pair",
+        )
+        observed = 0
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            for row in v30_second_start_invalid_rows(strategy):
+                classes = (
+                    target_classes
+                    if strategy
+                    == SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+                    and row[:3] == target
+                    else ("not-applicable",)
+                )
+                for rejection_class in classes:
+                    with self.subTest(
+                        strategy=strategy,
+                        row=row,
+                        rejection_class=rejection_class,
+                    ):
+                        self.assert_v36_second_start_invalid(
+                            v36_invalid_stream(
+                                strategy, row, rejection_class
+                            ),
+                            strategy,
+                            *row[:3],
+                            rejection_class,
+                        )
+                        observed += 1
+        self.assertEqual(observed, 33)
+
+    def test_v36_rejection_class_relation_and_old_adapters_fail_closed(
+        self,
+    ) -> None:
+        strategy = SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+        target_row = next(
+            row
+            for row in v30_second_start_invalid_rows(strategy)
+            if row[:3]
+            == ("action-window", "start-rejected", "start-result")
+        )
+        non_target_row = next(
+            row
+            for row in v30_second_start_invalid_rows(strategy)
+            if row[:3]
+            != ("action-window", "start-rejected", "start-result")
+        )
+        for row, rejection_class in (
+            (target_row, "not-applicable"),
+            (non_target_row, "canonical-no-effect"),
+            (non_target_row, "canonical-other-error"),
+            (non_target_row, "noncanonical-rejected-pair"),
+        ):
+            with self.subTest(row=row, rejection_class=rejection_class):
+                error = self.assert_v36_error(
+                    v36_invalid_stream(strategy, row, rejection_class),
+                    strategy,
+                    ErrorCode.IMS_WDS_SECOND_START_ORDER,
+                )
+                self.assertIsInstance(error, ImsWdsSecondStartOrderError)
+                self.assertEqual(
+                    error.detail,
+                    "checkpoint=action-invalid subordinate_code=row-tuple",
+                )
+
+        exact = v36_invalid_stream(
+            strategy, target_row, "canonical-no-effect"
+        )
+        classified_line = next(
+            line
+            for line in exact.splitlines()
+            if line.startswith(b"ims_wds_second_start phase=invalid ")
+        )
+        self.assertIsNotNone(V36_IMS_WDS_SECOND_START_INVALID_RE.fullmatch(
+            classified_line
+        ))
+        for label, damaged in (
+            (
+                "missing",
+                exact.replace(
+                    b" rejection_class=canonical-no-effect", b"", 1
+                ),
+            ),
+            (
+                "extra",
+                exact.replace(
+                    b" rejection_class=canonical-no-effect",
+                    b" rejection_class=canonical-no-effect extra=1",
+                    1,
+                ),
+            ),
+            (
+                "unknown",
+                exact.replace(
+                    b"canonical-no-effect", b"canonical-unknown", 1
+                ),
+            ),
+        ):
+            with self.subTest(label=label):
+                self.assert_v36_error(
+                    damaged,
+                    strategy,
+                    ErrorCode.IMS_WDS_SECOND_START_SHAPE,
+                )
+
+        old = v35_invalid_stream(strategy, target_row)
+        self.assert_v36_error(
+            old, strategy, ErrorCode.IMS_WDS_SECOND_START_SHAPE
+        )
+        self.assert_v35_second_start_invalid(
+            old, strategy, *target_row[:3]
+        )
+        self.assert_v35_error(
+            exact, strategy, ErrorCode.IMS_WDS_SECOND_START_SHAPE
+        )
+
+    def test_v36_cli_argc19_projection_and_private_stderr(self) -> None:
+        strategy = SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+        program_args = [
+            V30_EXPERIMENT,
+            RESERVE_NAS_TAIL_STRATEGY,
+            RESERVE_LATE_IMS_RS_STRATEGY,
+            CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+            strategy,
+            V19_HOST_REDUCTION_CONTRACT,
+            V30_CELLULAR_DONE_INVALID_PROJECTION,
+            IMS_LINK_LIVENESS_PROJECTION,
+            NAS_AUTO_REGISTER_ORDER_PROJECTION,
+            STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+            NAS_OWNER_LIFETIME_PROJECTION,
+            IMS_WDS_SECOND_START_PROJECTION,
+            IMS_WDS_SECOND_START_ORDER_PROJECTION,
+            POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+            NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+            NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+            POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+            IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
+        ]
+        argv = [sys.executable, "-B", "-I", "-S", str(REDUCER), *program_args]
+        success = subprocess.run(
+            argv,
+            input=v30_stream(strategy),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(success.returncode, 0, success.stderr)
+        self.assertEqual(len(success.stdout.splitlines()), 132)
+
+        missing = subprocess.run(
+            [sys.executable, "-B", "-I", "-S", str(REDUCER), *program_args[:-1]],
+            input=v30_stream(strategy),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(missing.returncode, 1)
+        self.assertEqual(
+            missing.stderr,
+            b"native IMS diagnostic reduction failed code=experiment_contract\n",
+        )
+        for label, arguments in (
+            ("wrong", [*program_args[:-1], "wrong-rejection-projection"]),
+            (
+                "swapped-v35",
+                [*program_args[:-2], program_args[-1], program_args[-2]],
+            ),
+        ):
+            with self.subTest(label=label):
+                failed = subprocess.run(
+                    [sys.executable, "-B", "-I", "-S", str(REDUCER), *arguments],
+                    input=v30_stream(strategy),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                )
+                self.assertEqual(failed.returncode, 1)
+                self.assertEqual(
+                    failed.stderr,
+                    b"native IMS diagnostic reduction failed "
+                    b"code=nas_primary_projection_invalid\n",
+                )
+
+        row = next(
+            row
+            for row in v30_second_start_invalid_rows(strategy)
+            if row[:3]
+            == ("action-window", "start-rejected", "start-result")
+        )
+        for rejection_class in (
+            "canonical-no-effect",
+            "canonical-other-error",
+            "noncanonical-rejected-pair",
+        ):
+            with self.subTest(rejection_class=rejection_class):
+                failed = subprocess.run(
+                    argv,
+                    input=v36_invalid_stream(
+                        strategy, row, rejection_class
+                    ),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                )
+                self.assertEqual(failed.returncode, 1)
+                self.assertEqual(
+                    failed.stderr,
+                    b"native IMS diagnostic reduction failed "
+                    b"code=ims_wds_second_start_invalid "
+                    b"boundary=action-window reason=start-rejected "
+                    b"failed_check=start-result rejection_class="
+                    + rejection_class.encode("ascii")
+                    + b"\n",
+                )
+                for private in (
+                    b"result=", b"error=", b"handle=", b"packet=",
+                    b"wlan0", b"payload_stat", b"line=79",
+                    b"failures=1", b"pid=", b"elapsed=",
+                ):
+                    self.assertNotIn(private, failed.stderr)
 
 
 if __name__ == "__main__":

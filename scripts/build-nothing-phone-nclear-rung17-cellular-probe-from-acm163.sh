@@ -65,7 +65,7 @@ RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS="${RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS
 RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED="${RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS:-}"
-# V30 fixes the repaired quiet PRE, reserve-only NAS tail, reserve/no-send
+# V36 retains the repaired quiet PRE, reserve-only NAS tail, reserve/no-send
 # liveness package, and close-at-cutoff owner lifetime internally. Historical
 # selectors are rejected instead of creating a mixed image.
 RUNG17B_DIAGNOSTIC_PRE_STRATEGY="${RUNG17B_DIAGNOSTIC_PRE_STRATEGY:-}"
@@ -78,6 +78,9 @@ RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY_LEGACY="${RUNG17B_DIAGNOSTIC_NAS_
 RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY="close-nas-owner-at-cutoff"
 RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY_ENV="${RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY:-}"
 RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY="$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY_ENV"
+IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION="result1-error26-no-effect-result1-other-nonzero-error-noncanonical-rejected-pair-values-validated-dropped-no-raw-v1"
+RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION_ENV="${RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION:-}"
+RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION="$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION_ENV"
 # A nonempty inherited final selector is itself invalid; it must never
 # silently select or label v18's common final RX-only window.
 RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY="${RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY:-}"
@@ -144,11 +147,15 @@ require_git_blob_sha256() {
 }
 
 # @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
-# — the second same-owner Start axis has one externally reviewed selector. Require the
-# admitted invocation to spell it exactly once; an inherited value may only
-# confirm it.
+# — the second same-owner Start axis has one externally reviewed arm selector.
+# @ref LLP 0157#v36-privacy-closed-ims-wds-second-start-rejection-class-projection
+# — the fresh producer epoch has one externally reviewed projection selector.
+# Require the admitted invocation to spell both exactly once; inherited values
+# may only confirm them.
 diagnostic_ims_wds_second_start_strategy_argument=""
 diagnostic_ims_wds_second_start_strategy_argument_count=0
+diagnostic_ims_wds_second_start_rejection_class_projection_argument=""
+diagnostic_ims_wds_second_start_rejection_class_projection_argument_count=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --ims-wds-second-start-strategy)
@@ -160,6 +167,17 @@ while [ "$#" -gt 0 ]; do
             [ "$diagnostic_ims_wds_second_start_strategy_argument_count" -eq 1 ] ||
                 die "--ims-wds-second-start-strategy must be passed exactly once"
             diagnostic_ims_wds_second_start_strategy_argument="$2"
+            shift 2
+            ;;
+        --ims-wds-second-start-rejection-class-projection)
+            [ "$#" -ge 2 ] ||
+                die "--ims-wds-second-start-rejection-class-projection requires a value"
+            diagnostic_ims_wds_second_start_rejection_class_projection_argument_count=$((
+                diagnostic_ims_wds_second_start_rejection_class_projection_argument_count + 1
+            ))
+            [ "$diagnostic_ims_wds_second_start_rejection_class_projection_argument_count" -eq 1 ] ||
+                die "--ims-wds-second-start-rejection-class-projection must be passed exactly once"
+            diagnostic_ims_wds_second_start_rejection_class_projection_argument="$2"
             shift 2
             ;;
         --nas-owner-lifetime-strategy)
@@ -197,15 +215,28 @@ if [ "$diagnostic_ims_wds_second_start_strategy_argument_count" -eq 1 ]; then
     esac
     RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY="$diagnostic_ims_wds_second_start_strategy_argument"
 fi
+if [ -n "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION_ENV" ] &&
+        [ "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION_ENV" != "$diagnostic_ims_wds_second_start_rejection_class_projection_argument" ]; then
+    die "--ims-wds-second-start-rejection-class-projection conflicts with the inherited selector"
+fi
+if [ "$diagnostic_ims_wds_second_start_rejection_class_projection_argument_count" -eq 1 ]; then
+    [ "$diagnostic_ims_wds_second_start_rejection_class_projection_argument" = "$IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION" ] ||
+        die "--ims-wds-second-start-rejection-class-projection is invalid"
+    RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION="$diagnostic_ims_wds_second_start_rejection_class_projection_argument"
+fi
 case "$RUNG17B_IMS_DIAGNOSTIC" in
     1)
         [ "$diagnostic_ims_wds_second_start_strategy_argument_count" -eq 1 ] ||
-            die "the v30 IMS diagnostic requires --ims-wds-second-start-strategy exactly once"
+            die "the v36 IMS diagnostic requires --ims-wds-second-start-strategy exactly once"
+        [ "$diagnostic_ims_wds_second_start_rejection_class_projection_argument_count" -eq 1 ] ||
+            die "the v36 IMS diagnostic requires --ims-wds-second-start-rejection-class-projection exactly once"
         ;;
     "")
         [ "$diagnostic_ims_wds_second_start_strategy_argument_count" -eq 0 ] &&
-            [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY_ENV" ] ||
-            die "--ims-wds-second-start-strategy is valid only in IMS diagnostic mode"
+            [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY_ENV" ] &&
+            [ "$diagnostic_ims_wds_second_start_rejection_class_projection_argument_count" -eq 0 ] &&
+            [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION_ENV" ] ||
+            die "IMS WDS second-Start selectors are valid only in IMS diagnostic mode"
         ;;
     *) die "RUNG17B_IMS_DIAGNOSTIC must be empty or 1" ;;
 esac
@@ -271,29 +302,46 @@ case "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" in
     *) die "RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY is invalid" ;;
 esac
 [ -z "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
-    die "the v30 IMS diagnostic rejects the inherited final-observation selector"
+    die "the v36 IMS diagnostic rejects the inherited final-observation selector"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ] ||
-        die "the v30 IMS diagnostic requires the sole post-DFS owner schedule"
+        die "the v36 IMS diagnostic requires the sole post-DFS owner schedule"
     [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" ] ||
-        die "the v30 IMS diagnostic rejects historical schedule selectors"
+        die "the v36 IMS diagnostic rejects historical schedule selectors"
     [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] ||
-        die "the v30 IMS diagnostic fixes the quiet PRE internally"
+        die "the v36 IMS diagnostic fixes the quiet PRE internally"
     case "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" in
         close-nas-owner-at-cutoff) ;;
-        *) die "the v30 IMS diagnostic fixes close-at-cutoff owner lifetime" ;;
+        *) die "the v36 IMS diagnostic fixes close-at-cutoff owner lifetime" ;;
     esac
     case "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" in
         reserve-second-same-owner-ims-wds-start|send-second-same-owner-ims-wds-start-once) ;;
-        *) die "the v30 IMS diagnostic requires an IMS WDS second Start strategy" ;;
+        *) die "the v36 IMS diagnostic requires an IMS WDS second Start strategy" ;;
     esac
+    [ "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION" = "$IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION" ] ||
+        die "the v36 IMS diagnostic requires the closed rejection-class projection"
+    case "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" in
+        reserve-second-same-owner-ims-wds-start)
+            expected_v36_image_number=169
+            expected_v36_output_label="bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-from-acm163-169"
+            ;;
+        send-second-same-owner-ims-wds-start-once)
+            expected_v36_image_number=170
+            expected_v36_output_label="bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-from-acm163-170"
+            ;;
+    esac
+    [ "$IMAGE_NUMBER" = "$expected_v36_image_number" ] ||
+        die "the v36 IMS diagnostic image number does not match its arm"
+    [ "$OUTPUT_LABEL" = "$expected_v36_output_label" ] ||
+        die "the v36 IMS diagnostic output label does not match its arm"
     [ -z "$QMI_TRACE_PATCH" ] ||
-        die "the v30 IMS diagnostic forbids an unadmitted QMI trace patch"
+        die "the v36 IMS diagnostic forbids an unadmitted QMI trace patch"
 else
     [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] &&
-        [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" ] ||
+        [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" ] &&
+        [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION" ] ||
         die "diagnostic strategy selectors are valid only in IMS diagnostic mode"
 fi
 diagnostic_experiment="ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only"
@@ -325,8 +373,10 @@ case "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" in
 esac
 
 # @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
-# — publish the fixed schedule and accepted-second-Start axis on one contract.
-emit_v30_diagnostic_contract() {
+# — retain the fixed schedule and second-Start treatment axis.
+# @ref LLP 0157#v36-privacy-closed-ims-wds-second-start-rejection-class-projection
+# — publish the fresh producer class and receipt identity on one contract.
+emit_v36_diagnostic_contract() {
     echo "nas_tail_strategy=$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY"
     echo "ims_link_liveness_strategy=$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY"
     echo "nas_owner_lifetime_strategy=$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY"
@@ -535,6 +585,11 @@ emit_v30_diagnostic_contract() {
     echo "ims_wds_second_start_status_contract=complete0-infrastructure-invalid1-semantic-continuity-loss-invalid2-not-attempted3-v1"
     echo "ims_wds_second_start_status_field_position=after-nas-owner-lifetime-status-v1"
     echo "ims_wds_second_start_raw_retention=none"
+    # @ref LLP 0157#v36-privacy-closed-ims-wds-second-start-rejection-class-projection
+    # — bind the fresh product identity to the universal closed class field.
+    echo "ims_wds_second_start_rejection_class_projection=$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION"
+    echo "ims_wds_second_start_rejection_class_field_position=after-failed-check-universal-v1"
+    echo "ims_wds_second_start_rejection_class_raw_retention=none"
     echo "continuity_primary_endpoint=persistent-strict-disconnected-after-second-start-terminal-through-final-v1"
     echo "continuity_primary_endpoint_boundary_match_required=0"
     echo "continuity_event_time=host-consumption-secondary"
@@ -586,9 +641,9 @@ emit_v30_diagnostic_contract() {
     echo "pdc_qms_contract=bootstrap-vs-call-admission-v1"
     echo "pdc_target_selector_contract=compile-time-minus1-call-admission-blocked-v1"
     echo "runner_child_status_contract=closed-reducer-primary-v3"
-    echo "runner_launch_receipt_schema=nclear-rung17b-ims-diagnostic-launch-v10"
-    echo "runner_failure_receipt_schema=nclear-rung17b-ims-diagnostic-failure-v10"
-    echo "runner_result_receipt_schema=nclear-rung17b-ims-diagnostic-result-v13"
+    echo "runner_launch_receipt_schema=nclear-rung17b-ims-diagnostic-launch-v16"
+    echo "runner_failure_receipt_schema=nclear-rung17b-ims-diagnostic-failure-v16"
+    echo "runner_result_receipt_schema=nclear-rung17b-ims-diagnostic-result-v19"
     echo "runner_success_summary_field_count=132"
     echo "nas_owner_lifetime_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1"
     echo "ims_wds_second_start_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1"
@@ -644,7 +699,7 @@ module_signing_cert_files=()
 module_signing_state_before=""
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ -n "$MODULE_SIGNING_CERTS_STATE_DIR" ] ||
-        die "the v30 IMS diagnostic requires a pinned module-signing state"
+        die "the v36 IMS diagnostic requires a pinned module-signing state"
     case "$MODULE_SIGNING_CERTS_STATE_DIR" in
         /*) ;;
         *) die "MODULE_SIGNING_CERTS_STATE_DIR must be absolute" ;;
@@ -820,6 +875,7 @@ qmi_wds_wire_cppflags=(
     -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE=1
     -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF=1
     -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE=1
+    -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION=1
 )
 case "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" in
     reserve-second-same-owner-ims-wds-start)
@@ -964,6 +1020,7 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE=1
         -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF=1
         -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE=1
+        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION=1
     )
     if [ "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" = "1" ]; then
         qmi_cellular_cppflags+=(
@@ -1013,18 +1070,21 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         -o "$qmi_cellular_preprocessed" "$QMI_CELLULAR_SOURCE"
     python3 -B -I -S - "$qmi_cellular_preprocessed" \
         "$QMI_CELLULAR_SOURCE" \
+        "$QMI_WDS_WIRE" \
         "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" \
         "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" \
         "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" <<'PYEOF' || \
         die "production QMI liveness/owner/second-Start preprocessing changed"
 import sys
 
-(preprocessed_path, source_path, liveness_strategy, owner_strategy,
+(preprocessed_path, source_path, wire_path, liveness_strategy, owner_strategy,
  second_start_strategy) = sys.argv[1:]
 with open(preprocessed_path, "rb") as handle:
     source = handle.read()
 with open(source_path, "rb") as handle:
     source_input = handle.read()
+with open(wire_path, "rb") as handle:
+    wire_input = handle.read()
 liveness_counts = (
     source.count(b"send_ims_link_liveness_router_solicitation"),
     source.count(b"expose_qmi_ims_link_liveness_send_exact_packet_once"),
@@ -1047,6 +1107,16 @@ second_start_needles = (
 second_start_counts = tuple(
     source.count(needle) for needle in second_start_needles
 )
+rejection_class_names = (
+    b'"not-applicable"',
+    b'"canonical-no-effect"',
+    b'"canonical-other-error"',
+    b'"noncanonical-rejected-pair"',
+)
+invalid_report_lines = tuple(
+    line for line in source_input.splitlines()
+    if b'printf("ims_wds_second_start phase=invalid ' in line
+)
 expected_liveness = {"reserve-late-ims-rs-once": (0, 0, 0)}
 expected_owner = {
     "close-nas-owner-at-cutoff": (2, 0, 0),
@@ -1063,7 +1133,23 @@ if source_input.count(b"return (int)sendmsg(") != 1 or \
         owner_counts != expected_owner.get(owner_strategy) or \
         second_start_counts != expected_second_start.get(
             second_start_strategy
-        ):
+        ) or \
+        tuple(source.count(name) for name in rejection_class_names) != \
+            (1, 1, 1, 1) or \
+        source.count(
+            b"expose_qmi_ims_wds_second_start_classify_rejection"
+        ) != 2 or \
+        source.count(
+            b"failed_check=%s rejection_class=%s second_start_status=%u"
+        ) != 1 or \
+        len(invalid_report_lines) != 1 or \
+        any(token in invalid_report_lines[0] for token in (
+            b"qmi_result=", b"qmi_error=", b"result_value=",
+            b"error_value=", b"handle=", b"packet=",
+        )) or \
+        wire_input.count(
+            b"expose_qmi_ims_wds_second_start_classify_rejection"
+        ) != 2:
     raise SystemExit(1)
 PYEOF
     "$AARCH64_CC" -static -c -Os -Wall -Wextra -Werror \
@@ -1224,7 +1310,7 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
 {
     if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         echo "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic"
-        emit_v30_diagnostic_contract
+        emit_v36_diagnostic_contract
         echo "builtin_initramfs_mtime_epoch=$INITRAMFS_MTIME_EPOCH"
         echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
         echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
@@ -1370,9 +1456,9 @@ jq -cn \
     }' >"$NEW_ROOT/expose-noncredit-image.json"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     # @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
-    # — derive embedded typed metadata from the exact v30 identity contract.
+    # — derive embedded typed metadata from the exact v36 identity contract.
     diagnostic_contract_json="$(
-        emit_v30_diagnostic_contract |
+        emit_v36_diagnostic_contract |
             jq -Rn 'reduce inputs as $line ({};
                 ($line | capture("^(?<key>[A-Za-z0-9_]+)=(?<value>.*)$")) as $field |
                 .[$field.key] = (

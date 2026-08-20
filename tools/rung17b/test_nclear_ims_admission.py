@@ -81,7 +81,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
                     *(
                         f"{key}={value}"
-                        for key, value in admission._safety_values(
+                        for key, value in admission._identity_safety_values(
                             ims_wds_second_start_strategy
                         ).items()
                     ),
@@ -292,7 +292,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     self.assertEqual(document["schema"], admission.SCHEMA)
                     self.assertEqual(
                         document["schema"],
-                        "nclear-rung17b-ims-diagnostic-admission-v30",
+                        "nclear-rung17b-ims-diagnostic-admission-v36",
                     )
                     self.assertEqual(document["experiment"], admission.EXPERIMENT)
                     self.assertEqual(
@@ -361,6 +361,36 @@ class NclearImsAdmissionTest(unittest.TestCase):
                             "ims_wds_second_start_projection"
                         ],
                         admission.IMS_WDS_SECOND_START_PROJECTION,
+                    )
+                    self.assertEqual(
+                        document["host_reduction"][
+                            "ims_wds_second_start_order_projection"
+                        ],
+                        admission.IMS_WDS_SECOND_START_ORDER_PROJECTION,
+                    )
+                    self.assertEqual(
+                        document["host_reduction"][
+                            "post_qmi_wlan0_optional_stat_projection"
+                        ],
+                        admission.POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+                    )
+                    self.assertEqual(
+                        document["host_reduction"][
+                            "nas_auto_register_continuity_order_projection"
+                        ],
+                        admission.NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+                    )
+                    self.assertEqual(
+                        document["host_reduction"][
+                            "nas_auto_register_voice_gate_state_projection"
+                        ],
+                        admission.NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+                    )
+                    self.assertEqual(
+                        document["host_reduction"][
+                            "post_qmi_cellular_failed_wait_tail_projection"
+                        ],
+                        admission.POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
                     )
                     self.assertIs(
                         type(document["host_reduction"][
@@ -465,6 +495,27 @@ class NclearImsAdmissionTest(unittest.TestCase):
         self.assertEqual(
             admission.HOST_REDUCTION["ims_wds_second_start_projection"],
             admission.IMS_WDS_SECOND_START_PROJECTION,
+        )
+        self.assertEqual(
+            admission.HOST_REDUCTION[
+                "ims_wds_second_start_order_projection"
+            ],
+            admission.IMS_WDS_SECOND_START_ORDER_PROJECTION,
+        )
+        self.assertEqual(
+            admission.IMS_WDS_SECOND_START_ORDER_PROJECTION,
+            "closed-checkpoint-subordinate-error-code-no-raw-v1",
+        )
+        self.assertEqual(
+            admission.HOST_REDUCTION[
+                "post_qmi_wlan0_optional_stat_projection"
+            ],
+            admission.POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+        )
+        self.assertEqual(
+            admission.POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+            "fixed-label-path-optional-missing-marker-or-stat-success-values-"
+            "validated-dropped-no-raw-v1",
         )
         causal_facts = {
             "pdc_target_selector_contract":
@@ -722,7 +773,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
         with self.assertRaises(admission.AdmissionError):
             admission._safety_values("close-nas-owner-at-cutoff")
 
-    def test_v30_host_only_projections_are_exact_and_typed(self) -> None:
+    def test_v35_host_only_projections_are_exact_and_typed(self) -> None:
         expected: dict[str, object] = {
             "acm_capture_completion_projection":
                 "returned-transport-after-acm-closed-v9",
@@ -747,6 +798,20 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "ims_wds_second_start_projection":
                 "same-owner-tx8-reserve-vs-accepted-start-a0-plus46000-"
                 "two-drains-no-raw-closed-v1",
+            "ims_wds_second_start_order_projection":
+                "closed-checkpoint-subordinate-error-code-no-raw-v1",
+            "post_qmi_wlan0_optional_stat_projection":
+                "fixed-label-path-optional-missing-marker-or-stat-success-"
+                "values-validated-dropped-no-raw-v1",
+            "nas_auto_register_continuity_order_projection":
+                "closed-checkpoint-subordinate-error-code-no-raw-v1",
+            "nas_auto_register_voice_gate_state_projection":
+                "closed-checkpoint-subordinate-error-code-source-ordered-"
+                "first-failed-check-no-raw-v1",
+            "post_qmi_cellular_failed_wait_tail_projection":
+                "fixed-status1-buffered-wait-command-failed-line79-"
+                "payload-done-failures1-stage0-exit-status1-values-"
+                "validated-dropped-no-raw-v1",
             "producer_explicit_qmi_request_delta": 1,
             "producer_explicit_qmi_response_delta": 1,
             "producer_application_packet_delta": 0,
@@ -826,6 +891,99 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.verify(arguments)
 
+    def test_v36_fresh_identity_and_host_projection_split_are_exact(
+        self,
+    ) -> None:
+        strategy = "reserve-second-same-owner-ims-wds-start"
+        admitted = admission._safety_values(strategy)
+        identity = admission._identity_safety_values(strategy)
+        receipt_keys = {
+            "runner_launch_receipt_schema",
+            "runner_failure_receipt_schema",
+            "runner_result_receipt_schema",
+        }
+        self.assertEqual(set(admitted), set(identity))
+        self.assertEqual(admitted, identity)
+        self.assertEqual(
+            {key: admitted[key] for key in receipt_keys},
+            {
+                "runner_launch_receipt_schema":
+                    "nclear-rung17b-ims-diagnostic-launch-v16",
+                "runner_failure_receipt_schema":
+                    "nclear-rung17b-ims-diagnostic-failure-v16",
+                "runner_result_receipt_schema":
+                    "nclear-rung17b-ims-diagnostic-result-v19",
+            },
+        )
+        self.assertEqual(
+            {key: identity[key] for key in receipt_keys},
+            {key: admitted[key] for key in receipt_keys},
+        )
+        product_keys = {
+            "ims_wds_second_start_rejection_class_projection",
+            "ims_wds_second_start_rejection_class_field_position",
+            "ims_wds_second_start_rejection_class_raw_retention",
+        }
+        self.assertTrue(product_keys <= admission.IDENTITY_KEYS)
+        self.assertTrue(product_keys <= admitted.keys())
+        self.assertTrue(product_keys <= identity.keys())
+        self.assertTrue(product_keys.isdisjoint(admission.V30_IDENTITY_COMMON_SAFETY))
+        self.assertEqual(
+            admission.HOST_REDUCTION[
+                "ims_wds_second_start_rejection_class_projection"
+            ],
+            admitted["ims_wds_second_start_rejection_class_projection"],
+        )
+        self.assertEqual(
+            admitted["ims_wds_second_start_rejection_class_projection"],
+            "result1-error26-no-effect-result1-other-nonzero-error-"
+            "noncanonical-rejected-pair-values-validated-dropped-no-raw-v1",
+        )
+        self.assertEqual(
+            admitted["ims_wds_second_start_rejection_class_field_position"],
+            "after-failed-check-universal-v1",
+        )
+        self.assertEqual(
+            admitted["ims_wds_second_start_rejection_class_raw_retention"],
+            "none",
+        )
+        self.assertNotIn(
+            "ims_wds_second_start_rejection_class_field_position",
+            admission.HOST_REDUCTION,
+        )
+        self.assertNotIn(
+            "ims_wds_second_start_rejection_class_raw_retention",
+            admission.HOST_REDUCTION,
+        )
+        self.assertNotIn(
+            "ims_wds_second_start_order_projection",
+            admission.IDENTITY_KEYS,
+        )
+        self.assertNotIn(
+            "post_qmi_wlan0_optional_stat_projection",
+            admission.IDENTITY_KEYS,
+        )
+        self.assertNotIn(
+            "nas_auto_register_continuity_order_projection",
+            admission.IDENTITY_KEYS,
+        )
+        self.assertNotIn(
+            "nas_auto_register_voice_gate_state_projection",
+            admission.IDENTITY_KEYS,
+        )
+        self.assertNotIn(
+            "post_qmi_cellular_failed_wait_tail_projection",
+            admission.IDENTITY_KEYS,
+        )
+        self.assertIn(
+            "nas_auto_register_voice_gate_state_projection",
+            admission.HOST_REDUCTION,
+        )
+        self.assertIn(
+            "post_qmi_cellular_failed_wait_tail_projection",
+            admission.HOST_REDUCTION,
+        )
+
     def test_every_safety_token_and_type_is_closed(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             arguments = self.fixture(Path(temporary))
@@ -886,6 +1044,10 @@ class NclearImsAdmissionTest(unittest.TestCase):
 
             mutations = []
             for schema in (
+                "nclear-rung17b-ims-diagnostic-admission-v33",
+                "nclear-rung17b-ims-diagnostic-admission-v32",
+                "nclear-rung17b-ims-diagnostic-admission-v31",
+                "nclear-rung17b-ims-diagnostic-admission-v30",
                 "nclear-rung17b-ims-diagnostic-admission-v29",
                 "nclear-rung17b-ims-diagnostic-admission-v28",
                 "nclear-rung17b-ims-diagnostic-admission-v27",
@@ -1169,9 +1331,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.create(arguments)
 
-    def test_builder_uses_one_v30_contract_for_identity_and_noncredit(self) -> None:
+    def test_builder_uses_one_v36_contract_for_identity_and_noncredit(self) -> None:
         text = BUILDER.read_text(encoding="utf-8")
-        start = text.index("emit_v30_diagnostic_contract() {")
+        start = text.index("emit_v36_diagnostic_contract() {")
         end = text.index("\n}", start)
         block = text[start:end]
         pairs = {}
@@ -1183,9 +1345,21 @@ class NclearImsAdmissionTest(unittest.TestCase):
             self.assertNotIn(key, pairs)
             pairs[key] = value
 
-        for key, value in admission.COMMON_SAFETY.items():
+        for key, value in admission.V36_IDENTITY_COMMON_SAFETY.items():
             with self.subTest(key=key):
-                self.assertEqual(pairs[key], str(value))
+                if key == "ims_wds_second_start_rejection_class_projection":
+                    self.assertEqual(
+                        pairs[key],
+                        "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_"
+                        "REJECTION_CLASS_PROJECTION",
+                    )
+                    self.assertIn(
+                        'IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION="'
+                        + str(value) + '"',
+                        text,
+                    )
+                else:
+                    self.assertEqual(pairs[key], str(value))
         self.assertEqual(
             pairs["nas_tail_strategy"],
             "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY",
@@ -1298,7 +1472,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
             pairs["payload_done_normalization"],
             "public-v19-to-private-v18-v1",
         )
-        self.assertEqual(text.count("emit_v30_diagnostic_contract"), 3)
+        self.assertEqual(text.count("emit_v36_diagnostic_contract"), 3)
         self.assertIn("jq -Rn 'reduce inputs as $line", text)
         self.assertIn("then ($field.value | tonumber)", text)
         self.assertNotIn("qmi_tx_wire_delta_from_v18", text)
@@ -1325,7 +1499,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 )
                 self.assertIn(digest, text)
 
-    def test_builder_selector_surface_is_closed_v30(self) -> None:
+    def test_builder_selector_surface_is_closed_v36(self) -> None:
         text = BUILDER.read_text(encoding="utf-8")
         for token in (
             "RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY",
@@ -1340,6 +1514,18 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "--ims-wds-second-start-strategy",
             "reserve-second-same-owner-ims-wds-start",
             "send-second-same-owner-ims-wds-start-once",
+            "--ims-wds-second-start-rejection-class-projection",
+            admission.HOST_REDUCTION[
+                "ims_wds_second_start_rejection_class_projection"
+            ],
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_"
+            "REJECTION_CLASS_PROJECTION=1",
+            "expected_v36_image_number=169",
+            "expected_v36_image_number=170",
+            "bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-"
+            "from-acm163-169",
+            "bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-"
+            "from-acm163-170",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1",
@@ -1388,7 +1574,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
             2,
         )
         self.assertIn(
-            "the v30 IMS diagnostic fixes the quiet PRE internally", text
+            "the v36 IMS diagnostic fixes the quiet PRE internally", text
         )
 
 
