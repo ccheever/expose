@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-20 (risk-retirement rungs added; rung 10 candidate 317 false positive retired and candidate 318 staged for attended Linux-freeze acceptance; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminators advanced through the v25 matched NAS-tail result, the v26 C0-plus-110-second IMS-link-liveness discriminator, the v27 closed NAS-order checkpoint, and the v28 closed PID1 payload-completion tail projection)
+**Revised:** 2026-08-20 (risk-retirement rungs added; rung 10 candidate 318 attended pre-PM failure classified and candidate 319 staged for a narrower attended Linux-freeze retry; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminators advanced through the v25 matched NAS-tail result, the v26 C0-plus-110-second IMS-link-liveness discriminator, the v27 closed NAS-order checkpoint, and the v28 closed PID1 payload-completion tail projection)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -995,15 +995,16 @@ Candidate 317 is therefore a classified attended failure, not the first
 complete software cycle. Its false-positive markers remain important evidence
 that queue acceptance cannot stand in for direct panel completion.
 
-Candidate 318 returns to real Linux suspend-to-idle and removes the blocker
-isolated by candidates 291–294. With Count: 0 resident, it asks the owner to
-physically unplug only N-SILVER, verifies DWC3 is `not attached`, disables the
-USB wake source, unbinds the configfs gadget, arms rtc0 for five seconds, and
-writes `freeze` to `/sys/power/state`. Linux device PM owns display quiesce and
-resume. The same Exact host then out-fence-proves the restored Count: 0 frame,
-reopens touch, accepts Count: 1 plus the stock RT6010 haptic, waits for DONE,
-and requires the same tether to return as DWC3 `configured`. Only a bounded
-checkpoint set is replayed after reconnection.
+Candidate 318 returned to real Linux suspend-to-idle to remove the blocker
+isolated by candidates 291–294. With Count: 0 resident, it asked the owner to
+physically unplug only N-SILVER, verified DWC3 was `not attached`, disabled the
+USB wake source, unbound the configfs gadget, armed rtc0 for five seconds, and
+intended to write `freeze` to `/sys/power/state`. Linux device PM would then
+own display quiesce and resume. The same Exact host was intended to
+out-fence-prove the restored Count: 0 frame, reopen touch, accept Count: 1 plus
+the stock RT6010 haptic, wait for DONE, and require the same tether to return
+as DWC3 `configured`. Only a bounded checkpoint set was replayed after
+reconnection.
 
 Integrated host tests pass 25/25. The unstripped/stripped host SHA-256 values
 are `1b2afcf9...` and `0f807955...`; PID 1 is `2a64a049...`. The candidate uses
@@ -1013,9 +1014,63 @@ build diagnostic. Its final `boot.img` SHA-256 is
 `9ed403525d5d7dd847e4bb05151d8769788041d9d6ce4bb6291e4c0c17f46b59`.
 The image and attended-only runner are staged at
 `/home/ccheever/n-silver-rung10-system-freeze-physical-usb-318` on the
-Minisforum. Candidate 317's acknowledged reboot at `20260819T211049Z` did not
-return the pinned serial through five spaced probes ending
-`20260819T211244Z`, so candidate 318 awaits exact-stock physical recovery.
+Minisforum. Its unattended `20260820T042021Z` timeout exercise received no
+physical disconnect and returned exact stock, so it has neither power-mechanism
+nor rung credit. During the attended
+`/home/ccheever/n-silver-rung10-system-freeze-physical-usb-318/runs/20260820T203443Z`
+run, the owner saw black after unplug and then a reboot without restored Count:
+0. Temporary-OS fastboot returned at `20260820T203650Z` and exact stock at
+`20260820T203723Z`; the run review is all `no` except exact-stock postflight.
+Candidate 318 is therefore a classified attended failure.
+
+The post-failure Android bugreport SHA-256 is
+`111f2b1bd000bbfe63e6ed91254d41d56ce2557537ffde22e96c854f35857ffd`.
+Its recovery `last_kmsg` SHA-256 is
+`f4a7938262d734fc522a06a054f95ac594ae991f4f44126325cef91d0f7cdb7e`;
+that log proves the exact candidate-318 kernel, has no panic/Oops and no
+`PM: suspend entry`, and ends at kernel time 10.593 seconds after Exact host
+launch. Since the physical disconnect completed before fastboot returned, the
+failure is localized to candidate 318's post-disconnect USB-wake/configfs/RTC
+preparation before the `/sys/power/state` write.
+
+Candidate 319 removes that pre-PM ownership change. After physical disconnect
+it verifies DWC3 `not attached` while retaining the bound gadget and enabled
+USB-wakeup policy, clears rtc0 only when an old alarm is armed, arms the new
+five-second alarm, and proceeds directly to real `freeze`. Every host
+checkpoint is also best-effort mirrored to `/dev/kmsg` so recovery ramoops can
+identify the exact post-disconnect boundary. The successful path still
+requires out-fence-proved Count: 0 redraw, Count: 1 plus the stock RT6010
+haptic, DONE, reconnection, DWC3 `configured`, bounded PID 1 replay, and exact
+stock postflight.
+
+All 25 integrated host tests and the formatting/patch gates pass. Candidate
+319's host source, unstripped host, stripped host, payload, PID 1, and replay
+patch SHA-256 values are respectively
+`9907e97caea64ab0071302fe0ae6bc365335456672e3b43de0e5e81668c1dd2a`,
+`9a4682b0d4c9fb5c8a43eceb1e4978543864b70f9594ff899a73861618efbb6f`,
+`9f6ff2813f45f040f30b072e627f4f29cf44c6f4973564c5b94eb62cb33c0f60`,
+`04673e5b28cbac14f0d0215e22aa63921b13ce289b76448274b0cee1d13ab12c`,
+`f8cdfa96cfcdbeb40338d4d3b72fbe4a4f1c4d22f62bce3ef0fc38eef881712e`,
+and `07c56eb61e64573fd5cec27c39f35d54da8fbbfc0c776d4216a9dcf80b1cc541`.
+The kernel source diff remains empty; `Module.symvers` is
+`5139c8777949c23c5b7ccc5624099bb6d7ead4275f8515df8db81c1c2228d490`
+and stock `msm_drm.ko` is
+`b40f4f88e1de5373b97f59b83aa8b3b2a9bfafd69551aa7b47c6e652bebc9556`.
+The no-fatal-diagnostic `boot.img` SHA-256 is
+`2a87fbbe9357fb57dc3116bce3e7c77f5950f32a70fe4d1a57689511159ce1c3`,
+staged with the attended runner at
+`/home/ccheever/n-silver-rung10-system-freeze-physical-usb-319` on the
+Minisforum. Five exact-stock samples through `20260820T205759Z` and another
+five after reconnection through `20260820T205940Z` confirm N-SILVER is healthy
+on serial `00339362A000940`, stock build `2601281407`, completed boot, and
+pinned `usb:3-2`. The first candidate-319 attended control at
+`/home/ccheever/n-silver-rung10-system-freeze-physical-usb-319/runs/20260820T210248Z`
+received no physical disconnect before the 60-second request expired. It
+emitted no `usb-link-quiesced` or PM-entry checkpoint, replayed only the four
+pre-disconnect markers, and safely returned exact stock; the mechanism was not
+exercised and the run has neither failure attribution nor rung credit. Five
+more pinned exact-stock samples passed through `20260820T210541Z`. Candidate
+319 now awaits attended execution.
 
 #### 10b. Event wake from idle
 
@@ -5123,16 +5178,41 @@ drains. The stale v30 key `ims_link_liveness_final_observer_delta` is not
 admitted. Likewise, accepted means only the exact response shape above: no
 lease-refresh, renewal, preservation, or reacquisition claim is encoded.
 
-Images 165 and 166 are fresh producer builds, not host-only rewraps. The exact
-source slug is `nclear-source-ims-wds-second-start-v30-165`; its final and
-`.candidate` namespaces must both be absent before no-replace staging. Image
-165 is the reserve control and Image 166 is the send-once treatment. Their
-private capsule slugs are respectively:
+An attempted Image 165 reserve build failed closed before kernel work because
+GCC 13 at `-Os` inlined or eliminated the static second-Start helpers from the
+disposable proof object. The preprocessed arm counts were correct, but the
+proof-only `nm` visibility assertion could not observe them. No boot artifact,
+capsule, device run, or semantic arm evidence resulted; Image 166 was not
+built, and the consumed Image 165 namespaces remain preserved. This epoch must
+not be retried or reinterpreted. The build contract therefore retains the
+optimized proof object for the existing liveness-elision check and compiles a
+second disposable selector-proof object with `-fno-inline` so the selected
+common run/pump helpers and either the reserve-transaction helper or the send
+request-builder, one-shot sender, and exact-request validator helpers remain
+observable. The preprocessed arm counts and native producer tests retain the
+exact request-byte proof. Neither the optimized object nor the production link
+command changes, and the runtime producer contract remains unchanged.
+
+Images 167 and 168 are fresh producer builds, not host-only rewraps. The exact
+source namespace is
+`/home/ccheever/expose-build/nclear-source-ims-wds-second-start-v30-167`; that
+exact final and its `.candidate` must both be absent before no-replace staging.
+Image 167 is the reserve control and Image 168 is the send-once treatment. Their
+exact output labels are:
 
 ```text
-nclear-rung17b-ims-diagnostic-165-v30-reserve-second-same-owner-ims-wds-start
-nclear-rung17b-ims-diagnostic-166-v30-send-second-same-owner-ims-wds-start-once
+bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-from-acm163-167
+bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-from-acm163-168
 ```
+
+Their private capsule finals are respectively:
+
+```text
+/home/ccheever/expose-build/admissions/nclear-rung17b-ims-diagnostic-167-v30-reserve-second-same-owner-ims-wds-start
+/home/ccheever/expose-build/admissions/nclear-rung17b-ims-diagnostic-168-v30-send-second-same-owner-ims-wds-start-once
+```
+
+Each capsule final and its exact `.candidate` must be absent before creation.
 
 The capsule contains the canonical admission document plus 12 direct artifact
 roles. Across the pair, `qmi_source`, `payload`, `builder`, `runner`, `reducer`,
@@ -5140,10 +5220,10 @@ and `admission_tool` must be byte-identical; `boot_image`, `build_identity`,
 `integration_inputs`, `qmi_binary`, `kernel_manifest`, and
 `builtin_initramfs_manifest` are arm-derived and must join their own image.
 Both capsules must be privately sealed and independently cross-rejected before
-any transfer. Image 165 runs first. Only a valid target disconnect or survival
-plus durable exact-stock restoration releases Image 166:
+any transfer. Image 167 runs first. Only a valid target disconnect or survival
+plus durable exact-stock restoration releases Image 168:
 
-| Image 165 reserve result | Image 166 send result | Permitted interpretation |
+| Image 167 reserve result | Image 168 send result | Permitted interpretation |
 | --- | --- | --- |
 | target disconnect | survival | the exact accepted second Start was sufficient to preserve this endpoint under this schedule; do not call it reacquisition |
 | target disconnect | target disconnect | the accepted second Start was not sufficient; Stop-then-Start may be designed as a fresh later discriminator |

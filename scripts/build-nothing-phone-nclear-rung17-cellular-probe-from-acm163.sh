@@ -1007,6 +1007,7 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     # plus the selected second-Start arm, on the production TU before linking.
     qmi_cellular_preprocessed="$tmp_lifecycle_dir/expose-qmi-cellular.i"
     qmi_cellular_object="$tmp_lifecycle_dir/expose-qmi-cellular.o"
+    qmi_cellular_selector_proof_object="$tmp_lifecycle_dir/expose-qmi-cellular-selector-proof.o"
     "$AARCH64_CC" -E -P -Os -Wall -Wextra -Werror \
         "${qmi_cellular_cppflags[@]}" \
         -o "$qmi_cellular_preprocessed" "$QMI_CELLULAR_SOURCE"
@@ -1076,11 +1077,16 @@ PYEOF
         reserve-late-ims-rs-once:0) ;;
         *) die "production QMI liveness sendmsg object contract changed" ;;
     esac
+    # Keep the selected static helpers visible in a separate selector-proof
+    # object; the optimized object above and production link below stay exact.
+    "$AARCH64_CC" -static -c -Os -fno-inline -Wall -Wextra -Werror \
+        "${qmi_cellular_cppflags[@]}" \
+        -o "$qmi_cellular_selector_proof_object" "$QMI_CELLULAR_SOURCE"
     qmi_cellular_nm="$tmp_lifecycle_dir/expose-qmi-cellular.nm"
-    "$AARCH64_NM" -a "$qmi_cellular_object" >"$qmi_cellular_nm"
+    "$AARCH64_NM" -a "$qmi_cellular_selector_proof_object" >"$qmi_cellular_nm"
     python3 -B -I -S - "$qmi_cellular_nm" \
         "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" <<'PYEOF' || \
-        die "production QMI second-Start object contract changed"
+        die "production QMI second-Start selector-proof object contract changed"
 import sys
 
 nm_path, strategy = sys.argv[1:]
@@ -1101,18 +1107,17 @@ for common in (
     if len(matches(common)) != 1:
         raise SystemExit(1)
 arm_symbols = (
+    matches("reserve_ims_wds_second_start_transaction"),
     matches("build_ims_wds_second_start_request"),
     matches("send_ims_wds_second_start_request_once"),
-    tuple(
-        name for name in names
-        if "expose_qmi_ims_wds_second_start_request_is_exact.exact" in name
-    ),
+    matches("expose_qmi_ims_wds_second_start_request_is_exact"),
 )
-expected_present = strategy == "send-second-same-owner-ims-wds-start-once"
-if strategy not in {
-    "reserve-second-same-owner-ims-wds-start",
-    "send-second-same-owner-ims-wds-start-once",
-} or any(bool(symbols) != expected_present for symbols in arm_symbols):
+expected_arm_symbols = {
+    "reserve-second-same-owner-ims-wds-start": (1, 0, 0, 0),
+    "send-second-same-owner-ims-wds-start-once": (0, 1, 1, 1),
+}
+if tuple(len(symbols) for symbols in arm_symbols) != \
+        expected_arm_symbols.get(strategy):
     raise SystemExit(1)
 PYEOF
     "$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror \

@@ -1118,31 +1118,83 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             'b"expose_qmi_ims_wds_second_start_request_is_exact"',
             '"reserve-second-same-owner-ims-wds-start": (2, 2, 2, 0, 0, 1)',
             '"send-second-same-owner-ims-wds-start-once": (2, 2, 0, 2, 2, 3)',
+            'qmi_cellular_selector_proof_object="$tmp_lifecycle_dir/expose-qmi-cellular-selector-proof.o"',
+            '"$AARCH64_CC" -static -c -Os -fno-inline -Wall -Wextra -Werror',
             '"$AARCH64_NM" -u "$qmi_cellular_object"',
-            '"$AARCH64_NM" -a "$qmi_cellular_object"',
-            '"expose_qmi_ims_wds_second_start_request_is_exact.exact"',
+            '"$AARCH64_NM" -a "$qmi_cellular_selector_proof_object"',
+            'matches("reserve_ims_wds_second_start_transaction")',
+            'matches("expose_qmi_ims_wds_second_start_request_is_exact")',
+            '"reserve-second-same-owner-ims-wds-start": (1, 0, 0, 0)',
+            '"send-second-same-owner-ims-wds-start-once": (0, 1, 1, 1)',
             'reserve-late-ims-rs-once:0)',
             'production QMI liveness sendmsg object contract changed',
-            'production QMI second-Start object contract changed',
+            'production QMI second-Start selector-proof object contract changed',
         ):
             with self.subTest(literal=literal):
                 self.assertIn(literal, self.builder)
         preprocess = self.builder.index(
             'qmi_cellular_preprocessed="$tmp_lifecycle_dir/expose-qmi-cellular.i"'
         )
+        optimized_object_compile = self.builder.index(
+            '"$AARCH64_CC" -static -c -Os -Wall -Wextra -Werror',
+            preprocess,
+        )
         object_gate = self.builder.index(
-            '"$AARCH64_NM" -u "$qmi_cellular_object"', preprocess
+            '"$AARCH64_NM" -u "$qmi_cellular_object"',
+            optimized_object_compile,
+        )
+        proof_object_compile = self.builder.index(
+            '"$AARCH64_CC" -static -c -Os -fno-inline -Wall -Wextra -Werror',
+            object_gate,
         )
         second_start_object_gate = self.builder.index(
-            '"$AARCH64_NM" -a "$qmi_cellular_object"', object_gate
+            '"$AARCH64_NM" -a "$qmi_cellular_selector_proof_object"',
+            proof_object_compile,
         )
         final_link = self.builder.index(
             '"$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror',
             second_start_object_gate,
         )
-        self.assertLess(preprocess, object_gate)
-        self.assertLess(object_gate, second_start_object_gate)
+        self.assertLess(preprocess, optimized_object_compile)
+        self.assertLess(optimized_object_compile, object_gate)
+        self.assertLess(object_gate, proof_object_compile)
+        self.assertLess(proof_object_compile, second_start_object_gate)
         self.assertLess(second_start_object_gate, final_link)
+        self.assertEqual(self.builder.count("-fno-inline"), 1)
+        self.assertNotIn(
+            '"expose_qmi_ims_wds_second_start_request_is_exact.exact"',
+            self.builder,
+        )
+        optimized_object_block = self.builder[
+            optimized_object_compile:proof_object_compile
+        ]
+        self.assertIn(
+            '-o "$qmi_cellular_object" "$QMI_CELLULAR_SOURCE"',
+            optimized_object_block,
+        )
+        self.assertIn(
+            '"$AARCH64_NM" -u "$qmi_cellular_object"',
+            optimized_object_block,
+        )
+        self.assertNotIn("-fno-inline", optimized_object_block)
+        self.assertNotIn(
+            "qmi_cellular_selector_proof_object", optimized_object_block
+        )
+        selector_proof_block = self.builder[
+            proof_object_compile:second_start_object_gate
+        ]
+        self.assertIn(
+            '-o "$qmi_cellular_selector_proof_object" "$QMI_CELLULAR_SOURCE"',
+            selector_proof_block,
+        )
+        self.assertNotIn(
+            '-o "$qmi_cellular_object" "$QMI_CELLULAR_SOURCE"',
+            selector_proof_block,
+        )
+        final_link_line = self.builder[
+            final_link:self.builder.index("\n", final_link)
+        ]
+        self.assertNotIn("-fno-inline", final_link_line)
 
     def test_producer_exact_wire_axis_schedule_and_markers(self) -> None:
         self.assertIn(
