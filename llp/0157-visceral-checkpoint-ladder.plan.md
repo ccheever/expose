@@ -6430,6 +6430,85 @@ within the frozen 60-by-1-second plus 16-by-3-second schedule. It does not
 authorize another reducer-only generation, WMS retry, OTT/DINS client, opaque
 QMI replay, or Android policy import.
 
+The paired artifacts were built from clean source commit
+`513ee9d30ce309aa8033f6f6fdebf2348c830cd4`. Reserve image 172 has SHA-256
+`3676efd96b11724f19de64f6b416c22506891da9d91ac10b47af0540e93218a6`;
+send image 173 has SHA-256
+`6348ac08b2bad816fd7def611bda97119bb3be83fe5f6fcac6e088fed2a6cd57`;
+and their exact shared pair manifest has SHA-256
+`a589dd20c6037cfd8840e78314c4cd675302b0357c29528215e67ed60616b8c4`.
+Their build identities differ only in the four intended arm-selector rows and
+the compiled QMI binary hash.
+
+The sole reserve run is retained at
+`/home/ccheever/n-clear-rung17b-imss-enable-edge-reserve-513ee9d30ce3-image172/runs/20260822T021804Z.reserve.1fEDUD`.
+It refused as `phase=reducer-contract`, emitted no semantic summary, published
+neither `result.txt` nor `LATEST`, retained no raw ACM stream, and restored and
+proved the exact stock kernel. This is an invalid pair, not a negative modem
+result. It establishes no baseline-enabled value, action completion, IMSA
+state, treatment effect, call result, or rung credit. The reserve-first gate
+therefore holds image 173 unrun; this exact pair must not be retried or
+reinterpreted.
+
+The refusal exposed a closed-contract mismatch rather than a reason to repeat
+that pair. The non-fixed producer has a third complete endpoint in addition to
+registered/ready and a survived state-0 window: its inherited strict final
+observer can report the already-repeated persistent IMS bearer disconnect,
+then emit the exact healthy bootstrap terminal and return one. The v1 edge
+reducer rejected that producer-realizable endpoint before it could become a
+reserve receipt. A fresh v2 pair may therefore change only the host evidence
+and release contract; it does not change the QMI action, owner, timing, IMSA
+queries, or no-dial boundary.
+
+The v2 control policy is exactly
+`target-disconnect-or-clean-state0-v2`. Arm-only selection remains the sealed
+image-172/173 generation. The policy plus `reserve` selects fresh image 174;
+the policy plus `send` selects fresh image 175. After serial-pinned stock
+preflight but before temporary boot or any other device mutation, the runner
+creates and fsyncs one arm-local `ATTEMPTED` object with
+`O_CREAT|O_EXCL|O_NOFOLLOW`; success, failure, interruption, or invalid
+evidence after that creation consumes the physical arm and never authorizes a
+retry. A host refusal before the latch exists and before temporary boot is not
+a physical attempt: it retains a no-clobber failure receipt with
+`attempt_consumed=no`, and a corrected invocation may proceed only while
+`ATTEMPTED` remains absent and every current gate passes.
+
+The reserve may release the treatment only from one of two exact state-0
+control endpoints:
+
+1. `target-disconnected-state0`: baseline and post-action reads are true, the
+   transaction is reserved, all 60 PRE observations are state 0, and the final
+   observer emits one producer-realizable strict target disconnect; or
+2. `survived-window-state0`: the same baseline/action/PRE facts hold and the
+   complete final observer times out cleanly in state 0.
+
+The disconnect is admissible only at its exact `before-registration` or
+`after-voice` position, with status `disconnected`, all recovery,
+reconfiguration, wrong-family, current-connected, malformed, and drain flags
+zero, a reachable closed cause tuple, and a non-absent bounded bearer age. It
+must be followed by the exact `qmi_cellular_done` relation with every failure
+status zero and the typed legacy-NAS observation in `{0,1}`, the
+targetless no-dial `qmi_call_done` relation, the failed buffered-child result,
+the sole optional line-79 wait failure, one valid line-80 WLAN stat outcome,
+`payload_done` with one failure, the PID1 status-1 completion records, and
+consecutive ticks through 10 at EOF. A partial, reordered, non-target,
+recovered, malformed, drain-error, or wrapper-incomplete stream is invalid and
+cannot release image 175.
+
+The treatment retains every complete semantic endpoint rather than requiring
+byte-identical control and treatment outcomes. Its public comparison is the
+Cartesian product of the two control endpoints and five treatment endpoints:
+target-disconnected/state 0, survived-window/state 0,
+target-disconnected/registration progress,
+survived-window/registration progress, and registered plus voice-ready. The
+ten rows classify the result as neutral, progress, ready, regression, or
+mixed; a changed bearer endpoint is causal evidence, not a reason to discard
+the run. Every result remains no-call and no-credit, binds the committed
+control receipt and exact pair artifacts, and requires exact-stock restoration.
+This is the single successor needed to reach the already-built `0x008f`
+treatment. It does not reopen v36/v37, authorize another host projection after
+the pair, or weaken the actual rung-17b call acceptance.
+
 ### 17c. SMS
 
 Send one SMS through the native telephony service and receive an independently

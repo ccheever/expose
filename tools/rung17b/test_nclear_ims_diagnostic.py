@@ -160,6 +160,80 @@ SECOND_START_STRATEGIES = (
     "send-second-same-owner-ims-wds-start-once",
 )
 V37_SECOND_START_STRATEGIES = (SECOND_START_STRATEGIES[0],)
+IMSS_V2_CONTROL_POLICY = "target-disconnect-or-clean-state0-v2"
+IMSS_V2_EXPERIMENT = (
+    "imss-registration-enable-idempotent-reassert-{arm}-"
+    "target-disconnect-or-clean-control-no-dial-v2"
+)
+IMSS_V2_LABELS = {
+    "reserve": (
+        "174",
+        "bootimg-nclear-rung17b-imss-registration-enable-v2-reserve-"
+        "no-dial-from-acm163-174",
+    ),
+    "send": (
+        "175",
+        "bootimg-nclear-rung17b-imss-registration-enable-v2-send-"
+        "no-dial-from-acm163-175",
+    ),
+}
+IMSS_V1_LABELS = {
+    "reserve": (
+        "172",
+        "bootimg-nclear-rung17b-imss-registration-enable-reserve-"
+        "no-dial-from-acm163-172",
+    ),
+    "send": (
+        "173",
+        "bootimg-nclear-rung17b-imss-registration-enable-send-"
+        "no-dial-from-acm163-173",
+    ),
+}
+IMSS_V2_IDENTITY_CONTRACT = (
+    "imss_registration_enable_control_policy=" + IMSS_V2_CONTROL_POLICY,
+    "imss_registration_enable_identity_schema="
+    "target-disconnect-or-clean-control-v2",
+    "causal_contract=true-to-true-imss-008f-reserve-vs-send-v2",
+    "reserve_release_contract="
+    "baseline-true-state0-target-disconnected-or-clean-timeout-v1",
+    "treatment_matrix_contract=two-control-by-five-treatment-endpoints-v1",
+    "wrapper_tail_contract=exact-buffered-wrapper-pid1-tail-through-eof-v1",
+    "attempt_policy=one-physical-attempt-per-arm-no-retry-v1",
+)
+IMSS_V2_CANONICAL_MATRIX_ROWS = (
+    "control_endpoint_1=target-disconnected-state0",
+    "control_endpoint_2=survived-window-state0",
+    "treatment_endpoint_1=target-disconnected-state0",
+    "treatment_endpoint_2=survived-window-state0",
+    "treatment_endpoint_3=target-disconnected-registration-progress",
+    "treatment_endpoint_4=survived-window-registration-progress",
+    "treatment_endpoint_5=registered-voice-ready",
+    "comparison_matrix_rows=10",
+    "comparison_matrix_01=control-target-disconnected-state0__treatment-"
+    "target-disconnected-state0__comparison-same-target-endpoint__effect-neutral",
+    "comparison_matrix_02=control-target-disconnected-state0__treatment-"
+    "survived-window-state0__comparison-bearer-survival-progress__effect-progress",
+    "comparison_matrix_03=control-target-disconnected-state0__treatment-"
+    "target-disconnected-registration-progress__comparison-ims-progress-before-"
+    "disconnect__effect-progress",
+    "comparison_matrix_04=control-target-disconnected-state0__treatment-"
+    "survived-window-registration-progress__comparison-ims-and-bearer-progress__"
+    "effect-progress",
+    "comparison_matrix_05=control-target-disconnected-state0__treatment-"
+    "registered-voice-ready__comparison-registered-voice-ready__effect-ready",
+    "comparison_matrix_06=control-survived-window-state0__treatment-"
+    "target-disconnected-state0__comparison-bearer-regression__effect-regression",
+    "comparison_matrix_07=control-survived-window-state0__treatment-"
+    "survived-window-state0__comparison-same-clean-endpoint__effect-neutral",
+    "comparison_matrix_08=control-survived-window-state0__treatment-"
+    "target-disconnected-registration-progress__comparison-ims-progress-with-"
+    "bearer-regression__effect-mixed",
+    "comparison_matrix_09=control-survived-window-state0__treatment-"
+    "survived-window-registration-progress__comparison-ims-registration-"
+    "progress__effect-progress",
+    "comparison_matrix_10=control-survived-window-state0__treatment-"
+    "registered-voice-ready__comparison-registered-voice-ready__effect-ready",
+)
 V29_OWNER_INVALID_COMMON = (
     ("cutoff-action", "internal-contract", "terminal-progress"),
     ("cutoff-action", "clock-invalid", "action-origin"),
@@ -571,6 +645,99 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         cls.bash = shutil.which("bash")
         if cls.bash is None:
             raise unittest.SkipTest("bash is unavailable")
+
+    def run_imss_builder_selector(
+        self,
+        arguments: tuple[str, ...],
+        environment_overrides: dict[str, str] | None = None,
+    ) -> subprocess.CompletedProcess[str]:
+        initialization_start = self.builder.index(
+            'RUNG17B_IMS_DIAGNOSTIC="${RUNG17B_IMS_DIAGNOSTIC:-}"'
+        )
+        initialization_end = self.builder.index(
+            '\nMODULE_SIGNING_CERTS_STATE_DIR=', initialization_start
+        )
+        parser_start = self.builder.index(
+            'diagnostic_ims_wds_second_start_strategy_argument=""'
+        )
+        parser_end = self.builder.index("\ncommand -v jq", parser_start)
+        mapping_start = self.builder.index(
+            '        case "$RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY:'
+            '$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" in'
+        )
+        mapping_end = self.builder.index("\n        esac", mapping_start) + len(
+            "\n        esac"
+        )
+        experiment_start = self.builder.index(
+            'diagnostic_experiment="ims-owner-quiet-pre-nas-reserve-tail-'
+        )
+        experiment_end = self.builder.index(
+            "\ndiagnostic_ims_link_liveness_packets_reserved=", experiment_start
+        )
+        shell = "\n".join(
+            (
+                "set -euo pipefail",
+                'die() { printf "ERROR: %s\\n" "$*" >&2; exit 97; }',
+                self.builder[initialization_start:initialization_end],
+                self.builder[parser_start:parser_end],
+                self.builder[mapping_start:mapping_end],
+                self.builder[experiment_start:experiment_end],
+                'printf "image_number=%s\\n" '
+                '"$expected_diagnostic_image_number"',
+                'printf "output_label=%s\\n" '
+                '"$expected_diagnostic_output_label"',
+                'printf "experiment=%s\\n" "$diagnostic_experiment"',
+                'printf "control_policy=%s\\n" '
+                '"$RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY"',
+            )
+        )
+        environment = {
+            "LC_ALL": "C",
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
+        if environment_overrides is not None:
+            environment.update(environment_overrides)
+        return subprocess.run(
+            [self.bash, "-c", shell, "imss-builder-selector", *arguments],
+            check=False,
+            text=True,
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+    def run_imss_builder_identity(
+        self, arm: str, policy: str, experiment: str
+    ) -> subprocess.CompletedProcess[str]:
+        function_start = self.builder.index(
+            "emit_imss_registration_enable_contract() {"
+        )
+        function_end = self.builder.index("\n}", function_start) + 2
+        shell = "\n".join(
+            (
+                "set -euo pipefail",
+                f'IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V2="{IMSS_V2_CONTROL_POLICY}"',
+                'RUNG17B_IMSS_REGISTRATION_ENABLE_ARM="$1"',
+                'RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY="$2"',
+                'diagnostic_experiment="$3"',
+                self.builder[function_start:function_end],
+                "emit_imss_registration_enable_contract",
+            )
+        )
+        return subprocess.run(
+            [self.bash, "-c", shell, "imss-builder-identity", arm, policy,
+             experiment],
+            check=False,
+            text=True,
+            env={
+                "LC_ALL": "C",
+                "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                "PYTHONDONTWRITEBYTECODE": "1",
+            },
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
 
     def run_summary_contract(
         self, summary: bytes, strategy: str
@@ -1068,6 +1235,179 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 python_value = f'"{value}"' if isinstance(value, str) else str(value)
                 self.assertIn(f'"{key}": {python_value}', self.runner)
                 self.assertIn(f'"{key}={value}"', self.runner)
+
+    def test_imss_v2_builder_selector_preserves_history_and_refuses_mixes(
+        self,
+    ) -> None:
+        arm_option = "--imss-registration-enable-arm"
+        policy_option = "--imss-registration-enable-control-policy"
+        for arm, (image_number, output_label) in IMSS_V2_LABELS.items():
+            with self.subTest(generation="v2", arm=arm):
+                completed = self.run_imss_builder_selector(
+                    (
+                        arm_option, arm,
+                        policy_option, IMSS_V2_CONTROL_POLICY,
+                    ),
+                    {"RUNG17B_IMS_DIAGNOSTIC": "1"},
+                )
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                self.assertEqual(
+                    dict(row.split("=", 1) for row in completed.stdout.splitlines()),
+                    {
+                        "image_number": image_number,
+                        "output_label": output_label,
+                        "experiment": IMSS_V2_EXPERIMENT.format(arm=arm),
+                        "control_policy": IMSS_V2_CONTROL_POLICY,
+                    },
+                )
+
+        historical_experiment = (
+            "imss-registration-enable-idempotent-reassert-{arm}-"
+            "positive-imsa-no-dial"
+        )
+        for arm, (image_number, output_label) in IMSS_V1_LABELS.items():
+            with self.subTest(generation="v1", arm=arm):
+                completed = self.run_imss_builder_selector(
+                    (arm_option, arm), {"RUNG17B_IMS_DIAGNOSTIC": "1"}
+                )
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                self.assertEqual(
+                    dict(row.split("=", 1) for row in completed.stdout.splitlines()),
+                    {
+                        "image_number": image_number,
+                        "output_label": output_label,
+                        "experiment": historical_experiment.format(arm=arm),
+                        "control_policy": "",
+                    },
+                )
+
+        mixed_second_start = (
+            arm_option, "reserve",
+            policy_option, IMSS_V2_CONTROL_POLICY,
+            "--ims-wds-second-start-strategy", SECOND_START_STRATEGIES[0],
+        )
+        refusal_cases = (
+            (
+                (policy_option,), {"RUNG17B_IMS_DIAGNOSTIC": "1"},
+                "requires a value",
+            ),
+            (
+                (policy_option, IMSS_V2_CONTROL_POLICY),
+                {"RUNG17B_IMS_DIAGNOSTIC": "1"},
+                "requires an explicit arm",
+            ),
+            (
+                (arm_option, "reserve", policy_option, "wrong-policy"),
+                {"RUNG17B_IMS_DIAGNOSTIC": "1"},
+                "control-policy is invalid",
+            ),
+            (
+                (
+                    arm_option, "reserve",
+                    policy_option, IMSS_V2_CONTROL_POLICY,
+                    policy_option, IMSS_V2_CONTROL_POLICY,
+                ),
+                {"RUNG17B_IMS_DIAGNOSTIC": "1"},
+                "must be passed exactly once",
+            ),
+            (
+                mixed_second_start, {"RUNG17B_IMS_DIAGNOSTIC": "1"},
+                "rejects historical second-Start selectors",
+            ),
+            (
+                (arm_option, "reserve"),
+                {
+                    "RUNG17B_IMS_DIAGNOSTIC": "1",
+                    "RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY":
+                        IMSS_V2_CONTROL_POLICY,
+                },
+                "conflicts with the inherited selector",
+            ),
+            (
+                (
+                    arm_option, "reserve",
+                    policy_option, IMSS_V2_CONTROL_POLICY,
+                ),
+                {},
+                "valid only in IMS diagnostic mode",
+            ),
+        )
+        for arguments, environment, expected_error in refusal_cases:
+            with self.subTest(refusal=expected_error, arguments=arguments):
+                completed = self.run_imss_builder_selector(
+                    arguments, environment
+                )
+                self.assertNotEqual(completed.returncode, 0)
+                self.assertIn(expected_error, completed.stderr)
+
+    def test_imss_v2_builder_identity_emits_canonical_matrix_and_schemas(
+        self,
+    ) -> None:
+        for arm in ("reserve", "send"):
+            with self.subTest(generation="v2", arm=arm):
+                completed = self.run_imss_builder_identity(
+                    arm,
+                    IMSS_V2_CONTROL_POLICY,
+                    IMSS_V2_EXPERIMENT.format(arm=arm),
+                )
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                rows = completed.stdout.splitlines()
+                for contract_row in IMSS_V2_IDENTITY_CONTRACT:
+                    self.assertEqual(rows.count(contract_row), 1)
+                matrix_start = rows.index(IMSS_V2_CANONICAL_MATRIX_ROWS[0])
+                self.assertEqual(
+                    tuple(rows[
+                        matrix_start:
+                        matrix_start + len(IMSS_V2_CANONICAL_MATRIX_ROWS)
+                    ]),
+                    IMSS_V2_CANONICAL_MATRIX_ROWS,
+                )
+                self.assertEqual(
+                    rows.count("runner_summary_schema=nclear-imss-enable-edge-v2"),
+                    1,
+                )
+                self.assertEqual(
+                    rows.count("runner_reducer_schema=nclear-imss-enable-edge-v2"),
+                    1,
+                )
+                self.assertEqual(
+                    rows.count("runner_success_summary_field_count=12"), 1
+                )
+                self.assertIn(
+                    f"imss_registration_enable_set_requests="
+                    f"{int(arm == 'send')}",
+                    rows,
+                )
+                self.assertIn(
+                    f"imss_registration_enable_transactions_reserved="
+                    f"{int(arm == 'reserve')}",
+                    rows,
+                )
+
+        for arm in ("reserve", "send"):
+            with self.subTest(generation="v1", arm=arm):
+                historical = self.run_imss_builder_identity(
+                    arm,
+                    "",
+                    "imss-registration-enable-idempotent-reassert-"
+                    f"{arm}-positive-imsa-no-dial",
+                )
+                self.assertEqual(historical.returncode, 0, historical.stderr)
+                historical_rows = historical.stdout.splitlines()
+                self.assertIn(
+                    "runner_reducer_schema=nclear-imss-enable-edge-v1",
+                    historical_rows,
+                )
+                self.assertIn(
+                    "runner_success_summary_field_count=12", historical_rows
+                )
+                self.assertNotIn(
+                    "runner_summary_schema=nclear-imss-enable-edge-v2",
+                    historical_rows,
+                )
+                for row in (*IMSS_V2_IDENTITY_CONTRACT,
+                            *IMSS_V2_CANONICAL_MATRIX_ROWS):
+                    self.assertNotIn(row, historical_rows)
 
     def test_builder_selector_is_exactly_once_and_cli_only_for_v36_v37(
         self,

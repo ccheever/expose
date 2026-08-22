@@ -4,7 +4,7 @@
 **Author:** Charlie Cheever / Claude  
 **Device:** N-CLEAR (Nothing Phone 4a Pro, Verizon)  
 **Related:** LLP 0157 §17b, LLP 0019, LLP 0104, LLP 0156  
-**Status:** Differential closed through the state-1 boundary; bounded IMSS edge experiment implemented, pre-build, and unrun
+**Status:** Differential closed through the state-1 boundary; bounded IMSS edge reserve run invalid, send held
 
 ## Finding
 
@@ -191,3 +191,68 @@ rules out this true-to-true reassertion as sufficient within the frozen
 schedule; it does not justify another evidence projection or an opaque
 transaction replay. Rung 17b remains open until the native path is registered
 and the actual bidirectional call acceptance in LLP 0157 passes.
+
+## Runtime result
+
+The reserve image was built from clean source commit
+`513ee9d30ce309aa8033f6f6fdebf2348c830cd4`. Its boot-image SHA-256 is
+`3676efd96b11724f19de64f6b416c22506891da9d91ac10b47af0540e93218a6`;
+the reserve build-identity SHA-256 is
+`a60d5f3b44ec017510ed38c553670faac4b5dc8cece5e51f930ee4e93171c50a`;
+and the shared pair-manifest SHA-256 is
+`a589dd20c6037cfd8840e78314c4cd675302b0357c29528215e67ed60616b8c4`.
+
+The sole reserve run is retained at
+`/home/ccheever/n-clear-rung17b-imss-enable-edge-reserve-513ee9d30ce3-image172/runs/20260822T021804Z.reserve.1fEDUD`.
+It refused as `phase=reducer-contract`. The reducer published no summary,
+the runner published neither `result.txt` nor `LATEST`, and the failure receipt
+records `stock_state=restored-and-proved` and `raw_retention=none`. No raw ACM
+stream was retained. This is an invalid evidence run: it establishes neither
+the baseline `0x0090` value, reserve action completion, nor any IMSA outcome.
+Per the frozen reserve-first contract, image 173 remains unrun and no treatment
+claim, clean-negative claim, retry, call credit, or rung credit follows.
+
+## Fresh v2 release contract
+
+Image 172 did not establish a modem endpoint, but the source path explains one
+producer-realizable reason its generic reducer could refuse: the non-fixed
+observer can finish with the inherited strict persistent-bearer disconnect,
+emit its complete terminal records, and return one. The original edge reducer
+admitted only registered/ready or a survived state-0 timeout. Re-running 172
+would not resolve that mismatch and is forbidden.
+
+A fresh host-contract successor therefore leaves the modem experiment
+unchanged and admits the complete existing endpoint. The explicit policy
+`target-disconnect-or-clean-state0-v2` plus `reserve` selects image 174; the
+same policy plus `send` selects image 175. Omitting the policy preserves the
+historical 172/173 meaning. Each arm has one durable, no-follow,
+create-exclusive attempt latch created before temporary boot. Once that latch
+exists, neither a valid outcome nor an infrastructure failure permits a
+same-arm retry. A host-only refusal before latch creation consumes no physical
+attempt and may be corrected only while the latch is still absent and all
+current gates pass; its durable receipt says `attempt_consumed=no` and
+`retry_allowed=true` rather than pretending the phone was touched.
+
+Reserve can release send only after a true baseline and post-readback, the
+single reserved transaction, 60 state-0 PRE rows, exact bootstrap terminals,
+exact-stock restoration, and one of two committed state-0 endpoints:
+`target-disconnected-state0` or `survived-window-state0`. The former requires
+the exact source-reachable final disconnect position and target tuple, then the
+entire expected failed-child wrapper and PID1 completion suffix through tick
+10 and EOF. It does not admit a generic child failure or an arbitrary bearer
+loss.
+
+Treatment is compared on separate bearer and IMS axes. The five complete
+treatment endpoints are target-disconnected/state 0, survived-window/state 0,
+target-disconnected/registration progress,
+survived-window/registration progress, and registered plus voice-ready. The
+result commits one of ten control/treatment rows with an effect class of
+neutral, progress, ready, regression, or mixed. In particular, a treatment
+that changes only bearer survival is retained as evidence rather than rejected
+for differing from control. Invalid, partial, non-target, or
+wrapper-incomplete evidence still publishes no semantic result. Both arms
+remain no-dial and no-credit and must restore the exact stock kernel.
+
+This v2 pair exists to execute the already-reviewed typed `0x008f` treatment
+once, not to create another chain of diagnostic reducers. Its runtime result
+must be recorded here before any further registration hypothesis is opened.

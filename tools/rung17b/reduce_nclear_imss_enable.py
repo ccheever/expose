@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import re
+import stat
 import sys
 from typing import BinaryIO
 
@@ -12,6 +13,9 @@ from typing import BinaryIO
 MAX_INPUT_BYTES = 32 * 1024 * 1024
 MAX_LINE_BYTES = 4096
 ARMS = {"reserve", "send"}
+INT32_MAX = (1 << 31) - 1
+INT64_MIN = -(1 << 63)
+INT64_MAX = (1 << 63) - 1
 
 ACTION_PRE_RE = re.compile(
     rb"imss_registration_enable arm=(reserve|send) phase=pre "
@@ -65,6 +69,76 @@ IMSA_READY = b"imsa_ready registration=registered service=available technology=w
 IMSA_READY_TIMEOUT = (
     b"imsa_ready result=timeout registration_required=2 "
     b"service_required=2 technology_required=1"
+)
+IMS_WDS_CONTINUITY_RE = re.compile(
+    rb"ims_wds result=connection-continuity-invalid "
+    rb"phase=(settings-immediate|settings-post-dfs|pre-socket|final) "
+    rb"attempt=(-1|[0-9]|1[0-5]) "
+    rb"boundary=(response-observer|after-pre-loop|before-registration|after-voice) "
+    rb"status=(none|connected|unknown|disconnected|suspended|authenticating|reserved|mixed) "
+    rb"reconfiguration=([01]) wrong_family=([01]) recovered=([01]) "
+    rb"current_connected=([01]) malformed=([01]) drain=([01]) "
+    rb"cause_shape=(none|basic|verbose|both) "
+    rb"basic_end=(absent|client-end|network-end|regular-deactivation|filter-tft|other) "
+    rb"verbose_type=(absent|mip|internal|cm|3gpp|ppp|ehrpd|ipv6|other) "
+    rb"verbose_end=(absent|pdn-inactivity-timer|mpit-expired|network-initiated|app-preempted|regular-deactivation|data-policy|radio-mobility|resource-interface|filter-tft|auth-profile|protocol|protocol-timeout|client-end|explicit-deactivation|other) "
+    rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus)"
+)
+BUFFERED_RESULT_RE = re.compile(
+    rb"EXPOSE payload event=payload_qmi_cellular_buffered_result status=([01]) "
+    rb"signal=0 timed_out=0 group_quiescent=yes replay=exact "
+    rb"retired_at_start=yes"
+)
+FAILED_WAIT = (
+    b"EXPOSE payload event=payload_command_failed line=79 optional=1 "
+    b"text=wait-qmi-cellular-buffered ims_diagnostic "
+    b"/tmp/expose-control/qmi-cellular.txt"
+)
+POST_QMI_WLAN0_MISSING = (
+    b"EXPOSE payload event=payload_stat_optional_missing "
+    b"label=wlan0_absent_after_qmi path=/sys/class/net/wlan0"
+)
+POST_QMI_WLAN0_STAT_RE = re.compile(
+    rb"EXPOSE payload event=payload_stat "
+    rb"label=wlan0_absent_after_qmi mode=(0|[1-7][0-7]{0,5}) "
+    rb"dir=([01]) reg=([01]) blk=([01]) "
+    rb"size=(0|-?[1-9][0-9]{0,18}) "
+    rb"path=/sys/class/net/wlan0"
+)
+PAYLOAD_DONE_RE = re.compile(
+    rb"EXPOSE payload event=payload_done script=/expose-rc lines=81 "
+    rb"failures=([01])"
+)
+_CANONICAL_INT_RE = rb"(?:0|-?[1-9][0-9]{0,9})"
+STAGE0_PAYLOAD_EXIT_RE = re.compile(
+    rb"EXPOSE stage0 event=stage0_payload_exit pid=(" + _CANONICAL_INT_RE +
+    rb") timed_out=(" + _CANONICAL_INT_RE + rb") status=(" +
+    _CANONICAL_INT_RE + rb") elapsed=(" + _CANONICAL_INT_RE + rb")"
+)
+STAGE0_PAYLOAD_SNAPSHOT_RE = re.compile(
+    rb"EXPOSE stage0 event=stage0_control_payload_snapshot by_name=(" +
+    _CANONICAL_INT_RE + rb") metadata_entries=(" + _CANONICAL_INT_RE +
+    rb") tmp_entries=(" + _CANONICAL_INT_RE + rb")"
+)
+STAGE0_CONTROL_DONE_RE = re.compile(
+    rb"EXPOSE stage0 event=stage0_control_done seconds=(" +
+    _CANONICAL_INT_RE + rb") metadata=(" + _CANONICAL_INT_RE + rb")"
+)
+STAGE0_TICK_RE = re.compile(
+    rb"EXPOSE stage0 tick=(" + _CANONICAL_INT_RE +
+    rb") command=status\|reboot\|panic"
+)
+WRAPPER_TAIL_PREFIXES = (
+    b"EXPOSE payload event=payload_qmi_cellular_buffered_result ",
+    b"EXPOSE payload event=payload_command_failed line=79 ",
+    b"EXPOSE payload event=payload_stat_optional_missing "
+        b"label=wlan0_absent_after_qmi ",
+    b"EXPOSE payload event=payload_stat label=wlan0_absent_after_qmi ",
+    b"EXPOSE payload event=payload_done script=/expose-rc ",
+    b"EXPOSE stage0 event=stage0_payload_exit ",
+    b"EXPOSE stage0 event=stage0_control_payload_snapshot ",
+    b"EXPOSE stage0 event=stage0_control_done ",
+    b"EXPOSE stage0 tick=",
 )
 CALL_PREFIX = b"qmi_call_done "
 CALL_KEYS = (
@@ -150,6 +224,172 @@ def _parse_cellular(body: bytes) -> dict[str, str]:
     return fields
 
 
+def _cellular_values_are_admitted(fields: dict[str, str]) -> bool:
+    """Close bootstrap status while preserving the typed NAS observation."""
+    # A parsed serving-system response sets the legacy-registration indicator
+    # to either zero or one; it is an observation value, not a failure status.
+    # @ref LLP 0157#imss-registration-enable-edge — keep the paired action
+    # gate strict without rejecting a healthy NAS registration observation.
+    if fields["nas_legacy_registration_one"] not in {"0", "1"}:
+        return False
+    return all(value == "0" for key, value in fields.items()
+        if key != "nas_legacy_registration_one")
+
+
+def _continuity_cause_is_reachable(groups: tuple[bytes, ...]) -> bool:
+    """Validate the lossy public cause vocabulary without naming a cause."""
+    cause_shape, basic_end, verbose_type, verbose_end, bearer_age = (
+        value.decode("ascii") for value in groups[10:15])
+    verbose_end_by_type = {
+        "absent": {"absent"},
+        "internal": {
+            "pdn-inactivity-timer", "mpit-expired", "network-initiated",
+            "app-preempted", "data-policy", "radio-mobility",
+            "resource-interface", "other",
+        },
+        "3gpp": {
+            "regular-deactivation", "filter-tft", "auth-profile",
+            "protocol", "other",
+        },
+        "mip": {"other"},
+        "cm": {
+            "pdn-inactivity-timer", "protocol-timeout", "client-end",
+            "regular-deactivation", "explicit-deactivation",
+            "radio-mobility", "other",
+        },
+        "ppp": {"other"},
+        "ehrpd": {"other"},
+        "ipv6": {"other"},
+        "other": {"other"},
+    }
+    if verbose_end not in verbose_end_by_type.get(verbose_type, set()):
+        return False
+    presence = (basic_end != "absent", verbose_type != "absent")
+    if {
+            "none": (False, False), "basic": (True, False),
+            "verbose": (False, True), "both": (True, True),
+            }.get(cause_shape) != presence:
+        return False
+    return bearer_age != "absent"
+
+
+def _target_disconnect_position(groups: tuple[bytes, ...]) -> tuple[int, str] | None:
+    """Return the final-query position for the inherited strict target tuple."""
+    phase = groups[0].decode("ascii")
+    attempt = int(groups[1])
+    boundary = groups[2].decode("ascii")
+    status = groups[3].decode("ascii")
+    flags = tuple(int(value) for value in groups[4:10])
+    # This is the v19 target predicate retained through v36. Cause and age are
+    # descriptive only after their closed vocabulary is proven reachable.
+    # @ref LLP 0157#imss-registration-enable-edge — a fresh reserve may release
+    # the real action only after this known persistent IMS-bearer endpoint.
+    if (phase != "final" or status != "disconnected" or
+            not 0 <= attempt <= 15 or
+            flags != (0, 0, 0, 0, 0, 0) or
+            boundary not in {"before-registration", "after-voice"} or
+            not _continuity_cause_is_reachable(groups)):
+        return None
+    return attempt, boundary
+
+
+def _post_qmi_wlan0_stat_valid(body: bytes) -> bool:
+    """Validate either successful stat-optional branch and retain neither."""
+    if body == POST_QMI_WLAN0_MISSING:
+        return True
+    match = POST_QMI_WLAN0_STAT_RE.fullmatch(body)
+    if match is None:
+        return False
+    mode = int(match.group(1), 8)
+    is_dir, is_reg, is_block = (
+        int(value) for value in match.groups()[1:4])
+    size = int(match.group(5))
+    file_type = mode & 0o170000
+    return (
+        mode <= 0o177777 and INT64_MIN <= size <= INT64_MAX and
+        is_dir == int(file_type == stat.S_IFDIR) and
+        is_reg == int(file_type == stat.S_IFREG) and
+        is_block == int(file_type == stat.S_IFBLK)
+    )
+
+
+def _validate_wrapper_tail(lines: list[bytes], call_ordinal: int,
+        expected_status: int) -> None:
+    """Require the exact buffered-child and PID1 completion suffix to EOF."""
+    if expected_status not in {0, 1}:
+        raise ContractError("wrapper-status")
+    if any(any(body.startswith(prefix) for prefix in WRAPPER_TAIL_PREFIXES)
+            for body in lines[:call_ordinal + 1]):
+        raise ContractError("wrapper-early")
+
+    tail = lines[call_ordinal + 1:]
+    index = 0
+
+    def take() -> bytes:
+        nonlocal index
+        if index >= len(tail):
+            raise ContractError("wrapper-truncated")
+        body = tail[index]
+        index += 1
+        return body
+
+    match = BUFFERED_RESULT_RE.fullmatch(take())
+    if match is None or int(match.group(1)) != expected_status:
+        raise ContractError("wrapper-buffered-result")
+    if expected_status == 1 and take() != FAILED_WAIT:
+        raise ContractError("wrapper-failed-wait")
+    if not _post_qmi_wlan0_stat_valid(take()):
+        raise ContractError("wrapper-optional-stat")
+    match = PAYLOAD_DONE_RE.fullmatch(take())
+    if match is None or int(match.group(1)) != expected_status:
+        raise ContractError("wrapper-payload-done")
+
+    match = STAGE0_PAYLOAD_EXIT_RE.fullmatch(take())
+    if match is None:
+        raise ContractError("wrapper-stage0-exit-shape")
+    pid, timed_out, status_value, elapsed = (
+        int(value) for value in match.groups())
+    if (not 1 <= pid <= INT32_MAX or timed_out != 0 or
+            status_value != expected_status or not 0 <= elapsed <= 420):
+        raise ContractError("wrapper-stage0-exit-values")
+
+    match = STAGE0_PAYLOAD_SNAPSHOT_RE.fullmatch(take())
+    if match is None:
+        raise ContractError("wrapper-snapshot-shape")
+    by_name, metadata_entries, tmp_entries = (
+        int(value) for value in match.groups())
+    if any(value < -1 or value > INT32_MAX
+            for value in (by_name, metadata_entries, tmp_entries)):
+        raise ContractError("wrapper-snapshot-values")
+
+    match = STAGE0_CONTROL_DONE_RE.fullmatch(take())
+    if match is None:
+        raise ContractError("wrapper-control-shape")
+    seconds, metadata = (int(value) for value in match.groups())
+    if (seconds != 420 or metadata not in {0, 1} or
+            (metadata == 0 and metadata_entries != -1) or
+            (metadata == 1 and not -1 <= metadata_entries <= INT32_MAX)):
+        raise ContractError("wrapper-control-values")
+
+    next_tick: int | None = None
+    while index < len(tail):
+        match = STAGE0_TICK_RE.fullmatch(take())
+        if match is None:
+            raise ContractError("wrapper-tick-shape")
+        tick = int(match.group(1))
+        if next_tick is None:
+            if tick not in {1, 2, 3}:
+                raise ContractError("wrapper-tick-start")
+        elif tick != next_tick:
+            raise ContractError("wrapper-tick-order")
+        if tick == 10:
+            if index != len(tail):
+                raise ContractError("wrapper-after-terminal")
+            return
+        next_tick = tick + 1
+    raise ContractError("wrapper-tick-truncated")
+
+
 def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
     if expected_arm not in ARMS:
         raise ContractError("arm")
@@ -158,6 +398,7 @@ def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
     malformed_prefixes = (
         b"imss_registration_enable ", b"imsa_pre_sockets ",
         b"imsa_registration ", b"imsa_voice ", b"imsa_ready ",
+        b"ims_wds result=connection-continuity-invalid ",
         b"qmi_call_done ", b"qmi_cellular_done ",
     )
 
@@ -209,11 +450,17 @@ def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
         if body == IMSA_READY_TIMEOUT:
             relevant.append((ordinal, "ready-timeout", None))
             continue
+        match = IMS_WDS_CONTINUITY_RE.fullmatch(body)
+        if match:
+            relevant.append((ordinal, "continuity", match.groups()))
+            continue
         if body.startswith(CALL_PREFIX):
             relevant.append((ordinal, "call", _parse_call(body)))
             continue
         if body.startswith(CELLULAR_PREFIX):
             relevant.append((ordinal, "cellular", _parse_cellular(body)))
+            continue
+        if any(body.startswith(prefix) for prefix in WRAPPER_TAIL_PREFIXES):
             continue
         if any(body.startswith(prefix) for prefix in malformed_prefixes):
             raise ContractError("recognized-prefix-malformed")
@@ -237,7 +484,7 @@ def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
         if len(disabled) != 1 or any(by_kind.get(kind) for kind in (
                 "post", "set-reserve", "set-send", "action-done",
                 "wait", "imsa-pre", "imsa-reg", "imsa-voice", "ready",
-                "ready-timeout")):
+                "ready-timeout", "continuity")):
             raise ContractError("disabled-shape")
         disabled_ordinal, groups = disabled[0]
         if groups[0].decode("ascii") != expected_arm or disabled_ordinal <= pre_ordinal:
@@ -249,7 +496,7 @@ def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
         cellular_ordinal, cellular = cellular_rows[0]
         call_ordinal, call = calls[0]
         if (not disabled_ordinal < cellular_ordinal < call_ordinal or
-                any(cellular[key] != "0" for key in CELLULAR_KEYS) or
+                not _cellular_values_are_admitted(cellular) or
                 any(call[key] != "0" for key in CALL_KEYS[:14]) or
                 call["dfs_policy"] != "1" or
                 call["imss_registration_enable_status"] != "2" or
@@ -262,9 +509,10 @@ def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
                 call["outgoing_call"] != "1" or
                 call["incoming_call"] != "1"):
             raise ContractError("disabled-terminal-values")
+        _validate_wrapper_tail(lines, call_ordinal, 1)
         outcome = "baseline-disabled"
         return "\n".join((
-            "schema=nclear-imss-enable-edge-v1",
+            "schema=nclear-imss-enable-edge-v2",
             f"arm={expected_arm}",
             "baseline_enabled=0",
             "set_requests=0",
@@ -335,7 +583,14 @@ def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
 
     reg_rows = by_kind.get("imsa-reg", [])
     voice_rows = by_kind.get("imsa-voice", [])
-    if len(reg_rows) != len(voice_rows) or not 1 <= len(reg_rows) <= 16:
+    ready = by_kind.get("ready", [])
+    ready_timeout = by_kind.get("ready-timeout", [])
+    continuity = by_kind.get("continuity", [])
+    if (len(reg_rows) != len(voice_rows) or len(reg_rows) > 16 or
+            (len(ready), len(ready_timeout), len(continuity)) not in {
+                (1, 0, 0), (0, 1, 0), (0, 0, 1),
+            } or
+            not continuity and len(reg_rows) < 1):
         raise ContractError("final-cardinality")
     voice_ready = 0
     registrations = list(pre_registrations)
@@ -358,15 +613,22 @@ def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
         if last_pair_ready:
             voice_ready += 1
 
-    ready = by_kind.get("ready", [])
-    ready_timeout = by_kind.get("ready-timeout", [])
-    if (len(ready), len(ready_timeout)) not in {(1, 0), (0, 1)}:
-        raise ContractError("ready-terminal")
     if ready and (voice_ready != 1 or not last_pair_ready):
         raise ContractError("ready-without-row")
     if ready_timeout and (len(reg_rows) != 16 or voice_ready != 0):
         raise ContractError("short-timeout")
-    terminal_ordinal = (ready or ready_timeout)[0][0]
+    if continuity:
+        continuity_ordinal, continuity_groups = continuity[0]
+        position = _target_disconnect_position(continuity_groups)
+        if position is None:
+            raise ContractError("continuity-values")
+        attempt, boundary = position
+        expected_pairs = attempt + int(boundary == "after-voice")
+        if len(reg_rows) != expected_pairs or voice_ready != 0:
+            raise ContractError("continuity-progress")
+        terminal_ordinal = continuity_ordinal
+    else:
+        terminal_ordinal = (ready or ready_timeout)[0][0]
     if terminal_ordinal <= previous_ordinal:
         raise ContractError("ready-order")
 
@@ -375,7 +637,7 @@ def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
         raise ContractError("cellular-cardinality")
     cellular_ordinal, cellular = cellular_rows[0]
     if cellular_ordinal <= terminal_ordinal or \
-            any(cellular[key] != "0" for key in CELLULAR_KEYS):
+            not _cellular_values_are_admitted(cellular):
         raise ContractError("cellular-values")
     calls = by_kind.get("call", [])
     if len(calls) != 1:
@@ -385,7 +647,7 @@ def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
         raise ContractError("call-order")
     expected_pre_status = 0 if started else 1
     expected_dfs = 0 if started else 1
-    expected_ready_status = 0 if ready else 1
+    expected_ready_status = 2 if continuity else (0 if ready else 1)
     required_zero = CALL_KEYS[:15]
     # This targetless diagnostic deliberately leaves the later dial gate
     # closed even when the independent IMSA observer succeeds. Observation
@@ -400,16 +662,19 @@ def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
             call["dial_authorization"] != "1" or \
             call["outgoing_call"] != "1" or call["incoming_call"] != "1":
         raise ContractError("call-values")
+    _validate_wrapper_tail(lines, call_ordinal, 1 if continuity else 0)
 
     registration_max = max(registrations)
-    if ready:
+    if continuity:
+        outcome = "target-disconnected"
+    elif ready:
         outcome = "registered-voice-ready"
     elif registration_max > 0:
         outcome = "registration-started-not-voice-ready"
     else:
         outcome = "clean-state0-timeout"
     return "\n".join((
-        "schema=nclear-imss-enable-edge-v1",
+        "schema=nclear-imss-enable-edge-v2",
         f"arm={expected_arm}",
         "baseline_enabled=1",
         f"set_requests={set_requests}",

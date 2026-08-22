@@ -26,10 +26,41 @@ CELL_FIELDS = (
 
 def cellular_done() -> bytes:
     return ("qmi_cellular_done " + " ".join(
-        f"{key}=0" for key in CELL_FIELDS) + "\n").encode()
+        f"{key}={'1' if key == 'nas_legacy_registration_one' else '0'}"
+        for key in CELL_FIELDS) + "\n").encode()
 
 
-def stream(arm: str, ready: bool) -> bytes:
+def wrapper_tail(status: int) -> list[bytes]:
+    if status not in {0, 1}:
+        raise ValueError("status")
+    lines = [
+        ("EXPOSE payload event=payload_qmi_cellular_buffered_result "
+         f"status={status} signal=0 timed_out=0 group_quiescent=yes "
+         "replay=exact retired_at_start=yes\n").encode(),
+    ]
+    if status == 1:
+        lines.append(
+            b"EXPOSE payload event=payload_command_failed line=79 optional=1 "
+            b"text=wait-qmi-cellular-buffered ims_diagnostic "
+            b"/tmp/expose-control/qmi-cellular.txt\n")
+    lines.extend((
+        b"EXPOSE payload event=payload_stat_optional_missing "
+        b"label=wlan0_absent_after_qmi path=/sys/class/net/wlan0\n",
+        ("EXPOSE payload event=payload_done script=/expose-rc lines=81 "
+         f"failures={status}\n").encode(),
+        ("EXPOSE stage0 event=stage0_payload_exit pid=42 timed_out=0 "
+         f"status={status} elapsed=180\n").encode(),
+        b"EXPOSE stage0 event=stage0_control_payload_snapshot by_name=1 "
+        b"metadata_entries=-1 tmp_entries=1\n",
+        b"EXPOSE stage0 event=stage0_control_done seconds=420 metadata=0\n",
+    ))
+    lines.extend(
+        f"EXPOSE stage0 tick={tick} command=status|reboot|panic\n".encode()
+        for tick in range(1, 11))
+    return lines
+
+
+def stream(arm: str, ready: bool, wrapper_status: int = 0) -> bytes:
     set_line = (
         b"imss_registration_enable arm=send phase=set message=0x008f requested=1 status=0 qmi_error=0 bytes=14 set_requests=1 transactions_reserved=0"
         if arm == "send" else
@@ -75,7 +106,35 @@ def stream(arm: str, ready: bool) -> bytes:
     lines.append(cellular_done())
     lines.append(("qmi_call_done " + " ".join(
         f"{key}={value}" for key, value in fields.items()) + "\n").encode())
+    lines.extend(wrapper_tail(wrapper_status))
     return b"".join(lines)
+
+
+def target_disconnect_stream(arm: str, attempt: int = 6,
+        boundary: str = "before-registration") -> bytes:
+    lines = [line for line in stream(
+        arm, False, wrapper_status=1).splitlines(keepends=True)
+        if not line.startswith((b"imsa_registration ", b"imsa_voice ")) and
+        line != (b"imsa_ready result=timeout registration_required=2 "
+            b"service_required=2 technology_required=1\n")]
+    completed = attempt + int(boundary == "after-voice")
+    pairs: list[bytes] = []
+    for index in range(completed):
+        pairs.extend((
+            f"imsa_registration attempt={index} status=0 qmi_error=0 registration=0 technology=1\n".encode(),
+            f"imsa_voice attempt={index} status=0 qmi_error=0 service=0 technology=1\n".encode(),
+        ))
+    marker = (
+        "ims_wds result=connection-continuity-invalid phase=final "
+        f"attempt={attempt} boundary={boundary} status=disconnected "
+        "reconfiguration=0 wrong_family=0 recovered=0 current_connected=0 "
+        "malformed=0 drain=0 cause_shape=both basic_end=other "
+        "verbose_type=cm verbose_end=other bearer_age_5s_bucket=24plus\n"
+    ).encode()
+    terminal = next(index for index, line in enumerate(lines)
+        if line.startswith(b"qmi_cellular_done "))
+    lines[terminal:terminal] = [*pairs, marker]
+    return b"".join(lines).replace(b"imsa_status=1", b"imsa_status=2")
 
 
 def disabled_stream(arm: str, terminal: bool = True) -> bytes:
@@ -99,6 +158,7 @@ def disabled_stream(arm: str, terminal: bool = True) -> bytes:
     }
     lines.extend((cellular_done(), ("qmi_call_done " + " ".join(
         f"{key}={value}" for key, value in fields.items()) + "\n").encode()))
+    lines.extend(wrapper_tail(1))
     return b"".join(lines)
 
 
@@ -113,6 +173,99 @@ class ReducerTests(unittest.TestCase):
         self.assertIn("set_requests=0\n", output)
         self.assertIn("outcome=clean-state0-timeout\n", output)
 
+    def test_reserve_target_disconnect(self):
+        for boundary in ("before-registration", "after-voice"):
+            with self.subTest(boundary=boundary):
+                output = reduce_stream(io.BytesIO(target_disconnect_stream(
+                    "reserve", boundary=boundary)), "reserve")
+                self.assertIn("schema=nclear-imss-enable-edge-v2\n", output)
+                self.assertIn("imsa_pre_attempts=60\n", output)
+                self.assertIn("imsa_registration_max=0\n", output)
+                self.assertIn("outcome=target-disconnected\n", output)
+
+    def test_target_disconnect_can_retain_registration_progress(self):
+        data = target_disconnect_stream("send")
+        data = data.replace(
+            b"imsa_pre_sockets attempt=59 status=0 qmi_error=0 "
+            b"registration=0 technology=1 registration_present=1\n",
+            b"imsa_pre_sockets attempt=59 status=0 qmi_error=0 "
+            b"registration=1 technology=1 registration_present=1\n",
+        ).replace(
+            b"imsa_pre_sockets result=timeout registration_required=1-or-2\n",
+            b"",
+        ).replace(
+            b"imsa_pre_sockets=1 dfs_socket_prepare=1 dfs_sockets=1",
+            b"imsa_pre_sockets=0 dfs_socket_prepare=0 dfs_sockets=0",
+        )
+        output = reduce_stream(io.BytesIO(data), "send")
+        self.assertIn("imsa_registration_max=1\n", output)
+        self.assertIn("imsa_state1_seen=1\n", output)
+        self.assertIn("outcome=target-disconnected\n", output)
+
+    def test_survived_window_can_retain_registration_progress(self):
+        data = stream("send", False).replace(
+            b"imsa_registration attempt=5 status=0 qmi_error=0 "
+            b"registration=0 technology=1\n",
+            b"imsa_registration attempt=5 status=0 qmi_error=0 "
+            b"registration=1 technology=1\n",
+            1,
+        )
+        output = reduce_stream(io.BytesIO(data), "send")
+        self.assertIn("imsa_registration_max=1\n", output)
+        self.assertIn("imsa_state1_seen=1\n", output)
+        self.assertIn("outcome=registration-started-not-voice-ready\n",
+            output)
+
+    def test_ready_can_follow_a_complete_state0_pre_window(self):
+        lines = stream("send", False).splitlines(keepends=True)
+        first_final = next(index for index, line in enumerate(lines)
+            if line.startswith(b"imsa_registration "))
+        old_terminal = next(index for index, line in enumerate(lines)
+            if line.startswith(b"imsa_ready result=timeout "))
+        lines[first_final:old_terminal + 1] = [
+            b"imsa_registration attempt=0 status=0 qmi_error=0 "
+            b"registration=2 technology=1\n",
+            b"imsa_voice attempt=0 status=0 qmi_error=0 service=2 "
+            b"technology=1\n",
+            b"imsa_ready registration=registered service=available "
+            b"technology=wwan\n",
+        ]
+        data = b"".join(lines).replace(b"imsa_status=1", b"imsa_status=0", 1)
+        output = reduce_stream(io.BytesIO(data), "send")
+        self.assertIn("imsa_pre_attempts=60\n", output)
+        self.assertIn("imsa_state2_seen=1\n", output)
+        self.assertIn("outcome=registered-voice-ready\n", output)
+
+    def test_target_disconnect_is_exact_and_ordered(self):
+        data = target_disconnect_stream("reserve")
+        for old, new in (
+            (b"status=disconnected", b"status=suspended"),
+            (b"reconfiguration=0", b"reconfiguration=1"),
+            (b"wrong_family=0", b"wrong_family=1"),
+            (b"recovered=0", b"recovered=1"),
+            (b"current_connected=0", b"current_connected=1"),
+            (b"malformed=0", b"malformed=1"),
+            (b"drain=0", b"drain=1"),
+            (b"bearer_age_5s_bucket=24plus",
+                b"bearer_age_5s_bucket=absent"),
+        ):
+            with self.subTest(field=old):
+                with self.assertRaises(ContractError):
+                    reduce_stream(io.BytesIO(data.replace(old, new, 1)),
+                        "reserve")
+        with self.assertRaises(ContractError):
+            reduce_stream(io.BytesIO(data.replace(b"attempt=6", b"attempt=7",
+                1)), "reserve")
+        with self.assertRaises(ContractError):
+            reduce_stream(io.BytesIO(target_disconnect_stream(
+                "reserve", attempt=0).replace(
+                    b"attempt=0 boundary=before-registration",
+                    b"attempt=-1 boundary=after-voice", 1)), "reserve")
+        with self.assertRaises(ContractError):
+            reduce_stream(io.BytesIO(data.replace(
+                b"verbose_type=cm verbose_end=other",
+                b"verbose_type=cm verbose_end=auth-profile", 1)), "reserve")
+
     def test_disabled_requires_terminal(self):
         output = reduce_stream(io.BytesIO(disabled_stream("reserve")),
             "reserve")
@@ -122,6 +275,56 @@ class ReducerTests(unittest.TestCase):
         with self.assertRaises(ContractError):
             reduce_stream(io.BytesIO(disabled_stream("reserve", False)),
                 "reserve")
+
+    def test_wrapper_tail_is_exact_through_eof(self):
+        normal = stream("reserve", False)
+        target = target_disconnect_stream("reserve")
+        mutations = (
+            normal.replace(wrapper_tail(0)[0], b"", 1),
+            normal.replace(b"status=0 signal=0 timed_out=0",
+                b"status=1 signal=0 timed_out=0", 1),
+            normal.replace(b"EXPOSE stage0 tick=5 ",
+                b"EXPOSE stage0 tick=6 ", 1),
+            normal + b"noise-after-terminal\n",
+            target.replace(wrapper_tail(1)[1], b"", 1),
+            target.replace(
+                b"payload_done script=/expose-rc lines=81 failures=1",
+                b"payload_done script=/expose-rc lines=81 failures=0", 1),
+            target.replace(
+                b"stage0_payload_exit pid=42 timed_out=0 status=1",
+                b"stage0_payload_exit pid=42 timed_out=0 status=0", 1),
+            target.replace(b"metadata_entries=-1", b"metadata_entries=0", 1),
+        )
+        for index, data in enumerate(mutations):
+            with self.subTest(index=index), self.assertRaises(ContractError):
+                reduce_stream(io.BytesIO(data), "reserve")
+
+    def test_wrapper_stat_success_branch_is_closed(self):
+        data = stream("reserve", False).replace(
+            b"EXPOSE payload event=payload_stat_optional_missing "
+            b"label=wlan0_absent_after_qmi path=/sys/class/net/wlan0\n",
+            b"EXPOSE payload event=payload_stat "
+            b"label=wlan0_absent_after_qmi mode=40755 dir=1 reg=0 blk=0 "
+            b"size=0 path=/sys/class/net/wlan0\n",
+            1,
+        )
+        self.assertIn("outcome=clean-state0-timeout", reduce_stream(
+            io.BytesIO(data), "reserve"))
+        with self.assertRaises(ContractError):
+            reduce_stream(io.BytesIO(data.replace(
+                b"mode=40755 dir=1", b"mode=40755 dir=0", 1)), "reserve")
+
+    def test_unrelated_earlier_payload_records_are_not_tail_records(self):
+        data = stream("reserve", False).replace(
+            b"noise\n",
+            b"EXPOSE payload event=payload_stat label=other mode=40755 "
+            b"dir=1 reg=0 blk=0 size=0 path=/other\n"
+            b"EXPOSE payload event=payload_command_failed line=7 optional=1 "
+            b"text=unrelated\n",
+            1,
+        )
+        self.assertIn("outcome=clean-state0-timeout", reduce_stream(
+            io.BytesIO(data), "reserve"))
 
     def test_prerequisite_and_order_mutations(self):
         data = stream("send", True)
@@ -133,6 +336,19 @@ class ReducerTests(unittest.TestCase):
             reduce_stream(io.BytesIO(data.replace(ready, b"").replace(
                 b"imsa_registration attempt=0", ready +
                 b"imsa_registration attempt=0")), "send")
+
+    def test_nas_legacy_registration_indicator_is_typed_observation(self):
+        data = stream("reserve", False)
+        self.assertIn("outcome=clean-state0-timeout", reduce_stream(
+            io.BytesIO(data.replace(b"nas_legacy_registration_one=1",
+                b"nas_legacy_registration_one=0")), "reserve"))
+        with self.assertRaises(ContractError):
+            reduce_stream(io.BytesIO(data.replace(
+                b"nas_legacy_registration_one=1",
+                b"nas_legacy_registration_one=2")), "reserve")
+        with self.assertRaises(ContractError):
+            reduce_stream(io.BytesIO(data.replace(
+                b"pdc_primary=0", b"pdc_primary=1")), "reserve")
 
     def test_timeout_rows_must_follow_pre_terminal(self):
         data = stream("reserve", False)

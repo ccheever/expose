@@ -3,6 +3,7 @@
 #
 # ACM bytes cross only a private FIFO into the strict reducer. They are never
 # written to a file, journal, shell variable, or diagnostic receipt.
+# @ref LLP 0157#imss-registration-enable-edge — one-shot matched action edge
 
 set -euo pipefail
 export LC_ALL=C
@@ -48,6 +49,7 @@ BUILD_IDENTITY="$RUN_ROOT/rung17-build-identity.txt"
 REDUCER="$RUN_ROOT/reduce_nclear_imss_enable.py"
 RUNNER="$RUN_ROOT/run-n-clear-rung17b-imss-enable-edge.sh"
 PAIR_MANIFEST="$RUN_ROOT/pair-common.txt"
+ATTEMPT_LATCH="$RUN_ROOT/ATTEMPTED"
 EXPECTED_IMAGE_SHA256="${EXPECTED_IMAGE_SHA256:?set reviewed image hash}"
 EXPECTED_BUILD_IDENTITY_SHA256="${EXPECTED_BUILD_IDENTITY_SHA256:?set reviewed identity hash}"
 EXPECTED_REDUCER_SHA256="${EXPECTED_REDUCER_SHA256:?set reviewed reducer hash}"
@@ -71,6 +73,15 @@ TEMP_BOOT_WAS_ARMED=0
 SUCCESS=0
 FAILURE_PHASE="preflight"
 STOCK_STATE="not-checked"
+ATTEMPT_CONSUMED="no"
+ATTEMPT_SHA256="absent"
+ATTEMPT_CREATED_SHA256=""
+LAUNCH_SHA256=""
+ATTEMPT_POLICY="one-physical-attempt-per-arm-no-retry-v1"
+CONTROL_ENDPOINT="not-applicable"
+TREATMENT_ENDPOINT="not-applicable"
+COMPARISON="not-applicable"
+EFFECT_CLASS="not-applicable"
 
 die() { FAILURE_PHASE="$1"; echo "ERROR: $1" >&2; exit 1; }
 is_sha256() { [[ "$1" =~ ^[0-9a-f]{64}$ ]]; }
@@ -240,6 +251,63 @@ for path in sys.argv[1:]:
 PY
 }
 
+refresh_attempt_binding() {
+    local candidate
+    if [ -f "$ATTEMPT_LATCH" ] && [ ! -L "$ATTEMPT_LATCH" ]; then
+        candidate="$(sha256_file "$ATTEMPT_LATCH" 2>/dev/null || true)"
+        if is_sha256 "$candidate"; then
+            ATTEMPT_CONSUMED="yes"
+            ATTEMPT_SHA256="$candidate"
+            return
+        fi
+    fi
+    ATTEMPT_CONSUMED="no"
+    ATTEMPT_SHA256="absent"
+}
+
+create_attempt_latch() {
+    local launch_sha="$1" emitted_sha
+    emitted_sha="$("${PYTHON_LAUNCH[@]}" - "$ATTEMPT_LATCH" "$ARM" \
+        "$EXPECTED_PAIR_MANIFEST_SHA256" "$launch_sha" \
+        "$ATTEMPT_POLICY" <<'PY'
+import hashlib
+import os
+import sys
+
+path, arm, pair_manifest_sha, launch_sha, policy = sys.argv[1:]
+data = (f"schema=nclear-imss-enable-edge-attempt-v1\n"
+        f"arm={arm}\n"
+        f"pair_manifest_sha256={pair_manifest_sha}\n"
+        f"launch_sha256={launch_sha}\n"
+        f"attempt_policy={policy}\n").encode("ascii")
+flags = (os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW |
+         getattr(os, "O_CLOEXEC", 0))
+fd = os.open(path, flags, 0o600)
+try:
+    offset = 0
+    while offset < len(data):
+        written = os.write(fd, data[offset:])
+        if written <= 0:
+            raise OSError("short attempt-latch write")
+        offset += written
+    os.fchmod(fd, 0o600)
+    os.fsync(fd)
+finally:
+    os.close(fd)
+directory = os.open(os.path.dirname(path), os.O_RDONLY |
+    getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_CLOEXEC", 0))
+try:
+    os.fsync(directory)
+finally:
+    os.close(directory)
+print(hashlib.sha256(data).hexdigest())
+PY
+)" || return 1
+    is_sha256 "$emitted_sha" || return 1
+    refresh_attempt_binding
+    [ "$ATTEMPT_CONSUMED" = yes ] && [ "$ATTEMPT_SHA256" = "$emitted_sha" ]
+}
+
 cleanup() {
     local status=$?
     trap - EXIT
@@ -268,11 +336,23 @@ cleanup() {
         rm -f -- "$EVIDENCE_ROOT/result.txt" "$EVIDENCE_ROOT/commit.txt"
     fi
     if [ "$SUCCESS" -ne 1 ] && [ -n "$EVIDENCE_ROOT" ]; then
+        refresh_attempt_binding
+        if [ -n "$ATTEMPT_CREATED_SHA256" ]; then
+            ATTEMPT_CONSUMED="yes"
+            ATTEMPT_SHA256="$ATTEMPT_CREATED_SHA256"
+        fi
         {
-            echo "schema=nclear-imss-enable-edge-failure-v1"
+            echo "schema=nclear-imss-enable-edge-failure-v2"
             echo "arm=$ARM"
             echo "phase=$FAILURE_PHASE"
             echo "stock_state=$STOCK_STATE"
+            echo "attempt_consumed=$ATTEMPT_CONSUMED"
+            echo "attempt_sha256=$ATTEMPT_SHA256"
+            if [ "$ATTEMPT_CONSUMED" = yes ]; then
+                echo "retry_allowed=false"
+            else
+                echo "retry_allowed=true"
+            fi
             echo "raw_retention=none"
         } >"$EVIDENCE_ROOT/failure-result.txt"
         chmod 0600 "$EVIDENCE_ROOT/failure-result.txt" || true
@@ -365,13 +445,14 @@ common = ["schema", "arm", "baseline_enabled", "set_requests",
           "outcome"]
 enabled = common[:6] + ["imsa_pre_attempts"] + common[6:]
 expected = enabled
-if list(fields) != expected or fields.get("schema") != "nclear-imss-enable-edge-v1" \
+if list(fields) != expected or fields.get("schema") != "nclear-imss-enable-edge-v2" \
         or fields.get("arm") != arm:
     raise SystemExit(1)
 if any(re.fullmatch(r"[0-9]+", fields[key]) is None for key in expected[2:-1]):
     raise SystemExit(1)
 allowed = {"baseline-disabled", "registered-voice-ready",
-           "registration-started-not-voice-ready", "clean-state0-timeout"}
+           "registration-started-not-voice-ready", "clean-state0-timeout",
+           "target-disconnected"}
 if fields["outcome"] not in allowed:
     raise SystemExit(1)
 sets = "1" if arm == "send" else "0"
@@ -386,12 +467,91 @@ else:
         raise SystemExit(1)
 if fields["value_delta"] != "0":
     raise SystemExit(1)
+pre = int(fields["imsa_pre_attempts"])
+regmax = int(fields["imsa_registration_max"])
+state1 = int(fields["imsa_state1_seen"])
+state2 = int(fields["imsa_state2_seen"])
+voice = int(fields["imsa_voice_ready_wwan"])
+if state1 not in {0, 1} or state2 not in {0, 1} or voice not in {0, 1}:
+    raise SystemExit(1)
+if ((regmax == 0 and (state1, state2) != (0, 0)) or
+        (regmax == 1 and (state1, state2) != (1, 0)) or
+        (regmax == 2 and state2 != 1) or regmax not in {0, 1, 2}):
+    raise SystemExit(1)
+outcome = fields["outcome"]
+if outcome == "baseline-disabled":
+    if (fields["baseline_enabled"] != "0" or pre != 0 or regmax != 0 or
+            state1 != 0 or state2 != 0 or voice != 0):
+        raise SystemExit(1)
+elif fields["baseline_enabled"] != "1":
+    raise SystemExit(1)
+elif outcome == "clean-state0-timeout":
+    if pre != 60 or regmax != 0 or state1 != 0 or state2 != 0 or voice != 0:
+        raise SystemExit(1)
+elif outcome == "registration-started-not-voice-ready":
+    if not 1 <= pre <= 60 or regmax == 0 or voice != 0:
+        raise SystemExit(1)
+elif outcome == "registered-voice-ready":
+    if not 1 <= pre <= 60 or regmax != 2 or state2 != 1 or voice != 1:
+        raise SystemExit(1)
+elif outcome == "target-disconnected":
+    if not 1 <= pre <= 60 or voice != 0 or (regmax == 0 and pre != 60):
+        raise SystemExit(1)
 PY
 }
 
 summary_value() {
     awk -F= -v key="$1" '$1 == key { print substr($0, length(key) + 2) }' \
         "$EVIDENCE_ROOT/imss-summary.txt"
+}
+
+summary_endpoint() {
+    local outcome registration_max state1 state2 voice pre_attempts
+    outcome="$(summary_value outcome)"
+    registration_max="$(summary_value imsa_registration_max)"
+    state1="$(summary_value imsa_state1_seen)"
+    state2="$(summary_value imsa_state2_seen)"
+    voice="$(summary_value imsa_voice_ready_wwan)"
+    pre_attempts="$(summary_value imsa_pre_attempts)"
+    case "$outcome:$registration_max:$state1:$state2:$voice:$pre_attempts" in
+        target-disconnected:0:0:0:0:60)
+            echo "target-disconnected-state0" ;;
+        clean-state0-timeout:0:0:0:0:60)
+            echo "survived-window-state0" ;;
+        target-disconnected:1:1:0:0:*|target-disconnected:2:*:1:0:*)
+            echo "target-disconnected-registration-progress" ;;
+        registration-started-not-voice-ready:1:1:0:0:*|registration-started-not-voice-ready:2:*:1:0:*)
+            echo "survived-window-registration-progress" ;;
+        registered-voice-ready:2:*:1:1:*)
+            echo "registered-voice-ready" ;;
+        *) return 1 ;;
+    esac
+}
+
+comparison_for_endpoints() {
+    case "$1:$2" in
+        target-disconnected-state0:target-disconnected-state0)
+            echo "same-target-endpoint neutral" ;;
+        target-disconnected-state0:survived-window-state0)
+            echo "bearer-survival-progress progress" ;;
+        target-disconnected-state0:target-disconnected-registration-progress)
+            echo "ims-progress-before-disconnect progress" ;;
+        target-disconnected-state0:survived-window-registration-progress)
+            echo "ims-and-bearer-progress progress" ;;
+        target-disconnected-state0:registered-voice-ready)
+            echo "registered-voice-ready ready" ;;
+        survived-window-state0:target-disconnected-state0)
+            echo "bearer-regression regression" ;;
+        survived-window-state0:survived-window-state0)
+            echo "same-clean-endpoint neutral" ;;
+        survived-window-state0:target-disconnected-registration-progress)
+            echo "ims-progress-with-bearer-regression mixed" ;;
+        survived-window-state0:survived-window-registration-progress)
+            echo "ims-registration-progress progress" ;;
+        survived-window-state0:registered-voice-ready)
+            echo "registered-voice-ready ready" ;;
+        *) return 1 ;;
+    esac
 }
 
 open_and_lock_device() {
@@ -477,18 +637,27 @@ keys = [
     "schema", "repo_commit", "reserve_image_sha256",
     "reserve_build_identity_sha256", "send_image_sha256",
     "send_build_identity_sha256", "reducer_sha256", "runner_sha256",
-    "stock_kernel_sha256", "causal_contract",
+    "stock_kernel_sha256", "causal_contract", "reserve_release_contract",
+    "treatment_matrix_contract", "wrapper_tail_contract", "attempt_policy",
 ]
 sha = re.compile(r"[0-9a-f]{64}")
 if (list(fields) != keys or
-        fields["schema"] != "nclear-imss-enable-edge-pair-v1" or
+        fields["schema"] != "nclear-imss-enable-edge-pair-v2" or
         fields["repo_commit"] != repo_commit or
         re.fullmatch(r"[0-9a-f]{40}", repo_commit) is None or
         fields["reducer_sha256"] != reducer_sha or
         fields["runner_sha256"] != runner_sha or
         fields["stock_kernel_sha256"] != stock_sha or
         fields["causal_contract"] !=
-            "true-to-true-imss-008f-reserve-vs-send-v1"):
+            "true-to-true-imss-008f-reserve-vs-send-v2" or
+        fields["reserve_release_contract"] !=
+            "baseline-true-state0-target-disconnected-or-clean-timeout-v1" or
+        fields["treatment_matrix_contract"] !=
+            "two-control-by-five-treatment-endpoints-v1" or
+        fields["wrapper_tail_contract"] !=
+            "exact-buffered-wrapper-pid1-tail-through-eof-v1" or
+        fields["attempt_policy"] !=
+            "one-physical-attempt-per-arm-no-retry-v1"):
     raise SystemExit(1)
 for key in ("reserve_image_sha256", "reserve_build_identity_sha256",
             "send_image_sha256", "send_build_identity_sha256",
@@ -503,27 +672,33 @@ PY
 }
 
 verify_reserve_pair() {
-    local result="$1" launch="$2" commit="$3"
-    "${PYTHON_LAUNCH[@]}" - "$result" "$launch" "$commit" \
+    local result="$1" launch="$2" commit="$3" attempt="$4" summary="$5"
+    "${PYTHON_LAUNCH[@]}" - "$result" "$launch" "$commit" "$attempt" \
+        "$summary" \
         "$EXPECTED_RESERVE_RESULT_SHA256" "$PAIR_REPO_COMMIT" \
         "$EXPECTED_PAIR_MANIFEST_SHA256" \
         "$EXPECTED_REDUCER_SHA256" "$EXPECTED_RUNNER_SHA256" \
-        "$STOCK_KERNEL_SHA256" "$SERIAL" "$USB_PORT" <<'PY'
+        "$STOCK_KERNEL_SHA256" "$SERIAL" "$USB_PORT" \
+        "$PAIR_RESERVE_IMAGE_SHA256" \
+        "$PAIR_RESERVE_BUILD_IDENTITY_SHA256" <<'PY'
 import hashlib
 import os
 import re
 import stat
 import sys
 
-(result_path, launch_path, commit_path, expected_result_sha, pair_commit,
+(result_path, launch_path, commit_path, attempt_path, summary_path,
+ expected_result_sha, pair_commit,
  pair_manifest_sha, reducer_sha, runner_sha, stock_sha, serial,
- usb_port) = sys.argv[1:]
+ usb_port, reserve_image_sha, reserve_identity_sha) = sys.argv[1:]
 
 def read_fields(path, expected_keys):
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
         st = os.fstat(fd)
-        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size > 8192:
+        if (not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or
+                stat.S_IMODE(st.st_mode) != 0o600 or
+                st.st_uid != os.getuid() or st.st_size > 8192):
             raise SystemExit(1)
         data = os.read(fd, 8193)
     finally:
@@ -552,7 +727,9 @@ result_keys = [
     "set_requests", "transactions_reserved", "value_delta",
     "imsa_pre_attempts", "imsa_registration_max", "imsa_state1_seen",
     "imsa_state2_seen", "imsa_voice_ready_wwan", "outcome",
-    "call_placed", "rung17b_credit", "image_sha256",
+    "control_endpoint", "treatment_endpoint", "comparison", "effect_class",
+    "attempt_policy", "attempt_sha256", "call_attempted", "rung17b_credit",
+    "image_sha256",
     "build_identity_sha256", "reducer_sha256", "runner_sha256",
     "launch_sha256", "summary_sha256", "stock_state",
 ]
@@ -563,17 +740,34 @@ launch_keys = [
     "reducer_sha256", "runner_sha256", "stock_kernel_sha256",
     "expected_set_requests", "expected_transactions_reserved",
     "call_action", "target", "raw_retention", "restore_required",
+    "attempt_policy",
 ]
 commit_keys = [
     "schema", "result_sha256", "launch_sha256", "summary_sha256",
-    "pair_manifest_sha256", "stock_state",
+    "pair_manifest_sha256", "attempt_sha256", "stock_state",
+]
+attempt_keys = [
+    "schema", "arm", "pair_manifest_sha256", "launch_sha256",
+    "attempt_policy",
+]
+summary_keys = [
+    "schema", "arm", "baseline_enabled", "set_requests",
+    "transactions_reserved", "value_delta", "imsa_pre_attempts",
+    "imsa_registration_max", "imsa_state1_seen", "imsa_state2_seen",
+    "imsa_voice_ready_wwan", "outcome",
 ]
 result, result_sha = read_fields(result_path, result_keys)
 launch, launch_sha = read_fields(launch_path, launch_keys)
 commit, _ = read_fields(commit_path, commit_keys)
+attempt, attempt_sha = read_fields(attempt_path, attempt_keys)
+summary, summary_sha = read_fields(summary_path, summary_keys)
 sha = re.compile(r"[0-9a-f]{64}")
 commit_re = re.compile(r"[0-9a-f]{40}")
-if (result["schema"] != "nclear-imss-enable-edge-result-v1" or
+control_by_outcome = {
+    "target-disconnected": "target-disconnected-state0",
+    "clean-state0-timeout": "survived-window-state0",
+}
+if (result["schema"] != "nclear-imss-enable-edge-result-v2" or
         result["arm"] != "reserve" or
         result_sha != expected_result_sha or
         result["pair_repo_commit"] != pair_commit or
@@ -588,23 +782,34 @@ if (result["schema"] != "nclear-imss-enable-edge-result-v1" or
         result["imsa_state1_seen"] != "0" or
         result["imsa_state2_seen"] != "0" or
         result["imsa_voice_ready_wwan"] != "0" or
-        result["outcome"] != "clean-state0-timeout" or
-        result["call_placed"] != "false" or
+        result["outcome"] not in control_by_outcome or
+        result["control_endpoint"] != control_by_outcome.get(result["outcome"]) or
+        result["treatment_endpoint"] != "not-applicable-control" or
+        result["comparison"] != "control" or
+        result["effect_class"] != "neutral" or
+        result["attempt_policy"] !=
+            "one-physical-attempt-per-arm-no-retry-v1" or
+        result["attempt_sha256"] != attempt_sha or
+        result["call_attempted"] != "false" or
         result["rung17b_credit"] != "false" or
+        result["image_sha256"] != reserve_image_sha or
+        result["build_identity_sha256"] != reserve_identity_sha or
         result["reducer_sha256"] != reducer_sha or
         result["runner_sha256"] != runner_sha or
         result["launch_sha256"] != launch_sha or
+        result["summary_sha256"] != summary_sha or
         result["stock_state"] != "restored-and-proved"):
     raise SystemExit(1)
 for key in ("image_sha256", "build_identity_sha256", "reducer_sha256",
-            "runner_sha256", "launch_sha256", "summary_sha256"):
+            "runner_sha256", "launch_sha256", "summary_sha256",
+            "attempt_sha256"):
     if sha.fullmatch(result[key]) is None:
         raise SystemExit(1)
-if (launch["schema"] != "nclear-imss-enable-edge-launch-v1" or
+if (launch["schema"] != "nclear-imss-enable-edge-launch-v2" or
         re.fullmatch(r"[0-9]{8}T[0-9]{6}Z", launch["timestamp_utc"]) is None or
         launch["arm"] != "reserve" or
         launch["experiment"] !=
-            "imss-registration-enable-idempotent-reassert-reserve-positive-imsa-no-dial" or
+            "imss-registration-enable-idempotent-reassert-reserve-target-disconnect-or-clean-control-no-dial-v2" or
         launch["pair_repo_commit"] != pair_commit or
         launch["pair_manifest_sha256"] != pair_manifest_sha or
         launch["serial"] != serial or launch["usb_port"] != usb_port or
@@ -618,15 +823,31 @@ if (launch["schema"] != "nclear-imss-enable-edge-launch-v1" or
         launch["call_action"] != "compile-time-disabled" or
         launch["target"] != "diagnostic-none" or
         launch["raw_retention"] != "none" or
-        launch["restore_required"] != "true"):
+        launch["restore_required"] != "true" or
+        launch["attempt_policy"] !=
+            "one-physical-attempt-per-arm-no-retry-v1"):
     raise SystemExit(1)
-if (commit["schema"] != "nclear-imss-enable-edge-commit-v1" or
+if (attempt["schema"] != "nclear-imss-enable-edge-attempt-v1" or
+        attempt["arm"] != "reserve" or
+        attempt["pair_manifest_sha256"] != pair_manifest_sha or
+        attempt["launch_sha256"] != launch_sha or
+        attempt["attempt_policy"] !=
+            "one-physical-attempt-per-arm-no-retry-v1"):
+    raise SystemExit(1)
+for key in summary_keys[1:]:
+    if key in result and summary[key] != result[key]:
+        raise SystemExit(1)
+if summary["schema"] != "nclear-imss-enable-edge-v2":
+    raise SystemExit(1)
+if (commit["schema"] != "nclear-imss-enable-edge-commit-v2" or
         commit["result_sha256"] != result_sha or
         commit["launch_sha256"] != launch_sha or
-        commit["summary_sha256"] != result["summary_sha256"] or
+        commit["summary_sha256"] != summary_sha or
         commit["pair_manifest_sha256"] != pair_manifest_sha or
+        commit["attempt_sha256"] != attempt_sha or
         commit["stock_state"] != "restored-and-proved"):
     raise SystemExit(1)
+print(result["control_endpoint"])
 PY
 }
 
@@ -662,11 +883,19 @@ PAIR_REPO_COMMIT="$(identity_value repo_commit "$BUILD_IDENTITY")" ||
     die "pair-repo-commit"
 [[ "$PAIR_REPO_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "pair-repo-commit-shape"
 verify_pair_manifest || die "pair-manifest-contract"
+PAIR_RESERVE_IMAGE_SHA256="$(identity_value reserve_image_sha256 \
+    "$PAIR_MANIFEST")" || die "pair-reserve-image"
+PAIR_RESERVE_BUILD_IDENTITY_SHA256="$(identity_value \
+    reserve_build_identity_sha256 "$PAIR_MANIFEST")" ||
+    die "pair-reserve-identity"
+is_sha256 "$PAIR_RESERVE_IMAGE_SHA256" || die "pair-reserve-image-shape"
+is_sha256 "$PAIR_RESERVE_BUILD_IDENTITY_SHA256" ||
+    die "pair-reserve-identity-shape"
 
 set_requests=0
 transactions_reserved=1
 [ "$ARM" = reserve ] || { set_requests=1; transactions_reserved=0; }
-experiment="imss-registration-enable-idempotent-reassert-$ARM-positive-imsa-no-dial"
+experiment="imss-registration-enable-idempotent-reassert-$ARM-target-disconnect-or-clean-control-no-dial-v2"
 for row in \
     "variant=nclear-rung17b-imss-registration-enable-no-dial-diagnostic" \
     "diagnostic_experiment=$experiment" \
@@ -674,6 +903,8 @@ for row in \
     "target=diagnostic-none" \
     "target_credit=none" \
     "imss_registration_enable_arm=$ARM" \
+    "imss_registration_enable_control_policy=target-disconnect-or-clean-state0-v2" \
+    "imss_registration_enable_identity_schema=target-disconnect-or-clean-control-v2" \
     "imss_registration_enable_causal_class=novel-idempotent-action-edge-not-stock-trigger-v1" \
     "imss_registration_enable_pre_required_value=1" \
     "imss_registration_enable_disabled_baseline_policy=refuse-before-write-v1" \
@@ -684,7 +915,31 @@ for row in \
     "imss_registration_enable_value_delta=0" \
     "imss_registration_enable_restore_requests=0" \
     "imsa_fixed_window=0" \
-    "runner_reducer_schema=nclear-imss-enable-edge-v1" \
+    "causal_contract=true-to-true-imss-008f-reserve-vs-send-v2" \
+    "reserve_release_contract=baseline-true-state0-target-disconnected-or-clean-timeout-v1" \
+    "treatment_matrix_contract=two-control-by-five-treatment-endpoints-v1" \
+    "wrapper_tail_contract=exact-buffered-wrapper-pid1-tail-through-eof-v1" \
+    "attempt_policy=$ATTEMPT_POLICY" \
+    "control_endpoint_1=target-disconnected-state0" \
+    "control_endpoint_2=survived-window-state0" \
+    "treatment_endpoint_1=target-disconnected-state0" \
+    "treatment_endpoint_2=survived-window-state0" \
+    "treatment_endpoint_3=target-disconnected-registration-progress" \
+    "treatment_endpoint_4=survived-window-registration-progress" \
+    "treatment_endpoint_5=registered-voice-ready" \
+    "comparison_matrix_rows=10" \
+    "comparison_matrix_01=control-target-disconnected-state0__treatment-target-disconnected-state0__comparison-same-target-endpoint__effect-neutral" \
+    "comparison_matrix_02=control-target-disconnected-state0__treatment-survived-window-state0__comparison-bearer-survival-progress__effect-progress" \
+    "comparison_matrix_03=control-target-disconnected-state0__treatment-target-disconnected-registration-progress__comparison-ims-progress-before-disconnect__effect-progress" \
+    "comparison_matrix_04=control-target-disconnected-state0__treatment-survived-window-registration-progress__comparison-ims-and-bearer-progress__effect-progress" \
+    "comparison_matrix_05=control-target-disconnected-state0__treatment-registered-voice-ready__comparison-registered-voice-ready__effect-ready" \
+    "comparison_matrix_06=control-survived-window-state0__treatment-target-disconnected-state0__comparison-bearer-regression__effect-regression" \
+    "comparison_matrix_07=control-survived-window-state0__treatment-survived-window-state0__comparison-same-clean-endpoint__effect-neutral" \
+    "comparison_matrix_08=control-survived-window-state0__treatment-target-disconnected-registration-progress__comparison-ims-progress-with-bearer-regression__effect-mixed" \
+    "comparison_matrix_09=control-survived-window-state0__treatment-survived-window-registration-progress__comparison-ims-registration-progress__effect-progress" \
+    "comparison_matrix_10=control-survived-window-state0__treatment-registered-voice-ready__comparison-registered-voice-ready__effect-ready" \
+    "runner_summary_schema=nclear-imss-enable-edge-v2" \
+    "runner_reducer_schema=nclear-imss-enable-edge-v2" \
     "runner_success_summary_field_count=12"; do
     grep -Fqx "$row" "$BUILD_IDENTITY" || die "identity-contract"
 done
@@ -695,6 +950,8 @@ if [ "$MODE" = "--verify-artifacts-only" ]; then
     exit 0
 fi
 [ -t 0 ] && [ -t 1 ] && [ -t 2 ] || die "attended-tty"
+[ ! -e "$ATTEMPT_LATCH" ] && [ ! -L "$ATTEMPT_LATCH" ] ||
+    die "arm-already-attempted"
 
 if [ "$ARM" = send ]; then
     [ -n "$RESERVE_RESULT" ] && [[ "$RESERVE_RESULT" = */result.txt ]] &&
@@ -705,22 +962,33 @@ if [ "$ARM" = send ]; then
         die "reserve-result-hash"
     RESERVE_LAUNCH="${RESERVE_RESULT%/result.txt}/launch.txt"
     RESERVE_COMMIT="${RESERVE_RESULT%/result.txt}/commit.txt"
+    RESERVE_SUMMARY="${RESERVE_RESULT%/result.txt}/imss-summary.txt"
     [ -f "$RESERVE_LAUNCH" ] && [ ! -L "$RESERVE_LAUNCH" ] ||
         die "reserve-launch"
     [ -f "$RESERVE_COMMIT" ] && [ ! -L "$RESERVE_COMMIT" ] ||
         die "reserve-commit"
+    [ -f "$RESERVE_SUMMARY" ] && [ ! -L "$RESERVE_SUMMARY" ] ||
+        die "reserve-summary"
     RESERVE_EVIDENCE_ROOT="${RESERVE_RESULT%/result.txt}"
     RESERVE_RUNS_ROOT="$(dirname -- "$RESERVE_EVIDENCE_ROOT")"
     [ "$(basename -- "$RESERVE_RUNS_ROOT")" = runs ] ||
         die "reserve-runs-root"
     RESERVE_RUN_ROOT="$(dirname -- "$RESERVE_RUNS_ROOT")"
-    [ -f "$RESERVE_RUN_ROOT/LATEST" ] &&
-        [ ! -L "$RESERVE_RUN_ROOT/LATEST" ] &&
+    RESERVE_ATTEMPT="$RESERVE_RUN_ROOT/ATTEMPTED"
+    for reserve_dir in "$RESERVE_RUN_ROOT" "$RESERVE_RUNS_ROOT" \
+            "$RESERVE_EVIDENCE_ROOT"; do
+        [ -d "$reserve_dir" ] && [ ! -L "$reserve_dir" ] ||
+            die "reserve-directory-shape"
+    done
+    artifact_is_private_regular "$RESERVE_RUN_ROOT/LATEST" &&
         cmp -s -- "$RESERVE_RUN_ROOT/LATEST" \
             <(printf '%s\n' "$RESERVE_EVIDENCE_ROOT") ||
         die "reserve-not-committed"
-    verify_reserve_pair "$RESERVE_RESULT" "$RESERVE_LAUNCH" \
-        "$RESERVE_COMMIT" ||
+    [ -f "$RESERVE_ATTEMPT" ] && [ ! -L "$RESERVE_ATTEMPT" ] ||
+        die "reserve-attempt"
+    CONTROL_ENDPOINT="$(verify_reserve_pair "$RESERVE_RESULT" \
+        "$RESERVE_LAUNCH" "$RESERVE_COMMIT" "$RESERVE_ATTEMPT" \
+        "$RESERVE_SUMMARY")" ||
         die "reserve-pair"
 fi
 
@@ -742,7 +1010,7 @@ chmod 0400 "$BOOT_SNAPSHOT" "$REDUCER_SNAPSHOT"
 [ "$(sha256_file "$REDUCER_SNAPSHOT")" = "$EXPECTED_REDUCER_SHA256" ] || die "reducer-snapshot"
 
 {
-    echo "schema=nclear-imss-enable-edge-launch-v1"
+    echo "schema=nclear-imss-enable-edge-launch-v2"
     echo "timestamp_utc=$STAMP"
     echo "arm=$ARM"
     echo "experiment=$experiment"
@@ -761,12 +1029,20 @@ chmod 0400 "$BOOT_SNAPSHOT" "$REDUCER_SNAPSHOT"
     echo "target=diagnostic-none"
     echo "raw_retention=none"
     echo "restore_required=true"
+    echo "attempt_policy=$ATTEMPT_POLICY"
     if [ "$ARM" = send ]; then
         echo "reserve_result_sha256=$EXPECTED_RESERVE_RESULT_SHA256"
     fi
 } >"$EVIDENCE_ROOT/launch.txt"
 chmod 0600 "$EVIDENCE_ROOT/launch.txt"
 fsync_paths "$EVIDENCE_ROOT/launch.txt" "$EVIDENCE_ROOT" "$RUN_ROOT/runs"
+LAUNCH_SHA256="$(sha256_file "$EVIDENCE_ROOT/launch.txt")"
+is_sha256 "$LAUNCH_SHA256" || die "launch-hash"
+
+FAILURE_PHASE="attempt-latch"
+create_attempt_latch "$LAUNCH_SHA256" ||
+    die "attempt-latch"
+ATTEMPT_CREATED_SHA256="$ATTEMPT_SHA256"
 
 TEMP_BOOT=1
 TEMP_BOOT_WAS_ARMED=1
@@ -819,15 +1095,43 @@ STOCK_STATE="restored-and-proved"
 [ "$(sha256_file "$RUNNER")" = "$EXPECTED_RUNNER_SHA256" ] || die "runner-posthash"
 [ "$(sha256_file "$PAIR_MANIFEST")" = "$EXPECTED_PAIR_MANIFEST_SHA256" ] ||
     die "pair-manifest-posthash"
+[ "$(sha256_file "$EVIDENCE_ROOT/launch.txt")" = "$LAUNCH_SHA256" ] ||
+    die "launch-posthash"
+artifact_is_private_regular "$ATTEMPT_LATCH" || die "attempt-postshape"
+[ "$(sha256_file "$ATTEMPT_LATCH")" = "$ATTEMPT_CREATED_SHA256" ] ||
+    die "attempt-posthash"
+refresh_attempt_binding
+[ "$ATTEMPT_CONSUMED" = yes ] &&
+    [ "$ATTEMPT_SHA256" = "$ATTEMPT_CREATED_SHA256" ] ||
+    die "attempt-postcontract"
 
 verify_summary "$EVIDENCE_ROOT/imss-summary.txt" || die "summary-contract"
+ENDPOINT="$(summary_endpoint)" || die "semantic-endpoint"
+if [ "$ARM" = reserve ]; then
+    case "$ENDPOINT" in
+        target-disconnected-state0|survived-window-state0) ;;
+        *) die "reserve-release-endpoint" ;;
+    esac
+    CONTROL_ENDPOINT="$ENDPOINT"
+    TREATMENT_ENDPOINT="not-applicable-control"
+    COMPARISON="control"
+    EFFECT_CLASS="neutral"
+else
+    TREATMENT_ENDPOINT="$ENDPOINT"
+    COMPARISON_FIELDS="$(comparison_for_endpoints \
+        "$CONTROL_ENDPOINT" "$TREATMENT_ENDPOINT")" ||
+        die "treatment-comparison"
+    read -r COMPARISON EFFECT_CLASS <<<"$COMPARISON_FIELDS"
+    [ -n "$COMPARISON" ] && [ -n "$EFFECT_CLASS" ] ||
+        die "treatment-comparison-shape"
+fi
 rm -f -- "$BOOT_SNAPSHOT" "$REDUCER_SNAPSHOT"
 BOOT_SNAPSHOT=""
 REDUCER_SNAPSHOT=""
 
 RESULT_TEMP="$(mktemp "$EVIDENCE_ROOT/.result.XXXXXX")"
 {
-    echo "schema=nclear-imss-enable-edge-result-v1"
+    echo "schema=nclear-imss-enable-edge-result-v2"
     echo "arm=$ARM"
     echo "pair_repo_commit=$PAIR_REPO_COMMIT"
     echo "pair_manifest_sha256=$EXPECTED_PAIR_MANIFEST_SHA256"
@@ -841,13 +1145,19 @@ RESULT_TEMP="$(mktemp "$EVIDENCE_ROOT/.result.XXXXXX")"
     echo "imsa_state2_seen=$(summary_value imsa_state2_seen)"
     echo "imsa_voice_ready_wwan=$(summary_value imsa_voice_ready_wwan)"
     echo "outcome=$(summary_value outcome)"
-    echo "call_placed=false"
+    echo "control_endpoint=$CONTROL_ENDPOINT"
+    echo "treatment_endpoint=$TREATMENT_ENDPOINT"
+    echo "comparison=$COMPARISON"
+    echo "effect_class=$EFFECT_CLASS"
+    echo "attempt_policy=$ATTEMPT_POLICY"
+    echo "attempt_sha256=$ATTEMPT_SHA256"
+    echo "call_attempted=false"
     echo "rung17b_credit=false"
     echo "image_sha256=$EXPECTED_IMAGE_SHA256"
     echo "build_identity_sha256=$EXPECTED_BUILD_IDENTITY_SHA256"
     echo "reducer_sha256=$EXPECTED_REDUCER_SHA256"
     echo "runner_sha256=$EXPECTED_RUNNER_SHA256"
-    echo "launch_sha256=$(sha256_file "$EVIDENCE_ROOT/launch.txt")"
+    echo "launch_sha256=$LAUNCH_SHA256"
     echo "summary_sha256=$(sha256_file "$EVIDENCE_ROOT/imss-summary.txt")"
     echo "stock_state=$STOCK_STATE"
     if [ "$ARM" = send ]; then
@@ -863,11 +1173,12 @@ RESULT_TEMP=""
 fsync_paths "$EVIDENCE_ROOT/result.txt" "$EVIDENCE_ROOT"
 COMMIT_TEMP="$(mktemp "$EVIDENCE_ROOT/.commit.XXXXXX")"
 {
-    echo "schema=nclear-imss-enable-edge-commit-v1"
+    echo "schema=nclear-imss-enable-edge-commit-v2"
     echo "result_sha256=$(sha256_file "$EVIDENCE_ROOT/result.txt")"
-    echo "launch_sha256=$(sha256_file "$EVIDENCE_ROOT/launch.txt")"
+    echo "launch_sha256=$LAUNCH_SHA256"
     echo "summary_sha256=$(sha256_file "$EVIDENCE_ROOT/imss-summary.txt")"
     echo "pair_manifest_sha256=$EXPECTED_PAIR_MANIFEST_SHA256"
+    echo "attempt_sha256=$ATTEMPT_SHA256"
     echo "stock_state=$STOCK_STATE"
 } >"$COMMIT_TEMP"
 chmod 0600 "$COMMIT_TEMP"
