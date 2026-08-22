@@ -6419,9 +6419,9 @@ tests an idempotent action edge, not replayed stock causality:
 
 The pair must use fresh images and a small schema that admits positive IMSA
 states. Its runner is reserve-first: send is released only by an exact reserve
-receipt with baseline true, 60 one-second state-0 samples,
-`clean-state0-timeout`, no call or rung credit, exact-stock restoration, and
-the same admitted pair manifest/source/reducer/runner/stock-kernel relation.
+receipt with baseline true, 60 one-second state-0 samples, one admitted complete
+state-0 endpoint, no call or rung credit, exact-stock restoration, and the same
+admitted pair manifest/source/reducer/runner/stock-kernel relation.
 Any reserve IMSA progress, disabled baseline, invalidity, or unproved
 restoration stops the pair. A send positive after that clean reserve can
 support an action-edge effect, not retrospective stock causality. A clean send
@@ -6505,9 +6505,79 @@ ten rows classify the result as neutral, progress, ready, regression, or
 mixed; a changed bearer endpoint is causal evidence, not a reason to discard
 the run. Every result remains no-call and no-credit, binds the committed
 control receipt and exact pair artifacts, and requires exact-stock restoration.
-This is the single successor needed to reach the already-built `0x008f`
-treatment. It does not reopen v36/v37, authorize another host projection after
-the pair, or weaken the actual rung-17b call acceptance.
+This was the bounded successor intended to reach the already-built `0x008f`
+treatment. It did not reopen v36/v37 or weaken the actual rung-17b call
+acceptance. Its unclassified runtime refusal and one fresh parser-contract
+successor are recorded below.
+
+Image 174's sole physical attempt is retained at:
+
+```text
+/home/ccheever/n-clear-rung17b-imss-enable-v2-reserve-image174/runs/20260822T034919Z.reserve.hWc43I
+```
+
+The reserve boot-image SHA-256 is
+`e3545303094f6140da6603f8c2d9e34088b862b4495e670786c9fa528f67eae8`;
+its build-identity SHA-256 is
+`79c1b2d70749f91b9631b9a20dca306023a72ca069074153e07dd2c6f0c7d69e`.
+The capture child exited zero, but the reducer published only its generic
+failure sentinel and a zero-byte summary. No result, commit, or `LATEST` exists.
+The failure receipt SHA-256 is
+`fb4f9f2051ab88c88f36c7142099be321a199a20f4336b88a3820a773666e3b6`;
+it records `phase=reducer-contract`, `attempt_consumed=yes`,
+`stock_state=restored-and-proved`, `retry_allowed=false`, and no raw retention.
+The permanent attempt object SHA-256 is
+`32666882ff5aa49217808b10af442ef0fb7d1b00667befe6adfe83e9ac301456`.
+Independent post-run proof matched exact stock-kernel SHA-256
+`145da45aeccd8cddb2d5b5f2cd15b24bddddcf3d98e66a810ac6e822c55579ab`.
+Image 174 is consumed and cannot be retried; image 175 remains unrun.
+
+This refusal is unclassified. With no retained ACM stream and no subordinate
+v2 reducer code, it proves no modem endpoint and does not identify the rejected
+record. Offline source review found three plausible producer/reducer contract
+gaps: CRLF line endings, producer-valid final `UINT32_MAX` service/technology
+sentinels, and a possible stage-0 tick before control dispatch. They are likely
+admission gaps, not an attribution for image 174.
+
+One fresh v3 host-contract pair may close only that bounded parser boundary.
+It preserves the exact typed modem action, owner, timing, reserve release
+contract, ten-row endpoint matrix, no-dial boundary, and no-credit result.
+Selection is explicit and non-aliasing:
+
+1. no control policy retains the sealed image-172/173 selector meaning;
+2. `target-disconnect-or-clean-state0-v2` retains the image-174/175 selector
+   meaning; and
+3. `closed-parser-and-sentinel-v3` selects image 176 for `reserve` and image
+   177 for `send`.
+
+The current builder refuses the first two historical selector generations
+before tool checks or output mutation. Generation-matched 172/173 artifacts
+belong only to frozen source commit
+`513ee9d30ce309aa8033f6f6fdebf2348c830cd4`; 174/175 artifacts belong only to
+frozen source commit `e22aaa554479ef9cb22f202e59d2486419a3e043`. This
+keeps their selector meanings visible without silently pairing an old identity
+with the v3-only runner.
+
+The v3 experiment is
+`imss-registration-enable-idempotent-reassert-<arm>-closed-parser-and-sentinel-control-no-dial-v3`
+and its identity schema is `closed-parser-and-sentinel-control-v3`. Runner
+summary/reducer, pair, launch, result, commit, and failure schemas advance to
+v3. The permanent latch stays `nclear-imss-enable-edge-attempt-v1` and retains
+`attempt_policy=one-physical-attempt-per-arm-no-retry-v1`; no physical arm can
+be retried.
+
+The artifact identity adds
+`parser_contract=crlf-uint32-sentinels-pre-dispatch-tick-closed-v1` and
+`reducer_failure_contract=single-allowlisted-code-no-raw-v1`. A reducer
+failure is privacy-closed only when stderr is exactly one line
+`imss_enable_contract code=<allowlisted-token>`. The runner copies only that
+token into the v3 failure receipt, removes the transient stderr file, and uses
+`phase=reducer-contract`. Unknown tokens, malformed lines, or multiline stderr
+are `phase=reducer-unclosed` with `reducer_failure_code=absent`; none of their
+bytes is retained or echoed. FIFO-only ACM handling, artifact/hash locking,
+serial/USB pinning, reserve receipt binding, durable no-follow latches, and
+exact-stock restoration remain unchanged. Image 177 is held until image 176
+publishes a committed control receipt satisfying the unchanged release gate.
 
 ### 17c. SMS
 

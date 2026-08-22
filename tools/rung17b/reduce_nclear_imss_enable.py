@@ -10,12 +10,35 @@ import sys
 from typing import BinaryIO
 
 
-MAX_INPUT_BYTES = 32 * 1024 * 1024
-MAX_LINE_BYTES = 4096
+MAX_INPUT_BYTES = 64 * 1024 * 1024
+MAX_LINE_BYTES = 64 * 1024
 ARMS = {"reserve", "send"}
 INT32_MAX = (1 << 31) - 1
 INT64_MIN = -(1 << 63)
 INT64_MAX = (1 << 63) - 1
+UINT32_MAX = (1 << 32) - 1
+CONTRACT_CODES = frozenset({
+    "action-cardinality", "action-order", "arm", "call-ascii",
+    "call-cardinality", "call-duplicate", "call-number", "call-order",
+    "call-target", "call-token", "call-values", "cellular-cardinality",
+    "cellular-number", "cellular-values", "continuity-progress",
+    "continuity-values", "disabled-order", "disabled-shape",
+    "disabled-terminal-cardinality", "disabled-terminal-values",
+    "final-cardinality", "final-row", "imsa-pre-cardinality",
+    "imsa-pre-row", "imsa-pre-started", "imsa-pre-timeout", "input-cap",
+    "invocation", "io-error", "line-ending", "line-shape", "pre-arm",
+    "pre-cardinality", "ready-order", "ready-without-row",
+    "recognized-prefix-malformed", "short-timeout", "terminal-order",
+    "terminal-prefix", "unexpected-disabled", "unterminated-line",
+    "value-error", "wrapper-after-terminal", "wrapper-buffered-result",
+    "wrapper-control-shape", "wrapper-control-values", "wrapper-early",
+    "wrapper-failed-wait", "wrapper-optional-stat", "wrapper-payload-done",
+    "wrapper-pre-ticks", "wrapper-snapshot-shape",
+    "wrapper-snapshot-values", "wrapper-stage0-exit-shape",
+    "wrapper-stage0-exit-values", "wrapper-status", "wrapper-tick-order",
+    "wrapper-tick-shape", "wrapper-tick-start", "wrapper-tick-truncated",
+    "wrapper-truncated",
+})
 
 ACTION_PRE_RE = re.compile(
     rb"imss_registration_enable arm=(reserve|send) phase=pre "
@@ -164,24 +187,35 @@ CELLULAR_KEYS = (
 
 
 class ContractError(Exception):
-    pass
+    def __init__(self, code: str):
+        if code not in CONTRACT_CODES:
+            raise ValueError("unlisted contract code")
+        self.code = code
+        super().__init__(code)
 
 
 def _read_lines(source: BinaryIO) -> list[bytes]:
     data = source.read(MAX_INPUT_BYTES + 1)
     if len(data) > MAX_INPUT_BYTES:
         raise ContractError("input-cap")
-    lines = data.splitlines(keepends=True)
-    if data and (not lines or not lines[-1].endswith(b"\n")):
+    if not data:
+        return []
+    first_lf = data.find(b"\n")
+    if first_lf < 0:
         raise ContractError("unterminated-line")
+    ending = b"\r\n" if first_lf > 0 and data[first_lf - 1] == 0x0d else b"\n"
+    lines = data.split(ending)
+    terminated = lines[-1] == b""
+    bodies = lines[:-1] if terminated else lines
     result: list[bytes] = []
-    for raw in lines:
-        if len(raw) > MAX_LINE_BYTES or not raw.endswith(b"\n"):
+    for body in bodies:
+        if len(body) + len(ending) > MAX_LINE_BYTES:
             raise ContractError("line-shape")
-        body = raw[:-1]
-        if body.endswith(b"\r") or b"\r" in body or b"\n" in body:
+        if b"\r" in body or b"\n" in body:
             raise ContractError("line-ending")
         result.append(body)
+    if not terminated:
+        raise ContractError("unterminated-line")
     return result
 
 
@@ -318,9 +352,22 @@ def _validate_wrapper_tail(lines: list[bytes], call_ordinal: int,
     """Require the exact buffered-child and PID1 completion suffix to EOF."""
     if expected_status not in {0, 1}:
         raise ContractError("wrapper-status")
-    if any(any(body.startswith(prefix) for prefix in WRAPPER_TAIL_PREFIXES)
-            for body in lines[:call_ordinal + 1]):
-        raise ContractError("wrapper-early")
+    pre_call_ticks: list[int] = []
+    for body in lines[:call_ordinal + 1]:
+        tick_match = STAGE0_TICK_RE.fullmatch(body)
+        if tick_match is not None:
+            pre_call_ticks.append(int(tick_match.group(1)))
+            continue
+        if any(body.startswith(prefix) for prefix in WRAPPER_TAIL_PREFIXES):
+            raise ContractError("wrapper-early")
+    # The compiled PID1 lane attempts one nonblocking prompt in each outer
+    # slot before its same-slot payload dispatch. Dispatch is fixed to slot
+    # 0, 1, or 2, so independently visible prompts form only an increasing
+    # subsequence of those slots and must precede the first post-call prompt.
+    # @ref LLP 0157#imss-registration-enable-edge — close PID1 chronology
+    if (any(tick not in {0, 1, 2} for tick in pre_call_ticks) or
+            pre_call_ticks != sorted(set(pre_call_ticks))):
+        raise ContractError("wrapper-pre-ticks")
 
     tail = lines[call_ordinal + 1:]
     index = 0
@@ -380,6 +427,8 @@ def _validate_wrapper_tail(lines: list[bytes], call_ordinal: int,
         if next_tick is None:
             if tick not in {1, 2, 3}:
                 raise ContractError("wrapper-tick-start")
+            if pre_call_ticks and pre_call_ticks[-1] >= tick:
+                raise ContractError("wrapper-pre-ticks")
         elif tick != next_tick:
             raise ContractError("wrapper-tick-order")
         if tick == 10:
@@ -512,7 +561,7 @@ def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
         _validate_wrapper_tail(lines, call_ordinal, 1)
         outcome = "baseline-disabled"
         return "\n".join((
-            "schema=nclear-imss-enable-edge-v2",
+            "schema=nclear-imss-enable-edge-v3",
             f"arm={expected_arm}",
             "baseline_enabled=0",
             "set_requests=0",
@@ -561,7 +610,7 @@ def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
             groups)
         if (attempt != expected_attempt or status != 0 or error != 0 or
                 present != 1 or registration not in {0, 1, 2} or
-                technology not in {0, 1, 0xFFFFFFFF} or
+                technology not in {0, 1, 2, 3, UINT32_MAX} or
                 ordinal <= done_ordinal):
             raise ContractError("imsa-pre-row")
         pre_registrations.append(registration)
@@ -602,8 +651,10 @@ def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
         va, vs, ve, service, vt = map(int, voice_groups)
         if (ra != expected_attempt or va != expected_attempt or
                 rs != 0 or re != 0 or vs != 0 or ve != 0 or
-                registration not in {0, 1, 2} or rt not in {0, 1} or
-                service not in {0, 1, 2} or vt not in {0, 1} or
+                registration not in {0, 1, 2, UINT32_MAX} or
+                rt not in {0, 1, 2, 3, UINT32_MAX} or
+                service not in {0, 1, 2, UINT32_MAX} or
+                vt not in {0, 1, 2, 3, UINT32_MAX} or
                 not previous_ordinal < reg_ord < voice_ord):
             raise ContractError("final-row")
         previous_ordinal = voice_ord
@@ -664,7 +715,8 @@ def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
         raise ContractError("call-values")
     _validate_wrapper_tail(lines, call_ordinal, 1 if continuity else 0)
 
-    registration_max = max(registrations)
+    registration_max = max(value for value in registrations
+        if value != UINT32_MAX)
     if continuity:
         outcome = "target-disconnected"
     elif ready:
@@ -674,7 +726,7 @@ def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
     else:
         outcome = "clean-state0-timeout"
     return "\n".join((
-        "schema=nclear-imss-enable-edge-v2",
+        "schema=nclear-imss-enable-edge-v3",
         f"arm={expected_arm}",
         "baseline_enabled=1",
         f"set_requests={set_requests}",
@@ -691,14 +743,20 @@ def reduce_stream(source: BinaryIO, expected_arm: str) -> str:
 
 def main(argv: list[str]) -> int:
     if len(argv) != 2 or argv[1] not in ARMS:
-        print("imss_enable_contract", file=sys.stderr)
+        print("imss_enable_contract code=invocation", file=sys.stderr)
         return 2
     try:
         output = reduce_stream(sys.stdin.buffer, argv[1])
-    except (ContractError, OSError, ValueError):
-        print("imss_enable_contract", file=sys.stderr)
+        sys.stdout.write(output)
+    except ContractError as error:
+        print(f"imss_enable_contract code={error.code}", file=sys.stderr)
         return 1
-    sys.stdout.write(output)
+    except OSError:
+        print("imss_enable_contract code=io-error", file=sys.stderr)
+        return 1
+    except ValueError:
+        print("imss_enable_contract code=value-error", file=sys.stderr)
+        return 1
     return 0
 
 

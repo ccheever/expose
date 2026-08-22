@@ -16,6 +16,7 @@ import tempfile
 import unittest
 
 from tools.rung17b import nclear_ims_admission as admission
+from tools.rung17b import reduce_nclear_imss_enable as imss_edge_reducer
 from tools.rung17b import reduce_nclear_native_ims as reducer
 from tools.rung17b import test_nclear_ims_admission as admission_tests
 from tools.rung17b.test_reduce_nclear_native_ims import (
@@ -75,6 +76,7 @@ from tools.rung17b.test_reduce_nclear_native_ims import (
 ROOT = Path(__file__).resolve().parents[2]
 BUILDER = ROOT / "scripts/build-nothing-phone-nclear-rung17-cellular-probe-from-acm163.sh"
 RUNNER = ROOT / "scripts/run-n-clear-rung17b-ims-diagnostic.sh"
+IMSS_EDGE_RUNNER = ROOT / "scripts/run-n-clear-rung17b-imss-enable-edge.sh"
 REDUCER = ROOT / "tools/rung17b/reduce_nclear_native_ims.py"
 ADMISSION = ROOT / "tools/rung17b/nclear_ims_admission.py"
 PRODUCER = ROOT / "src/phase0/nothing-builtin-init/payload/expose-qmi-cellular.c"
@@ -161,6 +163,7 @@ SECOND_START_STRATEGIES = (
 )
 V37_SECOND_START_STRATEGIES = (SECOND_START_STRATEGIES[0],)
 IMSS_V2_CONTROL_POLICY = "target-disconnect-or-clean-state0-v2"
+IMSS_V3_CONTROL_POLICY = "closed-parser-and-sentinel-v3"
 IMSS_V2_EXPERIMENT = (
     "imss-registration-enable-idempotent-reassert-{arm}-"
     "target-disconnect-or-clean-control-no-dial-v2"
@@ -175,6 +178,22 @@ IMSS_V2_LABELS = {
         "175",
         "bootimg-nclear-rung17b-imss-registration-enable-v2-send-"
         "no-dial-from-acm163-175",
+    ),
+}
+IMSS_V3_EXPERIMENT = (
+    "imss-registration-enable-idempotent-reassert-{arm}-"
+    "closed-parser-and-sentinel-control-no-dial-v3"
+)
+IMSS_V3_LABELS = {
+    "reserve": (
+        "176",
+        "bootimg-nclear-rung17b-imss-registration-enable-v3-reserve-"
+        "no-dial-from-acm163-176",
+    ),
+    "send": (
+        "177",
+        "bootimg-nclear-rung17b-imss-registration-enable-v3-send-"
+        "no-dial-from-acm163-177",
     ),
 }
 IMSS_V1_LABELS = {
@@ -198,6 +217,19 @@ IMSS_V2_IDENTITY_CONTRACT = (
     "baseline-true-state0-target-disconnected-or-clean-timeout-v1",
     "treatment_matrix_contract=two-control-by-five-treatment-endpoints-v1",
     "wrapper_tail_contract=exact-buffered-wrapper-pid1-tail-through-eof-v1",
+    "attempt_policy=one-physical-attempt-per-arm-no-retry-v1",
+)
+IMSS_V3_IDENTITY_CONTRACT = (
+    "imss_registration_enable_control_policy=" + IMSS_V3_CONTROL_POLICY,
+    "imss_registration_enable_identity_schema="
+    "closed-parser-and-sentinel-control-v3",
+    "causal_contract=true-to-true-imss-008f-reserve-vs-send-v2",
+    "reserve_release_contract="
+    "baseline-true-state0-target-disconnected-or-clean-timeout-v1",
+    "treatment_matrix_contract=two-control-by-five-treatment-endpoints-v1",
+    "wrapper_tail_contract=exact-buffered-wrapper-pid1-tail-through-eof-v1",
+    "parser_contract=crlf-uint32-sentinels-pre-dispatch-tick-closed-v1",
+    "reducer_failure_contract=single-allowlisted-code-no-raw-v1",
     "attempt_policy=one-physical-attempt-per-arm-no-retry-v1",
 )
 IMSS_V2_CANONICAL_MATRIX_ROWS = (
@@ -233,6 +265,27 @@ IMSS_V2_CANONICAL_MATRIX_ROWS = (
     "progress__effect-progress",
     "comparison_matrix_10=control-survived-window-state0__treatment-"
     "registered-voice-ready__comparison-registered-voice-ready__effect-ready",
+)
+IMSS_V3_REDUCER_FAILURE_CODES = (
+    "action-cardinality", "action-order", "arm", "call-ascii",
+    "call-cardinality", "call-duplicate", "call-number", "call-order",
+    "call-target", "call-token", "call-values", "cellular-cardinality",
+    "cellular-number", "cellular-values", "continuity-progress",
+    "continuity-values", "disabled-order", "disabled-shape",
+    "disabled-terminal-cardinality", "disabled-terminal-values",
+    "final-cardinality", "final-row", "imsa-pre-cardinality",
+    "imsa-pre-row", "imsa-pre-started", "imsa-pre-timeout", "input-cap",
+    "invocation", "io-error", "line-ending", "line-shape", "pre-arm",
+    "pre-cardinality", "ready-order", "ready-without-row",
+    "recognized-prefix-malformed", "short-timeout", "terminal-order",
+    "terminal-prefix", "unexpected-disabled", "unterminated-line",
+    "value-error", "wrapper-after-terminal", "wrapper-buffered-result",
+    "wrapper-control-shape", "wrapper-control-values", "wrapper-early",
+    "wrapper-failed-wait", "wrapper-optional-stat", "wrapper-payload-done",
+    "wrapper-pre-ticks", "wrapper-snapshot-shape", "wrapper-snapshot-values",
+    "wrapper-stage0-exit-shape", "wrapper-stage0-exit-values",
+    "wrapper-status", "wrapper-tick-order", "wrapper-tick-shape",
+    "wrapper-tick-start", "wrapper-tick-truncated", "wrapper-truncated",
 )
 V29_OWNER_INVALID_COMMON = (
     ("cutoff-action", "internal-contract", "terminal-progress"),
@@ -638,6 +691,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.builder = BUILDER.read_text(encoding="utf-8")
         cls.runner = RUNNER.read_text(encoding="utf-8")
+        cls.imss_edge_runner = IMSS_EDGE_RUNNER.read_text(encoding="utf-8")
         cls.producer = PRODUCER.read_text(encoding="utf-8")
         cls.wire = WIRE.read_text(encoding="utf-8")
         cls.payload = PAYLOAD.read_text(encoding="utf-8")
@@ -718,6 +772,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             (
                 "set -euo pipefail",
                 f'IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V2="{IMSS_V2_CONTROL_POLICY}"',
+                f'IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V3="{IMSS_V3_CONTROL_POLICY}"',
                 'RUNG17B_IMSS_REGISTRATION_ENABLE_ARM="$1"',
                 'RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY="$2"',
                 'diagnostic_experiment="$3"',
@@ -738,6 +793,126 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
+
+    def run_imss_edge_failure_code_parser(
+        self, payload: bytes
+    ) -> subprocess.CompletedProcess[bytes]:
+        function_start = self.imss_edge_runner.index(
+            "read_reducer_failure_code() {"
+        )
+        function_end = self.imss_edge_runner.index(
+            "\n}\n\ncapture_acm()", function_start
+        ) + 2
+        with tempfile.TemporaryDirectory() as directory:
+            status_path = Path(directory) / "reducer-status.txt"
+            status_path.write_bytes(payload)
+            status_path.chmod(0o600)
+            shell = "\n".join(
+                (
+                    "set -euo pipefail",
+                    'PYTHON_LAUNCH=("$1" -I -S -B)',
+                    self.imss_edge_runner[function_start:function_end],
+                    'read_reducer_failure_code "$2"',
+                )
+            )
+            return subprocess.run(
+                [self.bash, "-c", shell, "imss-failure-code", sys.executable,
+                 str(status_path)],
+                check=False,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+    def run_imss_edge_comparison(
+        self, control: str, treatment: str
+    ) -> subprocess.CompletedProcess[str]:
+        function_start = self.imss_edge_runner.index(
+            "comparison_for_endpoints() {"
+        )
+        function_end = self.imss_edge_runner.index(
+            "\n}\n\nopen_and_lock_device()", function_start
+        ) + 2
+        shell = "\n".join(
+            (
+                "set -euo pipefail",
+                self.imss_edge_runner[function_start:function_end],
+                'comparison_for_endpoints "$1" "$2"',
+            )
+        )
+        return subprocess.run(
+            [self.bash, "-c", shell, "imss-comparison", control, treatment],
+            check=False,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+    def run_imss_edge_summary_verifier(
+        self, arm: str, payload: bytes
+    ) -> subprocess.CompletedProcess[bytes]:
+        function_start = self.imss_edge_runner.index("verify_summary() {")
+        function_end = self.imss_edge_runner.index(
+            "\n}\n\nsummary_value()", function_start
+        ) + 2
+        with tempfile.TemporaryDirectory() as directory:
+            summary_path = Path(directory) / "imss-summary.txt"
+            summary_path.write_bytes(payload)
+            shell = "\n".join(
+                (
+                    "set -euo pipefail",
+                    'PYTHON_LAUNCH=("$1" -I -S -B)',
+                    'ARM="$2"',
+                    self.imss_edge_runner[function_start:function_end],
+                    'verify_summary "$3"',
+                )
+            )
+            return subprocess.run(
+                [self.bash, "-c", shell, "imss-summary", sys.executable,
+                 arm, str(summary_path)],
+                check=False,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+    def run_imss_edge_pair_manifest_verifier(
+        self, arm: str, payload: bytes
+    ) -> subprocess.CompletedProcess[bytes]:
+        function_start = self.imss_edge_runner.index("verify_pair_manifest() {")
+        function_end = self.imss_edge_runner.index(
+            "\n}\n\nverify_reserve_pair()", function_start
+        ) + 2
+        hashes = tuple(str(index) * 64 for index in range(1, 8))
+        with tempfile.TemporaryDirectory() as directory:
+            manifest_path = Path(directory) / "pair-common.txt"
+            manifest_path.write_bytes(payload)
+            shell = "\n".join(
+                (
+                    "set -euo pipefail",
+                    'PYTHON_LAUNCH=("$1" -I -S -B)',
+                    'PAIR_MANIFEST="$2"',
+                    'EXPECTED_PAIR_MANIFEST_SHA256="$3"',
+                    'ARM="$4"',
+                    'PAIR_REPO_COMMIT="$5"',
+                    'EXPECTED_IMAGE_SHA256="$6"',
+                    'EXPECTED_BUILD_IDENTITY_SHA256="$7"',
+                    'EXPECTED_REDUCER_SHA256="$8"',
+                    'EXPECTED_RUNNER_SHA256="$9"',
+                    'STOCK_KERNEL_SHA256="${10}"',
+                    self.imss_edge_runner[function_start:function_end],
+                    "verify_pair_manifest",
+                )
+            )
+            selected = hashes[0:2] if arm == "reserve" else hashes[2:4]
+            return subprocess.run(
+                [
+                    self.bash, "-c", shell, "imss-pair", sys.executable,
+                    str(manifest_path), hashlib.sha256(payload).hexdigest(), arm,
+                    "a" * 40, *selected, hashes[4], hashes[5], hashes[6],
+                ],
+                check=False,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
 
     def run_summary_contract(
         self, summary: bytes, strategy: str
@@ -1250,35 +1425,57 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                     ),
                     {"RUNG17B_IMS_DIAGNOSTIC": "1"},
                 )
+                self.assertNotEqual(completed.returncode, 0)
+                self.assertIn(
+                    "images 174/175 are historical; use frozen source commit "
+                    "e22aaa554479ef9cb22f202e59d2486419a3e043",
+                    completed.stderr,
+                )
+                self.assertIn(f"expected_diagnostic_image_number={image_number}",
+                              self.builder)
+                self.assertIn(f'expected_diagnostic_output_label="{output_label}"',
+                              self.builder)
+
+        for arm, (image_number, output_label) in IMSS_V3_LABELS.items():
+            with self.subTest(generation="v3", arm=arm):
+                completed = self.run_imss_builder_selector(
+                    (
+                        arm_option, arm,
+                        policy_option, IMSS_V3_CONTROL_POLICY,
+                    ),
+                    {"RUNG17B_IMS_DIAGNOSTIC": "1"},
+                )
                 self.assertEqual(completed.returncode, 0, completed.stderr)
                 self.assertEqual(
                     dict(row.split("=", 1) for row in completed.stdout.splitlines()),
                     {
                         "image_number": image_number,
                         "output_label": output_label,
-                        "experiment": IMSS_V2_EXPERIMENT.format(arm=arm),
-                        "control_policy": IMSS_V2_CONTROL_POLICY,
+                        "experiment": IMSS_V3_EXPERIMENT.format(arm=arm),
+                        "control_policy": IMSS_V3_CONTROL_POLICY,
                     },
                 )
 
-        historical_experiment = (
-            "imss-registration-enable-idempotent-reassert-{arm}-"
-            "positive-imsa-no-dial"
-        )
         for arm, (image_number, output_label) in IMSS_V1_LABELS.items():
             with self.subTest(generation="v1", arm=arm):
                 completed = self.run_imss_builder_selector(
                     (arm_option, arm), {"RUNG17B_IMS_DIAGNOSTIC": "1"}
                 )
-                self.assertEqual(completed.returncode, 0, completed.stderr)
-                self.assertEqual(
-                    dict(row.split("=", 1) for row in completed.stdout.splitlines()),
-                    {
-                        "image_number": image_number,
-                        "output_label": output_label,
-                        "experiment": historical_experiment.format(arm=arm),
-                        "control_policy": "",
-                    },
+                self.assertNotEqual(completed.returncode, 0)
+                self.assertIn(
+                    "images 172/173 are historical; use frozen source commit "
+                    "513ee9d30ce309aa8033f6f6fdebf2348c830cd4",
+                    completed.stderr,
+                )
+                self.assertIn(f"expected_diagnostic_image_number={image_number}",
+                              self.builder)
+                self.assertIn(f'expected_diagnostic_output_label="{output_label}"',
+                              self.builder)
+                self.assertIn(
+                    'diagnostic_experiment="imss-registration-enable-'
+                    'idempotent-reassert-$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM-'
+                    'positive-imsa-no-dial"',
+                    self.builder,
                 )
 
         mixed_second_start = (
@@ -1316,6 +1513,18 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             ),
             (
                 (arm_option, "reserve"),
+                {
+                    "RUNG17B_IMS_DIAGNOSTIC": "1",
+                    "RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY":
+                        IMSS_V2_CONTROL_POLICY,
+                },
+                "conflicts with the inherited selector",
+            ),
+            (
+                (
+                    arm_option, "reserve",
+                    policy_option, IMSS_V3_CONTROL_POLICY,
+                ),
                 {
                     "RUNG17B_IMS_DIAGNOSTIC": "1",
                     "RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY":
@@ -1385,6 +1594,50 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 )
 
         for arm in ("reserve", "send"):
+            with self.subTest(generation="v3", arm=arm):
+                completed = self.run_imss_builder_identity(
+                    arm,
+                    IMSS_V3_CONTROL_POLICY,
+                    IMSS_V3_EXPERIMENT.format(arm=arm),
+                )
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                rows = completed.stdout.splitlines()
+                for contract_row in IMSS_V3_IDENTITY_CONTRACT:
+                    self.assertEqual(rows.count(contract_row), 1)
+                matrix_start = rows.index(IMSS_V2_CANONICAL_MATRIX_ROWS[0])
+                self.assertEqual(
+                    tuple(rows[
+                        matrix_start:
+                        matrix_start + len(IMSS_V2_CANONICAL_MATRIX_ROWS)
+                    ]),
+                    IMSS_V2_CANONICAL_MATRIX_ROWS,
+                )
+                self.assertEqual(
+                    rows.count("runner_summary_schema=nclear-imss-enable-edge-v3"),
+                    1,
+                )
+                self.assertEqual(
+                    rows.count("runner_reducer_schema=nclear-imss-enable-edge-v3"),
+                    1,
+                )
+                self.assertEqual(
+                    rows.count("runner_success_summary_field_count=12"), 1
+                )
+                self.assertNotIn(
+                    "runner_summary_schema=nclear-imss-enable-edge-v2", rows
+                )
+                self.assertIn(
+                    f"imss_registration_enable_set_requests="
+                    f"{int(arm == 'send')}",
+                    rows,
+                )
+                self.assertIn(
+                    f"imss_registration_enable_transactions_reserved="
+                    f"{int(arm == 'reserve')}",
+                    rows,
+                )
+
+        for arm in ("reserve", "send"):
             with self.subTest(generation="v1", arm=arm):
                 historical = self.run_imss_builder_identity(
                     arm,
@@ -1406,8 +1659,197 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                     historical_rows,
                 )
                 for row in (*IMSS_V2_IDENTITY_CONTRACT,
+                            *IMSS_V3_IDENTITY_CONTRACT,
                             *IMSS_V2_CANONICAL_MATRIX_ROWS):
                     self.assertNotIn(row, historical_rows)
+
+    def test_imss_v3_runner_failure_code_parser_is_exact_and_privacy_closed(
+        self,
+    ) -> None:
+        self.assertEqual(
+            frozenset(IMSS_V3_REDUCER_FAILURE_CODES),
+            imss_edge_reducer.CONTRACT_CODES,
+        )
+        for code in IMSS_V3_REDUCER_FAILURE_CODES:
+            with self.subTest(allowed=code):
+                completed = self.run_imss_edge_failure_code_parser(
+                    f"imss_enable_contract code={code}\n".encode("ascii")
+                )
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                self.assertEqual(completed.stdout, f"{code}\n".encode("ascii"))
+
+        rejected = (
+            b"",
+            b"imss_enable_contract\n",
+            b"imss_enable_contract code=\n",
+            b"imss_enable_contract code=not-allowlisted\n",
+            b"imss_enable_contract code=arm",
+            b"imss_enable_contract code=arm\r\n",
+            b"imss_enable_contract code=arm\nsecond-line\n",
+            b"prefix imss_enable_contract code=arm\n",
+            b"imss_enable_contract code=arm\xff\n",
+        )
+        for payload in rejected:
+            with self.subTest(rejected=payload):
+                completed = self.run_imss_edge_failure_code_parser(payload)
+                self.assertNotEqual(completed.returncode, 0)
+                self.assertEqual(completed.stdout, b"")
+
+        self.assertIn(
+            'echo "reducer_failure_code=$REDUCER_FAILURE_CODE"',
+            self.imss_edge_runner,
+        )
+        self.assertIn('REDUCER_FAILURE_CODE="absent"', self.imss_edge_runner)
+        self.assertNotIn(
+            'cat "$EVIDENCE_ROOT/reducer-status.txt"', self.imss_edge_runner
+        )
+        self.assertIn(
+            'reducer_failure_contract=single-allowlisted-code-no-raw-v1',
+            self.imss_edge_runner,
+        )
+
+    def test_imss_v3_preserves_v2_action_and_exact_runtime_matrix(self) -> None:
+        for arm in ("reserve", "send"):
+            with self.subTest(action=arm):
+                v2 = self.run_imss_builder_identity(
+                    arm, IMSS_V2_CONTROL_POLICY,
+                    IMSS_V2_EXPERIMENT.format(arm=arm),
+                )
+                v3 = self.run_imss_builder_identity(
+                    arm, IMSS_V3_CONTROL_POLICY,
+                    IMSS_V3_EXPERIMENT.format(arm=arm),
+                )
+                self.assertEqual(v2.returncode, 0, v2.stderr)
+                self.assertEqual(v3.returncode, 0, v3.stderr)
+                v2_rows = v2.stdout.splitlines()
+                v3_rows = v3.stdout.splitlines()
+                v2_contract = v2_rows.index(IMSS_V2_IDENTITY_CONTRACT[0])
+                v3_contract = v3_rows.index(IMSS_V3_IDENTITY_CONTRACT[0])
+                # Row zero is the intentionally versioned experiment name.
+                # Every modem-action identity byte before the policy block is
+                # otherwise unchanged across v2 and v3.
+                self.assertEqual(v2_rows[1:v2_contract], v3_rows[1:v3_contract])
+
+        for row in IMSS_V2_CANONICAL_MATRIX_ROWS[8:]:
+            match = re.fullmatch(
+                r"comparison_matrix_[0-9]{2}=control-(.+)__treatment-(.+)"
+                r"__comparison-(.+)__effect-(.+)",
+                row,
+            )
+            self.assertIsNotNone(match, row)
+            assert match is not None
+            control, treatment, comparison, effect = match.groups()
+            with self.subTest(control=control, treatment=treatment):
+                completed = self.run_imss_edge_comparison(control, treatment)
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                self.assertEqual(completed.stdout, f"{comparison} {effect}\n")
+
+        for row in (*IMSS_V3_IDENTITY_CONTRACT[:-1],
+                    *IMSS_V2_CANONICAL_MATRIX_ROWS):
+            self.assertIn(f'"{row}"', self.imss_edge_runner)
+        self.assertIn('"attempt_policy=$ATTEMPT_POLICY"', self.imss_edge_runner)
+        for schema in (
+            "nclear-imss-enable-edge-v3",
+            "nclear-imss-enable-edge-pair-v3",
+            "nclear-imss-enable-edge-launch-v3",
+            "nclear-imss-enable-edge-result-v3",
+            "nclear-imss-enable-edge-commit-v3",
+            "nclear-imss-enable-edge-failure-v3",
+        ):
+            self.assertIn(schema, self.imss_edge_runner)
+
+    def test_imss_v3_runner_verifies_exact_summary_and_pair_manifest(self) -> None:
+        reserve_summary = (
+            b"schema=nclear-imss-enable-edge-v3\n"
+            b"arm=reserve\n"
+            b"baseline_enabled=1\n"
+            b"set_requests=0\n"
+            b"transactions_reserved=1\n"
+            b"value_delta=0\n"
+            b"imsa_pre_attempts=60\n"
+            b"imsa_registration_max=0\n"
+            b"imsa_state1_seen=0\n"
+            b"imsa_state2_seen=0\n"
+            b"imsa_voice_ready_wwan=0\n"
+            b"outcome=target-disconnected\n"
+        )
+        send_summary = (
+            b"schema=nclear-imss-enable-edge-v3\n"
+            b"arm=send\n"
+            b"baseline_enabled=1\n"
+            b"set_requests=1\n"
+            b"transactions_reserved=0\n"
+            b"value_delta=0\n"
+            b"imsa_pre_attempts=1\n"
+            b"imsa_registration_max=2\n"
+            b"imsa_state1_seen=0\n"
+            b"imsa_state2_seen=1\n"
+            b"imsa_voice_ready_wwan=1\n"
+            b"outcome=registered-voice-ready\n"
+        )
+        for arm, payload in (("reserve", reserve_summary),
+                             ("send", send_summary)):
+            with self.subTest(summary=arm):
+                completed = self.run_imss_edge_summary_verifier(arm, payload)
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                for invalid in (
+                    payload.replace(b"edge-v3", b"edge-v2", 1),
+                    payload.replace(b"\n", b"\r\n", 1),
+                    payload + b"outcome=target-disconnected\n",
+                ):
+                    refused = self.run_imss_edge_summary_verifier(arm, invalid)
+                    self.assertNotEqual(refused.returncode, 0)
+
+        hashes = tuple(str(index) * 64 for index in range(1, 8))
+        pair_rows = (
+            "schema=nclear-imss-enable-edge-pair-v3",
+            "repo_commit=" + "a" * 40,
+            "reserve_image_sha256=" + hashes[0],
+            "reserve_build_identity_sha256=" + hashes[1],
+            "send_image_sha256=" + hashes[2],
+            "send_build_identity_sha256=" + hashes[3],
+            "reducer_sha256=" + hashes[4],
+            "runner_sha256=" + hashes[5],
+            "stock_kernel_sha256=" + hashes[6],
+            "causal_contract=true-to-true-imss-008f-reserve-vs-send-v2",
+            "reserve_release_contract="
+            "baseline-true-state0-target-disconnected-or-clean-timeout-v1",
+            "treatment_matrix_contract="
+            "two-control-by-five-treatment-endpoints-v1",
+            "wrapper_tail_contract="
+            "exact-buffered-wrapper-pid1-tail-through-eof-v1",
+            "parser_contract="
+            "crlf-uint32-sentinels-pre-dispatch-tick-closed-v1",
+            "reducer_failure_contract=single-allowlisted-code-no-raw-v1",
+            "attempt_policy=one-physical-attempt-per-arm-no-retry-v1",
+        )
+        pair_payload = ("\n".join(pair_rows) + "\n").encode("ascii")
+        for arm in ("reserve", "send"):
+            with self.subTest(pair=arm):
+                completed = self.run_imss_edge_pair_manifest_verifier(
+                    arm, pair_payload
+                )
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+
+        invalid_pairs = (
+            pair_payload.replace(b"pair-v3", b"pair-v2", 1),
+            pair_payload.replace(
+                b"parser_contract=crlf-uint32-sentinels-pre-dispatch-tick-"
+                b"closed-v1\n", b"", 1
+            ),
+            pair_payload.replace(
+                b"single-allowlisted-code-no-raw-v1",
+                b"unclosed-raw-v0",
+                1,
+            ),
+            pair_payload.replace(b"\n", b"\r\n", 1),
+        )
+        for payload in invalid_pairs:
+            with self.subTest(invalid_pair=payload[:80]):
+                completed = self.run_imss_edge_pair_manifest_verifier(
+                    "reserve", payload
+                )
+                self.assertNotEqual(completed.returncode, 0)
 
     def test_builder_selector_is_exactly_once_and_cli_only_for_v36_v37(
         self,

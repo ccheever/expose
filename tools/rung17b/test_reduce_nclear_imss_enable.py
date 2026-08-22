@@ -1,7 +1,15 @@
+from contextlib import redirect_stderr, redirect_stdout
 import io
+import re
 import unittest
+from unittest import mock
 
-from tools.rung17b.reduce_nclear_imss_enable import ContractError, reduce_stream
+import tools.rung17b.reduce_nclear_imss_enable as reducer
+from tools.rung17b.reduce_nclear_imss_enable import (
+    CONTRACT_CODES,
+    ContractError,
+    reduce_stream,
+)
 
 
 PREFIX = [
@@ -30,9 +38,11 @@ def cellular_done() -> bytes:
         for key in CELL_FIELDS) + "\n").encode()
 
 
-def wrapper_tail(status: int) -> list[bytes]:
+def wrapper_tail(status: int, first_tick: int = 1) -> list[bytes]:
     if status not in {0, 1}:
         raise ValueError("status")
+    if first_tick not in {1, 2, 3}:
+        raise ValueError("first_tick")
     lines = [
         ("EXPOSE payload event=payload_qmi_cellular_buffered_result "
          f"status={status} signal=0 timed_out=0 group_quiescent=yes "
@@ -56,11 +66,12 @@ def wrapper_tail(status: int) -> list[bytes]:
     ))
     lines.extend(
         f"EXPOSE stage0 tick={tick} command=status|reboot|panic\n".encode()
-        for tick in range(1, 11))
+        for tick in range(first_tick, 11))
     return lines
 
 
-def stream(arm: str, ready: bool, wrapper_status: int = 0) -> bytes:
+def stream(arm: str, ready: bool, wrapper_status: int = 0,
+        first_tick: int = 1) -> bytes:
     set_line = (
         b"imss_registration_enable arm=send phase=set message=0x008f requested=1 status=0 qmi_error=0 bytes=14 set_requests=1 transactions_reserved=0"
         if arm == "send" else
@@ -106,7 +117,7 @@ def stream(arm: str, ready: bool, wrapper_status: int = 0) -> bytes:
     lines.append(cellular_done())
     lines.append(("qmi_call_done " + " ".join(
         f"{key}={value}" for key, value in fields.items()) + "\n").encode())
-    lines.extend(wrapper_tail(wrapper_status))
+    lines.extend(wrapper_tail(wrapper_status, first_tick))
     return b"".join(lines)
 
 
@@ -162,7 +173,19 @@ def disabled_stream(arm: str, terminal: bool = True) -> bytes:
     return b"".join(lines)
 
 
+def with_pre_call_ticks(data: bytes, ticks: tuple[int, ...]) -> bytes:
+    prefix = b"".join(
+        f"EXPOSE stage0 tick={tick} command=status|reboot|panic\n".encode()
+        for tick in ticks)
+    return prefix + data
+
+
 class ReducerTests(unittest.TestCase):
+    def assert_contract_code(self, data: bytes, arm: str, code: str) -> None:
+        with self.assertRaises(ContractError) as raised:
+            reduce_stream(io.BytesIO(data), arm)
+        self.assertEqual(raised.exception.code, code)
+
     def test_send_ready(self):
         output = reduce_stream(io.BytesIO(stream("send", True)), "send")
         self.assertIn("set_requests=1\n", output)
@@ -178,10 +201,25 @@ class ReducerTests(unittest.TestCase):
             with self.subTest(boundary=boundary):
                 output = reduce_stream(io.BytesIO(target_disconnect_stream(
                     "reserve", boundary=boundary)), "reserve")
-                self.assertIn("schema=nclear-imss-enable-edge-v2\n", output)
+                self.assertIn("schema=nclear-imss-enable-edge-v3\n", output)
                 self.assertIn("imsa_pre_attempts=60\n", output)
                 self.assertIn("imsa_registration_max=0\n", output)
                 self.assertIn("outcome=target-disconnected\n", output)
+
+    def test_target_disconnect_attempt6_with_voice_uint32_sentinels(self):
+        data = target_disconnect_stream(
+            "reserve", attempt=6, boundary="before-registration").replace(
+                b" service=0 technology=1\n",
+                b" service=4294967295 technology=4294967295\n",
+            )
+        self.assertEqual(data.count(
+            b" service=4294967295 technology=4294967295\n"), 6)
+        output = reduce_stream(io.BytesIO(data), "reserve")
+        self.assertIn("imsa_registration_max=0\n", output)
+        self.assertIn("imsa_state1_seen=0\n", output)
+        self.assertIn("imsa_state2_seen=0\n", output)
+        self.assertIn("imsa_voice_ready_wwan=0\n", output)
+        self.assertIn("outcome=target-disconnected\n", output)
 
     def test_target_disconnect_can_retain_registration_progress(self):
         data = target_disconnect_stream("send")
@@ -379,8 +417,226 @@ class ReducerTests(unittest.TestCase):
             reduce_stream(io.BytesIO(data), "reserve")
 
     def test_unterminated_input(self):
-        with self.assertRaises(ContractError):
-            reduce_stream(io.BytesIO(stream("send", True)[:-1]), "send")
+        self.assert_contract_code(stream("send", True)[:-1], "send",
+            "unterminated-line")
+
+    def test_v3_all_five_endpoints(self):
+        progress = stream("send", False).replace(
+            b"imsa_registration attempt=5 status=0 qmi_error=0 "
+            b"registration=0 technology=1\n",
+            b"imsa_registration attempt=5 status=0 qmi_error=0 "
+            b"registration=1 technology=1\n",
+            1,
+        )
+        fixtures = (
+            (stream("send", True), "send", "registered-voice-ready"),
+            (stream("reserve", False), "reserve", "clean-state0-timeout"),
+            (target_disconnect_stream("reserve"), "reserve",
+                "target-disconnected"),
+            (progress, "send", "registration-started-not-voice-ready"),
+            (disabled_stream("reserve"), "reserve", "baseline-disabled"),
+        )
+        for data, arm, endpoint in fixtures:
+            with self.subTest(endpoint=endpoint):
+                output = reduce_stream(io.BytesIO(data), arm)
+                self.assertTrue(output.startswith(
+                    "schema=nclear-imss-enable-edge-v3\n"))
+                self.assertIn(f"outcome={endpoint}\n", output)
+                self.assertEqual(len(output.splitlines()), 12)
+
+    def test_final_imsa_uint32_sentinels_are_observations(self):
+        data = stream("reserve", False).replace(
+            b"imsa_registration attempt=6 status=0 qmi_error=0 "
+            b"registration=0 technology=1\n",
+            b"imsa_registration attempt=6 status=0 qmi_error=0 "
+            b"registration=4294967295 technology=3\n",
+            1,
+        ).replace(
+            b"imsa_voice attempt=6 status=0 qmi_error=0 service=0 "
+            b"technology=1\n",
+            b"imsa_voice attempt=6 status=0 qmi_error=0 "
+            b"service=4294967295 technology=4294967295\n",
+            1,
+        )
+        output = reduce_stream(io.BytesIO(data), "reserve")
+        self.assertIn("imsa_registration_max=0\n", output)
+        self.assertIn("imsa_state1_seen=0\n", output)
+        self.assertIn("imsa_state2_seen=0\n", output)
+        self.assertIn("imsa_voice_ready_wwan=0\n", output)
+        self.assertIn("outcome=clean-state0-timeout\n", output)
+
+    def test_final_imsa_technology_domain_is_zero_through_three(self):
+        source = stream("reserve", False)
+        for technology in range(4):
+            with self.subTest(technology=technology):
+                data = source.replace(
+                    b"imsa_registration attempt=4 status=0 qmi_error=0 "
+                    b"registration=0 technology=1\n",
+                    ("imsa_registration attempt=4 status=0 qmi_error=0 "
+                     f"registration=0 technology={technology}\n").encode(),
+                    1,
+                ).replace(
+                    b"imsa_voice attempt=4 status=0 qmi_error=0 service=0 "
+                    b"technology=1\n",
+                    ("imsa_voice attempt=4 status=0 qmi_error=0 service=0 "
+                     f"technology={technology}\n").encode(),
+                    1,
+                )
+                output = reduce_stream(io.BytesIO(data), "reserve")
+                self.assertIn("outcome=clean-state0-timeout\n", output)
+        self.assert_contract_code(source.replace(
+            b"imsa_voice attempt=4 status=0 qmi_error=0 service=0 "
+            b"technology=1\n",
+            b"imsa_voice attempt=4 status=0 qmi_error=0 service=0 "
+            b"technology=4\n",
+            1,
+        ), "reserve", "final-row")
+
+    def test_pre_imsa_technology_domain_matches_producer(self):
+        source = stream("send", True)
+        original = (
+            b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+            b"registration=1 technology=1 registration_present=1\n"
+        )
+        for registration, technology in ((1, 2), (2, 3)):
+            with self.subTest(registration=registration,
+                    technology=technology):
+                replacement = (
+                    "imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+                    f"registration={registration} technology={technology} "
+                    "registration_present=1\n"
+                ).encode()
+                output = reduce_stream(io.BytesIO(
+                    source.replace(original, replacement, 1)), "send")
+                self.assertIn("outcome=registered-voice-ready\n", output)
+        self.assert_contract_code(source.replace(
+            original,
+            b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+            b"registration=1 technology=4 registration_present=1\n",
+            1,
+        ), "send", "imsa-pre-row")
+
+    def test_final_imsa_qmi_failures_remain_closed(self):
+        source = stream("reserve", False)
+        for old, new in (
+            (b"imsa_registration attempt=4 status=0 qmi_error=0",
+                b"imsa_registration attempt=4 status=1 qmi_error=0"),
+            (b"imsa_voice attempt=4 status=0 qmi_error=0",
+                b"imsa_voice attempt=4 status=0 qmi_error=1"),
+        ):
+            with self.subTest(new=new):
+                self.assert_contract_code(source.replace(old, new, 1),
+                    "reserve", "final-row")
+
+    def test_source_derived_pre_call_tick_subsequences(self):
+        fixtures = (
+            ((), 1), ((), 2), ((), 3),
+            ((0,), 1), ((1,), 2), ((2,), 3),
+            ((0, 1), 2), ((0, 2), 3), ((1, 2), 3),
+            ((0, 1, 2), 3),
+        )
+        for ticks, first_tick in fixtures:
+            with self.subTest(ticks=ticks, first_tick=first_tick):
+                data = with_pre_call_ticks(
+                    stream("reserve", False, first_tick=first_tick), ticks)
+                output = reduce_stream(io.BytesIO(data), "reserve")
+                self.assertIn("outcome=clean-state0-timeout\n", output)
+
+    def test_pre_call_ticks_reject_duplicates_order_domain_and_boundary(self):
+        fixtures = (
+            ((0, 0), 1),
+            ((2, 1), 3),
+            ((-1,), 1),
+            ((3,), 3),
+            ((1,), 1),
+            ((2,), 2),
+        )
+        for ticks, first_tick in fixtures:
+            with self.subTest(ticks=ticks, first_tick=first_tick):
+                data = with_pre_call_ticks(
+                    stream("reserve", False, first_tick=first_tick), ticks)
+                self.assert_contract_code(data, "reserve",
+                    "wrapper-pre-ticks")
+
+    def test_one_line_ending_parser_accepts_lf_or_crlf(self):
+        source = stream("reserve", False)
+        lf = reduce_stream(io.BytesIO(source), "reserve")
+        crlf = reduce_stream(io.BytesIO(source.replace(b"\n", b"\r\n")),
+            "reserve")
+        self.assertEqual(lf, crlf)
+
+    def test_one_line_ending_parser_rejects_mixed_or_internal_endings(self):
+        source = stream("reserve", False)
+        crlf = source.replace(b"\n", b"\r\n")
+        fixtures = (
+            source.replace(b"noise\n", b"no\rise\n", 1),
+            source.replace(b"noise\n", b"noise\r\n", 1),
+            crlf.replace(
+                b"imss_registration_enable arm=reserve phase=wait "
+                b"result=complete interval_ms=250\r\n",
+                b"imss_registration_enable arm=reserve phase=wait "
+                b"result=complete interval_ms=250\n",
+                1,
+            ),
+        )
+        for index, data in enumerate(fixtures):
+            with self.subTest(index=index):
+                self.assert_contract_code(data, "reserve", "line-ending")
+
+    def test_restored_stream_and_line_bounds(self):
+        self.assertEqual(reducer.MAX_INPUT_BYTES, 64 * 1024 * 1024)
+        self.assertEqual(reducer.MAX_LINE_BYTES, 64 * 1024)
+        source = stream("reserve", False)
+        at_limit = source.replace(b"noise\n",
+            b"x" * (reducer.MAX_LINE_BYTES - 1) + b"\n", 1)
+        self.assertIn("outcome=clean-state0-timeout", reduce_stream(
+            io.BytesIO(at_limit), "reserve"))
+        over_limit = source.replace(b"noise\n",
+            b"x" * reducer.MAX_LINE_BYTES + b"\n", 1)
+        self.assert_contract_code(over_limit, "reserve", "line-shape")
+
+    def test_stderr_codes_are_closed_and_never_echo_exceptions(self):
+        code_shape = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
+        self.assertTrue(CONTRACT_CODES)
+        self.assertTrue(all(code_shape.fullmatch(code)
+            for code in CONTRACT_CODES))
+
+        class BinaryStdin:
+            def __init__(self, data: bytes):
+                self.buffer = io.BytesIO(data)
+
+        cases = (
+            (None, stream("reserve", False)[:-1],
+                "unterminated-line", 1),
+            (OSError("private errno and raw"), b"", "io-error", 1),
+            (ValueError("private value and raw"), b"", "value-error", 1),
+        )
+        for side_effect, data, code, expected_status in cases:
+            with self.subTest(code=code):
+                stdout = io.StringIO()
+                stderr = io.StringIO()
+                patcher = (mock.patch.object(reducer, "reduce_stream",
+                    side_effect=side_effect) if side_effect is not None else
+                    mock.patch.object(reducer, "reduce_stream",
+                        wraps=reduce_stream))
+                with patcher, mock.patch.object(reducer.sys, "stdin",
+                        BinaryStdin(data)), redirect_stdout(stdout), \
+                        redirect_stderr(stderr):
+                    status = reducer.main(["reduce", "reserve"])
+                self.assertEqual(status, expected_status)
+                self.assertEqual(stdout.getvalue(), "")
+                self.assertEqual(stderr.getvalue(),
+                    f"imss_enable_contract code={code}\n")
+                self.assertNotIn("private", stderr.getvalue())
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            status = reducer.main(["reduce"])
+        self.assertEqual(status, 2)
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertEqual(stderr.getvalue(),
+            "imss_enable_contract code=invocation\n")
 
 
 if __name__ == "__main__":

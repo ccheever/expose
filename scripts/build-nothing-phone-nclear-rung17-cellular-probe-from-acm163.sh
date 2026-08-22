@@ -70,8 +70,9 @@ RUNG17B_IMSS_REGISTRATION_ENABLE_ARM_ENV="${RUNG17B_IMSS_REGISTRATION_ENABLE_ARM
 RUNG17B_IMSS_REGISTRATION_ENABLE_ARM="$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM_ENV"
 # @ref LLP 0157#imss-registration-enable-edge — an arm without the explicit
 # successor policy remains the closed 172/173 generation; image number alone
-# must never reinterpret that historical contract as the fresh v2 control.
+# must never reinterpret that historical contract as a successor control.
 IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V2="target-disconnect-or-clean-state0-v2"
+IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V3="closed-parser-and-sentinel-v3"
 RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_ENV="${RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY:-}"
 RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY="$RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_ENV"
 # V36 retains the repaired quiet PRE, reserve-only NAS tail, reserve/no-send
@@ -277,9 +278,11 @@ if [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_ENV" ] &&
     die "--imss-registration-enable-control-policy conflicts with the inherited selector"
 fi
 if [ "$diagnostic_imss_registration_enable_control_policy_argument_count" -eq 1 ]; then
-    [ "$diagnostic_imss_registration_enable_control_policy_argument" = \
-        "$IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V2" ] ||
-        die "--imss-registration-enable-control-policy is invalid"
+    case "$diagnostic_imss_registration_enable_control_policy_argument" in
+        "$IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V2"|\
+        "$IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V3") ;;
+        *) die "--imss-registration-enable-control-policy is invalid" ;;
+    esac
     RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY="$diagnostic_imss_registration_enable_control_policy_argument"
 fi
 case "$RUNG17B_IMS_DIAGNOSTIC" in
@@ -321,6 +324,26 @@ case "$RUNG17B_IMS_DIAGNOSTIC" in
         ;;
     *) die "RUNG17B_IMS_DIAGNOSTIC must be empty or 1" ;;
 esac
+
+# Historical capsules retain their generation-matched runners at the exact
+# frozen source revisions.  Rebuilding them from current source would pair a
+# v1/v2 identity with the v3-only runner, so refuse before checking tools or
+# creating any build output.
+# @ref LLP 0157#imss-registration-enable-edge — consumed and sealed arms are
+# immutable; a new parser contract requires the explicit 176/177 selector.
+if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ] &&
+        [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" ]; then
+    case "$RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY" in
+        "")
+            die "images 172/173 are historical; use frozen source commit 513ee9d30ce309aa8033f6f6fdebf2348c830cd4"
+            ;;
+        "$IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V2")
+            die "images 174/175 are historical; use frozen source commit e22aaa554479ef9cb22f202e59d2486419a3e043"
+            ;;
+        "$IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V3") ;;
+        *) die "the IMSS registration-enable control policy is invalid" ;;
+    esac
+fi
 
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v patch >/dev/null 2>&1 || die "patch is required"
@@ -423,6 +446,14 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
                 expected_diagnostic_image_number=175
                 expected_diagnostic_output_label="bootimg-nclear-rung17b-imss-registration-enable-v2-send-no-dial-from-acm163-175"
                 ;;
+            "$IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V3":reserve)
+                expected_diagnostic_image_number=176
+                expected_diagnostic_output_label="bootimg-nclear-rung17b-imss-registration-enable-v3-reserve-no-dial-from-acm163-176"
+                ;;
+            "$IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V3":send)
+                expected_diagnostic_image_number=177
+                expected_diagnostic_output_label="bootimg-nclear-rung17b-imss-registration-enable-v3-send-no-dial-from-acm163-177"
+                ;;
             *) die "the IMSS registration-enable policy/arm pair is invalid" ;;
         esac
     else
@@ -471,12 +502,18 @@ diagnostic_experiment="ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-
 if [ "$RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY" = "1" ]; then
     diagnostic_experiment="post-dfs-wms-transport-registration-query-quiet-pre-no-dial-read-only"
 elif [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" ]; then
-    if [ "$RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY" = \
-            "$IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V2" ]; then
-        diagnostic_experiment="imss-registration-enable-idempotent-reassert-$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM-target-disconnect-or-clean-control-no-dial-v2"
-    else
-        diagnostic_experiment="imss-registration-enable-idempotent-reassert-$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM-positive-imsa-no-dial"
-    fi
+    case "$RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY" in
+        "$IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V2")
+            diagnostic_experiment="imss-registration-enable-idempotent-reassert-$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM-target-disconnect-or-clean-control-no-dial-v2"
+            ;;
+        "$IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V3")
+            diagnostic_experiment="imss-registration-enable-idempotent-reassert-$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM-closed-parser-and-sentinel-control-no-dial-v3"
+            ;;
+        "")
+            diagnostic_experiment="imss-registration-enable-idempotent-reassert-$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM-positive-imsa-no-dial"
+            ;;
+        *) die "the IMSS registration-enable control policy is invalid" ;;
+    esac
 fi
 diagnostic_ims_link_liveness_packets_reserved=1
 diagnostic_ims_link_liveness_packets_sent=0
@@ -920,6 +957,42 @@ emit_imss_registration_enable_contract() {
         echo "comparison_matrix_10=control-survived-window-state0__treatment-registered-voice-ready__comparison-registered-voice-ready__effect-ready"
         echo "runner_summary_schema=nclear-imss-enable-edge-v2"
         echo "runner_reducer_schema=nclear-imss-enable-edge-v2"
+    elif [ "$RUNG17B_IMSS_REGISTRATION_ENABLE_CONTROL_POLICY" = \
+            "$IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V3" ]; then
+        # V3 keeps the exact v2 modem action and comparison matrix.  Only the
+        # closed parser boundary and privacy-closed reducer failure channel
+        # advance, under a fresh explicit selector and artifact generation.
+        # @ref LLP 0157#imss-registration-enable-edge — image 174 was consumed
+        # by an unclassified parser refusal; 176/177 are a fresh one-shot pair.
+        echo "imss_registration_enable_control_policy=$IMSS_REGISTRATION_ENABLE_CONTROL_POLICY_V3"
+        echo "imss_registration_enable_identity_schema=closed-parser-and-sentinel-control-v3"
+        echo "causal_contract=true-to-true-imss-008f-reserve-vs-send-v2"
+        echo "reserve_release_contract=baseline-true-state0-target-disconnected-or-clean-timeout-v1"
+        echo "treatment_matrix_contract=two-control-by-five-treatment-endpoints-v1"
+        echo "wrapper_tail_contract=exact-buffered-wrapper-pid1-tail-through-eof-v1"
+        echo "parser_contract=crlf-uint32-sentinels-pre-dispatch-tick-closed-v1"
+        echo "reducer_failure_contract=single-allowlisted-code-no-raw-v1"
+        echo "attempt_policy=one-physical-attempt-per-arm-no-retry-v1"
+        echo "control_endpoint_1=target-disconnected-state0"
+        echo "control_endpoint_2=survived-window-state0"
+        echo "treatment_endpoint_1=target-disconnected-state0"
+        echo "treatment_endpoint_2=survived-window-state0"
+        echo "treatment_endpoint_3=target-disconnected-registration-progress"
+        echo "treatment_endpoint_4=survived-window-registration-progress"
+        echo "treatment_endpoint_5=registered-voice-ready"
+        echo "comparison_matrix_rows=10"
+        echo "comparison_matrix_01=control-target-disconnected-state0__treatment-target-disconnected-state0__comparison-same-target-endpoint__effect-neutral"
+        echo "comparison_matrix_02=control-target-disconnected-state0__treatment-survived-window-state0__comparison-bearer-survival-progress__effect-progress"
+        echo "comparison_matrix_03=control-target-disconnected-state0__treatment-target-disconnected-registration-progress__comparison-ims-progress-before-disconnect__effect-progress"
+        echo "comparison_matrix_04=control-target-disconnected-state0__treatment-survived-window-registration-progress__comparison-ims-and-bearer-progress__effect-progress"
+        echo "comparison_matrix_05=control-target-disconnected-state0__treatment-registered-voice-ready__comparison-registered-voice-ready__effect-ready"
+        echo "comparison_matrix_06=control-survived-window-state0__treatment-target-disconnected-state0__comparison-bearer-regression__effect-regression"
+        echo "comparison_matrix_07=control-survived-window-state0__treatment-survived-window-state0__comparison-same-clean-endpoint__effect-neutral"
+        echo "comparison_matrix_08=control-survived-window-state0__treatment-target-disconnected-registration-progress__comparison-ims-progress-with-bearer-regression__effect-mixed"
+        echo "comparison_matrix_09=control-survived-window-state0__treatment-survived-window-registration-progress__comparison-ims-registration-progress__effect-progress"
+        echo "comparison_matrix_10=control-survived-window-state0__treatment-registered-voice-ready__comparison-registered-voice-ready__effect-ready"
+        echo "runner_summary_schema=nclear-imss-enable-edge-v3"
+        echo "runner_reducer_schema=nclear-imss-enable-edge-v3"
     else
         echo "runner_reducer_schema=nclear-imss-enable-edge-v1"
     fi

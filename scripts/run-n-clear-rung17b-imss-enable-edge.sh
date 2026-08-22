@@ -63,6 +63,7 @@ EVIDENCE_ROOT=""
 FIFO_PATH=""
 BOOT_SNAPSHOT=""
 REDUCER_SNAPSHOT=""
+REDUCER_STATUS_PATH=""
 RESULT_TEMP=""
 COMMIT_TEMP=""
 LATEST_TEMP=""
@@ -82,6 +83,7 @@ CONTROL_ENDPOINT="not-applicable"
 TREATMENT_ENDPOINT="not-applicable"
 COMPARISON="not-applicable"
 EFFECT_CLASS="not-applicable"
+REDUCER_FAILURE_CODE="absent"
 
 die() { FAILURE_PHASE="$1"; echo "ERROR: $1" >&2; exit 1; }
 is_sha256() { [[ "$1" =~ ^[0-9a-f]{64}$ ]]; }
@@ -316,6 +318,7 @@ cleanup() {
     if [ -n "$ACM_PID" ]; then terminate_pid "$ACM_PID"; ACM_PID=""; fi
     if [ -n "$REDUCER_PID" ]; then terminate_pid "$REDUCER_PID"; REDUCER_PID=""; fi
     [ -z "$FIFO_PATH" ] || rm -f -- "$FIFO_PATH"
+    [ -z "$REDUCER_STATUS_PATH" ] || rm -f -- "$REDUCER_STATUS_PATH"
     [ -z "$BOOT_SNAPSHOT" ] || rm -f -- "$BOOT_SNAPSHOT"
     [ -z "$REDUCER_SNAPSHOT" ] || rm -f -- "$REDUCER_SNAPSHOT"
     [ -z "$RESULT_TEMP" ] || rm -f -- "$RESULT_TEMP"
@@ -342,9 +345,10 @@ cleanup() {
             ATTEMPT_SHA256="$ATTEMPT_CREATED_SHA256"
         fi
         {
-            echo "schema=nclear-imss-enable-edge-failure-v2"
+            echo "schema=nclear-imss-enable-edge-failure-v3"
             echo "arm=$ARM"
             echo "phase=$FAILURE_PHASE"
+            echo "reducer_failure_code=$REDUCER_FAILURE_CODE"
             echo "stock_state=$STOCK_STATE"
             echo "attempt_consumed=$ATTEMPT_CONSUMED"
             echo "attempt_sha256=$ATTEMPT_SHA256"
@@ -368,6 +372,59 @@ positive_remaining_seconds() {
     local remaining=$(( $1 - $2 ))
     [ "$remaining" -gt 0 ] || return 1
     printf '%s\n' "$remaining"
+}
+
+read_reducer_failure_code() {
+    "${PYTHON_LAUNCH[@]}" - "$1" <<'PY'
+import os
+import stat
+import sys
+
+allowed = {
+    "action-cardinality", "action-order", "arm", "call-ascii",
+    "call-cardinality", "call-duplicate", "call-number", "call-order",
+    "call-target", "call-token", "call-values", "cellular-cardinality",
+    "cellular-number", "cellular-values", "continuity-progress",
+    "continuity-values", "disabled-order", "disabled-shape",
+    "disabled-terminal-cardinality", "disabled-terminal-values",
+    "final-cardinality", "final-row", "imsa-pre-cardinality",
+    "imsa-pre-row", "imsa-pre-started", "imsa-pre-timeout", "input-cap",
+    "invocation", "io-error", "line-ending", "line-shape", "pre-arm",
+    "pre-cardinality", "ready-order", "ready-without-row",
+    "recognized-prefix-malformed", "short-timeout", "terminal-order",
+    "terminal-prefix", "unexpected-disabled", "unterminated-line",
+    "value-error", "wrapper-after-terminal", "wrapper-buffered-result",
+    "wrapper-control-shape", "wrapper-control-values", "wrapper-early",
+    "wrapper-failed-wait", "wrapper-optional-stat", "wrapper-payload-done",
+    "wrapper-pre-ticks", "wrapper-snapshot-shape", "wrapper-snapshot-values",
+    "wrapper-stage0-exit-shape", "wrapper-stage0-exit-values",
+    "wrapper-status", "wrapper-tick-order", "wrapper-tick-shape",
+    "wrapper-tick-start", "wrapper-tick-truncated", "wrapper-truncated",
+}
+path = sys.argv[1]
+fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+try:
+    st = os.fstat(fd)
+    if (not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or
+            stat.S_IMODE(st.st_mode) != 0o600 or st.st_uid != os.getuid() or
+            st.st_size > 256):
+        raise SystemExit(1)
+    data = os.read(fd, 257)
+finally:
+    os.close(fd)
+prefix = b"imss_enable_contract code="
+if len(data) != st.st_size or data.count(b"\n") != 1 or not data.endswith(b"\n"):
+    raise SystemExit(1)
+if b"\r" in data or not data.startswith(prefix):
+    raise SystemExit(1)
+try:
+    code = data[len(prefix):-1].decode("ascii")
+except UnicodeDecodeError:
+    raise SystemExit(1)
+if code not in allowed:
+    raise SystemExit(1)
+print(code)
+PY
 }
 
 capture_acm() {
@@ -445,7 +502,7 @@ common = ["schema", "arm", "baseline_enabled", "set_requests",
           "outcome"]
 enabled = common[:6] + ["imsa_pre_attempts"] + common[6:]
 expected = enabled
-if list(fields) != expected or fields.get("schema") != "nclear-imss-enable-edge-v2" \
+if list(fields) != expected or fields.get("schema") != "nclear-imss-enable-edge-v3" \
         or fields.get("arm") != arm:
     raise SystemExit(1)
 if any(re.fullmatch(r"[0-9]+", fields[key]) is None for key in expected[2:-1]):
@@ -638,11 +695,12 @@ keys = [
     "reserve_build_identity_sha256", "send_image_sha256",
     "send_build_identity_sha256", "reducer_sha256", "runner_sha256",
     "stock_kernel_sha256", "causal_contract", "reserve_release_contract",
-    "treatment_matrix_contract", "wrapper_tail_contract", "attempt_policy",
+    "treatment_matrix_contract", "wrapper_tail_contract", "parser_contract",
+    "reducer_failure_contract", "attempt_policy",
 ]
 sha = re.compile(r"[0-9a-f]{64}")
 if (list(fields) != keys or
-        fields["schema"] != "nclear-imss-enable-edge-pair-v2" or
+        fields["schema"] != "nclear-imss-enable-edge-pair-v3" or
         fields["repo_commit"] != repo_commit or
         re.fullmatch(r"[0-9a-f]{40}", repo_commit) is None or
         fields["reducer_sha256"] != reducer_sha or
@@ -656,6 +714,10 @@ if (list(fields) != keys or
             "two-control-by-five-treatment-endpoints-v1" or
         fields["wrapper_tail_contract"] !=
             "exact-buffered-wrapper-pid1-tail-through-eof-v1" or
+        fields["parser_contract"] !=
+            "crlf-uint32-sentinels-pre-dispatch-tick-closed-v1" or
+        fields["reducer_failure_contract"] !=
+            "single-allowlisted-code-no-raw-v1" or
         fields["attempt_policy"] !=
             "one-physical-attempt-per-arm-no-retry-v1"):
     raise SystemExit(1)
@@ -767,7 +829,7 @@ control_by_outcome = {
     "target-disconnected": "target-disconnected-state0",
     "clean-state0-timeout": "survived-window-state0",
 }
-if (result["schema"] != "nclear-imss-enable-edge-result-v2" or
+if (result["schema"] != "nclear-imss-enable-edge-result-v3" or
         result["arm"] != "reserve" or
         result_sha != expected_result_sha or
         result["pair_repo_commit"] != pair_commit or
@@ -805,11 +867,11 @@ for key in ("image_sha256", "build_identity_sha256", "reducer_sha256",
             "attempt_sha256"):
     if sha.fullmatch(result[key]) is None:
         raise SystemExit(1)
-if (launch["schema"] != "nclear-imss-enable-edge-launch-v2" or
+if (launch["schema"] != "nclear-imss-enable-edge-launch-v3" or
         re.fullmatch(r"[0-9]{8}T[0-9]{6}Z", launch["timestamp_utc"]) is None or
         launch["arm"] != "reserve" or
         launch["experiment"] !=
-            "imss-registration-enable-idempotent-reassert-reserve-target-disconnect-or-clean-control-no-dial-v2" or
+            "imss-registration-enable-idempotent-reassert-reserve-closed-parser-and-sentinel-control-no-dial-v3" or
         launch["pair_repo_commit"] != pair_commit or
         launch["pair_manifest_sha256"] != pair_manifest_sha or
         launch["serial"] != serial or launch["usb_port"] != usb_port or
@@ -837,9 +899,9 @@ if (attempt["schema"] != "nclear-imss-enable-edge-attempt-v1" or
 for key in summary_keys[1:]:
     if key in result and summary[key] != result[key]:
         raise SystemExit(1)
-if summary["schema"] != "nclear-imss-enable-edge-v2":
+if summary["schema"] != "nclear-imss-enable-edge-v3":
     raise SystemExit(1)
-if (commit["schema"] != "nclear-imss-enable-edge-commit-v2" or
+if (commit["schema"] != "nclear-imss-enable-edge-commit-v3" or
         commit["result_sha256"] != result_sha or
         commit["launch_sha256"] != launch_sha or
         commit["summary_sha256"] != summary_sha or
@@ -895,7 +957,7 @@ is_sha256 "$PAIR_RESERVE_BUILD_IDENTITY_SHA256" ||
 set_requests=0
 transactions_reserved=1
 [ "$ARM" = reserve ] || { set_requests=1; transactions_reserved=0; }
-experiment="imss-registration-enable-idempotent-reassert-$ARM-target-disconnect-or-clean-control-no-dial-v2"
+experiment="imss-registration-enable-idempotent-reassert-$ARM-closed-parser-and-sentinel-control-no-dial-v3"
 for row in \
     "variant=nclear-rung17b-imss-registration-enable-no-dial-diagnostic" \
     "diagnostic_experiment=$experiment" \
@@ -903,8 +965,8 @@ for row in \
     "target=diagnostic-none" \
     "target_credit=none" \
     "imss_registration_enable_arm=$ARM" \
-    "imss_registration_enable_control_policy=target-disconnect-or-clean-state0-v2" \
-    "imss_registration_enable_identity_schema=target-disconnect-or-clean-control-v2" \
+    "imss_registration_enable_control_policy=closed-parser-and-sentinel-v3" \
+    "imss_registration_enable_identity_schema=closed-parser-and-sentinel-control-v3" \
     "imss_registration_enable_causal_class=novel-idempotent-action-edge-not-stock-trigger-v1" \
     "imss_registration_enable_pre_required_value=1" \
     "imss_registration_enable_disabled_baseline_policy=refuse-before-write-v1" \
@@ -919,6 +981,8 @@ for row in \
     "reserve_release_contract=baseline-true-state0-target-disconnected-or-clean-timeout-v1" \
     "treatment_matrix_contract=two-control-by-five-treatment-endpoints-v1" \
     "wrapper_tail_contract=exact-buffered-wrapper-pid1-tail-through-eof-v1" \
+    "parser_contract=crlf-uint32-sentinels-pre-dispatch-tick-closed-v1" \
+    "reducer_failure_contract=single-allowlisted-code-no-raw-v1" \
     "attempt_policy=$ATTEMPT_POLICY" \
     "control_endpoint_1=target-disconnected-state0" \
     "control_endpoint_2=survived-window-state0" \
@@ -938,8 +1002,8 @@ for row in \
     "comparison_matrix_08=control-survived-window-state0__treatment-target-disconnected-registration-progress__comparison-ims-progress-with-bearer-regression__effect-mixed" \
     "comparison_matrix_09=control-survived-window-state0__treatment-survived-window-registration-progress__comparison-ims-registration-progress__effect-progress" \
     "comparison_matrix_10=control-survived-window-state0__treatment-registered-voice-ready__comparison-registered-voice-ready__effect-ready" \
-    "runner_summary_schema=nclear-imss-enable-edge-v2" \
-    "runner_reducer_schema=nclear-imss-enable-edge-v2" \
+    "runner_summary_schema=nclear-imss-enable-edge-v3" \
+    "runner_reducer_schema=nclear-imss-enable-edge-v3" \
     "runner_success_summary_field_count=12"; do
     grep -Fqx "$row" "$BUILD_IDENTITY" || die "identity-contract"
 done
@@ -1010,7 +1074,7 @@ chmod 0400 "$BOOT_SNAPSHOT" "$REDUCER_SNAPSHOT"
 [ "$(sha256_file "$REDUCER_SNAPSHOT")" = "$EXPECTED_REDUCER_SHA256" ] || die "reducer-snapshot"
 
 {
-    echo "schema=nclear-imss-enable-edge-launch-v2"
+    echo "schema=nclear-imss-enable-edge-launch-v3"
     echo "timestamp_utc=$STAMP"
     echo "arm=$ARM"
     echo "experiment=$experiment"
@@ -1057,10 +1121,11 @@ fastboot_usb_matches || die "fastboot-transport"
 
 FIFO_PATH="$EVIDENCE_ROOT/.acm.pipe"
 mkfifo -m 0600 "$FIFO_PATH"
-: >"$EVIDENCE_ROOT/reducer-status.txt"
-chmod 0600 "$EVIDENCE_ROOT/reducer-status.txt"
+REDUCER_STATUS_PATH="$EVIDENCE_ROOT/reducer-status.txt"
+: >"$REDUCER_STATUS_PATH"
+chmod 0600 "$REDUCER_STATUS_PATH"
 "${PYTHON_LAUNCH[@]}" "$REDUCER_SNAPSHOT" "$ARM" <"$FIFO_PATH" \
-    >"$EVIDENCE_ROOT/imss-summary.txt" 2>"$EVIDENCE_ROOT/reducer-status.txt" &
+    >"$EVIDENCE_ROOT/imss-summary.txt" 2>"$REDUCER_STATUS_PATH" &
 REDUCER_PID=$!
 capture_acm >"$FIFO_PATH" &
 ACM_PID=$!
@@ -1077,12 +1142,24 @@ if wait "$REDUCER_PID"; then reducer_status=0; else reducer_status=$?; fi
 REDUCER_PID=""
 [ "$acm_status" = 0 ] || die "acm-status"
 [ "$reducer_status" = 0 ] || {
-    [ "$(cat "$EVIDENCE_ROOT/reducer-status.txt" 2>/dev/null || true)" = imss_enable_contract ] ||
-        die "reducer-unclosed"
-    die "reducer-contract"
+    if reducer_failure_code="$(read_reducer_failure_code \
+            "$REDUCER_STATUS_PATH" 2>/dev/null)"; then
+        REDUCER_FAILURE_CODE="$reducer_failure_code"
+        rm -f -- "$REDUCER_STATUS_PATH"
+        REDUCER_STATUS_PATH=""
+        die "reducer-contract"
+    fi
+    rm -f -- "$REDUCER_STATUS_PATH"
+    REDUCER_STATUS_PATH=""
+    die "reducer-unclosed"
 }
-[ ! -s "$EVIDENCE_ROOT/reducer-status.txt" ] || die "reducer-stderr"
-rm -f -- "$EVIDENCE_ROOT/reducer-status.txt" "$FIFO_PATH"
+[ ! -s "$REDUCER_STATUS_PATH" ] || {
+    rm -f -- "$REDUCER_STATUS_PATH"
+    REDUCER_STATUS_PATH=""
+    die "reducer-unclosed"
+}
+rm -f -- "$REDUCER_STATUS_PATH" "$FIFO_PATH"
+REDUCER_STATUS_PATH=""
 FIFO_PATH=""
 
 FAILURE_PHASE="restore"
@@ -1131,7 +1208,7 @@ REDUCER_SNAPSHOT=""
 
 RESULT_TEMP="$(mktemp "$EVIDENCE_ROOT/.result.XXXXXX")"
 {
-    echo "schema=nclear-imss-enable-edge-result-v2"
+    echo "schema=nclear-imss-enable-edge-result-v3"
     echo "arm=$ARM"
     echo "pair_repo_commit=$PAIR_REPO_COMMIT"
     echo "pair_manifest_sha256=$EXPECTED_PAIR_MANIFEST_SHA256"
@@ -1173,7 +1250,7 @@ RESULT_TEMP=""
 fsync_paths "$EVIDENCE_ROOT/result.txt" "$EVIDENCE_ROOT"
 COMMIT_TEMP="$(mktemp "$EVIDENCE_ROOT/.commit.XXXXXX")"
 {
-    echo "schema=nclear-imss-enable-edge-commit-v2"
+    echo "schema=nclear-imss-enable-edge-commit-v3"
     echo "result_sha256=$(sha256_file "$EVIDENCE_ROOT/result.txt")"
     echo "launch_sha256=$LAUNCH_SHA256"
     echo "summary_sha256=$(sha256_file "$EVIDENCE_ROOT/imss-summary.txt")"
