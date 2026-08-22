@@ -4057,6 +4057,10 @@ static int voice_generation_accept_packet(struct voice_generation_guard *guard,
             return voice_guard_fail(guard);
         guard->end_reason = end_reason;
         guard->end_reason_seen = 1;
+#ifdef EXPOSE_RUNG17B_DISCOVERY_DIAL
+        printf("voice_end_reason call_id=%u end_reason=%u indication=%d state=%u\n",
+            guard->call_id, end_reason, indication, target.state);
+#endif
     }
 
     if (target.state == EXPOSE_QMI_VOICE_STATE_CONVERSATION) {
@@ -4068,6 +4072,11 @@ static int voice_generation_accept_packet(struct voice_generation_guard *guard,
     } else if (target.state == EXPOSE_QMI_VOICE_STATE_END) {
         guard->terminating_seen = 1;
         guard->terminal_seen = 1;
+#ifdef EXPOSE_RUNG17B_DISCOVERY_DIAL
+        printf("voice_terminal call_id=%u end_reason_seen=%d end_reason=%u end_count=%zu\n",
+            guard->call_id, guard->end_reason_seen, guard->end_reason,
+            end_count);
+#endif
         if (end_count == 1u && end_found && guard->end_reason_seen)
             guard->exact_end_seen = 1;
     } else if (guard->conversation_seen || guard->terminating_seen) {
