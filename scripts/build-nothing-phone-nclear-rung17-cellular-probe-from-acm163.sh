@@ -290,6 +290,8 @@ if [ "$RUNG17B_DISCOVERY_SMS" = "1" ]; then
     [ $(( ${#RUNG17B_SMS_PDU_HEX} % 2 )) -eq 0 ] || die "the discovery SMS PDU hex must have an even length"
     [ "$RUNG17B_DISCOVERY_SMS_AUTHORIZATION" = "attended-non-emergency-consenting-peer" ] ||
         die "RUNG17B_DISCOVERY_SMS_AUTHORIZATION must record the reviewed consenting peer"
+    PAYLOAD="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-rung17b-n-clear-ims-dcm-call-discovery-target.rc"
+    require_file "$PAYLOAD"
 fi
 if [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ] && [ "$RUNG17B_DISCOVERY_SMS" != "1" ]; then
     case "$RUNG17B_DISCOVERY_DIAL_NUMBER" in
