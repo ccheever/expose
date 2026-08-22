@@ -4760,6 +4760,96 @@ static void voice_discovery_force_end(struct qmi_client *voice_client,
     }
 }
 #endif
+
+#ifdef EXPOSE_RUNG17B_DISCOVERY_SMS
+/* Discovery-only native MO SMS over the modem's default transport.
+ *
+ * Opens WMS (service 5), takes a fresh nonce-bound human permit over the
+ * Stage0 console (identical DIAL_READY/DIAL_GO handshake as the dial arm),
+ * then sends one WMS Raw Send (0x0020) carrying a GSM/WCDMA SMS-SUBMIT PDU
+ * compiled into the image. The destination number lives only inside the
+ * compiled PDU and never crosses the console. Reports the modem's message
+ * reference or GSM cause. No audio, no call; this is discovery evidence.
+ * @ref LLP 0157#17c-sms — native MO SMS to a reviewed consenting peer.
+ */
+static int run_discovery_sms(void) {
+    static const char pdu_hex[] = EXPOSE_RUNG17B_SMS_PDU_HEX;
+    struct qmi_client wms = { .fd = -1 };
+    struct voice_dial_authorization authz = { 0 };
+    uint8_t pdu[512];
+    uint8_t value[540];
+    uint8_t request[560];
+    uint8_t response[1024];
+    size_t pdu_length = 0;
+    size_t value_length = 0;
+    size_t request_length = 0;
+    size_t response_length = 0;
+    size_t offset;
+    uint16_t error = 0xffff;
+    uint16_t message_reference = 0xffff;
+    int message_reference_seen = 0;
+    int result;
+    if (decode_hex(pdu_hex, pdu, sizeof(pdu), &pdu_length) != 0 ||
+            pdu_length == 0u || pdu_length > 0xffffu) {
+        puts("sms result=bad-compiled-pdu");
+        return 1;
+    }
+    if (client_open(&wms, 5) != 0) {
+        printf("sms phase=open result=lookup_failed errno=%d\n", errno);
+        return 1;
+    }
+    /* Fresh attended permit immediately before the state-changing send. */
+    if (voice_dial_authorization_receive(&authz, 12u) != 0 ||
+            !authz.ready || !authz.accepted || qmi_stop_requested) {
+        printf("sms phase=authz result=refused_or_failed errno=%d\n", errno);
+        close(wms.fd);
+        return 1;
+    }
+    /* TLV 0x01 = { format u8 (6 = GSM/WCDMA point-to-point),
+     *              u16 raw-length, raw PDU bytes }. */
+    value[value_length++] = 6u;
+    put_le16(value + value_length, (uint16_t)pdu_length);
+    value_length += 2u;
+    memcpy(value + value_length, pdu, pdu_length);
+    value_length += pdu_length;
+    if (append_tlv(request, sizeof(request), &request_length, 0x01,
+            value, (uint16_t)value_length) != 0) {
+        puts("sms result=request-too-large");
+        close(wms.fd);
+        return 1;
+    }
+    result = qmi_request(&wms, 0x0020, request, request_length, response,
+        sizeof(response), &response_length);
+    if (result == 0)
+        result = response_result(response, response_length, &error);
+    /* Parse response TLVs: 0x01 = message reference (u16, on success);
+     * 0x12 = GSM/UMTS cause info (RP cause u16 + TP cause u8). */
+    for (offset = sizeof(struct qmi_header); offset + 3u <= response_length;) {
+        uint8_t type = response[offset];
+        uint16_t tlv_length = get_le16(response + offset + 1u);
+        const uint8_t *v = response + offset + 3u;
+        offset += 3u;
+        if (offset + tlv_length > response_length) break;
+        if (type == 0x01 && tlv_length == 2u) {
+            message_reference = get_le16(v);
+            message_reference_seen = 1;
+        } else if (type == 0x12 && tlv_length >= 3u) {
+            printf("sms cause rp_cause=%u tp_cause=%u\n",
+                get_le16(v), v[2]);
+        }
+        offset += tlv_length;
+    }
+    printf("sms phase=raw-send status=%d qmi_error=%u pdu_bytes=%zu message_reference_seen=%d message_reference=%u\n",
+        result, error, pdu_length, message_reference_seen,
+        message_reference);
+    if (result == 0 && message_reference_seen)
+        puts("sms result=submitted");
+    else
+        puts("sms result=failed");
+    close(wms.fd);
+    return result == 0 && message_reference_seen ? 0 : 1;
+}
+#endif
 static int run_public_test_call(struct qmi_client *voice_client,
         int *dial_authorization_status) {
     static const char public_test_number[] = EXPOSE_RUNG17B_PUBLIC_TEST_DIAL;
@@ -14404,9 +14494,15 @@ int main(void) {
         query_imsa_voice_ready(&imsa_secondary, NULL, NULL) : 1;
 #endif
     dial_authorization_status = 1;
+#ifdef EXPOSE_RUNG17B_DISCOVERY_SMS
+    (void)run_public_test_call;
+    voice_call = voice_prerequisites_ok && imsa_status == 0 ?
+        run_discovery_sms() : 1;
+#else
     voice_call = voice_prerequisites_ok && imsa_status == 0 ?
         run_public_test_call(&voice_secondary,
             &dial_authorization_status) : 1;
+#endif
 #ifdef EXPOSE_RUNG17B_DISCOVERY_DIAL
     incoming_call = 1;
     (void)run_incoming_test_call;

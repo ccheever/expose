@@ -75,6 +75,10 @@ RUNG17B_IMS_DCM_DISCOVERY="${RUNG17B_IMS_DCM_DISCOVERY:-}"
 # non-emergency E.164 number; it is never a public/emergency/service code.
 RUNG17B_IMS_DCM_DISCOVERY_CALL="${RUNG17B_IMS_DCM_DISCOVERY_CALL:-}"
 RUNG17B_DISCOVERY_DIAL_NUMBER="${RUNG17B_DISCOVERY_DIAL_NUMBER:-}"
+# Discovery SMS: native MO SMS to a reviewed consenting peer. The full
+# GSM SMS-SUBMIT PDU (which contains the destination) is compiled in.
+RUNG17B_DISCOVERY_SMS="${RUNG17B_DISCOVERY_SMS:-}"
+RUNG17B_SMS_PDU_HEX="${RUNG17B_SMS_PDU_HEX:-}"
 RUNG17B_IMSS_REGISTRATION_ENABLE_ARM="$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM_ENV"
 # @ref LLP 0157#imss-registration-enable-edge — an arm without the explicit
 # successor policy remains the closed 172/173 generation; image number alone
@@ -192,6 +196,21 @@ while [ "$#" -gt 0 ]; do
             RUNG17B_IMS_DCM_DISCOVERY=1
             shift
             ;;
+        --ims-dcm-discovery-sms)
+            [ "$#" -ge 2 ] || die "--ims-dcm-discovery-sms requires the SMS-SUBMIT PDU hex"
+            diagnostic_ims_dcm_discovery_argument_count=$((
+                diagnostic_ims_dcm_discovery_argument_count + 1
+            ))
+            [ "$diagnostic_ims_dcm_discovery_argument_count" -eq 1 ] ||
+                die "--ims-dcm-discovery-sms must be passed at most once"
+            RUNG17B_IMS_DCM_DISCOVERY=1
+            RUNG17B_IMS_DCM_DISCOVERY_CALL=1
+            export RUNG17B_IMS_DCM_DISCOVERY_CALL
+            RUNG17B_DISCOVERY_SMS=1
+            RUNG17B_DISCOVERY_DIAL_NUMBER="+10000000000"
+            RUNG17B_SMS_PDU_HEX="$2"
+            shift 2
+            ;;
         --ims-dcm-discovery-call)
             [ "$#" -ge 2 ] || die "--ims-dcm-discovery-call requires the E.164 peer number"
             diagnostic_ims_dcm_discovery_argument_count=$((
@@ -264,7 +283,15 @@ done
 if [ -n "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY_LEGACY" ]; then
     die "RUNG17B_DIAGNOSTIC_NAS_STRATEGY is a rejected v22 selector"
 fi
-if [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ]; then
+if [ "$RUNG17B_DISCOVERY_SMS" = "1" ]; then
+    case "$RUNG17B_SMS_PDU_HEX" in
+        *[!0-9a-fA-F]*|"") die "the discovery SMS PDU must be non-empty hex" ;;
+    esac
+    [ $(( ${#RUNG17B_SMS_PDU_HEX} % 2 )) -eq 0 ] || die "the discovery SMS PDU hex must have an even length"
+    [ "$RUNG17B_DISCOVERY_SMS_AUTHORIZATION" = "attended-non-emergency-consenting-peer" ] ||
+        die "RUNG17B_DISCOVERY_SMS_AUTHORIZATION must record the reviewed consenting peer"
+fi
+if [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ] && [ "$RUNG17B_DISCOVERY_SMS" != "1" ]; then
     case "$RUNG17B_DISCOVERY_DIAL_NUMBER" in
         +[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]|+[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]*) ;;
         *) die "the discovery dial number must be E.164 (+ and 8-15 digits)" ;;
@@ -520,7 +547,10 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     elif [ "$RUNG17B_IMS_DCM_DISCOVERY" = "1" ]; then
         [ -z "$RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY" ] ||
             die "the IMS DCM discovery arm rejects the WMS readback discriminator"
-        if [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ]; then
+        if [ "$RUNG17B_DISCOVERY_SMS" = "1" ]; then
+            expected_diagnostic_image_number="${RUNG17B_DISCOVERY_CALL_IMAGE_NUMBER:-190}"
+            expected_diagnostic_output_label="bootimg-nclear-rung17b-ims-dcm-discovery-sms-from-acm163-$expected_diagnostic_image_number"
+        elif [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ]; then
             expected_diagnostic_image_number="${RUNG17B_DISCOVERY_CALL_IMAGE_NUMBER:-181}"
             expected_diagnostic_output_label="bootimg-nclear-rung17b-ims-dcm-discovery-call-from-acm163-$expected_diagnostic_image_number"
         else
@@ -1432,6 +1462,12 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
             "-DEXPOSE_RUNG17B_PUBLIC_TEST_DIAL=\"$RUNG17B_DISCOVERY_DIAL_NUMBER\""
             -DEXPOSE_RUNG17B_DISCOVERY_DIAL=1
         )
+        if [ "$RUNG17B_DISCOVERY_SMS" = "1" ]; then
+            qmi_cellular_cppflags+=(
+                -DEXPOSE_RUNG17B_DISCOVERY_SMS=1
+                "-DEXPOSE_RUNG17B_SMS_PDU_HEX=\"$RUNG17B_SMS_PDU_HEX\""
+            )
+        fi
     else
         qmi_cellular_cppflags+=(
             '-DEXPOSE_RUNG17B_PUBLIC_TEST_DIAL="DIAGNOSTIC-NO-DIAL"'
@@ -1530,7 +1566,12 @@ required = (
     b"query_imsa_voice_ready",
 )
 import os
-if os.environ.get("RUNG17B_IMS_DCM_DISCOVERY_CALL") == "1":
+if os.environ.get("RUNG17B_DISCOVERY_SMS") == "1":
+    if b"run_discovery_sms" not in preprocessed or \
+            b"sms phase=raw-send" not in preprocessed or \
+            b"voice_dial_authorization_receive" not in preprocessed:
+        raise SystemExit(1)
+elif os.environ.get("RUNG17B_IMS_DCM_DISCOVERY_CALL") == "1":
     required += (
         b"voice_dial_authorization_receive",
         b"skipped-discovery-no-audio-graph",
@@ -1864,7 +1905,12 @@ pd_mapper_binary_sha256="$(sha256sum "$NEW_ROOT/expose-pd-mapper" | awk '{ print
 tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print $1 }')"
 {
     if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
-        if [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ]; then
+        if [ "$RUNG17B_DISCOVERY_SMS" = "1" ]; then
+            echo "variant=nclear-rung17b-ims-dcm-discovery-sms-diagnostic"
+            echo "discovery_sms=compiled-gsm-submit-pdu-attended-peer"
+            echo "discovery_sms_pdu_bytes=$(( ${#RUNG17B_SMS_PDU_HEX} / 2 ))"
+            echo "discovery_sms_authorization=$RUNG17B_DISCOVERY_SMS_AUTHORIZATION"
+        elif [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ]; then
             echo "variant=nclear-rung17b-ims-dcm-discovery-call-diagnostic"
             echo "discovery_dial=compiled-e164-attended-peer"
             echo "discovery_dial_digits=$(( ${#RUNG17B_DISCOVERY_DIAL_NUMBER} - 1 ))"
