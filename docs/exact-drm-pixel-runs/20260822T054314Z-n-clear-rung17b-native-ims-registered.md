@@ -66,7 +66,7 @@ read state 2.
 
 ## Follow-ups
 
-1. Re-run Image 180 once to confirm reproducibility (run `20260822T054700Z`).
+1. Reproduced: run `20260822T054700Z` of the same image gave the identical sequence (14 DCM requests, one activation, indication sent, `registration=2` on poll 1, `imsa_ready registration=registered service=available technology=wwan`, general data retained, stock kernel restored 05:49:36Z).
 2. Drop the QRTR control-port notifications from the responder's log (noise
    only).
 3. Decide the attended call plan: the `#832` Verizon test service used by the
