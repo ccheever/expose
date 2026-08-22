@@ -14270,6 +14270,7 @@ int main(void) {
             &dial_authorization_status) : 1;
 #ifdef EXPOSE_RUNG17B_DISCOVERY_DIAL
     incoming_call = 1;
+    (void)run_incoming_test_call;
     printf("voice_incoming result=skipped-discovery-dial outgoing_call=%d pdc_qms_call_admission=%d\n",
         voice_call, pdc_qms_call_admission);
 #else
