@@ -480,6 +480,11 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
                 ;;
             *) die "the IMSS registration-enable policy/arm pair is invalid" ;;
         esac
+    elif [ "$RUNG17B_IMS_DCM_DISCOVERY" = "1" ]; then
+        [ -z "$RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY" ] ||
+            die "the IMS DCM discovery arm rejects the WMS readback discriminator"
+        expected_diagnostic_image_number=180
+        expected_diagnostic_output_label="bootimg-nclear-rung17b-ims-dcm-discovery-no-dial-from-acm163-180"
     else
         case "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" in
             close-nas-owner-at-cutoff) ;;
