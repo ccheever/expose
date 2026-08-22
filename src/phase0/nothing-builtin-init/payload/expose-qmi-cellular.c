@@ -4659,7 +4659,8 @@ static int run_public_test_call(struct qmi_client *voice_client,
     unsigned int sample = 0;
     int64_t connect_deadline;
 
-#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+#if defined(EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY) && \
+        !defined(EXPOSE_RUNG17B_DISCOVERY_DIAL)
     /* The diagnostic lane exercises only the pre-call IMS bootstrap.  Its
      * compile-time dial literal is deliberately invalid, and this earlier
      * structural barrier makes the sole Voice Dial request unreachable even
@@ -4865,12 +4866,24 @@ static int run_public_test_call(struct qmi_client *voice_client,
     during_data_verified = 1;
     printf("voice_conversation_begin tuple=mo-lte-voice hold_seconds=%d\n",
         EXPOSE_RUNG17B_CALL_HOLD_SECONDS);
+#ifdef EXPOSE_RUNG17B_DISCOVERY_DIAL
+    /* Discovery dial: this image carries no AP-side AudioReach voice graph,
+     * so no human audio attestation is requested or recorded. The hold and
+     * native hang-up still execute; the result can never be call credit.
+     * @ref LLP 0157#17b-phone-call — audio confirmation is an acceptance
+     * input, not a discovery input. */
+    snprintf(audio_nonce_hex, sizeof(audio_nonce_hex), "%s",
+        "skipped-discovery-no-audio-graph");
+    printf("voice_audio_confirmation phase=outgoing status=skipped-discovery-no-audio-graph call_id=%u\n",
+        call_id);
+#else
     if (voice_audio_confirmation_receive("outgoing", call_id,
             audio_nonce_hex) != 0) {
         printf("voice_audio_confirmation phase=outgoing status=failed call_id=%u errno=%d\n",
             call_id, errno);
         goto cleanup;
     }
+#endif
     call_count = 0;
     target_found = 0;
     single_found = 0;
@@ -14011,7 +14024,10 @@ int main(void) {
     voice_prerequisites_ok =
         syshealth == 0 && time_sync == 0 &&
         pdc_primary_init == 0 && pdc_secondary_init == 0 &&
-        pdc_qms_init == 0 && pdc_qms_call_admission == 0 &&
+        pdc_qms_init == 0 &&
+#ifndef EXPOSE_RUNG17B_DISCOVERY_DIAL
+        pdc_qms_call_admission == 0 &&
+#endif
         voice_global_init == 0 &&
         voice_primary_init == 0 && voice_secondary_init == 0 &&
         imss_primary_init == 0 && imss_secondary_init == 0 &&
@@ -14252,8 +14268,14 @@ int main(void) {
     voice_call = voice_prerequisites_ok && imsa_status == 0 ?
         run_public_test_call(&voice_secondary,
             &dial_authorization_status) : 1;
+#ifdef EXPOSE_RUNG17B_DISCOVERY_DIAL
+    incoming_call = 1;
+    printf("voice_incoming result=skipped-discovery-dial outgoing_call=%d pdc_qms_call_admission=%d\n",
+        voice_call, pdc_qms_call_admission);
+#else
     incoming_call = voice_call == 0 ?
         run_incoming_test_call(&voice_secondary) : 1;
+#endif
 #endif
 #ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
     ui_proof = 0;

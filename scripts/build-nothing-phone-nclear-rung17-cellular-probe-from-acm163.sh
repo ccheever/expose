@@ -70,6 +70,11 @@ RUNG17B_IMSS_REGISTRATION_ENABLE_ARM_ENV="${RUNG17B_IMSS_REGISTRATION_ENABLE_ARM
 # @ref LLP 0157#17b-phone-call — discovery arm that additionally hosts the
 # AP-side IMS DCM service (770) the modem IMS stack calls to activate its PDP.
 RUNG17B_IMS_DCM_DISCOVERY="${RUNG17B_IMS_DCM_DISCOVERY:-}"
+# Discovery dial: the DCM discovery arm plus the live-ACM attended dial path.
+# The peer number is compile-time only and must be a reviewed, consenting,
+# non-emergency E.164 number; it is never a public/emergency/service code.
+RUNG17B_IMS_DCM_DISCOVERY_CALL="${RUNG17B_IMS_DCM_DISCOVERY_CALL:-}"
+RUNG17B_DISCOVERY_DIAL_NUMBER="${RUNG17B_DISCOVERY_DIAL_NUMBER:-}"
 RUNG17B_IMSS_REGISTRATION_ENABLE_ARM="$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM_ENV"
 # @ref LLP 0157#imss-registration-enable-edge — an arm without the explicit
 # successor policy remains the closed 172/173 generation; image number alone
@@ -119,6 +124,9 @@ IMS_DIAGNOSTIC_PAYLOAD="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expos
 PAYLOAD="$CELLULAR_PAYLOAD"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     PAYLOAD="$IMS_DIAGNOSTIC_PAYLOAD"
+fi
+if [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ]; then
+    PAYLOAD="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-rung17b-n-clear-ims-dcm-call-discovery-target.rc"
 fi
 TOOL_SOURCE="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-tool.c"
 SND_SPEAKER_CONTROLS="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/snd-speaker-controls.h"
@@ -187,6 +195,19 @@ while [ "$#" -gt 0 ]; do
             RUNG17B_IMS_DCM_DISCOVERY=1
             shift
             ;;
+        --ims-dcm-discovery-call)
+            [ "$#" -ge 2 ] || die "--ims-dcm-discovery-call requires the E.164 peer number"
+            diagnostic_ims_dcm_discovery_argument_count=$((
+                diagnostic_ims_dcm_discovery_argument_count + 1
+            ))
+            [ "$diagnostic_ims_dcm_discovery_argument_count" -eq 1 ] ||
+                die "--ims-dcm-discovery-call must be passed at most once"
+            RUNG17B_IMS_DCM_DISCOVERY=1
+            RUNG17B_IMS_DCM_DISCOVERY_CALL=1
+            export RUNG17B_IMS_DCM_DISCOVERY_CALL
+            RUNG17B_DISCOVERY_DIAL_NUMBER="$2"
+            shift 2
+            ;;
         --ims-wds-second-start-strategy)
             [ "$#" -ge 2 ] ||
                 die "--ims-wds-second-start-strategy requires a value"
@@ -245,6 +266,20 @@ while [ "$#" -gt 0 ]; do
 done
 if [ -n "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY_LEGACY" ]; then
     die "RUNG17B_DIAGNOSTIC_NAS_STRATEGY is a rejected v22 selector"
+fi
+if [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ]; then
+    case "$RUNG17B_DISCOVERY_DIAL_NUMBER" in
+        +[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]|+[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]*) ;;
+        *) die "the discovery dial number must be E.164 (+ and 8-15 digits)" ;;
+    esac
+    [ "${#RUNG17B_DISCOVERY_DIAL_NUMBER}" -le 16 ] ||
+        die "the discovery dial number is too long"
+    case "$RUNG17B_DISCOVERY_DIAL_NUMBER" in
+        +911*|+112*|+999*|+1911|+1112|+1411|+1611|+1711|+1811|+1911*|+*911)
+            die "the discovery dial number must not be an emergency or service code" ;;
+    esac
+    [ "$RUNG17B_DISCOVERY_DIAL_AUTHORIZATION" = "attended-non-emergency-consenting-peer" ] ||
+        die "RUNG17B_DISCOVERY_DIAL_AUTHORIZATION must record the reviewed consenting peer"
 fi
 if [ -n "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_LEGACY" ]; then
     die "RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY is a rejected v23-v25 selector"
@@ -483,8 +518,13 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     elif [ "$RUNG17B_IMS_DCM_DISCOVERY" = "1" ]; then
         [ -z "$RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY" ] ||
             die "the IMS DCM discovery arm rejects the WMS readback discriminator"
-        expected_diagnostic_image_number=180
-        expected_diagnostic_output_label="bootimg-nclear-rung17b-ims-dcm-discovery-no-dial-from-acm163-180"
+        if [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ]; then
+            expected_diagnostic_image_number="${RUNG17B_DISCOVERY_CALL_IMAGE_NUMBER:-181}"
+            expected_diagnostic_output_label="bootimg-nclear-rung17b-ims-dcm-discovery-call-from-acm163-$expected_diagnostic_image_number"
+        else
+            expected_diagnostic_image_number=180
+            expected_diagnostic_output_label="bootimg-nclear-rung17b-ims-dcm-discovery-no-dial-from-acm163-180"
+        fi
     else
         case "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" in
             close-nas-owner-at-cutoff) ;;
@@ -1385,8 +1425,17 @@ PYEOF
         "-I$target_include_dir"
     )
 elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
+    if [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ]; then
+        qmi_cellular_cppflags+=(
+            "-DEXPOSE_RUNG17B_PUBLIC_TEST_DIAL=\"$RUNG17B_DISCOVERY_DIAL_NUMBER\""
+            -DEXPOSE_RUNG17B_DISCOVERY_DIAL=1
+        )
+    else
+        qmi_cellular_cppflags+=(
+            '-DEXPOSE_RUNG17B_PUBLIC_TEST_DIAL="DIAGNOSTIC-NO-DIAL"'
+        )
+    fi
     qmi_cellular_cppflags+=(
-        '-DEXPOSE_RUNG17B_PUBLIC_TEST_DIAL="DIAGNOSTIC-NO-DIAL"'
         -DEXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY=1
         -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS=1
         -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED=1
@@ -1478,6 +1527,19 @@ required = (
     b"prepare_dfs_socket_queries",
     b"query_imsa_voice_ready",
 )
+import os
+if os.environ.get("RUNG17B_IMS_DCM_DISCOVERY_CALL") == "1":
+    required += (
+        b"voice_dial_authorization_receive",
+        b"skipped-discovery-no-audio-graph",
+        b"skipped-discovery-dial",
+    )
+    if b"compile-time-disabled diagnostic_bootstrap_only=1" in preprocessed:
+        raise SystemExit(1)
+else:
+    if b"EXPOSE_RUNG17B_DIAL_READY_V1" in preprocessed and \
+            b"compile-time-disabled diagnostic_bootstrap_only=1" not in preprocessed:
+        raise SystemExit(1)
 forbidden = (
     b"run_imsa_pre_window",
     b"run_imss_registration_enable_experiment",
@@ -1800,7 +1862,14 @@ pd_mapper_binary_sha256="$(sha256sum "$NEW_ROOT/expose-pd-mapper" | awk '{ print
 tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print $1 }')"
 {
     if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
-        if [ "$RUNG17B_IMS_DCM_DISCOVERY" = "1" ]; then
+        if [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ]; then
+            echo "variant=nclear-rung17b-ims-dcm-discovery-call-diagnostic"
+            echo "discovery_dial=compiled-e164-attended-peer"
+            echo "discovery_dial_digits=$(( ${#RUNG17B_DISCOVERY_DIAL_NUMBER} - 1 ))"
+            echo "discovery_dial_authorization=$RUNG17B_DISCOVERY_DIAL_AUTHORIZATION"
+            echo "discovery_dial_audio_graph=absent"
+            echo "discovery_dial_incoming_leg=skipped"
+        elif [ "$RUNG17B_IMS_DCM_DISCOVERY" = "1" ]; then
             echo "variant=nclear-rung17b-ims-dcm-discovery-no-dial-diagnostic"
             echo "ims_dcm_service=770"
             echo "ims_dcm_instance=1"

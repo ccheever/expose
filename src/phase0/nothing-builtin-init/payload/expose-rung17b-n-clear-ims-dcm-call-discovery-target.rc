@@ -1,0 +1,79 @@
+# N-CLEAR rung-17b IMS DCM + discovery-dial recipe. Interpreted by /expose-tool.
+#
+# Identical substrate to the no-dial IMS diagnostic, but the QMI client is the
+# live-ACM variant: it hosts the AP-side IMS DCM service (770), registers IMS,
+# and after this host answers its nonce challenge over the Stage0 console it
+# places one outgoing VoLTE call to the compiled, reviewed, consenting
+# non-emergency peer, holds it, and ends it natively. No AP audio graph is
+# started, so the call carries no audio; this is discovery evidence only.
+#
+# @ref LLP 0157#17b-phone-call — attended human permit immediately before the
+# sole Voice Dial; the peer number never crosses the console.
+
+optional:log begin rung17b n-clear ims dcm discovery call
+optional:mount-debugfs debugfs /sys/kernel/debug
+
+# Mount N-CLEAR's exact installed vendor_dlkm range read-only and bring up the
+# modem/IPA/WPSS substrate already proven by rung 17. All module loads use
+# finit_module flags=0; the image remains explicitly noncredit because its
+# diagnostic kernel disables module-signature protection.
+optional:mount-block-range-erofs-ro vendor_dlkm_a /dev/block/by-name/super 7610564608 57991168 /dev/block/loop14 /lib/modules/exact-vendor-dlkm
+optional:load-ko-optional msm_sharedmem_exact /lib/modules/exact-vendor-dlkm/lib/modules/msm_sharedmem.ko
+optional:stage-rmtfs-uio-device rmtfs_uio
+optional:stat-optional rmtfs_uio_node /dev/qcom_rmtfs_uio1
+
+optional:mount-block-ro-optional modem_fw /dev/block/by-name/modem_a /expose-modem vfat -
+optional:stage-mss-firmware-links mss_firmware
+optional:stage-cellular-wpss-firmware-links cellular_wpss_firmware
+optional:stat-optional modem_mdt_staged /lib/firmware/modem.mdt
+optional:stat-optional adsp_mdt_staged /lib/firmware/adsp.mdt
+optional:stat-optional cdsp_mdt_staged /lib/firmware/cdsp.mdt
+optional:stat-optional wpss_mdt_staged /lib/firmware/qca6750/wpss.mdt
+optional:stat-optional ipa_fws_staged /lib/firmware/ipa_fws.mdt
+optional:write-file-line-optional fw_class_path /sys/module/firmware_class/parameters/path /lib/firmware
+
+optional:load-ko-optional gsim_exact /lib/modules/exact-vendor-dlkm/lib/modules/gsim.ko
+optional:load-ko-optional usb_f_gsi_exact /lib/modules/exact-vendor-dlkm/lib/modules/usb_f_gsi.ko
+optional:load-ko-optional rmnet_mem_exact /lib/modules/exact-vendor-dlkm/lib/modules/rmnet_mem.ko
+optional:load-ko-optional ipam_exact /lib/modules/exact-vendor-dlkm/lib/modules/ipam.ko
+optional:load-ko-optional rmnet_ctl_exact /lib/modules/exact-vendor-dlkm/lib/modules/rmnet_ctl.ko
+optional:load-ko-optional rmnet_core_exact /lib/modules/exact-vendor-dlkm/lib/modules/rmnet_core.ko
+
+# WPSS must complete its AP-side firmware-service transaction before MSS, but
+# wlan0 is never created and no Wi-Fi route is authorized.
+optional:load-ko-optional wlan_firmware_service_exact /lib/modules/exact-vendor-dlkm/lib/modules/wlan_firmware_service.ko
+optional:load-ko-optional cnss_prealloc_exact /lib/modules/exact-vendor-dlkm/lib/modules/cnss_prealloc.ko
+optional:load-ko-optional qcom_ramdump_exact /lib/modules/exact-vendor-dlkm/lib/modules/qcom_ramdump.ko
+optional:load-ko-optional qcom_smd_exact /lib/modules/exact-vendor-dlkm/lib/modules/qcom_smd.ko
+optional:load-ko-optional qcom_glink_exact /lib/modules/exact-vendor-dlkm/lib/modules/qcom_glink.ko
+optional:load-ko-optional qcom_glink_smem_exact /lib/modules/exact-vendor-dlkm/lib/modules/qcom_glink_smem.ko
+optional:load-ko-optional rproc_qcom_common_exact /lib/modules/exact-vendor-dlkm/lib/modules/rproc_qcom_common.ko
+optional:load-ko-optional pdr_interface_exact /lib/modules/exact-vendor-dlkm/lib/modules/pdr_interface.ko
+optional:load-ko-optional q6_pdr_dlkm_exact /lib/modules/exact-vendor-dlkm/lib/modules/q6_pdr_dlkm.ko
+optional:load-ko-optional cnss_plat_ipc_qmi_svc_exact /lib/modules/exact-vendor-dlkm/lib/modules/cnss_plat_ipc_qmi_svc.ko
+optional:load-ko-optional icnss2_exact /lib/modules/exact-vendor-dlkm/lib/modules/icnss2.ko
+
+# The open support daemons are staged before all remote processors. rmtfs uses
+# the existing shadow-write diagnostic boundary; no mutable RFSA/config state
+# is imported into the host evidence.
+optional:run-pd-mapper pd_mapper /tmp/expose-control/pd-mapper.log
+optional:run-tqftpserv tqftpserv /tmp/expose-control/tqftpserv.log
+optional:run-rmtfs-readonly rmtfs /tmp/expose-control/rmtfs.log
+optional:load-ko-optional ipanetm_exact /lib/modules/exact-vendor-dlkm/lib/modules/ipanetm.ko
+optional:load-ko-optional qti_qmi_sensor_v2_exact /lib/modules/exact-vendor-dlkm/lib/modules/qti_qmi_sensor_v2.ko
+optional:load-ko-optional qti_qmi_cdev_exact /lib/modules/exact-vendor-dlkm/lib/modules/qti_qmi_cdev.ko
+
+# Preserve N-CLEAR's proven dependency order: CDSP -> ADSP -> WPSS, arm the
+# native QMI client, then start MSS. It has no ACM descriptor; the matching
+# wait joins every writer and losslessly emits one bounded tmpfs snapshot.
+optional:start-cdsp-remoteproc cdsp
+optional:start-adsp-remoteproc adsp
+optional:start-wpss-remoteproc wpss
+optional:sleep 1
+optional:stat-optional wlan0_absent_before_mss /sys/class/net/wlan0
+optional:start-qmi-cellular qmi_cellular /tmp/expose-control/qmi-cellular.txt
+optional:sleep 1
+optional:start-mss-remoteproc mss
+optional:wait-qmi-cellular qmi_cellular /tmp/expose-control/qmi-cellular.txt
+optional:stat-optional wlan0_absent_after_qmi /sys/class/net/wlan0
+optional:log done rung17b n-clear ims dcm discovery call
