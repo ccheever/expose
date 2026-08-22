@@ -5,9 +5,9 @@ use std::collections::VecDeque;
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fs;
-#[cfg(target_os = "linux")]
-use std::io::Read;
 use std::io::{self, Write};
+#[cfg(target_os = "linux")]
+use std::io::{BufRead, BufReader, Read};
 #[cfg(target_os = "linux")]
 use std::os::fd::AsRawFd;
 #[cfg(target_os = "linux")]
@@ -18,8 +18,12 @@ use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 #[cfg(target_os = "linux")]
 use std::path::Path;
 use std::path::PathBuf;
+#[cfg(target_os = "linux")]
+use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
+#[cfg(target_os = "linux")]
+use std::time::SystemTime;
 use std::time::{Duration, Instant};
 
 use exact_kernel::protocol::parser::ParsedOp;
@@ -45,8 +49,8 @@ use expose_exact_adapter::{
     ReplayFrame, RootId, ScrollItemProjection, SemanticAction, SemanticRole, ViewId, Viewport,
     EXACT_COUNTER_COUNT_TEST_ID, EXACT_COUNTER_HANDLER_TEST_ID, EXACT_COUNTER_ROOT_ID,
     EXACT_COUNTER_ROOT_TEST_ID, EXACT_SCROLL_HANDLER_TEST_ID, EXACT_SCROLL_ROOT_ID,
-    EXACT_SCROLL_ROOT_TEST_ID, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES, SCROLL_INITIAL_OFFSET,
-    SCROLL_ITEM_COUNT, SCROLL_MAX_OFFSET, SCROLL_MIN_OFFSET,
+    EXACT_SCROLL_ROOT_TEST_ID, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES, MAX_SCROLL_REPLAY_FRAMES,
+    SCROLL_INITIAL_OFFSET, SCROLL_ITEM_COUNT, SCROLL_MAX_OFFSET, SCROLL_MIN_OFFSET,
 };
 use expose_input::{InputEvent, PointerEvent, PointerEventQueue, PointerPhase};
 #[cfg(target_os = "linux")]
@@ -74,14 +78,98 @@ const TOUCH_EVDEV_ENV: &str = "EXPOSE_TOUCH_EVDEV";
 const TOUCH_EVDEV_NAME_ENV: &str = "EXPOSE_TOUCH_EVDEV_NAME";
 const TEXT_RASTERIZER_ENV: &str = "EXPOSE_TEXT_RASTERIZER";
 const RUN_TARGET_ENV: &str = "EXPOSE_RUN_TARGET";
+#[cfg(target_os = "linux")]
+const SUSPEND_MODE_ENV: &str = "EXPOSE_SUSPEND_MODE";
+#[cfg(target_os = "linux")]
+const DISPLAY_TIMED_5_SUSPEND_MODE: &str = "display-timed-5";
+#[cfg(target_os = "linux")]
+const SYSTEM_FREEZE_5_SUSPEND_MODE: &str = "system-freeze-5";
+#[cfg(target_os = "linux")]
+const SYSTEM_POWER_STATE_PATH: &str = "/sys/power/state";
+#[cfg(target_os = "linux")]
+const RTC_WAKEALARM_PATH: &str = "/sys/class/rtc/rtc0/wakealarm";
+#[cfg(target_os = "linux")]
+const RTC_WAKEUP_PATH: &str = "/sys/class/rtc/rtc0/device/power/wakeup";
+#[cfg(target_os = "linux")]
+const N_SILVER_USB_WAKEUP_PATH: &str = "/sys/devices/platform/soc/a600000.ssusb/power/wakeup";
+#[cfg(target_os = "linux")]
+const N_SILVER_GADGET_UDC_PATH: &str = "/config/usb_gadget/expose/UDC";
+#[cfg(target_os = "linux")]
+const N_SILVER_UDC_NAME: &str = "a600000.dwc3";
+#[cfg(target_os = "linux")]
+const N_SILVER_UDC_STATE_PATH: &str = "/sys/class/udc/a600000.dwc3/state";
+#[cfg(target_os = "linux")]
+const WAKEUP_SOURCES_PATH: &str = "/sys/kernel/debug/wakeup_sources";
+#[cfg(target_os = "linux")]
+const N_SILVER_CHECKPOINT_OUTPUT_PATH: &str = "/tmp/expose-control/exact-touch-output.txt";
+#[cfg(target_os = "linux")]
+const N_SILVER_CHECKPOINT_REPLAY_MAX_BYTES: u64 = 131_072;
+#[cfg(target_os = "linux")]
+const N_SILVER_CHECKPOINT_REPLAY_MAX_RECORDS: usize = 64;
+#[cfg(target_os = "linux")]
+const KERNEL_CRTC_REACTIVATE_PATH: &str = "/sys/kernel/debug/dri/0/exact_reactivate";
 const DIRECT_SCROLL_RUN_TARGET: &str = "direct-scroll";
 const SCROLL_PROOF_EVERY_N_ENV: &str = "EXPOSE_SCROLL_PROOF_EVERY_N";
 const DEFAULT_SCROLL_PROOF_EVERY_N: usize = 30;
+#[cfg(target_os = "linux")]
+const GPU_COMPOSITOR_ENV: &str = "EXPOSE_GPU_COMPOSITOR";
+#[cfg(target_os = "linux")]
+const GPU_DRIVER_ENV: &str = "EXPOSE_GPU_DRIVER";
+#[cfg(target_os = "linux")]
+const BATTERY_CURRENT_PATH: &str = "/sys/class/power_supply/battery/current_now";
+#[cfg(target_os = "linux")]
+const BATTERY_VOLTAGE_PATH: &str = "/sys/class/power_supply/battery/voltage_now";
+#[cfg(target_os = "linux")]
+const KGSL_GPUBUSY_PATH: &str = "/sys/class/kgsl/kgsl-3d0/gpubusy";
+#[cfg(target_os = "linux")]
+const RUNG20_SENSOR_CLIENT: &str = "/expose-ssc-sensors";
+#[cfg(target_os = "linux")]
+const RUNG20_SENSOR_TRANSCRIPT: &str = "/tmp/expose-control/rung20-sensor-ui-transcript.txt";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum RunTarget {
     Counter,
     DirectScroll,
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Stage0SuspendMode {
+    Off,
+    DisplayTimed5,
+    SystemFreeze5,
+}
+
+#[cfg(target_os = "linux")]
+impl Stage0SuspendMode {
+    fn from_environment(stage0_noncredit: bool) -> Result<Self> {
+        let Some(value) = env::var_os(SUSPEND_MODE_ENV) else {
+            return Ok(Self::Off);
+        };
+        if !stage0_noncredit {
+            return Err(format!(
+                "{SUSPEND_MODE_ENV} is restricted to stage0 noncredit runs"
+            ));
+        }
+        match value.to_str() {
+            Some(DISPLAY_TIMED_5_SUSPEND_MODE) => Ok(Self::DisplayTimed5),
+            Some(SYSTEM_FREEZE_5_SUSPEND_MODE) => Ok(Self::SystemFreeze5),
+            _ => Err(format!(
+                "{SUSPEND_MODE_ENV} must be {DISPLAY_TIMED_5_SUSPEND_MODE} or {SYSTEM_FREEZE_5_SUSPEND_MODE}"
+            )),
+        }
+    }
+
+    const fn off_seconds(self) -> Option<u64> {
+        match self {
+            Self::Off => None,
+            Self::DisplayTimed5 | Self::SystemFreeze5 => Some(5),
+        }
+    }
+
+    const fn uses_system_freeze(self) -> bool {
+        matches!(self, Self::SystemFreeze5)
+    }
 }
 
 fn selected_run_target(stage0_noncredit: bool) -> Result<RunTarget> {
@@ -202,6 +290,12 @@ const MARKER_MODE_ENV: &str = "EXPOSE_MARKER_MODE";
 #[cfg(target_os = "linux")]
 const STAGE0_ACM_FD_ENV: &str = "EXPOSE_STAGE0_ACM_FD";
 #[cfg(target_os = "linux")]
+const N_SILVER_PHYSICAL_DISCONNECT_TIMEOUT_SECONDS: u64 = 300;
+#[cfg(target_os = "linux")]
+const N_SILVER_PHYSICAL_RECONNECT_TIMEOUT_SECONDS: u64 = 120;
+#[cfg(target_os = "linux")]
+const N_SILVER_PHYSICAL_RECONNECT_TOKEN: &str = "RUNG10_USB_RECONNECTED_00339362A000940";
+#[cfg(target_os = "linux")]
 const S1B_DRY_MODE: &str = "s1b-dry";
 #[cfg(target_os = "linux")]
 const S1B_MARK_MODE: &str = "s1b-mark";
@@ -254,6 +348,7 @@ const MARKER_OPEN_NOFOLLOW: i32 = 0x0002_0000;
 // large enough to read and tap while preserving Exact's logical geometry.
 const STAGE0_PHONE_SCALE: u32 = 3;
 const STAGE0_ATTENDED_SECONDS: u64 = 5 * 60;
+const CAMERA_FRAME_HOLD_SECONDS: u64 = 60;
 const STAGE0_DONE_X: u32 = 92;
 const STAGE0_DONE_Y: u32 = 184;
 const STAGE0_DONE_WIDTH: u32 = 136;
@@ -613,6 +708,16 @@ trait DrmFrameProof {
     }
 
     #[cfg(target_os = "linux")]
+    fn suspend_and_resume(
+        &mut self,
+        _label: &str,
+        _source: &Frame,
+        _off_seconds: u64,
+    ) -> Result<()> {
+        Err("DRM proof backend does not implement suspend/wake".into())
+    }
+
+    #[cfg(target_os = "linux")]
     fn touch_viewport(&self, source: &Frame) -> Result<TargetViewport>;
 }
 
@@ -803,12 +908,424 @@ type ExactDrmPresenter = expose_backend_drm::DrmPresenter<
 >;
 
 #[cfg(target_os = "linux")]
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GpuCompositionStats {
+    api_version: u32,
+    device_id: u32,
+    device_name: String,
+    driver_version: u32,
+    gpu_duration_ns: f64,
+    gpu_ticks: u64,
+    kmd: String,
+    offset_x: u32,
+    offset_y: u32,
+    output_height: u32,
+    output_width: u32,
+    renderer: String,
+    scale: u32,
+    schema_version: u32,
+    source_height: u32,
+    source_width: u32,
+    submit_wall_ns: u64,
+    timestamp_period_ns: f64,
+    total_wall_ns: u64,
+    vendor_id: u32,
+}
+
+#[cfg(target_os = "linux")]
+impl GpuCompositionStats {
+    fn validate(
+        self,
+        source: &Frame,
+        output_width: u32,
+        output_height: u32,
+        scale: u32,
+        expected_offset_x: u32,
+        expected_offset_y: u32,
+    ) -> Result<Self> {
+        if self.schema_version != 1
+            || self.renderer != "mesa-turnip"
+            || self.kmd != "kgsl"
+            || self.source_width != source.width
+            || self.source_height != source.height
+            || self.output_width != output_width
+            || self.output_height != output_height
+            || self.scale != scale
+            || self.offset_x != expected_offset_x
+            || self.offset_y != expected_offset_y
+        {
+            return Err(
+                "GPU compositor stats do not describe the requested Turnip/KGSL composition".into(),
+            );
+        }
+        if self.device_name.is_empty()
+            || self.device_name.len() > 255
+            || self
+                .device_name
+                .bytes()
+                .any(|byte| !(0x20..=0x7e).contains(&byte))
+        {
+            return Err("GPU compositor reported an invalid physical-device name".into());
+        }
+        if self.gpu_ticks == 0
+            || !self.gpu_duration_ns.is_finite()
+            || self.gpu_duration_ns <= 0.0
+            || !self.timestamp_period_ns.is_finite()
+            || self.timestamp_period_ns <= 0.0
+            || self.submit_wall_ns == 0
+            || self.total_wall_ns < self.submit_wall_ns
+        {
+            return Err(
+                "GPU compositor reported invalid timestamp or wall-clock measurements".into(),
+            );
+        }
+        Ok(self)
+    }
+}
+
+#[cfg(target_os = "linux")]
+struct GpuComposition {
+    frame: Frame,
+    stats: GpuCompositionStats,
+    caller_wall_ns: u128,
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Debug)]
+struct GpuCompositor {
+    executable: PathBuf,
+    driver: PathBuf,
+    workspace: PathBuf,
+    sequence: u64,
+}
+
+#[cfg(target_os = "linux")]
+impl GpuCompositor {
+    fn from_environment(require_phone_route: bool) -> Result<Option<Self>> {
+        let executable = env::var_os(GPU_COMPOSITOR_ENV).map(PathBuf::from);
+        let driver = env::var_os(GPU_DRIVER_ENV).map(PathBuf::from);
+        let (Some(executable), Some(driver)) = (executable, driver) else {
+            if env::var_os(GPU_COMPOSITOR_ENV).is_some() || env::var_os(GPU_DRIVER_ENV).is_some() {
+                return Err(format!(
+                    "{GPU_COMPOSITOR_ENV} and {GPU_DRIVER_ENV} must be selected together"
+                ));
+            }
+            return Ok(None);
+        };
+        if !require_phone_route {
+            return Err(
+                "the rung-15 GPU compositor is restricted to the pinned phone route".into(),
+            );
+        }
+        Self::require_plain_file(&executable, true, GPU_COMPOSITOR_ENV)?;
+        Self::require_plain_file(&driver, false, GPU_DRIVER_ENV)?;
+
+        let temporary_root = Path::new("/tmp");
+        if !temporary_root.exists() {
+            fs::DirBuilder::new()
+                .mode(0o1777)
+                .create(temporary_root)
+                .map_err(|error| format!("cannot create /tmp for GPU composition: {error}"))?;
+        }
+        let temporary_metadata = fs::symlink_metadata(temporary_root)
+            .map_err(|error| format!("cannot inspect /tmp for GPU composition: {error}"))?;
+        if !temporary_metadata.is_dir() || temporary_metadata.file_type().is_symlink() {
+            return Err("GPU composition requires /tmp to be a real directory".into());
+        }
+        let workspace = temporary_root.join(format!("expose-rung15-gpu-{}", std::process::id()));
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&workspace)
+            .map_err(|error| {
+                format!(
+                    "cannot create private GPU workspace {}: {error}",
+                    workspace.display()
+                )
+            })?;
+
+        emit_stage0_marker(&format!(
+            "gpu_compositor=armed renderer=mesa-turnip kmd=kgsl executable={} driver={}",
+            compact_marker_text(&executable.display().to_string()),
+            compact_marker_text(&driver.display().to_string()),
+        ));
+        Ok(Some(Self {
+            executable,
+            driver,
+            workspace,
+            sequence: 0,
+        }))
+    }
+
+    fn require_plain_file(path: &Path, executable: bool, name: &str) -> Result<()> {
+        let metadata = fs::symlink_metadata(path)
+            .map_err(|error| format!("cannot inspect {name} {}: {error}", path.display()))?;
+        if !metadata.is_file() || metadata.file_type().is_symlink() {
+            return Err(format!("{name} {} is not a plain file", path.display()));
+        }
+        if executable && metadata.permissions().mode() & 0o111 == 0 {
+            return Err(format!("{name} {} is not executable", path.display()));
+        }
+        Ok(())
+    }
+
+    fn compose(
+        &mut self,
+        source: &Frame,
+        output_width: u32,
+        output_height: u32,
+        scale: u32,
+        translate_y_device: i32,
+    ) -> Result<GpuComposition> {
+        self.sequence = self
+            .sequence
+            .checked_add(1)
+            .ok_or_else(|| "GPU composition sequence overflowed".to_owned())?;
+        let stem = format!("frame-{:08}", self.sequence);
+        let input_path = self.workspace.join(format!("{stem}.input.rgba"));
+        let output_path = self.workspace.join(format!("{stem}.output.rgba"));
+        let stats_path = self.workspace.join(format!("{stem}.stats.json"));
+        fs::write(&input_path, &source.pixels).map_err(|error| {
+            format!(
+                "cannot write GPU compositor input {}: {error}",
+                input_path.display()
+            )
+        })?;
+
+        let start = Instant::now();
+        let status = Command::new(&self.executable)
+            .arg(&self.driver)
+            .arg(&input_path)
+            .arg(&output_path)
+            .arg(&stats_path)
+            .arg(source.width.to_string())
+            .arg(source.height.to_string())
+            .arg(output_width.to_string())
+            .arg(output_height.to_string())
+            .arg(scale.to_string())
+            .arg(translate_y_device.to_string())
+            .status()
+            .map_err(|error| {
+                format!(
+                    "cannot execute GPU compositor {}: {error}",
+                    self.executable.display()
+                )
+            })?;
+        let caller_wall_ns = start.elapsed().as_nanos();
+        if !status.success() {
+            return Err(format!("GPU compositor exited with {status}"));
+        }
+
+        let expected_len = (output_width as usize)
+            .checked_mul(output_height as usize)
+            .and_then(|pixels| pixels.checked_mul(4))
+            .ok_or_else(|| "GPU output byte count overflowed".to_owned())?;
+        let output = fs::read(&output_path).map_err(|error| {
+            format!(
+                "cannot read GPU compositor output {}: {error}",
+                output_path.display()
+            )
+        })?;
+        if output.len() != expected_len {
+            return Err(format!(
+                "GPU compositor returned {} bytes, expected {expected_len}",
+                output.len()
+            ));
+        }
+        let stats_bytes = fs::read(&stats_path).map_err(|error| {
+            format!(
+                "cannot read GPU compositor stats {}: {error}",
+                stats_path.display()
+            )
+        })?;
+        let scaled_width = source
+            .width
+            .checked_mul(scale)
+            .ok_or_else(|| "GPU scaled width overflowed".to_owned())?;
+        let scaled_height = source
+            .height
+            .checked_mul(scale)
+            .ok_or_else(|| "GPU scaled height overflowed".to_owned())?;
+        if scaled_width > output_width || scaled_height > output_height {
+            return Err("GPU scaled source does not fit the output mode".into());
+        }
+        let offset_x = (output_width - scaled_width) / 2;
+        let offset_y = (output_height - scaled_height) / 2;
+        let stats = serde_json::from_slice::<GpuCompositionStats>(&stats_bytes)
+            .map_err(|error| format!("GPU compositor stats are invalid: {error}"))?
+            .validate(
+                source,
+                output_width,
+                output_height,
+                scale,
+                offset_x,
+                offset_y,
+            )?;
+
+        for path in [&input_path, &output_path, &stats_path] {
+            fs::remove_file(path).map_err(|error| {
+                format!(
+                    "cannot remove GPU workspace file {}: {error}",
+                    path.display()
+                )
+            })?;
+        }
+        let mut frame = Frame::new(output_width, output_height);
+        frame.pixels.copy_from_slice(&output);
+        Ok(GpuComposition {
+            frame,
+            stats,
+            caller_wall_ns,
+        })
+    }
+
+    fn shutdown(self) -> Result<()> {
+        fs::remove_dir(&self.workspace).map_err(|error| {
+            format!(
+                "cannot remove private GPU workspace {}: {error}",
+                self.workspace.display()
+            )
+        })
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, Debug)]
+struct PowerSample {
+    battery_current_ua: i64,
+    battery_voltage_uv: u64,
+    battery_power_estimate_uw: u64,
+    kgsl_busy: u64,
+    kgsl_total: u64,
+}
+
+#[cfg(target_os = "linux")]
+impl PowerSample {
+    // These readings intentionally bracket the CPU and GPU composition calls.
+    // They are instantaneous battery-power estimates, not energy attribution.
+    // KGSL's gpubusy surface is retained as a diagnostic: this implementation
+    // can clear it when AXI powers off after the short-lived helper exits, so
+    // the in-command-buffer timestamp query and waited fence prove GPU work.
+    // @ref LLP 0157#15-gpu-composited-ui — rung 15 compares power as well as
+    // pixels and latency, while keeping the measurement claim narrow.
+    fn read() -> Result<Self> {
+        let current_text = fs::read_to_string(BATTERY_CURRENT_PATH)
+            .map_err(|error| format!("cannot read {BATTERY_CURRENT_PATH}: {error}"))?;
+        let battery_current_ua = current_text
+            .trim()
+            .parse::<i64>()
+            .map_err(|error| format!("{BATTERY_CURRENT_PATH} is not a signed integer: {error}"))?;
+        let voltage_text = fs::read_to_string(BATTERY_VOLTAGE_PATH)
+            .map_err(|error| format!("cannot read {BATTERY_VOLTAGE_PATH}: {error}"))?;
+        let battery_voltage_uv = voltage_text.trim().parse::<u64>().map_err(|error| {
+            format!("{BATTERY_VOLTAGE_PATH} is not an unsigned integer: {error}")
+        })?;
+        if battery_voltage_uv == 0 {
+            return Err(format!("{BATTERY_VOLTAGE_PATH} reported zero"));
+        }
+        let battery_power_estimate_uw = u64::try_from(
+            u128::from(battery_current_ua.unsigned_abs())
+                .checked_mul(u128::from(battery_voltage_uv))
+                .ok_or_else(|| "battery power estimate overflowed".to_owned())?
+                / 1_000_000,
+        )
+        .map_err(|_| "battery power estimate does not fit u64".to_owned())?;
+
+        let gpubusy_text = fs::read_to_string(KGSL_GPUBUSY_PATH)
+            .map_err(|error| format!("cannot read {KGSL_GPUBUSY_PATH}: {error}"))?;
+        let mut gpubusy_fields = gpubusy_text.split_ascii_whitespace();
+        let kgsl_busy = gpubusy_fields
+            .next()
+            .ok_or_else(|| format!("{KGSL_GPUBUSY_PATH} omitted busy time"))?
+            .parse::<u64>()
+            .map_err(|error| format!("{KGSL_GPUBUSY_PATH} has invalid busy time: {error}"))?;
+        let kgsl_total = gpubusy_fields
+            .next()
+            .ok_or_else(|| format!("{KGSL_GPUBUSY_PATH} omitted total time"))?
+            .parse::<u64>()
+            .map_err(|error| format!("{KGSL_GPUBUSY_PATH} has invalid total time: {error}"))?;
+        if gpubusy_fields.next().is_some() {
+            return Err(format!("{KGSL_GPUBUSY_PATH} has unexpected extra fields"));
+        }
+        Ok(Self {
+            battery_current_ua,
+            battery_voltage_uv,
+            battery_power_estimate_uw,
+            kgsl_busy,
+            kgsl_total,
+        })
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, Debug)]
+struct PowerComparison {
+    cpu_before: PowerSample,
+    cpu_after: PowerSample,
+    gpu_before: PowerSample,
+    gpu_after: PowerSample,
+}
+
+#[cfg(target_os = "linux")]
+impl PowerComparison {
+    fn cpu_power_estimate_uw(self) -> u64 {
+        self.cpu_before
+            .battery_power_estimate_uw
+            .saturating_add(self.cpu_after.battery_power_estimate_uw)
+            / 2
+    }
+
+    fn gpu_power_estimate_uw(self) -> u64 {
+        self.gpu_before
+            .battery_power_estimate_uw
+            .saturating_add(self.gpu_after.battery_power_estimate_uw)
+            / 2
+    }
+
+    fn cpu_kgsl_work(self) -> (u64, u64) {
+        Self::kgsl_work(self.cpu_before, self.cpu_after)
+    }
+
+    fn gpu_kgsl_work(self) -> (u64, u64) {
+        Self::kgsl_work(self.gpu_before, self.gpu_after)
+    }
+
+    fn kgsl_work(before: PowerSample, after: PowerSample) -> (u64, u64) {
+        // Qualcomm implementations expose either accumulating values or the
+        // most recent interval and may clear the latter when AXI powers off.
+        // Difference a forward pair; after a reset use the post-operation
+        // interval. A zero pair is reported honestly but is not an execution
+        // veto because this driver may clear the interval on AXI power-off.
+        let busy = after
+            .kgsl_busy
+            .checked_sub(before.kgsl_busy)
+            .unwrap_or(after.kgsl_busy);
+        let total = after
+            .kgsl_total
+            .checked_sub(before.kgsl_total)
+            .unwrap_or(after.kgsl_total);
+        (busy, total)
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Debug)]
+struct GpuFrameMetric {
+    cpu_reference_ns: u128,
+    gpu: GpuCompositionStats,
+    gpu_caller_wall_ns: u128,
+    power: PowerComparison,
+}
+
+#[cfg(target_os = "linux")]
 struct DrmProof {
     presenter: Option<ExactDrmPresenter>,
     capture_dir: Option<PathBuf>,
     writeback_enabled: bool,
     hold_seconds: u64,
     scale: u32,
+    gpu: Option<GpuCompositor>,
+    gpu_metrics: Vec<GpuFrameMetric>,
 }
 
 #[cfg(target_os = "linux")]
@@ -825,6 +1342,305 @@ struct DrmFrameAttempt<'a> {
     offset_y: u32,
     cadence: ProofCadence,
     expected: Option<expose_backend_drm::PreparedXrgb8888>,
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct SystemFreezeReceipt {
+    elapsed_wall_ms: u128,
+    rtc_alarm_epoch: String,
+    suspend_attempts: u32,
+}
+
+#[cfg(target_os = "linux")]
+fn emit_active_wakeup_sources(phase: &str) {
+    let Ok(document) = fs::read_to_string(WAKEUP_SOURCES_PATH) else {
+        emit_stage0_marker(&format!(
+            "suspend=wakeup-source-snapshot phase={phase} result=unavailable"
+        ));
+        return;
+    };
+    let mut active = 0usize;
+    for line in document.lines().skip(1) {
+        let fields: Vec<_> = line.split_ascii_whitespace().collect();
+        if fields.len() < 6 || fields[5].parse::<u64>().unwrap_or(0) == 0 {
+            continue;
+        }
+        active += 1;
+        if active <= 16 {
+            emit_stage0_marker(&format!(
+                "suspend=wakeup-source-active phase={phase} name={} active_since_ms={}",
+                compact_marker_text(fields[0]),
+                fields[5]
+            ));
+        }
+    }
+    emit_stage0_marker(&format!(
+        "suspend=wakeup-source-snapshot phase={phase} result=ok active_count={active} emitted_count={}",
+        active.min(16)
+    ));
+}
+
+#[cfg(target_os = "linux")]
+fn wait_for_n_silver_disconnect_confirmation(touch: &mut RealTouchStream) -> Result<()> {
+    // The initial-frame-ready line is the final live cue. Candidate 323 proved
+    // that even the following prompt write can block in the gadget tty before
+    // the owner removes the cable, so cross this boundary before retaining any
+    // additional marker.
+    disable_stage0_direct_marker_transport();
+    emit_stage0_marker(&format!(
+        "suspend=physical-usb-disconnect-required controller=a600000.dwc3 action=unplug-n-silver-usb-then-tap-done timeout_seconds={N_SILVER_PHYSICAL_DISCONNECT_TIMEOUT_SECONDS} count_state=count-0 confirmation=real-touch-done-button host_acm_close=required"
+    ));
+    // N-SILVER's UDC state remained `configured` through two independently
+    // observed physical cable removals. A local touch after removal is the
+    // device-side attendance boundary; the pinned Minisforum ACM close is the
+    // independent physical-link proof. Disable direct ACM writes before that
+    // link disappears so touch and PM progress can only depend on local state.
+    //
+    // @ref LLP 0157#10-suspend-and-wake — physical removal is established by
+    // paired local-owner intent and serial/port-pinned host enumeration, not a
+    // stale gadget-controller status string.
+    let deadline = Instant::now()
+        .checked_add(Duration::from_secs(
+            N_SILVER_PHYSICAL_DISCONNECT_TIMEOUT_SECONDS,
+        ))
+        .ok_or_else(|| "N-SILVER disconnect-confirmation deadline overflowed".to_owned())?;
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err("N-SILVER physical disconnect confirmation timed out".into());
+        }
+        let Some(input) = touch.read_down(remaining)? else {
+            return Err("N-SILVER physical disconnect confirmation timed out".into());
+        };
+        let InputEvent::Pointer(pointer) = input else {
+            return Err("disconnect confirmation returned a non-pointer event".into());
+        };
+        if stage0_done_rect().contains(pointer.x, pointer.y) {
+            N_SILVER_PHYSICAL_DISCONNECT_CONFIRMED
+                .store(true, std::sync::atomic::Ordering::Release);
+            emit_stage0_marker(&format!(
+                "suspend=physical-usb-disconnect-confirmed confirmation=real-touch-done-button logical_x={:.3} logical_y={:.3} host_acm_close=required count_state=count-0",
+                pointer.x, pointer.y
+            ));
+            return Ok(());
+        }
+        emit_stage0_marker(&format!(
+            "suspend=physical-usb-disconnect-confirmation-miss logical_x={:.3} logical_y={:.3} action=wait-for-done-button",
+            pointer.x, pointer.y
+        ));
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn wait_for_n_silver_reconnect_token() -> Result<()> {
+    let fd = env::var(STAGE0_ACM_FD_ENV)
+        .map_err(|_| format!("{STAGE0_ACM_FD_ENV} is required for N-SILVER reconnect proof"))?
+        .parse::<i32>()
+        .map_err(|_| format!("{STAGE0_ACM_FD_ENV} is not an integer"))?;
+    if !(0..=1024).contains(&fd) {
+        return Err(format!("{STAGE0_ACM_FD_ENV} is out of range"));
+    }
+    let deadline = Instant::now()
+        .checked_add(Duration::from_secs(
+            N_SILVER_PHYSICAL_RECONNECT_TIMEOUT_SECONDS,
+        ))
+        .ok_or_else(|| "N-SILVER reconnect-token deadline overflowed".to_owned())?;
+    loop {
+        let line = read_stage0_acm_line(fd, deadline)
+            .map_err(|error| format!("N-SILVER reconnect token failed: {error}"))?;
+        if line.trim() == N_SILVER_PHYSICAL_RECONNECT_TOKEN {
+            N_SILVER_RECONNECT_TOKEN_CONFIRMED.store(true, std::sync::atomic::Ordering::Release);
+            return Ok(());
+        }
+        emit_stage0_marker(&format!(
+            "wake=physical-usb-reconnect-token-ignored value={} action=wait-for-pinned-host-token",
+            compact_marker_text(&line)
+        ));
+    }
+}
+
+// @ref LLP 0157#10-suspend-and-wake — the system-freeze rung delegates
+// display/device quiesce to Linux PM while Exact's process and DRM state remain
+// resident. rtc0 is the sole bounded unattended wake source; a too-early wake
+// is rejected instead of being mislabeled as the five-second off interval.
+#[cfg(target_os = "linux")]
+fn timed_system_freeze(off_seconds: u64) -> Result<SystemFreezeReceipt> {
+    if off_seconds == 0 || off_seconds > 30 {
+        return Err("system-freeze interval must be between 1 and 30 seconds".into());
+    }
+
+    let power_states = fs::read_to_string(SYSTEM_POWER_STATE_PATH)
+        .map_err(|error| format!("cannot read {SYSTEM_POWER_STATE_PATH}: {error}"))?;
+    if !power_states
+        .split_ascii_whitespace()
+        .any(|state| state == "freeze")
+    {
+        return Err(format!(
+            "{SYSTEM_POWER_STATE_PATH} does not advertise suspend-to-idle freeze"
+        ));
+    }
+    let rtc_wakeup = fs::read_to_string(RTC_WAKEUP_PATH)
+        .map_err(|error| format!("cannot read {RTC_WAKEUP_PATH}: {error}"))?;
+    if rtc_wakeup.trim() != "enabled" {
+        return Err(format!(
+            "rtc0 is not an enabled wake source: {}",
+            compact_marker_text(rtc_wakeup.trim())
+        ));
+    }
+
+    let usb_wakeup = fs::read_to_string(N_SILVER_USB_WAKEUP_PATH)
+        .map_err(|error| format!("cannot read {N_SILVER_USB_WAKEUP_PATH}: {error}"))?;
+    if usb_wakeup.trim() != "enabled" {
+        return Err(format!(
+            "N-SILVER USB wake source is not enabled before bounded quiesce: {}",
+            compact_marker_text(usb_wakeup.trim())
+        ));
+    }
+    let gadget_udc = fs::read_to_string(N_SILVER_GADGET_UDC_PATH)
+        .map_err(|error| format!("cannot read {N_SILVER_GADGET_UDC_PATH}: {error}"))?;
+    if gadget_udc.trim() != N_SILVER_UDC_NAME {
+        return Err(format!(
+            "N-SILVER control gadget is not bound to the expected UDC: {}",
+            compact_marker_text(gadget_udc.trim())
+        ));
+    }
+    // The attached peripheral role was the only device-PM blocker in the
+    // earlier freeze probes. Keep the gadget binding and wake policy intact so
+    // the pinned host can enumerate naturally after local state is restored.
+    // N-SILVER's phone-side UDC string is diagnostic only: candidate 322 proved
+    // it can remain `configured` while the Minisforum observes a physical ACM
+    // close and the owner locally confirms removal on the phone.
+    let disconnected_state = fs::read_to_string(N_SILVER_UDC_STATE_PATH).map_err(|error| {
+        format!(
+            "cannot read {N_SILVER_UDC_STATE_PATH} after local disconnect confirmation: {error}"
+        )
+    })?;
+    emit_stage0_marker(&format!(
+        "suspend=usb-link-quiesce-admitted controller=a600000.dwc3 phone_udc_state={} phone_udc_authority=diagnostic-only confirmation=real-touch-done-button host_acm_close=required count_state=count-0",
+        compact_marker_text(&disconnected_state)
+    ));
+
+    let retained_usb_wakeup = fs::read_to_string(N_SILVER_USB_WAKEUP_PATH)
+        .map_err(|error| format!("cannot verify {N_SILVER_USB_WAKEUP_PATH}: {error}"))?;
+    if retained_usb_wakeup.trim() != "enabled" {
+        return Err(format!(
+            "N-SILVER USB wake policy changed across physical disconnect: {}",
+            compact_marker_text(retained_usb_wakeup.trim())
+        ));
+    }
+    let retained_gadget_udc = fs::read_to_string(N_SILVER_GADGET_UDC_PATH)
+        .map_err(|error| format!("cannot verify {N_SILVER_GADGET_UDC_PATH}: {error}"))?;
+    if retained_gadget_udc.trim() != N_SILVER_UDC_NAME {
+        return Err(format!(
+            "N-SILVER gadget binding changed across physical disconnect: {}",
+            compact_marker_text(retained_gadget_udc.trim())
+        ));
+    }
+    emit_stage0_marker(&format!(
+        "suspend=usb-link-quiesce-ready controller=a600000.dwc3 phone_udc_state={} gadget=bound usb_wakeup=enabled host_acm_close=required restore=not-required",
+        compact_marker_text(&disconnected_state)
+    ));
+    emit_active_wakeup_sources("before-system-freeze");
+
+    let suspend_result = (|| -> Result<(u128, String, u32)> {
+        'suspend_attempts: loop {
+            const MAX_SUSPEND_ATTEMPTS: u32 = 3;
+            for suspend_attempt in 1..=MAX_SUSPEND_ATTEMPTS {
+                let existing_alarm = fs::read_to_string(RTC_WAKEALARM_PATH)
+                    .map_err(|error| format!("cannot read {RTC_WAKEALARM_PATH}: {error}"))?;
+                if existing_alarm
+                    .trim()
+                    .parse::<u64>()
+                    .ok()
+                    .is_some_and(|epoch| epoch != 0)
+                {
+                    fs::write(RTC_WAKEALARM_PATH, b"0\n").map_err(|error| {
+                        format!("cannot clear armed {RTC_WAKEALARM_PATH}: {error}")
+                    })?;
+                }
+                fs::write(RTC_WAKEALARM_PATH, format!("+{off_seconds}\n"))
+                    .map_err(|error| format!("cannot arm {RTC_WAKEALARM_PATH}: {error}"))?;
+                let rtc_alarm_epoch = fs::read_to_string(RTC_WAKEALARM_PATH)
+                    .map_err(|error| format!("cannot verify {RTC_WAKEALARM_PATH}: {error}"))?
+                    .trim()
+                    .to_owned();
+                if rtc_alarm_epoch
+                    .parse::<u64>()
+                    .ok()
+                    .filter(|epoch| *epoch != 0)
+                    .is_none()
+                {
+                    let _ = fs::write(RTC_WAKEALARM_PATH, b"0\n");
+                    return Err(format!(
+                        "rtc0 wakealarm did not arm to a nonzero epoch: {}",
+                        compact_marker_text(&rtc_alarm_epoch)
+                    ));
+                }
+
+                emit_stage0_marker(&format!(
+                    "suspend=system-freeze-enter state=freeze wake_source=rtc0 rtc_alarm_epoch={} requested_off_seconds={off_seconds} suspend_attempt={suspend_attempt} usb_link=local-touch-confirmed host_acm_close=required usb_wakeup=enabled gadget=bound",
+                    compact_marker_text(&rtc_alarm_epoch),
+                ));
+                thread::sleep(Duration::from_millis(750));
+                let started = SystemTime::now();
+                let suspend_result = fs::write(SYSTEM_POWER_STATE_PATH, b"freeze\n");
+                let returned = SystemTime::now();
+                let clear_result = fs::write(RTC_WAKEALARM_PATH, b"0\n");
+                clear_result.map_err(|error| {
+                    format!("cannot clear rtc0 wakealarm after suspend attempt: {error}")
+                })?;
+                match suspend_result {
+                    Ok(()) => {
+                        let elapsed_wall_ms = returned
+                            .duration_since(started)
+                            .map_err(|error| {
+                                format!("wall clock moved backwards across system freeze: {error}")
+                            })?
+                            .as_millis();
+                        break 'suspend_attempts Ok((
+                            elapsed_wall_ms,
+                            rtc_alarm_epoch,
+                            suspend_attempt,
+                        ));
+                    }
+                    Err(error)
+                        if error.raw_os_error() == Some(16)
+                            && suspend_attempt < MAX_SUSPEND_ATTEMPTS =>
+                    {
+                        emit_stage0_marker(&format!(
+                            "suspend=system-freeze-retry suspend_attempt={suspend_attempt} errno=16 reason=kernel-pm-busy"
+                        ));
+                        emit_active_wakeup_sources("after-kernel-pm-busy");
+                        thread::sleep(Duration::from_millis(750));
+                    }
+                    Err(error) => {
+                        return Err(format!(
+                            "system-freeze write to {SYSTEM_POWER_STATE_PATH} failed on attempt {suspend_attempt}: {error}"
+                        ));
+                    }
+                }
+            }
+            unreachable!("bounded suspend loop must return or break")
+        }
+    })();
+
+    let (elapsed_wall_ms, rtc_alarm_epoch, suspend_attempts) = suspend_result?;
+
+    let minimum_elapsed_ms = u128::from(off_seconds.saturating_sub(1)) * 1_000;
+    if elapsed_wall_ms < minimum_elapsed_ms {
+        return Err(format!(
+            "system freeze woke too early: requested_seconds={off_seconds} elapsed_wall_ms={elapsed_wall_ms}"
+        ));
+    }
+    emit_stage0_marker(&format!(
+        "wake=system-freeze-returned state=freeze wake_source=rtc0 requested_off_seconds={off_seconds} elapsed_wall_ms={elapsed_wall_ms} rtc_alarm_cleared=true suspend_attempts={suspend_attempts} usb_link=local-touch-confirmed host_acm_close=required usb_wakeup_policy=retained-enabled usb_gadget_binding=retained"
+    ));
+    Ok(SystemFreezeReceipt {
+        elapsed_wall_ms,
+        rtc_alarm_epoch,
+        suspend_attempts,
+    })
 }
 
 #[cfg(target_os = "linux")]
@@ -909,7 +1725,7 @@ impl CadencedFramePresenter for DrmFrameAttempt<'_> {
                 capture.height(),
                 capture.pixels(),
             )?;
-            println!(
+            let proof_marker = format!(
                 "drm.exact.{} source_rgba_sha256={} scanout_rgba_sha256={} xr24_sha256={} completion_slot={} writeback_equal=true letterbox_offset={},{} capture={}",
                 self.label,
                 self.source.sha256_hex(),
@@ -920,6 +1736,13 @@ impl CadencedFramePresenter for DrmFrameAttempt<'_> {
                 self.offset_y,
                 capture_path.display(),
             );
+            println!("{proof_marker}");
+            if self.label.starts_with("camera-live-") {
+                // @ref LLP 0167#completion-evidence — sampled camera CWB
+                // identities must survive the temporary boot, not only the
+                // presenter's local transcript.
+                emit_stage0_marker(&proof_marker);
+            }
         } else {
             println!(
                 "drm.exact.{} source_rgba_sha256={} scanout_rgba_sha256={} xr24_sha256={} completion=out-fence writeback=disabled letterbox_offset={},{}",
@@ -932,6 +1755,62 @@ impl CadencedFramePresenter for DrmFrameAttempt<'_> {
             );
         }
         Ok(())
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn arm_kernel_crtc_reactivation(crtc_id: u32, delay_millis: u32) -> Result<()> {
+    if crtc_id == 0 {
+        return Err("kernel CRTC reactivation requires a nonzero CRTC id".to_owned());
+    }
+    if !(100..=30_000).contains(&delay_millis) {
+        return Err("kernel CRTC reactivation delay must be in 100..=30000 ms".to_owned());
+    }
+    let command = format!("{crtc_id} {delay_millis}");
+    fs::write(KERNEL_CRTC_REACTIVATE_PATH, command.as_bytes()).map_err(|error| {
+        format!(
+            "cannot arm kernel CRTC reactivation through {KERNEL_CRTC_REACTIVATE_PATH}: {error}"
+        )
+    })
+}
+
+#[cfg(target_os = "linux")]
+fn wait_for_kernel_crtc_reactivation(
+    crtc_id: u32,
+    delay_millis: u32,
+    timeout: Duration,
+) -> Result<String> {
+    let deadline = Instant::now() + timeout;
+    let expected_crtc = format!("crtc={crtc_id}");
+    let expected_delay = format!("delay_ms={delay_millis}");
+    loop {
+        let status = fs::read_to_string(KERNEL_CRTC_REACTIVATE_PATH).map_err(|error| {
+            format!(
+                "cannot read kernel CRTC reactivation status from {KERNEL_CRTC_REACTIVATE_PATH}: {error}"
+            )
+        })?;
+        let status = status.trim();
+        if status.contains("status=accepted") {
+            if !status.contains(&expected_crtc) || !status.contains(&expected_delay) {
+                return Err(format!(
+                    "kernel CRTC reactivation accepted the wrong transaction: {status}"
+                ));
+            }
+            return Ok(status.to_owned());
+        }
+        if status.contains("status=error") || status.contains("status=invalid") {
+            return Err(format!("kernel CRTC reactivation failed: {status}"));
+        }
+        if Instant::now() >= deadline {
+            return Err(format!(
+                "kernel CRTC reactivation status timed out after {} ms: {status}",
+                timeout.as_millis()
+            ));
+        }
+        // The stage0 payload can inherit a constrained scheduling class. Sleep
+        // instead of spinning so the high-priority kernel worker and its DRM
+        // commit tail always get CPU time after the panel-off boundary.
+        thread::sleep(Duration::from_millis(10));
     }
 }
 
@@ -972,12 +1851,18 @@ impl DrmProof {
                 route.height(),
             ));
         }
-        let writeback = match capture_dir {
-            Some(_) => Some(profile.writeback().ok_or_else(|| {
-                "DRM capture requested but profile has no writeback connector pins".to_owned()
-            })?),
-            None => None,
-        };
+        let writeback = capture_dir.and_then(|_| profile.writeback());
+        let qualcomm_cwb = capture_dir.and_then(|_| profile.qualcomm_cwb());
+        if capture_dir.is_some() && writeback.is_none() && qualcomm_cwb.is_none() {
+            return Err(
+                "DRM capture requested but profile has no writeback or Qualcomm CWB pins".into(),
+            );
+        }
+        if writeback.is_some() && qualcomm_cwb.is_some() {
+            return Err(
+                "DRM profile cannot select standard writeback and Qualcomm CWB together".into(),
+            );
+        }
         let config = DrmConfig::new(
             route.connector_id(),
             route.crtc_id(),
@@ -995,6 +1880,9 @@ impl DrmProof {
         if let Some(writeback) = writeback {
             kernel = kernel.with_writeback(writeback);
         }
+        if let Some(cwb) = qualcomm_cwb {
+            kernel = kernel.with_qualcomm_cwb(cwb);
+        }
         let session = DrmSession::new(profile.pinned().clone(), kernel);
         if let Some(capture_dir) = capture_dir {
             fs::create_dir_all(capture_dir).map_err(|error| {
@@ -1006,9 +1894,10 @@ impl DrmProof {
         } else {
             1
         };
+        let gpu = GpuCompositor::from_environment(require_phone_route)?;
         let hold_seconds = if require_phone_route { 0 } else { hold_seconds };
-        match writeback {
-            Some(writeback) => println!(
+        match (writeback, qualcomm_cwb) {
+            (Some(writeback), None) => println!(
                 "Exact DRM proof node={node} mode={}x{} connector={} crtc={} plane={} writeback={} exact_viewport={}x{} scale={scale} hold_seconds={hold_seconds}",
                 route.width(),
                 route.height(),
@@ -1019,7 +1908,18 @@ impl DrmProof {
                 WIDTH,
                 HEIGHT,
             ),
-            None => println!(
+            (None, Some(cwb)) => println!(
+                "Exact DRM proof node={node} mode={}x{} connector={} crtc={} plane={} qualcomm_cwb={} exact_viewport={}x{} scale={scale} hold_seconds={hold_seconds}",
+                route.width(),
+                route.height(),
+                route.connector_id(),
+                route.crtc_id(),
+                route.plane_id(),
+                cwb.connector_id(),
+                WIDTH,
+                HEIGHT,
+            ),
+            (None, None) => println!(
                 "Exact DRM presentation node={node} mode={}x{} connector={} crtc={} plane={} writeback=disabled exact_viewport={}x{} scale={scale} hold_seconds={hold_seconds}",
                 route.width(),
                 route.height(),
@@ -1029,13 +1929,16 @@ impl DrmProof {
                 WIDTH,
                 HEIGHT,
             ),
+            (Some(_), Some(_)) => unreachable!("mutually exclusive above"),
         }
         Ok(Self {
             presenter: Some(DrmPresenter::new(config, session)),
             capture_dir: capture_dir.map(PathBuf::from),
-            writeback_enabled: writeback.is_some(),
+            writeback_enabled: writeback.is_some() || qualcomm_cwb.is_some(),
             hold_seconds,
             scale,
+            gpu,
+            gpu_metrics: Vec::new(),
         })
     }
 
@@ -1069,17 +1972,120 @@ impl DrmProof {
         cadence: ProofCadence,
         translate_y_device: i32,
     ) -> Result<()> {
+        let presenter_config = self
+            .presenter
+            .as_ref()
+            .ok_or_else(|| "DRM presenter is already shut down".to_owned())?;
+        let mode_width = presenter_config.config().mode_width();
+        let mode_height = presenter_config.config().mode_height();
+        let cpu_power_before = if self.gpu.is_some() {
+            Some(PowerSample::read()?)
+        } else {
+            None
+        };
+        let cpu_start = Instant::now();
+        let (cpu_reference, offset_x, offset_y) = centered_letterbox_translated(
+            source,
+            mode_width,
+            mode_height,
+            self.scale,
+            translate_y_device,
+        )?;
+        let cpu_reference_ns = cpu_start.elapsed().as_nanos();
+        let cpu_power_after = if self.gpu.is_some() {
+            Some(PowerSample::read()?)
+        } else {
+            None
+        };
+        let scanout = if let Some(gpu) = self.gpu.as_mut() {
+            let gpu_power_before = PowerSample::read()?;
+            let composition = gpu.compose(
+                source,
+                mode_width,
+                mode_height,
+                self.scale,
+                translate_y_device,
+            )?;
+            let gpu_power_after = PowerSample::read()?;
+            if composition.frame.pixels != cpu_reference.pixels {
+                return Err(format!(
+                    "Exact {label} Turnip composition differs from CPU reference: cpu_sha256={} gpu_sha256={}",
+                    cpu_reference.sha256_hex(),
+                    composition.frame.sha256_hex(),
+                ));
+            }
+            let power = PowerComparison {
+                cpu_before: cpu_power_before
+                    .ok_or_else(|| "CPU power sample was not armed".to_owned())?,
+                cpu_after: cpu_power_after
+                    .ok_or_else(|| "CPU power sample was not completed".to_owned())?,
+                gpu_before: gpu_power_before,
+                gpu_after: gpu_power_after,
+            };
+            let (cpu_kgsl_busy_work, cpu_kgsl_total_work) = power.cpu_kgsl_work();
+            let (gpu_kgsl_busy_work, gpu_kgsl_total_work) = power.gpu_kgsl_work();
+            let gpu_kgsl_busy_observed = gpu_kgsl_busy_work != 0 && gpu_kgsl_total_work != 0;
+            emit_stage0_marker(&format!(
+                "frame={label} gpu_composite=accepted renderer={} kmd={} device={} gpu_submission_proof=timestamp-query+fence source_rgba_sha256={} scanout_rgba_sha256={} cpu_reference_equal=true cpu_reference_ns={cpu_reference_ns} gpu_ticks={} gpu_duration_ns={:.3} gpu_submit_wall_ns={} gpu_total_wall_ns={} gpu_caller_wall_ns={} cpu_battery_power_estimate_uw={} gpu_battery_power_estimate_uw={} cpu_kgsl_busy_work={} cpu_kgsl_total_work={} gpu_kgsl_busy_work={} gpu_kgsl_total_work={} gpu_kgsl_busy_observed={gpu_kgsl_busy_observed}",
+                composition.stats.renderer,
+                composition.stats.kmd,
+                compact_marker_text(&composition.stats.device_name),
+                source.sha256_hex(),
+                composition.frame.sha256_hex(),
+                composition.stats.gpu_ticks,
+                composition.stats.gpu_duration_ns,
+                composition.stats.submit_wall_ns,
+                composition.stats.total_wall_ns,
+                composition.caller_wall_ns,
+                power.cpu_power_estimate_uw(),
+                power.gpu_power_estimate_uw(),
+                cpu_kgsl_busy_work,
+                cpu_kgsl_total_work,
+                gpu_kgsl_busy_work,
+                gpu_kgsl_total_work,
+            ));
+            println!(
+                "drm.exact.{label}.gpu renderer={} kmd={} device={} vendor_id=0x{:04x} device_id=0x{:04x} api_version={} driver_version={} gpu_submission_proof=timestamp-query+fence source_rgba_sha256={} scanout_rgba_sha256={} cpu_reference_equal=true cpu_reference_ns={cpu_reference_ns} gpu_ticks={} timestamp_period_ns={} gpu_duration_ns={:.3} gpu_submit_wall_ns={} gpu_total_wall_ns={} gpu_caller_wall_ns={} cpu_battery_current_ua={} cpu_battery_voltage_uv={} cpu_battery_power_estimate_uw={} gpu_battery_current_ua={} gpu_battery_voltage_uv={} gpu_battery_power_estimate_uw={} cpu_kgsl_busy_work={} cpu_kgsl_total_work={} gpu_kgsl_busy_work={} gpu_kgsl_total_work={} gpu_kgsl_busy_observed={gpu_kgsl_busy_observed}",
+                composition.stats.renderer,
+                composition.stats.kmd,
+                composition.stats.device_name,
+                composition.stats.vendor_id,
+                composition.stats.device_id,
+                composition.stats.api_version,
+                composition.stats.driver_version,
+                source.sha256_hex(),
+                composition.frame.sha256_hex(),
+                composition.stats.gpu_ticks,
+                composition.stats.timestamp_period_ns,
+                composition.stats.gpu_duration_ns,
+                composition.stats.submit_wall_ns,
+                composition.stats.total_wall_ns,
+                composition.caller_wall_ns,
+                power.cpu_after.battery_current_ua,
+                power.cpu_after.battery_voltage_uv,
+                power.cpu_power_estimate_uw(),
+                power.gpu_after.battery_current_ua,
+                power.gpu_after.battery_voltage_uv,
+                power.gpu_power_estimate_uw(),
+                cpu_kgsl_busy_work,
+                cpu_kgsl_total_work,
+                gpu_kgsl_busy_work,
+                gpu_kgsl_total_work,
+            );
+            self.gpu_metrics.push(GpuFrameMetric {
+                cpu_reference_ns,
+                gpu: composition.stats,
+                gpu_caller_wall_ns: composition.caller_wall_ns,
+                power,
+            });
+            composition.frame
+        } else {
+            cpu_reference
+        };
         let presenter = self
             .presenter
             .as_mut()
             .ok_or_else(|| "DRM presenter is already shut down".to_owned())?;
-        let (scanout, offset_x, offset_y) = centered_letterbox_translated(
-            source,
-            presenter.config().mode_width(),
-            presenter.config().mode_height(),
-            self.scale,
-            translate_y_device,
-        )?;
         let mut attempt = DrmFrameAttempt {
             presenter,
             capture_dir: self.capture_dir.as_deref(),
@@ -1114,14 +2120,325 @@ impl DrmProof {
         self.present_with_cadence(label, source, ProofCadence::Full)
     }
 
+    // @ref LLP 0168#current-implementation-evidence — image 026 avoids the
+    // legacy DPMS-off ioctl that can retain the modeset transaction ahead of
+    // a reported-but-not-physical wake, while preserving the exact scanout.
+    fn suspend_and_resume_with_nonblocking_crtc_cycle(
+        &mut self,
+        label: &str,
+        source: &Frame,
+        off_seconds: u64,
+    ) -> Result<()> {
+        const HELPER_TIMEOUT_MS: u32 = 3_000;
+        const REACTIVATION_SETTLE_MS: u64 = 750;
+        let source_sha256 = source.sha256_hex();
+        let off_millis = u32::try_from(off_seconds)
+            .ok()
+            .and_then(|seconds| seconds.checked_mul(1_000))
+            .ok_or_else(|| "retained CRTC cycle delay overflowed".to_owned())?;
+        let helper_executable = env::current_exe().map_err(|error| {
+            format!("cannot resolve retained CRTC wake helper executable: {error}")
+        })?;
+        let presenter = self
+            .presenter
+            .as_mut()
+            .ok_or_else(|| "DRM presenter is already shut down".to_owned())?;
+        let route = presenter.transport_mut().profile().route();
+        let connector_id = route.connector_id();
+        let crtc_id = route.crtc_id();
+        let mut reactivation = presenter
+            .transport_mut()
+            .kernel_mut()
+            .prepare_crtc_reactivation(&helper_executable, crtc_id, off_millis, HELPER_TIMEOUT_MS)
+            .map_err(|error| format!("cannot prepare retained CRTC wake helper: {error}"))?;
+        emit_stage0_marker(&format!(
+            "wake=crtc-reactivation-helper-ready frame={label} connector={connector_id} crtc={crtc_id} off_millis={off_millis} process=fresh-exec-pre-deactivate active=1"
+        ));
+        emit_stage0_marker(&format!(
+            "suspend=display-crtc-deactivate-begin frame={label} source_rgba_sha256={source_sha256} connector={connector_id} crtc={crtc_id} active=0 flags=nonblock,allow-modeset fence=none preserved=connector,mode,plane,framebuffer"
+        ));
+        reactivation
+            .trigger()
+            .map_err(|error| format!("cannot trigger retained CRTC wake helper: {error}"))?;
+        emit_stage0_marker(&format!(
+            "wake=crtc-reactivation-helper-triggered frame={label} crtc={crtc_id} off_millis={off_millis} deadline=absolute-monotonic"
+        ));
+        disable_stage0_direct_marker_transport();
+        presenter
+            .transport_mut()
+            .kernel_mut()
+            .deactivate_crtc_nonblocking(crtc_id)
+            .map_err(|error| format!("cannot submit nonblocking CRTC deactivation: {error}"))?;
+        emit_stage0_marker(&format!(
+            "suspend=display-crtc-deactivate-accepted frame={label} crtc={crtc_id} completion=nonblocking-atomic-submit-no-fence active=0 route_preserved=true"
+        ));
+        reactivation
+            .wait()
+            .map_err(|error| format!("retained CRTC wake helper failed: {error}"))?;
+        emit_stage0_marker(&format!(
+            "suspend=display-quiesced frame={label} completion=bounded-active-zero-interval owner_visual_observation_required=true requested_off_seconds={off_seconds} route_preserved=true"
+        ));
+        emit_stage0_marker(&format!(
+            "suspend=display-off-interval-complete frame={label} off_seconds={off_seconds} wait=prearmed-crtc-reactivation-helper route_preserved=true"
+        ));
+        emit_stage0_marker(&format!(
+            "wake=display-reactivate-accepted frame={label} completion=fresh-helper-nonblocking-atomic-submit active=1 route_preserved=true legacy_dpms_off_inflight=false"
+        ));
+        thread::sleep(Duration::from_millis(REACTIVATION_SETTLE_MS));
+        emit_stage0_marker(&format!(
+            "wake=display-reactivation-released frame={label} completion=submit-returned settle_ms={REACTIVATION_SETTLE_MS} retained_frame=true owner_visual_required=true"
+        ));
+        Ok(())
+    }
+
+    // @ref LLP 0157#10-suspend-and-wake — Linux's legacy DPMS compatibility
+    // ioctl turns off the retained scanout graph but can remain blocked after
+    // doing so. A sacrificial thread owns only that ioctl; the resident Exact
+    // state owner remains schedulable while the N-SILVER diagnostic kernel
+    // proves inactive state and submits the delayed ACTIVE=1 transition.
+    fn suspend_and_resume(&mut self, label: &str, source: &Frame, off_seconds: u64) -> Result<()> {
+        // Arm slightly beyond the requested interval so the pre-readied helper
+        // can enter DPMS-off without shortening the visible five-second dwell.
+        const DPMS_DISPATCH_GUARD_MS: u32 = 250;
+        const DPMS_HELPER_READY_TIMEOUT_MS: u32 = 3_000;
+        const REACTIVATION_STATUS_TIMEOUT_MS: u64 = 9_000;
+        const REACTIVATION_SETTLE_MS: u64 = 500;
+        if off_seconds == 0 || off_seconds > 30 {
+            return Err("DRM suspend interval must be between 1 and 30 seconds".into());
+        }
+        if label.starts_with("rung20-") {
+            return self.suspend_and_resume_with_nonblocking_crtc_cycle(label, source, off_seconds);
+        }
+        let source_sha256 = source.sha256_hex();
+        let presenter = self
+            .presenter
+            .as_mut()
+            .ok_or_else(|| "DRM presenter is already shut down".to_owned())?;
+        let route = presenter.transport_mut().profile().route();
+        let connector_id = route.connector_id();
+        let crtc_id = route.crtc_id();
+        let requested_off_millis = u32::try_from(off_seconds)
+            .ok()
+            .and_then(|seconds| seconds.checked_mul(1_000))
+            .ok_or_else(|| "kernel reactivation delay overflowed".to_owned())?;
+        let kernel_delay_millis = requested_off_millis
+            .checked_add(DPMS_DISPATCH_GUARD_MS)
+            .ok_or_else(|| "guarded kernel reactivation delay overflowed".to_owned())?;
+        let mut dpms_off = presenter
+            .transport_mut()
+            .kernel_mut()
+            .prepare_connector_dpms_off(connector_id, DPMS_HELPER_READY_TIMEOUT_MS)
+            .map_err(|error| format!("cannot prepare sacrificial DPMS-off owner: {error}"))?;
+        emit_stage0_marker(&format!(
+            "suspend=display-dpms-helper-ready frame={label} connector={connector_id} ownership=sacrificial-thread main_owner=resident-exact-state timeout_ms={DPMS_HELPER_READY_TIMEOUT_MS}"
+        ));
+        emit_stage0_marker(&format!(
+            "wake=kernel-reactivation-arm-begin frame={label} crtc={crtc_id} off_millis={kernel_delay_millis} requested_off_millis={requested_off_millis} worker=system-highpri retained_route=true"
+        ));
+        emit_stage0_marker(&format!(
+            "suspend=display-dpms-off-begin frame={label} source_rgba_sha256={source_sha256} connector={connector_id} crtc={crtc_id} dpms=3 owner=sacrificial-thread preserved=connector,mode,plane,framebuffer"
+        ));
+        arm_kernel_crtc_reactivation(crtc_id, kernel_delay_millis)?;
+        // Arming the kernel worker is the final fallible operation before the
+        // sacrificial thread enters the compatibility ioctl. If its bounded
+        // trigger fails, the worker observes ACTIVE still true and fails closed
+        // without turning off the panel.
+        disable_stage0_direct_marker_transport();
+        dpms_off
+            .trigger()
+            .map_err(|error| format!("cannot dispatch sacrificial DPMS-off owner: {error}"))?;
+        emit_stage0_marker(&format!(
+            "suspend=display-dpms-off-dispatched frame={label} completion=sacrificial-thread-entered-ioctl dpms=3 main_owner=resident-exact-state"
+        ));
+        emit_stage0_marker(&format!(
+            "wake=kernel-reactivation-status-begin frame={label} crtc={crtc_id} timeout_ms={REACTIVATION_STATUS_TIMEOUT_MS}"
+        ));
+        let kernel_status = wait_for_kernel_crtc_reactivation(
+            crtc_id,
+            kernel_delay_millis,
+            Duration::from_millis(REACTIVATION_STATUS_TIMEOUT_MS),
+        )?;
+        emit_stage0_marker(&format!(
+            "suspend=display-quiesced frame={label} completion=kernel-worker-observed-inactive-before-reactivation dpms=off route_preserved=true requested_off_seconds={off_seconds} wake_delay_ms={kernel_delay_millis}"
+        ));
+        emit_stage0_marker(&format!(
+            "suspend=display-off-interval-complete frame={label} off_seconds={off_seconds} wake_delay_ms={kernel_delay_millis} wait=prearmed-kernel-delayed-work route_preserved=true"
+        ));
+        emit_stage0_marker(&format!(
+            "wake=display-reactivate-accepted frame={label} completion=kernel-highpri-nonblocking-atomic-submit status={} timeout_ms={REACTIVATION_STATUS_TIMEOUT_MS} active=1 route_preserved=true",
+            compact_marker_text(&kernel_status)
+        ));
+        thread::sleep(Duration::from_millis(REACTIVATION_SETTLE_MS));
+        emit_stage0_marker(&format!(
+            "wake=display-reactivation-released frame={label} completion=submit-accepted settle_ms={REACTIVATION_SETTLE_MS} retained_frame=true owner_visual_required=true"
+        ));
+        drop(dpms_off);
+        Ok(())
+    }
+
     fn shutdown(&mut self) -> Result<()> {
-        let Some(presenter) = self.presenter.take() else {
-            return Ok(());
+        if !self.gpu_metrics.is_empty() {
+            let mut cpu = self
+                .gpu_metrics
+                .iter()
+                .map(|sample| sample.cpu_reference_ns)
+                .collect::<Vec<_>>();
+            let mut gpu_device = self
+                .gpu_metrics
+                .iter()
+                .map(|sample| sample.gpu.gpu_duration_ns)
+                .collect::<Vec<_>>();
+            let mut gpu_caller = self
+                .gpu_metrics
+                .iter()
+                .map(|sample| sample.gpu_caller_wall_ns)
+                .collect::<Vec<_>>();
+            let mut cpu_power = self
+                .gpu_metrics
+                .iter()
+                .map(|sample| sample.power.cpu_power_estimate_uw())
+                .collect::<Vec<_>>();
+            let mut gpu_power = self
+                .gpu_metrics
+                .iter()
+                .map(|sample| sample.power.gpu_power_estimate_uw())
+                .collect::<Vec<_>>();
+            let mut gpu_busy = Vec::with_capacity(self.gpu_metrics.len());
+            let mut gpu_total = Vec::with_capacity(self.gpu_metrics.len());
+            let mut gpu_busy_observed_frames = 0usize;
+            for sample in &self.gpu_metrics {
+                let (busy, total) = sample.power.gpu_kgsl_work();
+                gpu_busy.push(busy);
+                gpu_total.push(total);
+                if busy != 0 && total != 0 {
+                    gpu_busy_observed_frames += 1;
+                }
+            }
+            cpu.sort_unstable();
+            gpu_device.sort_by(f64::total_cmp);
+            gpu_caller.sort_unstable();
+            cpu_power.sort_unstable();
+            gpu_power.sort_unstable();
+            gpu_busy.sort_unstable();
+            gpu_total.sort_unstable();
+            let middle = cpu.len() / 2;
+            let device = &self.gpu_metrics[0].gpu;
+            emit_stage0_marker(&format!(
+                "gpu_composite=summary renderer={} kmd={} device={} frames={} parity_failures=0 gpu_submission_proof=timestamp-query+fence cpu_reference_median_ns={} gpu_device_median_ns={:.3} gpu_caller_median_ns={} cpu_battery_power_estimate_median_uw={} gpu_battery_power_estimate_median_uw={} gpu_kgsl_busy_work_median={} gpu_kgsl_total_work_median={} gpu_kgsl_busy_observed_frames={} cadence_completion=out-fence",
+                device.renderer,
+                device.kmd,
+                compact_marker_text(&device.device_name),
+                cpu.len(),
+                cpu[middle],
+                gpu_device[middle],
+                gpu_caller[middle],
+                cpu_power[middle],
+                gpu_power[middle],
+                gpu_busy[middle],
+                gpu_total[middle],
+                gpu_busy_observed_frames,
+            ));
+            println!(
+                "drm.exact.gpu-summary renderer={} kmd={} device={} frames={} parity_failures=0 gpu_submission_proof=timestamp-query+fence cpu_reference_median_ns={} gpu_device_median_ns={:.3} gpu_caller_median_ns={} cpu_battery_power_estimate_median_uw={} gpu_battery_power_estimate_median_uw={} gpu_kgsl_busy_work_median={} gpu_kgsl_total_work_median={} gpu_kgsl_busy_observed_frames={} cadence_completion=out-fence",
+                device.renderer,
+                device.kmd,
+                device.device_name,
+                cpu.len(),
+                cpu[middle],
+                gpu_device[middle],
+                gpu_caller[middle],
+                cpu_power[middle],
+                gpu_power[middle],
+                gpu_busy[middle],
+                gpu_total[middle],
+                gpu_busy_observed_frames,
+            );
+        }
+        let gpu_result = match self.gpu.take() {
+            Some(gpu) => gpu.shutdown(),
+            None => Ok(()),
         };
-        let mut session = presenter.into_transport();
-        session
-            .shutdown()
-            .map_err(|error| format!("DRM shutdown failed: {error}"))
+        let drm_result = match self.presenter.take() {
+            Some(presenter) => {
+                let mut session = presenter.into_transport();
+                session
+                    .shutdown()
+                    .map_err(|error| format!("DRM shutdown failed: {error}"))
+            }
+            None => Ok(()),
+        };
+        match (gpu_result, drm_result) {
+            (Err(gpu_error), Err(drm_error)) => {
+                Err(format!("GPU shutdown failed: {gpu_error}; {drm_error}"))
+            }
+            (Err(gpu_error), Ok(())) => Err(gpu_error),
+            (Ok(()), Err(drm_error)) => Err(drm_error),
+            (Ok(()), Ok(())) => Ok(()),
+        }
+    }
+
+    fn present_retained_front_buffer(&mut self, label: &str, source: &Frame) -> Result<()> {
+        use expose_backend_drm::{prepare_xrgb8888, AtomicPresentRequest};
+        use expose_scene::hash::sha256_hex;
+
+        if self.gpu.is_some() || !self.gpu_metrics.is_empty() || self.writeback_enabled {
+            return Err(
+                "retained front-buffer updates require the CPU-only presentation path".into(),
+            );
+        }
+        let presenter_config = self
+            .presenter
+            .as_ref()
+            .ok_or_else(|| "DRM presenter is already shut down".to_owned())?;
+        let mode_width = presenter_config.config().mode_width();
+        let mode_height = presenter_config.config().mode_height();
+        let (scanout, offset_x, offset_y) =
+            centered_letterbox_translated(source, mode_width, mode_height, self.scale, 0)?;
+        let prepared = prepare_xrgb8888(presenter_config.config(), &scanout)
+            .map_err(|error| format!("retained scanout preparation failed: {error}"))?;
+        let presenter = self
+            .presenter
+            .as_mut()
+            .ok_or_else(|| "DRM presenter is already shut down".to_owned())?;
+        let route = presenter.transport().profile().route();
+        let request = AtomicPresentRequest {
+            connector_id: route.connector_id(),
+            crtc_id: route.crtc_id(),
+            plane_id: route.plane_id(),
+            mode_width: route.width(),
+            mode_height: route.height(),
+            source: &prepared,
+        };
+        emit_stage0_marker(&format!(
+            "frame={label} retained_scanout_update=begin source_rgba_sha256={} scanout_rgba_sha256={} drm_ioctl=none",
+            source.sha256_hex(), scanout.sha256_hex()
+        ));
+        presenter
+            .transport_mut()
+            .refresh_retained_front_buffer(request)
+            .map_err(|error| format!("DRM retained front-buffer update failed: {error}"))?;
+        emit_stage0_marker(&format!(
+            "frame={label} retained_scanout_update=accepted completion=cpu-mapped-front-buffer memory_barrier=seq-cst drm_ioctl=none retained_framebuffer=true"
+        ));
+        println!(
+            "drm.exact.{label} source_rgba_sha256={} scanout_rgba_sha256={} xr24_sha256={} completion=retained-front-buffer-write drm_ioctl=none letterbox_offset={offset_x},{offset_y}",
+            source.sha256_hex(),
+            scanout.sha256_hex(),
+            sha256_hex(prepared.pixels()),
+        );
+        Ok(())
+    }
+
+    fn spawn_owner_exit_guardian(&mut self, hold_millis: u32) -> Result<i32> {
+        let presenter = self
+            .presenter
+            .as_mut()
+            .ok_or_else(|| "DRM presenter is already shut down".to_owned())?;
+        presenter
+            .transport_mut()
+            .kernel_mut()
+            .spawn_owner_exit_guardian(hold_millis)
+            .map_err(|error| format!("cannot spawn DRM owner exit guardian: {error}"))
     }
 }
 
@@ -1141,11 +2458,260 @@ fn compact_marker_text(value: &str) -> String {
 }
 
 #[cfg(target_os = "linux")]
+fn n_silver_checkpoint_line_selected(line: &str) -> bool {
+    const NEEDLES: &[&str] = &[
+        "EXACTPHONE suspend=haptic-quiesced",
+        "EXACTPHONE suspend=touch-quiesced",
+        "EXACTPHONE suspend=display-quiesce-requested",
+        "EXACTPHONE suspend=physical-usb-disconnect-required",
+        "EXACTPHONE suspend=physical-usb-disconnected",
+        "EXACTPHONE suspend=physical-usb-disconnect-confirmed",
+        "EXACTPHONE suspend=physical-usb-disconnect-confirmation-miss",
+        "EXACTPHONE suspend=usb-link-quiesced",
+        "EXACTPHONE suspend=usb-link-quiesce-admitted",
+        "EXACTPHONE suspend=usb-link-quiesce-ready",
+        "EXACTPHONE suspend=system-freeze-enter",
+        "EXACTPHONE suspend=system-freeze-retry",
+        "EXACTPHONE wake=system-freeze-returned",
+        "EXACTPHONE wake=display-resume-begin",
+        "EXACTPHONE wake=frame-preparation-begin",
+        "EXACTPHONE wake=display-restored",
+        "EXACTPHONE wake=touch-restored",
+        "EXACTPHONE wake=state-restored",
+        "EXACTPHONE wake=physical-usb-reconnect-required",
+        "EXACTPHONE wake=physical-usb-reconnected",
+        "EXACTPHONE frame=wake-count-0",
+        "EXACTPHONE frame=count-1",
+        "EXACTPHONE touch=accepted",
+        "EXACTPHONE haptic=pulse-complete",
+        "EXACTPHONE session=done-button",
+        "EXACTPHONE session=interactive-ready",
+        "EXACTPHONE failure=post-disconnect-",
+        "EXACTPHONE execution=stage0-noncredit result=passed",
+        "EXACTPHONE execution=stage0-noncredit image_class=noncredit-diagnostic result=failed",
+    ];
+    NEEDLES.iter().any(|needle| line.contains(needle))
+}
+
+#[cfg(target_os = "linux")]
+fn n_silver_checkpoint_replay_text(line: &str) -> String {
+    line.chars()
+        .map(|character| {
+            if character.is_ascii_graphic() || character == ' ' {
+                character
+            } else {
+                '_'
+            }
+        })
+        .take(768)
+        .collect()
+}
+
+#[cfg(target_os = "linux")]
+fn replay_n_silver_checkpoints_after_reconnect() -> Result<()> {
+    let output = fs::File::open(N_SILVER_CHECKPOINT_OUTPUT_PATH).map_err(|error| {
+        format!("cannot open {N_SILVER_CHECKPOINT_OUTPUT_PATH} for reconnect replay: {error}")
+    })?;
+    let mut bytes = Vec::new();
+    output
+        .take(N_SILVER_CHECKPOINT_REPLAY_MAX_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|error| {
+            format!("cannot read {N_SILVER_CHECKPOINT_OUTPUT_PATH} for reconnect replay: {error}")
+        })?;
+    if bytes.len() as u64 > N_SILVER_CHECKPOINT_REPLAY_MAX_BYTES {
+        return Err(format!(
+            "N-SILVER checkpoint output exceeds reconnect replay bound: bytes={} max_bytes={N_SILVER_CHECKPOINT_REPLAY_MAX_BYTES}",
+            bytes.len()
+        ));
+    }
+    let document = std::str::from_utf8(&bytes)
+        .map_err(|error| format!("N-SILVER checkpoint output is not UTF-8: {error}"))?;
+    emit_stage0_marker(&format!(
+        "event=host_rung10_output_replay result=begin bytes={} max_records={N_SILVER_CHECKPOINT_REPLAY_MAX_RECORDS}",
+        bytes.len()
+    ));
+    let mut selected_records = 0usize;
+    let mut replayed_records = 0usize;
+    for line in document.lines() {
+        if !n_silver_checkpoint_line_selected(line) {
+            continue;
+        }
+        selected_records += 1;
+        if replayed_records >= N_SILVER_CHECKPOINT_REPLAY_MAX_RECORDS {
+            continue;
+        }
+        replayed_records += 1;
+        emit_stage0_marker(&format!(
+            "event=host_rung10_output record={replayed_records} data={}",
+            n_silver_checkpoint_replay_text(line)
+        ));
+    }
+    let truncated = selected_records > replayed_records;
+    emit_stage0_marker(&format!(
+        "event=host_rung10_output_replay result=done bytes={} selected_records={selected_records} replayed_records={replayed_records} truncated={}",
+        bytes.len(),
+        u8::from(truncated)
+    ));
+    if truncated {
+        return Err(format!(
+            "N-SILVER reconnect replay record bound exceeded: selected_records={selected_records} max_records={N_SILVER_CHECKPOINT_REPLAY_MAX_RECORDS}"
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+static STAGE0_DIRECT_MARKER_TRANSPORT_ENABLED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(true);
+
+#[cfg(target_os = "linux")]
+static N_SILVER_PHYSICAL_DISCONNECT_CONFIRMED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(target_os = "linux")]
+static N_SILVER_RECONNECT_TOKEN_CONFIRMED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+fn needs_n_silver_failure_reconnect(
+    physical_disconnect_confirmed: bool,
+    reconnect_token_confirmed: bool,
+) -> bool {
+    physical_disconnect_confirmed && !reconnect_token_confirmed
+}
+
+#[cfg(target_os = "linux")]
+fn rendezvous_after_n_silver_post_disconnect_failure(error: &str) {
+    let physical_disconnect_confirmed =
+        N_SILVER_PHYSICAL_DISCONNECT_CONFIRMED.load(std::sync::atomic::Ordering::Acquire);
+    let reconnect_token_confirmed =
+        N_SILVER_RECONNECT_TOKEN_CONFIRMED.load(std::sync::atomic::Ordering::Acquire);
+    if !needs_n_silver_failure_reconnect(physical_disconnect_confirmed, reconnect_token_confirmed) {
+        return;
+    }
+
+    // Candidate 324 reached the attended local-DONE boundary, then returned to
+    // fastboot before the absent host could receive the exact failure marker.
+    // Keep the resident process and its regular-file evidence alive until the
+    // serial-pinned Minisforum endpoint has reopened and supplied its token.
+    // PID 1 can then replay the completed checkpoint set over that live link.
+    //
+    // @ref LLP 0157#10-suspend-and-wake — post-disconnect failures must retain
+    // an attributable PM/display boundary without treating a reboot as wake.
+    emit_stage0_marker(&format!(
+        "failure=post-disconnect-reconnect-required action=replug-n-silver-usb timeout_seconds={N_SILVER_PHYSICAL_RECONNECT_TIMEOUT_SECONDS} proof=pinned-host-token original_error={}",
+        compact_marker_text(error)
+    ));
+    match wait_for_n_silver_reconnect_token() {
+        Ok(()) => {
+            enable_stage0_direct_marker_transport_after_reconnect();
+            let replay_result = replay_n_silver_checkpoints_after_reconnect();
+            emit_stage0_marker(&format!(
+                "failure=post-disconnect-reconnected proof=pinned-minisforum-acm-reopen-token action=replay-before-exit checkpoint_replay={} original_error={}",
+                if replay_result.is_ok() { "passed" } else { "failed" },
+                compact_marker_text(error),
+            ));
+            if let Err(replay_error) = replay_result {
+                emit_stage0_marker(&format!(
+                    "failure=post-disconnect-host-replay-failed original_error={} replay_error={}",
+                    compact_marker_text(error),
+                    compact_marker_text(&replay_error)
+                ));
+            }
+        }
+        Err(reconnect_error) => emit_stage0_marker(&format!(
+            "failure=post-disconnect-reconnect-failed action=exit original_error={} reconnect_error={}",
+            compact_marker_text(error),
+            compact_marker_text(&reconnect_error)
+        )),
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn disable_stage0_direct_marker_transport() {
+    // @ref LLP 0157#10-suspend-and-wake — a wake-completion proof must not
+    // depend on an ACM write whose progress can itself depend on display wake.
+    STAGE0_DIRECT_MARKER_TRANSPORT_ENABLED.store(false, std::sync::atomic::Ordering::Release);
+}
+
+#[cfg(target_os = "linux")]
+fn enable_stage0_direct_marker_transport_after_reconnect() {
+    // The owner-confirmed disconnect boundary disables tty output before the
+    // cable disappears. Once the serial-pinned host token has been consumed,
+    // the same endpoint is live again and a bounded direct marker is safe. It
+    // preserves the exact post-freeze error even if PID 1's later file replay
+    // is lost during the temporary-OS return to fastboot.
+    //
+    // @ref LLP 0157#10-suspend-and-wake — reconnect restores evidence
+    // transport only after the pinned host has proven the physical link.
+    STAGE0_DIRECT_MARKER_TRANSPORT_ENABLED.store(true, std::sync::atomic::Ordering::Release);
+}
+
+#[cfg(not(target_os = "linux"))]
+fn disable_stage0_direct_marker_transport() {}
+
+#[cfg(target_os = "linux")]
 fn emit_stage0_marker(message: &str) {
     use std::os::unix::ffi::OsStrExt;
 
     unsafe extern "C" {
+        fn fcntl(fd: std::os::raw::c_int, command: std::os::raw::c_int, ...)
+            -> std::os::raw::c_int;
         fn write(fd: std::os::raw::c_int, bytes: *const std::ffi::c_void, count: usize) -> isize;
+    }
+
+    const F_GETFL: std::os::raw::c_int = 3;
+    const F_SETFL: std::os::raw::c_int = 4;
+    const O_NONBLOCK: std::os::raw::c_int = 0x800;
+
+    let line = format!("EXACTPHONE {message}\n");
+    // The post-disconnect payload file is the live proof carrier, but a reboot
+    // before USB returns would otherwise erase its final checkpoint. Mirror
+    // the same bounded line into printk/ramoops so Android's privileged
+    // recovery collector can identify the exact last completed operation.
+    //
+    // @ref LLP 0157#10-suspend-and-wake — the suspend/wake acceptance path
+    // needs a durable failure boundary independent of the USB tether it is
+    // deliberately removing.
+    if let Ok(mut kmsg) = fs::OpenOptions::new()
+        .write(true)
+        .custom_flags(O_NONBLOCK)
+        .open("/dev/kmsg")
+    {
+        let _ = kmsg.write_all(line.as_bytes());
+    }
+    let direct_transport_enabled =
+        STAGE0_DIRECT_MARKER_TRANSPORT_ENABLED.load(std::sync::atomic::Ordering::Acquire);
+    if !direct_transport_enabled {
+        // Once the DPMS boundary is armed, bypass Rust's process-global stdout
+        // mutex as well as ACM. Stage0 opened fd 1 as an O_APPEND regular file,
+        // so one direct write retains the marker without depending on another
+        // userspace thread or the display-coupled tty path.
+        let mut written = 0;
+        while written < line.len() {
+            // SAFETY: fd 1 is the inherited payload-output file and the
+            // remaining bytes stay readable for the duration of this call.
+            let count = unsafe {
+                write(
+                    1,
+                    line.as_bytes()[written..].as_ptr().cast(),
+                    line.len() - written,
+                )
+            };
+            if count <= 0 {
+                return;
+            }
+            written += count as usize;
+        }
+        return;
+    }
+
+    // Before the device-sensitive boundary, mirror every marker to the payload
+    // file before attempting the low-latency ACM path.
+    {
+        let mut stdout = io::stdout().lock();
+        let _ = stdout.write_all(line.as_bytes());
+        let _ = stdout.flush();
     }
 
     let Some(fd) = env::var_os("EXPOSE_STAGE0_ACM_FD").and_then(|value| {
@@ -1159,11 +2725,29 @@ fn emit_stage0_marker(message: &str) {
     if fd < 0 || fd > 1024 {
         return;
     }
-    let line = format!("EXACTPHONE {message}\n");
-    // SAFETY: the inherited stage0 fd remains owned by the parent payload
-    // runner. Writes borrow it without closing or transferring ownership.
+    // The stage0 ACM endpoint is evidence transport, not part of the display
+    // transaction's completion boundary. A downstream wake commit can make a
+    // blocking tty write wait indefinitely even after its preceding KMS ioctl
+    // returned. Temporarily make this inherited description nonblocking and
+    // bound retries; later state proofs fail closed if a required line cannot
+    // be retained by the host runner.
+    //
+    // @ref LLP 0157#10-suspend-and-wake — evidence transport must not prevent
+    // the unchanged Count: 0 frame from reaching its vblank-progress wake proof.
+    // SAFETY: F_GETFL/F_SETFL borrow the inherited descriptor without closing
+    // or transferring it. The original status flags are restored below.
+    let original_flags = unsafe { fcntl(fd, F_GETFL) };
+    if original_flags < 0 {
+        return;
+    }
+    if unsafe { fcntl(fd, F_SETFL, original_flags | O_NONBLOCK) } < 0 {
+        return;
+    }
+    let deadline = Instant::now() + Duration::from_millis(250);
     let mut written = 0;
     while written < line.len() {
+        // SAFETY: the inherited stage0 fd remains owned by the parent payload
+        // runner. Writes borrow it without closing or transferring ownership.
         let result = unsafe { write(fd, line.as_ptr().add(written).cast(), line.len() - written) };
         if result > 0 {
             written += result as usize;
@@ -1172,8 +2756,17 @@ fn emit_stage0_marker(message: &str) {
         if result < 0 && io::Error::last_os_error().kind() == io::ErrorKind::Interrupted {
             continue;
         }
+        if result < 0
+            && io::Error::last_os_error().kind() == io::ErrorKind::WouldBlock
+            && Instant::now() < deadline
+        {
+            thread::sleep(Duration::from_millis(1));
+            continue;
+        }
         break;
     }
+    // SAFETY: restore the status flags observed from the same live descriptor.
+    let _ = unsafe { fcntl(fd, F_SETFL, original_flags) };
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -1202,6 +2795,10 @@ impl DrmFrameProof for DrmProof {
 
     fn present_and_prove(&mut self, label: &str, source: &Frame) -> Result<()> {
         DrmProof::present_and_prove(self, label, source)
+    }
+
+    fn suspend_and_resume(&mut self, label: &str, source: &Frame, off_seconds: u64) -> Result<()> {
+        DrmProof::suspend_and_resume(self, label, source, off_seconds)
     }
 
     fn touch_viewport(&self, source: &Frame) -> Result<TargetViewport> {
@@ -1303,8 +2900,94 @@ fn write_xr24_ppm(path: &std::path::Path, width: u32, height: u32, pixels: &[u8]
         .map_err(|error| format!("cannot write DRM capture {}: {error}", path.display()))
 }
 
+#[cfg(target_os = "linux")]
+fn run_crtc_reactivation_helper_from_args(args: &[String]) -> Result<()> {
+    let [mode, trigger_fd, ready_fd, result_fd, drm_fd, crtc_id, active_property_id, off_millis] =
+        args
+    else {
+        return Err("invalid DRM CRTC reactivation helper argv".into());
+    };
+    if mode != expose_backend_drm_linux_sys::CRTC_REACTIVATION_HELPER_MODE {
+        return Err("invalid DRM CRTC reactivation helper mode".into());
+    }
+    let parse_i32 = |value: &str, label: &str| {
+        value
+            .parse::<i32>()
+            .map_err(|_| format!("invalid DRM helper {label}"))
+    };
+    let parse_u32 = |value: &str, label: &str| {
+        value
+            .parse::<u32>()
+            .map_err(|_| format!("invalid DRM helper {label}"))
+    };
+    expose_backend_drm_linux_sys::run_crtc_reactivation_helper(
+        parse_i32(trigger_fd, "trigger descriptor")?,
+        parse_i32(ready_fd, "readiness descriptor")?,
+        parse_i32(result_fd, "result descriptor")?,
+        parse_i32(drm_fd, "DRM descriptor")?,
+        parse_u32(crtc_id, "CRTC id")?,
+        parse_u32(active_property_id, "ACTIVE property id")?,
+        parse_u32(off_millis, "off interval")?,
+    )
+    .map_err(|error| format!("DRM CRTC reactivation helper failed: {error}"))
+}
+
+#[cfg(target_os = "linux")]
+fn run_connector_dpms_on_helper_from_args(args: &[String]) -> Result<()> {
+    let [mode, trigger_fd, ready_fd, drm_fd, connector_id, property_id, off_millis] = args else {
+        return Err("invalid DRM connector DPMS-on helper argv".into());
+    };
+    if mode != expose_backend_drm_linux_sys::CONNECTOR_DPMS_ON_HELPER_MODE {
+        return Err("invalid DRM connector DPMS-on helper mode".into());
+    }
+    let parse_i32 = |value: &str, label: &str| {
+        value
+            .parse::<i32>()
+            .map_err(|_| format!("invalid DRM helper {label}"))
+    };
+    let parse_u32 = |value: &str, label: &str| {
+        value
+            .parse::<u32>()
+            .map_err(|_| format!("invalid DRM helper {label}"))
+    };
+    expose_backend_drm_linux_sys::run_connector_dpms_on_helper(
+        parse_i32(trigger_fd, "trigger descriptor")?,
+        parse_i32(ready_fd, "readiness descriptor")?,
+        parse_i32(drm_fd, "DRM descriptor")?,
+        parse_u32(connector_id, "connector id")?,
+        parse_u32(property_id, "DPMS property id")?,
+        parse_u32(off_millis, "off interval")?,
+    )
+    .map_err(|error| format!("DRM connector DPMS-on helper failed: {error}"))
+}
+
 fn main() {
     let args = env::args().skip(1).collect::<Vec<_>>();
+    #[cfg(target_os = "linux")]
+    if args.first().map(String::as_str)
+        == Some(expose_backend_drm_linux_sys::CRTC_REACTIVATION_HELPER_MODE)
+    {
+        // This exec image communicates only over the inherited readiness and
+        // result pipes. Avoid stdout/stderr because the parent deliberately
+        // disables direct stage0 transport before the trigger boundary.
+        std::process::exit(if run_crtc_reactivation_helper_from_args(&args).is_ok() {
+            0
+        } else {
+            126
+        });
+    }
+    #[cfg(target_os = "linux")]
+    if args.first().map(String::as_str)
+        == Some(expose_backend_drm_linux_sys::CONNECTOR_DPMS_ON_HELPER_MODE)
+    {
+        // The detached helper communicates only through its readiness pipe;
+        // the legacy DPMS-on ioctl itself may never return.
+        std::process::exit(if run_connector_dpms_on_helper_from_args(&args).is_ok() {
+            0
+        } else {
+            126
+        });
+    }
     let result = match args.as_slice() {
         [mode] if mode == "--worker" => {
             return match run_worker_from_inherited_descriptors() {
@@ -1333,21 +3016,56 @@ fn main() {
                 run_drm_threaded(node, profile, None, hold_seconds, true)
             })
         }
+        [mode, node, profile_flag, profile, rgba_flag, rgba_path, width_flag, width, height_flag, height]
+            if mode == "--drm-camera-frame"
+                && profile_flag == "--profile"
+                && rgba_flag == "--rgba"
+                && width_flag == "--width"
+                && height_flag == "--height" =>
+        {
+            run_drm_camera_frame_threaded(node, profile, rgba_path, width, height)
+        }
+        [mode, node, profile_flag, profile, seconds_flag, seconds]
+            if mode == "--drm-camera-live"
+                && profile_flag == "--profile"
+                && seconds_flag == "--seconds" =>
+        {
+            parse_stage0_hold(seconds)
+                .and_then(|seconds| run_drm_camera_live_threaded(node, profile, seconds))
+        }
+        [mode, node, profile_flag, profile, seconds_flag, seconds]
+            if mode == "--drm-rung20-sensors"
+                && profile_flag == "--profile"
+                && seconds_flag == "--phase-seconds" =>
+        {
+            parse_stage0_hold(seconds)
+                .and_then(|seconds| run_drm_rung20_sensors_threaded(node, profile, seconds))
+        }
         [mode, once, nonce] if mode == "--window" && once == "--run-nonce" => {
             run_window_mode(nonce)
         }
         _ => Err(
-            "usage: expose-exact-native-host-gate (--automated | --self-checks | --window --run-nonce <64-lowercase-hex> | --drm <node> --profile <profile> --capture-dir <dir> | --drm-stage0 <node> --profile <profile> --hold-seconds <45..120>)"
+            "usage: expose-exact-native-host-gate (--automated | --self-checks | --window --run-nonce <64-lowercase-hex> | --drm <node> --profile <profile> --capture-dir <dir> | --drm-stage0 <node> --profile <profile> --hold-seconds <0..120> | --drm-camera-frame <node> --profile <profile> --rgba <file> --width <pixels> --height <pixels> | --drm-camera-live <node> --profile <profile> --seconds <1..85> | --drm-rung20-sensors <node> --profile <profile> --phase-seconds <5..45>)"
                 .into(),
         ),
     };
     if let Err(error) = result {
-        if matches!(args.first().map(String::as_str), Some("--drm-stage0")) {
+        if matches!(
+            args.first().map(String::as_str),
+            Some(
+                "--drm-stage0"
+                    | "--drm-camera-frame"
+                    | "--drm-camera-live"
+                    | "--drm-rung20-sensors"
+            )
+        ) {
             #[cfg(target_os = "linux")]
             emit_stage0_marker(&format!(
                 "execution=stage0-noncredit image_class=noncredit-diagnostic result=failed llp_0137_item_12_qualified=false llp_0147_developer_pixel_proof=false llp_0151_credit=false module_load_force=false error={}",
                 compact_marker_text(&error),
             ));
+            #[cfg(target_os = "linux")]
+            rendezvous_after_n_silver_post_disconnect_failure(&error);
             eprintln!("Stage0PhoneIntegrationNonCredit failed: {error}");
         } else {
             eprintln!("DeveloperPixelProof failed: {error}");
@@ -1687,6 +3405,48 @@ impl Stage0Haptic {
                 start_readback,
                 stop_readback,
             ),
+        }
+    }
+
+    // @ref LLP 0157#10-suspend-and-wake — display-off is admitted only after
+    // the selected haptic backend proves its actuator is not playing.
+    fn require_idle_for_suspend(&self) -> Result<&'static str> {
+        match self {
+            Self::Disabled => {
+                emit_stage0_marker("suspend=haptic-quiesced mode=off readback=disabled");
+                Ok("disabled")
+            }
+            Self::Unavailable { mode, reason } => {
+                emit_stage0_marker(&format!(
+                    "suspend=haptic-quiesced mode={} readback=unavailable reason={}",
+                    compact_marker_text(mode),
+                    compact_marker_text(reason),
+                ));
+                Ok("unavailable")
+            }
+            Self::QpnpArmed {
+                brightness_path, ..
+            } => {
+                let brightness =
+                    read_stage0_sysfs_u32(brightness_path, "QPNP suspend brightness state")?;
+                if brightness != 0 {
+                    return Err(format!(
+                        "QPNP vibrator is active at suspend boundary: brightness={brightness}"
+                    ));
+                }
+                emit_stage0_marker(
+                    "suspend=haptic-quiesced mode=qpnp-vibrator-ldo brightness_readback=0",
+                );
+                Ok("brightness-0")
+            }
+            Self::Rt6010Armed { play_path, .. } => {
+                let play = read_stage0_sysfs_u32(play_path, "RT6010 suspend play state")?;
+                if play != 0 {
+                    return Err(format!("RT6010 is active at suspend boundary: play={play}"));
+                }
+                emit_stage0_marker("suspend=haptic-quiesced mode=rt6010-stock-rtp play_readback=0");
+                Ok("play-0")
+            }
         }
     }
 
@@ -2765,7 +4525,11 @@ fn marker_dir_size(dir: &Path) -> Result<u64> {
 }
 
 #[cfg(target_os = "linux")]
-fn marker_dir_size_walk(dir: &Path, depth: usize, bounds: &mut MarkerInventoryBounds) -> Result<u64> {
+fn marker_dir_size_walk(
+    dir: &Path,
+    depth: usize,
+    bounds: &mut MarkerInventoryBounds,
+) -> Result<u64> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
@@ -3242,6 +5006,10 @@ impl Stage0Haptic {
 
     fn pulse_after_commit(&mut self) -> Result<()> {
         Ok(())
+    }
+
+    fn require_idle_for_suspend(&self) -> Result<&'static str> {
+        Ok("unsupported-platform")
     }
 
     fn report(&self) -> Value {
@@ -4345,7 +6113,6 @@ fn run_real_direct_scroll_ready_parity(checks: &mut Vec<&'static str>) -> Result
     Ok(())
 }
 
-
 fn run_real_direct_scroll_drag_parity(checks: &mut Vec<&'static str>) -> Result<()> {
     // @ref LLP 0157#5-direct-manipulation-scroll — the offset function is
     // producer-owned; this check binds the REAL Exact producer to the
@@ -4373,11 +6140,9 @@ fn run_real_direct_scroll_drag_parity(checks: &mut Vec<&'static str>) -> Result<
     })
     .map_err(|error| format!("real DirectScroll drag parity startup failed: {error}"))?;
     let worker_pid = exact.worker_process_id();
-    let mut adapter = ScrollAdapter::new(
-        SELF_CHECK_OWNER,
-        Viewport::new(WIDTH as f32, HEIGHT as f32),
-    )
-    .map_err(|error| format!("drag parity adapter creation failed: {error}"))?;
+    let mut adapter =
+        ScrollAdapter::new(SELF_CHECK_OWNER, Viewport::new(WIDTH as f32, HEIGHT as f32))
+            .map_err(|error| format!("drag parity adapter creation failed: {error}"))?;
     let initial_candidate = normalize_scroll_projection(SELF_CHECK_OWNER, &[], &initial)?;
     let initial_token = adapter
         .stage_initial(initial_candidate.projection, initial_candidate.frames)
@@ -4390,32 +6155,36 @@ fn run_real_direct_scroll_drag_parity(checks: &mut Vec<&'static str>) -> Result<
         .map_err(|error| format!("drag parity initial acceptance failed: {error}"))?;
     let mut current_external = initial;
 
-    // The image-188 failing pair (280/3 then 277/3), a large downward move
-    // that clamps at 96, a large upward move that clamps at 0, then release.
+    // The image-188 failing pair (280/3 then 277/3), then both clamp bounds.
     // Multi-move drag whose deltas are NOT all multiples of 3, so the offset
     // lands on fractional logical pixels — the case the phone hit. 371/3 down,
-    // 350/3 (delta -7.0, integer offset 41), 328/3 (delta -22/3 = -7.333,
-    // fractional offset 33.667 -> taffy pixel rounding), 313/3 (another
-    // fractional step), then the clamp bounds. This reproduces both the
+    // 350/3 (delta -7.0, integer offset -7), 328/3 (delta -22/3 = -7.333,
+    // fractional offset -14.333 -> taffy pixel rounding), 313/3 (another
+    // fractional step). The list range is [-1544, 0], so these land mid-range;
+    // large positive deltas then clamp at SCROLL_MAX_OFFSET (list top) and a
+    // second clamped move must still be accepted without protocol change;
+    // large negative deltas clamp at SCROLL_MIN_OFFSET (list bottom). |y|
+    // stays far below MAX_POINTER_COORDINATE. This reproduces the
     // invalid-protocol-history (offset) and invalid-geometry (rounding) bugs
-    // off-phone; a coalesced backlog is the same large-delta shape.
-    let script: [(PointerPhase, f32); 6] = [
+    // off-phone plus both clamped-bound shapes; a coalesced backlog is the
+    // same large-delta shape.
+    let script: [(PointerPhase, f32); 10] = [
         (PointerPhase::Down, 371.0_f32 / 3.0),
         (PointerPhase::Moved, 350.0_f32 / 3.0),
         (PointerPhase::Moved, 328.0_f32 / 3.0),
         (PointerPhase::Moved, 313.0_f32 / 3.0),
         (PointerPhase::Moved, 1.0_f32 / 3.0),
-        (PointerPhase::Up, 1.0_f32 / 3.0),
+        (PointerPhase::Moved, 40_000.0),
+        (PointerPhase::Moved, 50_000.0),
+        (PointerPhase::Moved, -60_000.0),
+        (PointerPhase::Moved, -70_000.0),
+        (PointerPhase::Up, -70_000.0),
     ];
     let mut mirror_offset = SCROLL_INITIAL_OFFSET;
     let mut mirror_last_y = 0.0_f64;
     for (phase, y) in script {
         let intent = adapter
-            .begin_pointer_event(InputEvent::Pointer(PointerEvent {
-                x: 40.0,
-                y,
-                phase,
-            }))
+            .begin_pointer_event(InputEvent::Pointer(PointerEvent { x: 40.0, y, phase }))
             .map_err(|error| format!("drag parity routing failed at {phase:?}: {error}"))?;
         let issued_handler = current_external
             .handler(EXACT_SCROLL_HANDLER_TEST_ID)
@@ -4448,7 +6217,9 @@ fn run_real_direct_scroll_drag_parity(checks: &mut Vec<&'static str>) -> Result<
         };
         adapter
             .mark_dispatched(&intent, dispatch)
-            .map_err(|error| format!("drag parity dispatch binding failed at {phase:?}: {error}"))?;
+            .map_err(|error| {
+                format!("drag parity dispatch binding failed at {phase:?}: {error}")
+            })?;
         let update = exact
             .receive_projection()
             .map_err(|error| format!("drag parity update failed at {phase:?}: {error}"))?;
@@ -4509,7 +6280,8 @@ fn run_real_direct_scroll_drag_parity(checks: &mut Vec<&'static str>) -> Result<
 fn run_direct_scroll_fling_physics_check(checks: &mut Vec<&'static str>) -> Result<()> {
     use scroll_physics::{
         rubber_band, signed_rubber_band, FlingMode, FlingState, VelocityTracker, FLING_MAX_FRAMES,
-        FLING_TARGET_FRAME_INTERVAL_S, OVERSCROLL_PEAK_FRACTION, RUBBER_BAND_C, SPRING_SETTLE_DISP_PT,
+        FLING_TARGET_FRAME_INTERVAL_S, OVERSCROLL_PEAK_FRACTION, RUBBER_BAND_C,
+        SPRING_SETTLE_DISP_PT,
     };
     let dim = HEIGHT as f64;
 
@@ -4536,8 +6308,9 @@ fn run_direct_scroll_fling_physics_check(checks: &mut Vec<&'static str>) -> Resu
         ));
     }
 
-    // 3) Hard downward fling from near the bottom bound enters the overscroll
-    //    spring, bounds the stretch, and settles pinned at the bound.
+    // 3) Hard fling into a bound enters the overscroll spring, bounds the
+    //    stretch, and settles pinned at the bound. Lift is 6 pt inside the
+    //    top bound (offset 0); a hard downward flick pushes past it.
     let mut fling = FlingState::new(
         3000.0,
         SCROLL_MAX_OFFSET - 6.0,
@@ -4592,7 +6365,8 @@ fn run_direct_scroll_fling_physics_check(checks: &mut Vec<&'static str>) -> Resu
         return Err("fling self-check: rubber-band displacement out of range".into());
     }
     emit_stage0_marker("overscroll=spring-back");
-    let mut spring = FlingState::new_spring(display, 200.0, SCROLL_MAX_OFFSET, SCROLL_MAX_OFFSET, dim);
+    let mut spring =
+        FlingState::new_spring(display, 200.0, SCROLL_MAX_OFFSET, SCROLL_MAX_OFFSET, dim);
     let mut spring_frames = 0u32;
     let mut spring_last = spring.step(0.0);
     while !spring.is_done() && spring_frames < FLING_MAX_FRAMES {
@@ -5049,6 +6823,1120 @@ fn run_drm_threaded(
         .map_err(|_| "Exact DRM integration thread panicked".to_owned())?
 }
 
+// @ref LLP 0166#implement-the-native-first-frame-client — admit one tightly
+// sized native RGBA camera frame into the already proven strict DRM/out-fence
+// presenter without importing an Android or vendor camera/display stack.
+#[cfg(target_os = "linux")]
+fn run_drm_camera_frame_threaded(
+    node: &str,
+    profile: &str,
+    rgba_path: &str,
+    width: &str,
+    height: &str,
+) -> Result<()> {
+    let node = node.to_owned();
+    let profile = profile.to_owned();
+    let rgba_path = rgba_path.to_owned();
+    let width = width
+        .parse::<u32>()
+        .map_err(|_| "camera RGBA width must be an integer".to_owned())?;
+    let height = height
+        .parse::<u32>()
+        .map_err(|_| "camera RGBA height must be an integer".to_owned())?;
+    if width == 0 || height == 0 || width > WIDTH || height > HEIGHT {
+        return Err(format!(
+            "camera RGBA dimensions must be within 1x1..{WIDTH}x{HEIGHT}"
+        ));
+    }
+    thread::Builder::new()
+        .name("exact-drm-camera-frame".into())
+        .spawn(move || {
+            let expected = (width as usize)
+                .checked_mul(height as usize)
+                .and_then(|pixels| pixels.checked_mul(4))
+                .ok_or_else(|| "camera RGBA byte count overflowed".to_owned())?;
+            let metadata = fs::symlink_metadata(&rgba_path)
+                .map_err(|error| format!("cannot inspect camera RGBA frame: {error}"))?;
+            if !metadata.is_file() || metadata.file_type().is_symlink() {
+                return Err("camera RGBA input must be a plain file".into());
+            }
+            let pixels = fs::read(&rgba_path)
+                .map_err(|error| format!("cannot read camera RGBA frame: {error}"))?;
+            if pixels.len() != expected {
+                return Err(format!(
+                    "camera RGBA frame has {} bytes, expected {expected}",
+                    pixels.len()
+                ));
+            }
+            if pixels.chunks_exact(4).any(|pixel| pixel[3] != 0xff) {
+                return Err("camera RGBA frame contains a non-opaque pixel".into());
+            }
+            let frame = Frame {
+                width,
+                height,
+                pixels,
+            };
+            let validated_marker = format!(
+                "camera_frame=validated width={width} height={height} rgba_sha256={} source=native-imx355",
+                frame.sha256_hex(),
+            );
+            emit_stage0_marker(&validated_marker);
+            println!("{validated_marker}");
+            let mut drm = DrmProof::open(
+                &node,
+                &profile,
+                Some("/tmp/expose-control/camera-cwb-capture"),
+                0,
+                true,
+            )?;
+            let transaction = drm.present_and_prove("camera-native-imx355", &frame);
+            if transaction.is_ok() {
+                let visible_marker = format!(
+                    "camera_frame=visible hold_seconds={CAMERA_FRAME_HOLD_SECONDS} source=native-imx355"
+                );
+                emit_stage0_marker(&visible_marker);
+                println!("{visible_marker}");
+                thread::sleep(Duration::from_secs(CAMERA_FRAME_HOLD_SECONDS));
+                let complete_marker = format!(
+                    "camera_frame=hold_complete hold_seconds={CAMERA_FRAME_HOLD_SECONDS} source=native-imx355"
+                );
+                emit_stage0_marker(&complete_marker);
+                println!("{complete_marker}");
+            }
+            let shutdown = drm.shutdown();
+            match (transaction, shutdown) {
+                (Ok(()), Ok(())) => Ok(()),
+                (Err(error), Ok(())) => Err(error),
+                (Ok(()), Err(error)) => Err(error),
+                (Err(error), Err(shutdown)) => Err(format!("{error}; {shutdown}")),
+            }
+        })
+        .map_err(|error| format!("could not start camera DRM thread: {error}"))?
+        .join()
+        .map_err(|_| "camera DRM thread panicked".to_owned())?
+}
+
+#[cfg(target_os = "linux")]
+fn live_camera_frame_sequence(path: &Path) -> Option<u64> {
+    let name = path.file_name()?.to_str()?;
+    name.strip_prefix("frame-")?
+        .strip_suffix(".rgba")?
+        .parse::<u64>()
+        .ok()
+}
+
+#[cfg(target_os = "linux")]
+fn newest_live_camera_frame(directory: &Path, after: u64) -> Result<Option<(u64, PathBuf)>> {
+    let mut newest = None;
+    for entry in fs::read_dir(directory)
+        .map_err(|error| format!("cannot scan live-camera directory: {error}"))?
+    {
+        let path = entry
+            .map_err(|error| format!("cannot read live-camera directory entry: {error}"))?
+            .path();
+        let Some(sequence) = live_camera_frame_sequence(&path) else {
+            continue;
+        };
+        if sequence > after && newest.as_ref().is_none_or(|(found, _)| sequence > *found) {
+            newest = Some((sequence, path));
+        }
+    }
+    Ok(newest)
+}
+
+#[cfg(target_os = "linux")]
+fn prune_live_camera_frames(directory: &Path, through: u64) -> Result<()> {
+    for entry in fs::read_dir(directory)
+        .map_err(|error| format!("cannot prune live-camera directory: {error}"))?
+    {
+        let path = entry
+            .map_err(|error| format!("cannot read live-camera prune entry: {error}"))?
+            .path();
+        if live_camera_frame_sequence(&path).is_some_and(|sequence| sequence <= through) {
+            fs::remove_file(&path).map_err(|error| {
+                format!(
+                    "cannot remove consumed camera frame {}: {error}",
+                    path.display()
+                )
+            })?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn terminate_live_camera(child: &mut std::process::Child) {
+    if child.try_wait().ok().flatten().is_some() {
+        return;
+    }
+    let _ = Command::new("/busybox")
+        .arg("kill")
+        .arg("-TERM")
+        .arg(child.id().to_string())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    for _ in 0..100 {
+        if child.try_wait().ok().flatten().is_some() {
+            return;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+// @ref LLP 0167#live-stream-contract — one camera child owns a continuous
+// IMX355/CSI/IFE session while this long-lived DRM owner admits only atomically
+// published completed frames and flips the newest one at each out-fence.
+#[cfg(target_os = "linux")]
+fn run_drm_camera_live_threaded(node: &str, profile: &str, seconds: u64) -> Result<()> {
+    if seconds == 0 || seconds > 85 {
+        return Err("live-camera duration must be between 1 and 85 seconds".into());
+    }
+    let node = node.to_owned();
+    let profile = profile.to_owned();
+    thread::Builder::new()
+        .name("exact-drm-camera-live".into())
+        .spawn(move || {
+            const CAMERA_REPLAY: &str = "/expose-camera-replay";
+            const CAMERA_CORPUS: &str = "/expose-camera-corpus";
+            const CAMERA_OUTPUT: &str =
+                "/tmp/expose-control/camera-live-replay-output.txt";
+            const FRAME_WIDTH: u32 = 315;
+            const FRAME_HEIGHT: u32 = 236;
+            const MINIMUM_PRESENTED_FPS: u64 = 2;
+
+            let replay_metadata = fs::symlink_metadata(CAMERA_REPLAY)
+                .map_err(|error| format!("cannot inspect camera replay: {error}"))?;
+            if !replay_metadata.is_file()
+                || replay_metadata.file_type().is_symlink()
+                || replay_metadata.permissions().mode() & 0o111 == 0
+            {
+                return Err("camera replay must be a plain executable".into());
+            }
+            let corpus_metadata = fs::symlink_metadata(CAMERA_CORPUS)
+                .map_err(|error| format!("cannot inspect camera corpus: {error}"))?;
+            if !corpus_metadata.is_dir() || corpus_metadata.file_type().is_symlink() {
+                return Err("camera corpus must be a plain directory".into());
+            }
+
+            let live_directory = PathBuf::from(format!(
+                "/tmp/expose-control/camera-live-{}",
+                std::process::id()
+            ));
+            fs::DirBuilder::new()
+                .mode(0o700)
+                .create(&live_directory)
+                .map_err(|error| {
+                    format!(
+                        "cannot create live-camera directory {}: {error}",
+                        live_directory.display()
+                    )
+                })?;
+            if let Ok(metadata) = fs::symlink_metadata(CAMERA_OUTPUT) {
+                if !metadata.is_file() || metadata.file_type().is_symlink() {
+                    return Err("camera replay output path is not a plain file".into());
+                }
+                fs::remove_file(CAMERA_OUTPUT)
+                    .map_err(|error| format!("cannot reset camera replay output: {error}"))?;
+            }
+            let camera_output = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(CAMERA_OUTPUT)
+                .map_err(|error| format!("cannot create camera replay output: {error}"))?;
+            let camera_errors = camera_output
+                .try_clone()
+                .map_err(|error| format!("cannot clone camera replay output: {error}"))?;
+
+            let mut drm = DrmProof::open(
+                &node,
+                &profile,
+                Some("/tmp/expose-control/camera-live-cwb"),
+                0,
+                true,
+            )?;
+            let camera_seconds = seconds + 5;
+            let mut camera = match Command::new(CAMERA_REPLAY)
+                .arg("--corpus")
+                .arg(CAMERA_CORPUS)
+                .arg("--live-dir")
+                .arg(&live_directory)
+                .arg("--seconds")
+                .arg(camera_seconds.to_string())
+                .env_remove("EXPOSE_STAGE0_ACM_FD")
+                .stdout(Stdio::from(camera_output))
+                .stderr(Stdio::from(camera_errors))
+                .spawn()
+            {
+                Ok(child) => child,
+                Err(error) => {
+                    let shutdown = drm.shutdown();
+                    return match shutdown {
+                        Ok(()) => Err(format!("cannot start live camera: {error}")),
+                        Err(shutdown) => Err(format!(
+                            "cannot start live camera: {error}; DRM shutdown failed: {shutdown}"
+                        )),
+                    };
+                }
+            };
+
+            let transaction = (|| -> Result<()> {
+                let expected_bytes = FRAME_WIDTH as usize * FRAME_HEIGHT as usize * 4;
+                let overall_deadline = Instant::now() + Duration::from_secs(camera_seconds + 30);
+                let mut preview_started: Option<Instant> = None;
+                let mut last_present_elapsed_ms = 0_u128;
+                let mut last_sequence = 0_u64;
+                let mut displayed_frames = 0_u64;
+                let mut cwb_samples = 0_u64;
+                let mut next_cwb_ms = 10_000_u128;
+                let mut displayed_hashes = BTreeSet::new();
+                let mut camera_status = None;
+
+                loop {
+                    let newest = newest_live_camera_frame(&live_directory, last_sequence)?;
+                    if let Some((sequence, path)) = newest {
+                        let metadata = fs::symlink_metadata(&path).map_err(|error| {
+                            format!("cannot inspect published camera frame: {error}")
+                        })?;
+                        if !metadata.is_file() || metadata.file_type().is_symlink() {
+                            return Err("published camera frame is not a plain file".into());
+                        }
+                        let pixels = fs::read(&path).map_err(|error| {
+                            format!("cannot read published camera frame: {error}")
+                        })?;
+                        if pixels.len() != expected_bytes {
+                            return Err(format!(
+                                "published camera frame has {} bytes, expected {expected_bytes}",
+                                pixels.len()
+                            ));
+                        }
+                        if pixels.chunks_exact(4).any(|pixel| pixel[3] != 0xff) {
+                            return Err("published camera frame is not opaque".into());
+                        }
+                        let frame = Frame {
+                            width: FRAME_WIDTH,
+                            height: FRAME_HEIGHT,
+                            pixels,
+                        };
+                        let rgba_sha256 = frame.sha256_hex();
+                        let elapsed_before = preview_started
+                            .as_ref()
+                            .map_or(0, |started| started.elapsed().as_millis());
+                        let cadence = if preview_started.is_none()
+                            || elapsed_before >= next_cwb_ms
+                        {
+                            cwb_samples += 1;
+                            while next_cwb_ms <= elapsed_before {
+                                next_cwb_ms += 10_000;
+                            }
+                            ProofCadence::Full
+                        } else {
+                            ProofCadence::FlipOnlySampled
+                        };
+                        let label = format!("camera-live-{sequence:08}");
+                        drm.present_with_cadence(&label, &frame, cadence)?;
+                        let started = preview_started.get_or_insert_with(Instant::now);
+                        last_present_elapsed_ms = started.elapsed().as_millis();
+                        displayed_frames += 1;
+                        displayed_hashes.insert(rgba_sha256.clone());
+                        last_sequence = sequence;
+                        let marker = format!(
+                            "camera_live_frame=visible sequence={sequence} displayed={displayed_frames} elapsed_ms={last_present_elapsed_ms} rgba_sha256={rgba_sha256} proof={}",
+                            cadence.marker()
+                        );
+                        emit_stage0_marker(&marker);
+                        println!("{marker}");
+                        prune_live_camera_frames(&live_directory, sequence)?;
+                        continue;
+                    }
+
+                    if camera_status.is_none() {
+                        camera_status = camera
+                            .try_wait()
+                            .map_err(|error| format!("cannot poll live camera: {error}"))?;
+                    }
+                    if let Some(status) = camera_status {
+                        if !status.success() {
+                            return Err(format!("live camera exited with {status}"));
+                        }
+                        break;
+                    }
+                    if Instant::now() >= overall_deadline {
+                        return Err("live camera exceeded its bounded deadline".into());
+                    }
+                    thread::sleep(Duration::from_millis(2));
+                }
+
+                let minimum_frames = seconds * MINIMUM_PRESENTED_FPS;
+                if last_present_elapsed_ms < u128::from(seconds) * 1_000 {
+                    return Err(format!(
+                        "live preview was too short: elapsed_ms={last_present_elapsed_ms} required_ms={}",
+                        seconds * 1_000
+                    ));
+                }
+                if displayed_frames < minimum_frames {
+                    return Err(format!(
+                        "live preview cadence was too low: displayed={displayed_frames} required={minimum_frames}"
+                    ));
+                }
+                if displayed_hashes.len() * 2 < displayed_frames as usize {
+                    return Err(format!(
+                        "live preview did not change often enough: displayed={displayed_frames} unique_rgba={}",
+                        displayed_hashes.len()
+                    ));
+                }
+                if cwb_samples < 2 {
+                    return Err("live preview lacks temporal Qualcomm CWB samples".into());
+                }
+
+                let source_output = fs::read_to_string(CAMERA_OUTPUT)
+                    .map_err(|error| format!("cannot read camera source evidence: {error}"))?;
+                let source_frames = source_output
+                    .lines()
+                    .filter(|line| line.starts_with("camera-frame sensor=IMX355 "))
+                    .collect::<Vec<_>>();
+                let unique_raw = source_frames
+                    .iter()
+                    .filter_map(|line| {
+                        line.split_whitespace()
+                            .find_map(|field| field.strip_prefix("raw_sha256="))
+                    })
+                    .collect::<BTreeSet<_>>();
+                let unique_source_rgba = source_frames
+                    .iter()
+                    .filter_map(|line| {
+                        line.split_whitespace()
+                            .find_map(|field| field.strip_prefix("rgba_sha256="))
+                    })
+                    .collect::<BTreeSet<_>>();
+                if source_frames.len() < displayed_frames as usize
+                    || unique_raw.len() < 2
+                    || unique_source_rgba.len() < 2
+                    || !displayed_hashes
+                        .iter()
+                        .all(|hash| unique_source_rgba.contains(hash.as_str()))
+                {
+                    return Err(format!(
+                        "camera/display temporal binding failed: source_frames={} displayed={} unique_raw={} unique_source_rgba={} unique_displayed={}",
+                        source_frames.len(),
+                        displayed_frames,
+                        unique_raw.len(),
+                        unique_source_rgba.len(),
+                        displayed_hashes.len()
+                    ));
+                }
+                let camera_complete = source_output
+                    .lines()
+                    .find(|line| line.starts_with("camera-live result=complete "))
+                    .ok_or_else(|| "camera live-completion marker is absent".to_owned())?;
+                if !camera_complete
+                    .split_whitespace()
+                    .any(|field| field == "flush=complete")
+                {
+                    return Err("camera request flush marker is incomplete".into());
+                }
+                let source_complete_marker = format!("camera_source {camera_complete}");
+                emit_stage0_marker(&source_complete_marker);
+                println!("{source_complete_marker}");
+                for index in [
+                    0,
+                    source_frames.len() / 4,
+                    source_frames.len() / 2,
+                    source_frames.len() * 3 / 4,
+                    source_frames.len() - 1,
+                ] {
+                    let source_sample_marker =
+                        format!("camera_source_sample {}", source_frames[index]);
+                    emit_stage0_marker(&source_sample_marker);
+                    println!("{source_sample_marker}");
+                }
+                let complete_marker = format!(
+                    "camera_live_preview=complete requested_seconds={seconds} elapsed_ms={last_present_elapsed_ms} displayed_frames={displayed_frames} unique_rgba={} cwb_samples={cwb_samples} last_sequence={last_sequence} source_frames={} unique_raw={} camera_flush=complete",
+                    displayed_hashes.len(),
+                    source_frames.len(),
+                    unique_raw.len()
+                );
+                emit_stage0_marker(&complete_marker);
+                println!("{complete_marker}");
+                Ok(())
+            })();
+
+            if transaction.is_err() {
+                terminate_live_camera(&mut camera);
+            }
+            let shutdown = drm.shutdown();
+            let cleanup = fs::remove_dir_all(&live_directory)
+                .map_err(|error| format!("cannot remove live-camera directory: {error}"));
+            match (transaction, shutdown, cleanup) {
+                (Ok(()), Ok(()), Ok(())) => Ok(()),
+                (Err(error), Ok(()), Ok(())) => Err(error),
+                (Ok(()), Err(error), Ok(())) => Err(error),
+                (Ok(()), Ok(()), Err(error)) => Err(error),
+                (transaction, shutdown, cleanup) => Err(format!(
+                    "live camera failed: transaction={:?}; shutdown={:?}; cleanup={:?}",
+                    transaction.err(),
+                    shutdown.err(),
+                    cleanup.err()
+                )),
+            }
+        })
+        .map_err(|error| format!("could not start live-camera DRM thread: {error}"))?
+        .join()
+        .map_err(|_| "live-camera DRM thread panicked".to_owned())?
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Debug)]
+enum Rung20SensorValue {
+    Proximity { near: i32, distance: i32 },
+    AmbientLight { lux: f64, raw: f64 },
+    Vector { x: f64, y: f64, z: f64 },
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Debug)]
+struct Rung20SensorSample {
+    sequence: u64,
+    timestamp: u64,
+    value: Rung20SensorValue,
+}
+
+#[cfg(target_os = "linux")]
+struct Rung20SensorPhase {
+    frame: Frame,
+    latest: [Option<Rung20SensorSample>; 4],
+    counts: [u64; 4],
+    changed: [bool; 4],
+}
+
+#[cfg(target_os = "linux")]
+fn rung20_sensor_index(data_type: &str) -> Option<usize> {
+    match data_type {
+        "proximity" => Some(0),
+        "ambient_light" => Some(1),
+        "accel" => Some(2),
+        "gyro" => Some(3),
+        _ => None,
+    }
+}
+
+// @ref LLP 0168#native-service-boundary — the claim-bearing lifecycle must
+// never coexist with Android's stock sensor HAL or policy daemons.
+#[cfg(target_os = "linux")]
+fn rung20_assert_vendor_sensor_processes_absent(phase: &str) -> Result<()> {
+    const FORBIDDEN: [&str; 3] = ["sensors.qti", "qsap_sensors", "sscrpcd"];
+    let entries = fs::read_dir("/proc")
+        .map_err(|error| format!("cannot inspect /proc for sensor policy processes: {error}"))?;
+    let mut checked = 0_u64;
+    for entry in entries {
+        let entry = entry.map_err(|error| format!("cannot enumerate /proc entry: {error}"))?;
+        if entry.file_name().to_string_lossy().parse::<u32>().is_err() {
+            continue;
+        }
+        let mut identity = Vec::new();
+        for name in ["cmdline", "comm"] {
+            match fs::read(entry.path().join(name)) {
+                Ok(mut bytes) => {
+                    for byte in &mut bytes {
+                        if *byte == 0 || *byte == b'\n' || *byte == b'\r' {
+                            *byte = b' ';
+                        }
+                    }
+                    identity.extend_from_slice(&bytes);
+                    identity.push(b' ');
+                }
+                Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+                Err(error) => {
+                    return Err(format!(
+                        "cannot inspect {} for sensor policy processes: {error}",
+                        entry.path().join(name).display()
+                    ));
+                }
+            }
+        }
+        checked = checked
+            .checked_add(1)
+            .ok_or_else(|| "rung-20 process count overflowed".to_owned())?;
+        let identity = String::from_utf8_lossy(&identity);
+        if let Some(forbidden) = FORBIDDEN.iter().find(|name| identity.contains(**name)) {
+            return Err(format!(
+                "forbidden vendor sensor process {forbidden} is present during {phase}"
+            ));
+        }
+    }
+    emit_stage0_marker(&format!(
+        "sensor_policy_processes=absent phase={phase} checked={checked} forbidden=sensors.qti,qsap_sensors,sscrpcd"
+    ));
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn rung20_sensor_name(index: usize) -> &'static str {
+    ["proximity", "ambient_light", "accel", "gyro"]
+        .get(index)
+        .copied()
+        .unwrap_or("invalid")
+}
+
+#[cfg(target_os = "linux")]
+fn rung20_sample_field<'a>(line: &'a str, name: &str) -> Result<&'a str> {
+    let mut found = None;
+    for token in line.split_ascii_whitespace().skip(1) {
+        let Some((key, value)) = token.split_once('=') else {
+            continue;
+        };
+        if key == name {
+            if found.is_some() || value.is_empty() {
+                return Err(format!("sensor sample has duplicate or empty {name}"));
+            }
+            found = Some(value);
+        }
+    }
+    found.ok_or_else(|| format!("sensor sample omitted {name}"))
+}
+
+#[cfg(target_os = "linux")]
+fn rung20_parse_f64(line: &str, name: &str) -> Result<f64> {
+    let value = rung20_sample_field(line, name)?
+        .parse::<f64>()
+        .map_err(|_| format!("sensor sample {name} is not numeric"))?;
+    if !value.is_finite() {
+        return Err(format!("sensor sample {name} is not finite"));
+    }
+    Ok(value)
+}
+
+#[cfg(target_os = "linux")]
+fn rung20_parse_sensor_sample(line: &str) -> Result<Option<(usize, Rung20SensorSample)>> {
+    if !line.starts_with("ssc_sample ") {
+        return Ok(None);
+    }
+    let data_type = rung20_sample_field(line, "data_type")?;
+    let index = rung20_sensor_index(data_type)
+        .ok_or_else(|| format!("unexpected SSC data type {data_type}"))?;
+    let sequence = rung20_sample_field(line, "sequence")?
+        .parse::<u64>()
+        .map_err(|_| "sensor sample sequence is not u64".to_owned())?;
+    let timestamp = rung20_sample_field(line, "timestamp")?
+        .parse::<u64>()
+        .map_err(|_| "sensor sample timestamp is not u64".to_owned())?;
+    if sequence == 0 || timestamp == 0 {
+        return Err("sensor sample sequence/timestamp must be nonzero".into());
+    }
+    let value = match data_type {
+        "proximity" => Rung20SensorValue::Proximity {
+            near: rung20_sample_field(line, "near")?
+                .parse::<i32>()
+                .map_err(|_| "proximity near is not i32".to_owned())?,
+            distance: rung20_sample_field(line, "distance")?
+                .parse::<i32>()
+                .map_err(|_| "proximity distance is not i32".to_owned())?,
+        },
+        "ambient_light" => Rung20SensorValue::AmbientLight {
+            lux: rung20_parse_f64(line, "lux")?,
+            raw: rung20_parse_f64(line, "raw")?,
+        },
+        "accel" | "gyro" => Rung20SensorValue::Vector {
+            x: rung20_parse_f64(line, "x")?,
+            y: rung20_parse_f64(line, "y")?,
+            z: rung20_parse_f64(line, "z")?,
+        },
+        _ => unreachable!("sensor index validation closes the data type set"),
+    };
+    Ok(Some((
+        index,
+        Rung20SensorSample {
+            sequence,
+            timestamp,
+            value,
+        },
+    )))
+}
+
+#[cfg(target_os = "linux")]
+fn rung20_sensor_changed(before: &Rung20SensorSample, after: &Rung20SensorSample) -> bool {
+    match (&before.value, &after.value) {
+        (
+            Rung20SensorValue::Proximity {
+                near: before_near,
+                distance: before_distance,
+            },
+            Rung20SensorValue::Proximity {
+                near: after_near,
+                distance: after_distance,
+            },
+        ) => before_near != after_near || before_distance != after_distance,
+        (
+            Rung20SensorValue::AmbientLight { lux: before, .. },
+            Rung20SensorValue::AmbientLight { lux: after, .. },
+        ) => (after - before).abs() >= 10.0_f64.max(before.abs() * 0.05),
+        (
+            Rung20SensorValue::Vector {
+                x: before_x,
+                y: before_y,
+                z: before_z,
+            },
+            Rung20SensorValue::Vector {
+                x: after_x,
+                y: after_y,
+                z: after_z,
+            },
+        ) => {
+            let delta = ((after_x - before_x).powi(2)
+                + (after_y - before_y).powi(2)
+                + (after_z - before_z).powi(2))
+            .sqrt();
+            delta >= 0.02
+        }
+        _ => false,
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn rung20_sensor_text(index: usize, sample: Option<&Rung20SensorSample>) -> (String, String) {
+    let Some(sample) = sample else {
+        return match index {
+            0 => (
+                "PROXIMITY  waiting".into(),
+                "near/far + raw distance".into(),
+            ),
+            1 => ("AMBIENT LIGHT  waiting".into(), "illuminance in lux".into()),
+            2 => ("ACCELEROMETER  waiting".into(), "x / y / z in m/s2".into()),
+            3 => ("GYROSCOPE  waiting".into(), "x / y / z in rad/s".into()),
+            _ => ("INVALID".into(), "invalid sensor row".into()),
+        };
+    };
+    let value = match &sample.value {
+        Rung20SensorValue::Proximity { near, distance } => format!(
+            "PROXIMITY  {}  raw={distance}",
+            if *near != 0 { "NEAR" } else { "FAR" }
+        ),
+        Rung20SensorValue::AmbientLight { lux, raw } => {
+            format!("AMBIENT LIGHT  {lux:.1} lux  raw={raw:.1}")
+        }
+        Rung20SensorValue::Vector { x, y, z } if index == 2 => {
+            format!("ACCEL  {x:+.2}  {y:+.2}  {z:+.2} m/s2")
+        }
+        Rung20SensorValue::Vector { x, y, z } => {
+            format!("GYRO  {x:+.3}  {y:+.3}  {z:+.3} rad/s")
+        }
+    };
+    (
+        value,
+        format!(
+            "sequence {}   timestamp {}",
+            sample.sequence, sample.timestamp
+        ),
+    )
+}
+
+// @ref LLP 0168#D-make-responses-visible — compose the four real SSC values,
+// units, sequence, and timestamp into the strict native DRM surface.
+#[cfg(target_os = "linux")]
+fn rung20_sensor_frame(
+    phase: &str,
+    latest: &[Option<Rung20SensorSample>; 4],
+    footer: &str,
+) -> Result<Frame> {
+    let region = Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32);
+    let mut transaction = Transaction::new()
+        .push(Op::CreateSurface {
+            surface: SurfaceId(1),
+            rect: region,
+        })
+        .push(Op::CreateLayer {
+            surface: SurfaceId(1),
+            layer: LayerId(1),
+            rect: region,
+            content: Content::Solid(Color::rgb(9, 15, 27)),
+        })
+        .push(Op::CreateLayer {
+            surface: SurfaceId(1),
+            layer: LayerId(2),
+            rect: Rect::new(14.0, 8.0, 292.0, 20.0),
+            content: Content::StyledGlyphBlocks {
+                text: format!("CORE SENSORS / {}", phase.to_ascii_uppercase()),
+                color: Color::rgb(249, 250, 251),
+                font_size: 16.0,
+                font_weight: 700,
+            },
+        });
+    for (index, sample) in latest.iter().enumerate() {
+        let y = 34.0 + index as f32 * 40.0;
+        let base = 10 + index as u64 * 3;
+        let (value, metadata) = rung20_sensor_text(index, sample.as_ref());
+        let border = if sample.is_some() {
+            Color::rgb(52, 211, 153)
+        } else {
+            Color::rgb(71, 85, 105)
+        };
+        transaction = transaction
+            .push(Op::CreateLayer {
+                surface: SurfaceId(1),
+                layer: LayerId(base),
+                rect: Rect::new(12.0, y, 296.0, 36.0),
+                content: Content::RoundedRect {
+                    fill: Color::rgb(24, 34, 52),
+                    border: Some(border),
+                    border_width: 1.0,
+                    radius: 5.0,
+                },
+            })
+            .push(Op::CreateLayer {
+                surface: SurfaceId(1),
+                layer: LayerId(base + 1),
+                rect: Rect::new(19.0, y + 4.0, 282.0, 15.0),
+                content: Content::StyledGlyphBlocks {
+                    text: value,
+                    color: Color::rgb(241, 245, 249),
+                    font_size: 11.0,
+                    font_weight: 700,
+                },
+            })
+            .push(Op::CreateLayer {
+                surface: SurfaceId(1),
+                layer: LayerId(base + 2),
+                rect: Rect::new(19.0, y + 20.0, 282.0, 11.0),
+                content: Content::StyledGlyphBlocks {
+                    text: metadata,
+                    color: Color::rgb(148, 163, 184),
+                    font_size: 8.0,
+                    font_weight: 400,
+                },
+            });
+    }
+    transaction = transaction.push(Op::CreateLayer {
+        surface: SurfaceId(1),
+        layer: LayerId(30),
+        rect: Rect::new(14.0, 201.0, 292.0, 24.0),
+        content: Content::StyledGlyphBlocks {
+            text: footer.to_owned(),
+            color: Color::rgb(251, 191, 36),
+            font_size: 10.0,
+            font_weight: 700,
+        },
+    });
+    let mut scene = Scene::new();
+    scene
+        .apply(&transaction)
+        .map_err(|error| format!("cannot compose rung-20 sensor scene: {error}"))?;
+    let mut renderer = HeadlessBackend::with_text_rasterizer(TextRasterizer::ExposureSans);
+    let first = renderer.render(&scene, WIDTH, HEIGHT);
+    let second = renderer.render(&scene, WIDTH, HEIGHT);
+    if first != second {
+        return Err("rung-20 sensor scene rendered nondeterministically".into());
+    }
+    Ok(first)
+}
+
+#[cfg(target_os = "linux")]
+fn rung20_close_data_type(line: &str) -> Option<usize> {
+    if !line.starts_with("ssc_stream ")
+        || !line.contains(" action=close ")
+        || !line.ends_with(" result=accepted")
+    {
+        return None;
+    }
+    rung20_sample_field(line, "data_type")
+        .ok()
+        .and_then(rung20_sensor_index)
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Rung20DisplayPath {
+    Atomic,
+    RetainedFrontBuffer,
+}
+
+#[cfg(target_os = "linux")]
+fn present_rung20_sensor_frame(
+    drm: &mut DrmProof,
+    display_path: Rung20DisplayPath,
+    label: &str,
+    frame: &Frame,
+    cadence: ProofCadence,
+) -> Result<()> {
+    match display_path {
+        Rung20DisplayPath::Atomic => drm.present_with_cadence(label, frame, cadence),
+        Rung20DisplayPath::RetainedFrontBuffer => drm.present_retained_front_buffer(label, frame),
+    }
+}
+
+// @ref LLP 0168#E-close-suspend-wake-and-reopen — each phase is a new native
+// client process; successful completion requires samples and accepted disable
+// responses for the same closed set of four physical streams.
+#[cfg(target_os = "linux")]
+fn run_rung20_sensor_phase(
+    drm: &mut DrmProof,
+    phase: &str,
+    seconds: u64,
+    transcript: &mut fs::File,
+    display_path: Rung20DisplayPath,
+) -> Result<Rung20SensorPhase> {
+    let initial: [Option<Rung20SensorSample>; 4] = std::array::from_fn(|_| None);
+    let waiting = rung20_sensor_frame(phase, &initial, "MOVE / ROTATE / COVER TOP / CHANGE LIGHT")?;
+    present_rung20_sensor_frame(
+        drm,
+        display_path,
+        &format!("rung20-{phase}-waiting"),
+        &waiting,
+        ProofCadence::Full,
+    )?;
+    emit_stage0_marker(&format!(
+        "sensor_phase={phase} state=waiting requested_seconds={seconds} streams=4"
+    ));
+
+    let mut child = Command::new(RUNG20_SENSOR_CLIENT)
+        .arg("--seconds")
+        .arg(seconds.to_string())
+        .env_remove("EXPOSE_STAGE0_ACM_FD")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .map_err(|error| format!("cannot start rung-20 sensor client: {error}"))?;
+    let outcome = (|| -> Result<Rung20SensorPhase> {
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| "sensor client stdout pipe is absent".to_owned())?;
+        let reader = BufReader::new(stdout);
+        let mut latest: [Option<Rung20SensorSample>; 4] = std::array::from_fn(|_| None);
+        let mut baseline: [Option<Rung20SensorSample>; 4] = std::array::from_fn(|_| None);
+        let mut counts = [0_u64; 4];
+        let mut changed = [false; 4];
+        let mut closed = [false; 4];
+        let mut complete = false;
+        let mut presented = 0_u64;
+        let mut all_seen_proved = false;
+        let mut last_present = Instant::now()
+            .checked_sub(Duration::from_secs(1))
+            .unwrap_or_else(Instant::now);
+
+        for line in reader.lines() {
+            let line =
+                line.map_err(|error| format!("cannot read sensor client output: {error}"))?;
+            writeln!(transcript, "phase={phase} {line}")
+                .map_err(|error| format!("cannot append sensor transcript: {error}"))?;
+            if line == "ssc_probe phase=complete result=ok streams=4 closed=4 native_only=1" {
+                complete = true;
+            }
+            if let Some(index) = rung20_close_data_type(&line) {
+                closed[index] = true;
+            }
+            let Some((index, sample)) = rung20_parse_sensor_sample(&line)? else {
+                continue;
+            };
+            if let Some(previous) = latest[index].as_ref() {
+                if sample.sequence <= previous.sequence || sample.timestamp <= previous.timestamp {
+                    return Err(format!(
+                        "{} sample sequence/timestamp did not advance",
+                        rung20_sensor_name(index)
+                    ));
+                }
+            }
+            if baseline[index].is_none() {
+                baseline[index] = Some(sample.clone());
+                emit_stage0_marker(&format!(
+                    "sensor_response phase={phase} data_type={} first_sequence={} first_timestamp={} visible=1",
+                    rung20_sensor_name(index), sample.sequence, sample.timestamp
+                ));
+            } else if !changed[index]
+                && rung20_sensor_changed(
+                    baseline[index].as_ref().expect("baseline was checked"),
+                    &sample,
+                )
+            {
+                changed[index] = true;
+                emit_stage0_marker(&format!(
+                    "sensor_response phase={phase} data_type={} changed=1 sequence={} timestamp={} visible=1",
+                    rung20_sensor_name(index), sample.sequence, sample.timestamp
+                ));
+            }
+            counts[index] = counts[index]
+                .checked_add(1)
+                .ok_or_else(|| "sensor sample count overflowed".to_owned())?;
+            latest[index] = Some(sample);
+
+            let all_seen = latest.iter().all(Option::is_some);
+            if last_present.elapsed() >= Duration::from_millis(250)
+                || (all_seen && !all_seen_proved)
+            {
+                presented = presented
+                    .checked_add(1)
+                    .ok_or_else(|| "sensor presentation count overflowed".to_owned())?;
+                let frame = rung20_sensor_frame(
+                    phase,
+                    &latest,
+                    "MOVE / ROTATE / COVER TOP / CHANGE LIGHT",
+                )?;
+                let cadence = if all_seen && !all_seen_proved {
+                    all_seen_proved = true;
+                    ProofCadence::Full
+                } else {
+                    ProofCadence::FlipOnlySampled
+                };
+                present_rung20_sensor_frame(
+                    drm,
+                    display_path,
+                    &format!("rung20-{phase}-{presented:04}"),
+                    &frame,
+                    cadence,
+                )?;
+                last_present = Instant::now();
+            }
+        }
+        let status = child
+            .wait()
+            .map_err(|error| format!("cannot wait for sensor client: {error}"))?;
+        transcript
+            .flush()
+            .map_err(|error| format!("cannot flush sensor transcript: {error}"))?;
+        if !status.success() {
+            return Err(format!("rung-20 sensor client exited with {status}"));
+        }
+        if !complete || counts.contains(&0) || closed.contains(&false) {
+            return Err(format!(
+                "sensor phase {phase} incomplete: complete={complete} counts={counts:?} closed={closed:?}"
+            ));
+        }
+        let final_frame =
+            rung20_sensor_frame(phase, &latest, "ALL 4 STREAMS CLOSED / STATE RETAINED")?;
+        present_rung20_sensor_frame(
+            drm,
+            display_path,
+            &format!("rung20-{phase}-closed"),
+            &final_frame,
+            ProofCadence::Full,
+        )?;
+        let marker = format!(
+            "sensor_phase={phase} result=complete samples={},{},{},{} closed=4 changed={},{},{},{} frame_sha256={}",
+            counts[0], counts[1], counts[2], counts[3],
+            u8::from(changed[0]), u8::from(changed[1]),
+            u8::from(changed[2]), u8::from(changed[3]),
+            final_frame.sha256_hex()
+        );
+        emit_stage0_marker(&marker);
+        println!("{marker}");
+        Ok(Rung20SensorPhase {
+            frame: final_frame,
+            latest,
+            counts,
+            changed,
+        })
+    })();
+    if outcome.is_err() {
+        terminate_live_camera(&mut child);
+    }
+    outcome
+}
+
+// @ref LLP 0168#E-close-suspend-wake-and-reopen — the long-lived DRM owner
+// retains the exact pre-suspend frame while two fresh native SSC clients prove
+// close-before-suspend and reopen-after-wake without a vendor policy process.
+#[cfg(target_os = "linux")]
+fn run_drm_rung20_sensors_threaded(node: &str, profile: &str, phase_seconds: u64) -> Result<()> {
+    if !(5..=45).contains(&phase_seconds) {
+        return Err("rung-20 sensor phase must be between 5 and 45 seconds".into());
+    }
+    let node = node.to_owned();
+    let profile = profile.to_owned();
+    thread::Builder::new()
+        .name("rung20-sensor-drm".into())
+        .spawn(move || {
+            let mut transcript = fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .mode(0o600)
+                .open(RUNG20_SENSOR_TRANSCRIPT)
+                .map_err(|error| format!("cannot create rung-20 sensor transcript: {error}"))?;
+            let mut drm = DrmProof::open(&node, &profile, None, 0, true)?;
+            emit_stage0_marker(&format!(
+                "sensor_ui=begin native_only=1 streams=4 phase_seconds={phase_seconds} android_sensor_userspace=absent vendor_sensor_policy_stack=absent"
+            ));
+            let transaction = (|| -> Result<()> {
+                rung20_assert_vendor_sensor_processes_absent("pre-open")?;
+                let pre = run_rung20_sensor_phase(
+                    &mut drm,
+                    "pre",
+                    phase_seconds,
+                    &mut transcript,
+                    Rung20DisplayPath::Atomic,
+                )?;
+                emit_stage0_marker(
+                    "sensor_lifecycle=close-before-suspend result=ok streams=4 client=exited",
+                );
+                rung20_assert_vendor_sensor_processes_absent("closed-before-suspend")?;
+                drm.suspend_and_resume("rung20-pre-closed", &pre.frame, 5)?;
+                emit_stage0_marker(&format!(
+                    "sensor_lifecycle=wake-state-retained result=ok frame_sha256={} streams_open=0",
+                    pre.frame.sha256_hex()
+                ));
+                // The isolated ACTIVE=1 helper intentionally bypasses the
+                // presenter's buffer-ring bookkeeping. Keep the returned
+                // frame visible long enough to observe. Keep the reactivated
+                // route and its front framebuffer; both a subsequent KMS
+                // commit and the final DRM close can block in msm_drm.
+                // @ref LLP 0168#E-close-suspend-wake-and-reopen — retained
+                // state is observed before fresh post-wake clients and pixels.
+                thread::sleep(Duration::from_secs(2));
+                emit_stage0_marker(
+                    "sensor_lifecycle=wake-state-observation result=complete seconds=2 streams_open=0",
+                );
+                emit_stage0_marker(
+                    "sensor_lifecycle=post-presenter-retained result=ok method=mapped-front-buffer-no-drm-ioctl route=62,164,86 streams_open=0",
+                );
+                rung20_assert_vendor_sensor_processes_absent("post-wake-before-reopen")?;
+                let post = run_rung20_sensor_phase(
+                    &mut drm,
+                    "post",
+                    phase_seconds,
+                    &mut transcript,
+                    Rung20DisplayPath::RetainedFrontBuffer,
+                )?;
+                rung20_assert_vendor_sensor_processes_absent("post-close")?;
+                let complete = rung20_sensor_frame(
+                    "COMPLETE",
+                    &post.latest,
+                    "PRE + SUSPEND/WAKE + POST PASSED",
+                )?;
+                drm.present_retained_front_buffer("rung20-complete", &complete)?;
+                emit_stage0_marker(&format!(
+                    "sensor_ui=result-complete streams=4 pre_samples={},{},{},{} post_samples={},{},{},{} pre_changed={},{},{},{} post_changed={},{},{},{} close_before_suspend=4 reopen_after_wake=4 native_only=1",
+                    pre.counts[0], pre.counts[1], pre.counts[2], pre.counts[3],
+                    post.counts[0], post.counts[1], post.counts[2], post.counts[3],
+                    u8::from(pre.changed[0]), u8::from(pre.changed[1]),
+                    u8::from(pre.changed[2]), u8::from(pre.changed[3]),
+                    u8::from(post.changed[0]), u8::from(post.changed[1]),
+                    u8::from(post.changed[2]), u8::from(post.changed[3])
+                ));
+                thread::sleep(Duration::from_secs(8));
+                Ok(())
+            })();
+            match transaction {
+                Ok(()) => {
+                    let guardian = drm.spawn_owner_exit_guardian(60_000)?;
+                    emit_stage0_marker(&format!(
+                        "sensor_lifecycle=owner-exit-guarded result=ok pid={guardian} hold_millis=60000 purpose=avoid-final-post-dpms-close"
+                    ));
+                    std::mem::forget(drm);
+                    Ok(())
+                }
+                Err(error) => match drm.shutdown() {
+                    Ok(()) => Err(error),
+                    Err(shutdown) => Err(format!("{error}; {shutdown}")),
+                },
+            }
+        })
+        .map_err(|error| format!("could not start rung-20 sensor DRM thread: {error}"))?
+        .join()
+        .map_err(|_| "rung-20 sensor DRM thread panicked".to_owned())?
+}
+
 #[cfg(not(target_os = "linux"))]
 fn run_drm_threaded(
     _node: &str,
@@ -5058,6 +7946,27 @@ fn run_drm_threaded(
     _stage0_noncredit: bool,
 ) -> Result<()> {
     Err("Linux DRM mode is unavailable on this target".into())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn run_drm_camera_frame_threaded(
+    _node: &str,
+    _profile: &str,
+    _rgba_path: &str,
+    _width: &str,
+    _height: &str,
+) -> Result<()> {
+    Err("Linux DRM camera-frame mode is unavailable on this target".into())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn run_drm_camera_live_threaded(_node: &str, _profile: &str, _seconds: u64) -> Result<()> {
+    Err("Linux DRM live-camera mode is unavailable on this target".into())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn run_drm_rung20_sensors_threaded(_node: &str, _profile: &str, _phase_seconds: u64) -> Result<()> {
+    Err("Linux DRM rung-20 sensor mode is unavailable on this target".into())
 }
 
 fn run_automated_with_proof(
@@ -5238,7 +8147,7 @@ fn run_direct_scroll_with_proof(
     if initial_candidate.projection.padding_top != 16.0 + SCROLL_INITIAL_OFFSET
         || initial_candidate.projection.items.len() != SCROLL_ITEM_COUNT
     {
-        return Err("direct-scroll Ready projection differs from offset 48 / eight items".into());
+        return Err("direct-scroll Ready projection differs from offset 0 / forty items".into());
     }
     let initial_region = initial_candidate.projection.region_rect;
     let initial_token = adapter
@@ -5339,6 +8248,18 @@ fn run_direct_scroll_with_proof(
     let mut fling_frames_total: u64 = 0;
 
     while let Some(stream) = touch_stream.as_mut() {
+        // Orderly reviewed-bound finish (mirrors the counter loop): the scroll
+        // ceiling now scales with the attended window, so reaching it means a
+        // genuinely full session, not a mid-drag failure.
+        // @ref LLP 0157#6-fling-physics — orderly scroll replay-bound finish.
+        if adapter.replay_frames().len() >= MAX_SCROLL_REPLAY_FRAMES {
+            completion = "reviewed-replay-bound";
+            emit_stage0_marker(&format!(
+                "session=reviewed-replay-bound accepted_scroll_events={accepted_scroll_events} replay_frames={} action=orderly-finish",
+                adapter.replay_frames().len(),
+            ));
+            break;
+        }
         if pointer_queue.is_empty() {
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
@@ -6168,6 +9089,9 @@ fn run_automated_transaction(
     let mut haptic = Stage0Haptic::prepare(stage0_noncredit)?;
     let mut glyph = Stage0Glyph::prepare(stage0_noncredit)?;
     let mut marker = Stage0Marker::prepare(stage0_noncredit)?;
+    #[cfg(target_os = "linux")]
+    let suspend_mode = Stage0SuspendMode::from_environment(stage0_noncredit)?;
+    let mut suspend_report: Option<Value> = None;
     let initial_history = Vec::new();
     let initial_candidate = normalize_projection(SESSION_A_OWNER, &initial_history, &initial)?;
     if initial_candidate.projection.ownership != SESSION_A_OWNER
@@ -6243,7 +9167,7 @@ fn run_automated_transaction(
         .ok_or_else(|| "attended session deadline overflowed".to_owned())?;
     if stage0_noncredit {
         emit_stage0_marker(&format!(
-            "session=interactive-ready wait_seconds={wait_seconds} scale={STAGE0_PHONE_SCALE} done_rect={STAGE0_DONE_X},{STAGE0_DONE_Y},{STAGE0_DONE_WIDTH},{STAGE0_DONE_HEIGHT}"
+            "session=initial-frame-ready wait_seconds={wait_seconds} scale={STAGE0_PHONE_SCALE} done_rect={STAGE0_DONE_X},{STAGE0_DONE_Y},{STAGE0_DONE_WIDTH},{STAGE0_DONE_HEIGHT}"
         ));
     }
 
@@ -6255,6 +9179,124 @@ fn run_automated_transaction(
         .as_ref()
         .map(|path| RealTouchStream::open(path.clone(), drm.as_deref(), &current_frame))
         .transpose()?;
+
+    #[cfg(target_os = "linux")]
+    if let Some(off_seconds) = suspend_mode.off_seconds() {
+        if suspend_mode.uses_system_freeze() {
+            wait_for_n_silver_disconnect_confirmation(
+                touch_stream.as_mut().ok_or_else(|| {
+                    "suspend/wake requires an opened real-touch reader".to_owned()
+                })?,
+            )?;
+        }
+        let haptic_idle = haptic.require_idle_for_suspend()?;
+        if touch_stream.take().is_none() {
+            return Err("suspend/wake requires an opened real-touch reader".into());
+        }
+        emit_stage0_marker(
+            "suspend=touch-quiesced consumer=evdev-reader descriptor=closed queued_events=discarded",
+        );
+        let proof = drm
+            .as_deref_mut()
+            .ok_or_else(|| "suspend/wake requires the strict DRM presentation path".to_owned())?;
+        let system_freeze_receipt = if suspend_mode.uses_system_freeze() {
+            emit_stage0_marker(&format!(
+                "suspend=display-quiesce-requested frame=count-0 authority=linux-device-pm state=freeze source_rgba_sha256={initial_hash}"
+            ));
+            let receipt = timed_system_freeze(off_seconds)?;
+            emit_stage0_marker(&format!(
+                "wake=display-resume-begin frame=count-0 authority=linux-device-pm state=freeze source_rgba_sha256={initial_hash}"
+            ));
+            emit_stage0_marker(&format!(
+                "wake=frame-preparation-begin frame=count-0 source_rgba_sha256={initial_hash}"
+            ));
+            proof.present_and_prove("wake-count-0", &current_frame)?;
+            emit_stage0_marker(&format!(
+                "wake=display-restored frame=count-0 source_rgba_sha256={initial_hash} completion=out-fence-after-system-resume"
+            ));
+            Some(receipt)
+        } else {
+            proof.suspend_and_resume("count-0", &current_frame, off_seconds)?;
+            None
+        };
+
+        let restored_exact_frame = require_backend_parity_frame(adapter)?;
+        if restored_exact_frame.sha256_hex() != initial_hash {
+            return Err("Exact pixels changed across suspend/wake".into());
+        }
+        let restored_semantics = adapter
+            .visible_semantics()
+            .ok_or_else(|| "Exact semantics disappeared across suspend/wake".to_owned())?
+            .dump();
+        if restored_semantics != semantics_initial || !restored_semantics.contains("Count: 0") {
+            return Err("Exact state changed across suspend/wake".into());
+        }
+
+        touch_stream = Some(RealTouchStream::open(
+            touch_path
+                .as_ref()
+                .ok_or_else(|| "suspend/wake touch path disappeared".to_owned())?
+                .clone(),
+            drm.as_deref(),
+            &current_frame,
+        )?);
+        emit_stage0_marker(
+            "wake=touch-restored consumer=evdev-reader descriptor=reopened queued_events=0 exact_state=count-0",
+        );
+        emit_stage0_marker(&format!(
+            "wake=state-restored exact_state=count-0 frame_sha256={initial_hash} semantics_equal=true next_required_input=real-touch"
+        ));
+        suspend_report = Some(match system_freeze_receipt {
+            Some(receipt) => json!({
+                "display_quiesce_authority": "linux-device-pm",
+                "display_resume_completion": "out-fence-after-system-resume",
+                "elapsed_wall_ms": receipt.elapsed_wall_ms,
+                "exact_state_after": "Count: 0",
+                "exact_state_before": "Count: 0",
+                "frame_sha256_after": initial_hash,
+                "frame_sha256_before": initial_hash,
+                "haptic_idle_readback": haptic_idle,
+                "mode": SYSTEM_FREEZE_5_SUSPEND_MODE,
+                "off_seconds": off_seconds,
+                "rtc_alarm_epoch": receipt.rtc_alarm_epoch,
+                "semantics_equal": true,
+                "suspend_attempts": receipt.suspend_attempts,
+                "system_suspend_state": "freeze",
+                "touch_consumer_quiesced": true,
+                "touch_consumer_reopened": true,
+                "wake_source": "rtc0",
+                "physical_usb_disconnect_device_confirmation": "real-touch-done-button",
+                "physical_usb_disconnect_host_evidence_required": true,
+                "usb_gadget_binding_retained": true,
+                "usb_wakeup_policy_retained": true,
+            }),
+            None => json!({
+                "display_quiesce_authority": "legacy-dpms-to-atomic-crtc-active",
+                "display_disable_completion": "kernel-observed-inactive-from-sacrificial-dpms-owner",
+                "display_disable_owner": "sacrificial-thread",
+                "display_resume_completion": "kernel-highpri-nonblocking-submit-plus-owner-visual-observation",
+                "exact_state_after": "Count: 0",
+                "exact_state_before": "Count: 0",
+                "frame_sha256_after": initial_hash,
+                "frame_sha256_before": initial_hash,
+                "haptic_idle_readback": haptic_idle,
+                "mode": DISPLAY_TIMED_5_SUSPEND_MODE,
+                "off_seconds": off_seconds,
+                "resident_state_owner_entered_blocking_dpms_ioctl": false,
+                "scanout_route_preserved": true,
+                "semantics_equal": true,
+                "touch_consumer_quiesced": true,
+                "touch_consumer_reopened": true,
+            }),
+        });
+    }
+    if stage0_noncredit {
+        emit_stage0_marker(&format!(
+            "session=interactive-ready wait_seconds={} suspend_cycle_complete={} next_required_input=real-touch",
+            deadline.saturating_duration_since(Instant::now()).as_secs(),
+            suspend_report.is_some(),
+        ));
+    }
     let mut accepted_taps = 0u32;
     let mut missed_taps = 0u32;
     let mut completion = "single-action";
@@ -6458,6 +9500,23 @@ fn run_automated_transaction(
         }
     }
 
+    #[cfg(target_os = "linux")]
+    if suspend_mode.uses_system_freeze() {
+        emit_stage0_marker(&format!(
+            "wake=physical-usb-reconnect-required action=replug-n-silver-usb timeout_seconds={N_SILVER_PHYSICAL_RECONNECT_TIMEOUT_SECONDS} after=done proof=pinned-host-token"
+        ));
+        wait_for_n_silver_reconnect_token()?;
+        enable_stage0_direct_marker_transport_after_reconnect();
+        replay_n_silver_checkpoints_after_reconnect()?;
+        let reconnected_state = fs::read_to_string(N_SILVER_UDC_STATE_PATH).map_err(|error| {
+            format!("cannot read {N_SILVER_UDC_STATE_PATH} after reconnect token: {error}")
+        })?;
+        emit_stage0_marker(&format!(
+            "wake=physical-usb-reconnected controller=a600000.dwc3 phone_udc_state={} proof=pinned-minisforum-acm-reopen-token accepted_taps={accepted_taps} completion={completion}",
+            compact_marker_text(&reconnected_state)
+        ));
+    }
+
     // @ref LLP 0147#admitted-pixel-transaction — authenticated Close,
     // successful exit, EOF, and reap precede removal of Expose-owned state.
     let shutdown = exact
@@ -6545,6 +9604,15 @@ fn run_automated_transaction(
         },
         "status": "passed"
     });
+    let session_report = report
+        .get_mut("session")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| "session report is not a JSON object".to_owned())?;
+    session_report.insert(
+        "post_wake_real_touch_accepted".into(),
+        json!(suspend_report.is_none() || accepted_taps > 0),
+    );
+    session_report.insert("suspend".into(), suspend_report.unwrap_or(Value::Null));
     if stage0_noncredit {
         let marker = noncredit_marker
             .ok_or_else(|| "stage0 report lacks its positive noncredit image marker".to_owned())?;
@@ -6737,7 +9805,7 @@ fn normalize_scroll_projection(
             total.checked_add(frame.payload.len())
         })
         .ok_or_else(|| "direct-scroll replay byte count overflowed".to_owned())?;
-    if replay.len() > MAX_REPLAY_FRAMES || replay_bytes > MAX_REPLAY_BYTES {
+    if replay.len() > MAX_SCROLL_REPLAY_FRAMES || replay_bytes > MAX_REPLAY_BYTES {
         return Err("direct-scroll replay history exceeds its reviewed bound".into());
     }
 
@@ -6760,8 +9828,8 @@ fn normalize_scroll_projection(
     }
     validate_kernel_root(&kernel)?;
     let (rows, padding_top) = parse_direct_scroll_semantics(&external.semantics)?;
-    if rows.len() != 26 || kernel.node_count() != 27 {
-        return Err("direct-scroll must contain 26 material kernel nodes".into());
+    if rows.len() != 122 || kernel.node_count() != 123 {
+        return Err("direct-scroll must contain 122 material kernel nodes".into());
     }
     for row in &rows {
         let node = kernel
@@ -7709,10 +10777,10 @@ fn parse_direct_scroll_semantics(value: &Value) -> Result<(Vec<SemanticRow>, f64
     }
     let mut rows = Vec::new();
     flatten_scroll_semantic_node(&root_children[0], None, 0, &mut rows)?;
-    if rows.len() != 26
-        || rows.iter().map(|row| row.id).collect::<Vec<_>>() != (1..=26).collect::<Vec<_>>()
+    if rows.len() != 122
+        || rows.iter().map(|row| row.id).collect::<Vec<_>>() != (1..=122).collect::<Vec<_>>()
     {
-        return Err("direct-scroll material view IDs must be exactly 1 through 26".into());
+        return Err("direct-scroll material view IDs must be exactly 1 through 122".into());
     }
     let aggregate = (1..=SCROLL_ITEM_COUNT)
         .map(|index| format!("Item {index}"))
@@ -7727,7 +10795,7 @@ fn parse_direct_scroll_semantics(value: &Value) -> Result<(Vec<SemanticRow>, f64
         || rows[1].test_id.as_deref() != Some(EXACT_SCROLL_HANDLER_TEST_ID)
         || rows[1].accessibility_label.as_deref() != Some("Direct manipulation list")
         || rows[1].accessibility_role.is_some()
-        || rows[1].children != [3, 6, 9, 12, 15, 18, 21, 24]
+        || rows[1].children != (0..SCROLL_ITEM_COUNT as u32).map(|i| 3 + i * 3).collect::<Vec<_>>()[..]
         || rows[1].text.as_deref() != Some(aggregate.as_str())
     {
         return Err("direct-scroll root/region semantics drifted".into());
@@ -7754,8 +10822,10 @@ fn parse_direct_scroll_semantics(value: &Value) -> Result<(Vec<SemanticRow>, f64
         .ok_or_else(|| "direct-scroll region paddingTop is not a point value".to_owned())?;
     // Keep the raw f64 wire value: the adapter validates in the padding
     // domain bit-exactly against the producer's `16.0 + offset` arithmetic.
-    if !padding_top.is_finite() || !(16.0..=112.0).contains(&padding_top) {
-        return Err("direct-scroll paddingTop is outside [16, 112]".into());
+    if !padding_top.is_finite()
+        || !((16.0 + SCROLL_MIN_OFFSET)..=(16.0 + SCROLL_MAX_OFFSET)).contains(&padding_top)
+    {
+        return Err("direct-scroll paddingTop is outside the scroll range".into());
     }
     let region_style = json!({
         "backgroundColor": {"a": 255, "b": 39, "g": 24, "r": 17},
@@ -7841,8 +10911,8 @@ fn flatten_scroll_semantic_node(
     depth: usize,
     rows: &mut Vec<SemanticRow>,
 ) -> Result<()> {
-    if depth >= 5 || rows.len() >= 26 {
-        return Err("Exact direct-scroll semantics exceeds its 26-node bound".into());
+    if depth >= 5 || rows.len() >= 122 {
+        return Err("Exact direct-scroll semantics exceeds its 122-node bound".into());
     }
     let object = value
         .as_object()
@@ -8740,6 +11810,67 @@ mod proof_cadence_tests {
 
     use super::*;
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn kgsl_work_accepts_accumulating_and_reset_interval_semantics() {
+        fn sample(busy: u64, total: u64) -> PowerSample {
+            PowerSample {
+                battery_current_ua: 1,
+                battery_voltage_uv: 1,
+                battery_power_estimate_uw: 1,
+                kgsl_busy: busy,
+                kgsl_total: total,
+            }
+        }
+
+        assert_eq!(
+            PowerComparison::kgsl_work(sample(100, 400), sample(125, 500)),
+            (25, 100)
+        );
+        assert_eq!(
+            PowerComparison::kgsl_work(sample(100, 400), sample(25, 100)),
+            (25, 100)
+        );
+        assert_eq!(
+            PowerComparison::kgsl_work(sample(100, 400), sample(100, 400)),
+            (0, 0)
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn n_silver_reconnect_token_is_serial_pinned_and_line_safe() {
+        assert!(N_SILVER_PHYSICAL_RECONNECT_TOKEN.is_ascii());
+        assert!(N_SILVER_PHYSICAL_RECONNECT_TOKEN.len() < MARKER_TOKEN_LINE_MAX_BYTES);
+        assert!(N_SILVER_PHYSICAL_RECONNECT_TOKEN.ends_with("00339362A000940"));
+    }
+
+    #[test]
+    fn n_silver_failure_rendezvous_requires_disconnect_without_prior_reconnect() {
+        assert!(!needs_n_silver_failure_reconnect(false, false));
+        assert!(needs_n_silver_failure_reconnect(true, false));
+        assert!(!needs_n_silver_failure_reconnect(true, true));
+        assert!(!needs_n_silver_failure_reconnect(false, true));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn n_silver_reconnect_replay_selects_only_rung10_checkpoints() {
+        assert!(n_silver_checkpoint_line_selected(
+            "EXACTPHONE suspend=system-freeze-enter state=freeze"
+        ));
+        assert!(n_silver_checkpoint_line_selected(
+            "EXACTPHONE execution=stage0-noncredit image_class=noncredit-diagnostic result=failed error=example"
+        ));
+        assert!(!n_silver_checkpoint_line_selected(
+            "EXACTPHONE payload_read_file_chunk data=unbounded"
+        ));
+        assert_eq!(
+            n_silver_checkpoint_replay_text("EXACTPHONE wake=state-restored\nignored"),
+            "EXACTPHONE wake=state-restored_ignored"
+        );
+    }
+
     #[derive(Default)]
     struct FakePresenter {
         prepare_full_calls: usize,
@@ -8960,7 +12091,9 @@ mod stage0_marker_tests {
         assert!(marker_path_may_preserve(
             "/expose-metadata/aconfig/boot/com.android.foo.val"
         ));
-        assert!(marker_path_may_preserve("/expose-metadata/aconfig/maps/x.map"));
+        assert!(marker_path_may_preserve(
+            "/expose-metadata/aconfig/maps/x.map"
+        ));
         // Key-bearing and other subtrees must never be content-preserved.
         assert!(!marker_path_may_preserve(
             "/expose-metadata/vold/metadata_encryption/key/secdiscardable"

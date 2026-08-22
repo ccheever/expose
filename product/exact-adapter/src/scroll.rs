@@ -14,7 +14,7 @@ use super::{
     count_semantic_nodes, validate_identity, validate_rect, validate_viewport, ActionReceipt,
     ActivationSource, AdapterError, HandlerId, Lifecycle, NormalizedActionDispatch,
     NormalizedSemanticNode, Ownership, ProjectionStage, ProtocolFrameKind, ReplayFrame,
-    ReplayUsage, SemanticRole, ViewId, Viewport, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES,
+    ReplayUsage, SemanticRole, ViewId, Viewport, MAX_REPLAY_BYTES, MAX_SCROLL_REPLAY_FRAMES,
     MAX_TEXT_BYTES, MAX_VIEWPORT_EXTENT,
 };
 
@@ -22,7 +22,13 @@ pub const EXACT_SCROLL_ROOT_ID: &str = "exact.native.direct-scroll";
 pub const EXACT_SCROLL_ROOT_TEST_ID: &str = "rust-direct-scroll-root";
 pub const EXACT_SCROLL_HANDLER_TEST_ID: &str = "rust-direct-scroll-drag";
 pub const EXACT_SCROLL_REGION_TEST_ID: &str = EXACT_SCROLL_HANDLER_TEST_ID;
-pub const SCROLL_ITEM_COUNT: usize = 8;
+/// Rung 6 needs multi-viewport scroll range for honest coast/bound behavior.
+/// 40 items x 44 px (36 row + 8 gap) in the 320x240 logical viewport gives
+/// ~8.5 screens of travel. The producer (Exact `direct_scroll.rs`, pin
+/// `24c65ab5b6` lineage) owns these constants; this side mirrors them
+/// bit-exactly.
+/// @ref LLP 0157#6-fling-physics — longer content list.
+pub const SCROLL_ITEM_COUNT: usize = 40;
 // The offset function is producer-owned: the Exact direct-scroll component
 // computes `offset + y - previous_y` in f64 and clamps to [MIN, MAX]. The
 // adapter MIRRORS that arithmetic bit-exactly (same type, same operation
@@ -31,9 +37,13 @@ pub const SCROLL_ITEM_COUNT: usize = 8;
 // fractional 1/3-pixel coordinates; the drag-parity self-check in the host
 // gate enforces this cross-repo agreement from now on.
 // @ref LLP 0157#5-direct-manipulation-scroll — one offset source of truth.
-pub const SCROLL_INITIAL_OFFSET: f64 = 48.0;
-pub const SCROLL_MIN_OFFSET: f64 = 0.0;
-pub const SCROLL_MAX_OFFSET: f64 = 96.0;
+// Range anchors the list top at offset 0 (row 0 at padding-top 16) and the
+// list bottom at offset MIN: 16 + MIN + 39*44 + 36 = 224 (viewport bottom
+// inset), so MIN = 172 - 39*44 = -1544. Offsets move rows DOWN; dragging a
+// finger up drives the offset toward MIN and reveals later items.
+pub const SCROLL_INITIAL_OFFSET: f64 = 0.0;
+pub const SCROLL_MIN_OFFSET: f64 = -1544.0;
+pub const SCROLL_MAX_OFFSET: f64 = 0.0;
 
 const SCROLL_CONTENT_X: f32 = 16.0;
 const SCROLL_CONTENT_Y: f32 = 16.0;
@@ -676,8 +686,8 @@ fn validate_and_build(
         // Unrounded absolute layout, exactly as the producer computes it before
         // taffy's pixel rounding. paddingTop IS content_y + offset on the wire.
         let row_abs_x = SCROLL_CONTENT_X;
-        let row_abs_y = projection.padding_top as f32
-            + index as f32 * (SCROLL_ROW_HEIGHT + SCROLL_ROW_GAP);
+        let row_abs_y =
+            projection.padding_top as f32 + index as f32 * (SCROLL_ROW_HEIGHT + SCROLL_ROW_GAP);
         let row_abs_w = viewport.width - SCROLL_CONTENT_X * 2.0;
         let expected_row = rounded_edge_rect(row_abs_x, row_abs_y, row_abs_w, SCROLL_ROW_HEIGHT);
         // Text is a child of the row at the row's inset; taffy rounds its own
@@ -940,7 +950,7 @@ fn validate_scroll_replay(
             .bytes
             .checked_add(frame.payload.len())
             .ok_or(AdapterError::ReplayOverflow)?;
-        if usage.frames > MAX_REPLAY_FRAMES || usage.bytes > MAX_REPLAY_BYTES {
+        if usage.frames > MAX_SCROLL_REPLAY_FRAMES || usage.bytes > MAX_REPLAY_BYTES {
             return Err(AdapterError::ReplayOverflow);
         }
     }
@@ -1026,7 +1036,7 @@ mod tests {
     use expose_input::PointerEvent;
 
     use super::*;
-    use crate::{AppOwnerId, Generation, RootId, SemanticAction, MAX_REPLAY_FRAMES};
+    use crate::{AppOwnerId, Generation, RootId, SemanticAction, MAX_SCROLL_REPLAY_FRAMES};
 
     fn ownership() -> Ownership {
         Ownership {
@@ -1175,7 +1185,7 @@ mod tests {
                 .unwrap()
                 .rect
                 .y,
-            64.0
+            16.0
         );
 
         let down = adapter
@@ -1183,7 +1193,7 @@ mod tests {
             .unwrap();
         adapter.mark_dispatched(&down, dispatch(&down, 11)).unwrap();
         let staged = adapter
-            .stage_update(projection(48.0, 4, 4, 11), Vec::new())
+            .stage_update(projection(0.0, 4, 4, 11), Vec::new())
             .unwrap();
         assert_eq!(
             staged.receipt(),
@@ -1206,15 +1216,15 @@ mod tests {
         adapter.publish(staged.into_token()).unwrap();
         assert!(adapter.is_dragging());
 
-        let moved_down = adapter
-            .begin_pointer_event(pointer(90.0, PointerPhase::Moved))
+        let moved_up = adapter
+            .begin_pointer_event(pointer(30.0, PointerPhase::Moved))
             .unwrap();
         adapter
-            .mark_dispatched(&moved_down, dispatch(&moved_down, 12))
+            .mark_dispatched(&moved_up, dispatch(&moved_up, 12))
             .unwrap();
         let staged = adapter
             .stage_update(
-                projection(78.0, 6, 6, 12),
+                projection(-30.0, 6, 6, 12),
                 vec![frame(ProtocolFrameKind::Incremental, 5, 12)],
             )
             .unwrap();
@@ -1223,7 +1233,7 @@ mod tests {
         assert_eq!(staged.receipt().acknowledged_host_sequence, 12);
         assert_eq!(staged.receipt().observation_producer_sequence, 6);
         adapter.publish(staged.into_token()).unwrap();
-        assert_eq!(adapter.visible_offset(), Some(78.0));
+        assert_eq!(adapter.visible_offset(), Some(-30.0));
         assert_eq!(
             adapter
                 .visible_scene()
@@ -1232,18 +1242,18 @@ mod tests {
                 .unwrap()
                 .rect
                 .y,
-            94.0
+            -14.0
         );
 
-        let moved_up = adapter
-            .begin_pointer_event(pointer(70.0, PointerPhase::Moved))
+        let moved_down = adapter
+            .begin_pointer_event(pointer(50.0, PointerPhase::Moved))
             .unwrap();
         adapter
-            .mark_dispatched(&moved_up, dispatch(&moved_up, 13))
+            .mark_dispatched(&moved_down, dispatch(&moved_down, 13))
             .unwrap();
         let staged = adapter
             .stage_update(
-                projection(58.0, 8, 8, 13),
+                projection(-10.0, 8, 8, 13),
                 vec![frame(ProtocolFrameKind::Incremental, 7, 13)],
             )
             .unwrap();
@@ -1251,7 +1261,7 @@ mod tests {
         assert_eq!(staged.receipt().acknowledged_host_sequence, 13);
         assert_eq!(staged.receipt().observation_producer_sequence, 8);
         adapter.publish(staged.into_token()).unwrap();
-        assert_eq!(adapter.visible_offset(), Some(58.0));
+        assert_eq!(adapter.visible_offset(), Some(-10.0));
         assert_eq!(
             adapter
                 .visible_scene()
@@ -1260,10 +1270,10 @@ mod tests {
                 .unwrap()
                 .rect
                 .y,
-            74.0
+            6.0
         );
         assert_eq!(adapter.replay_frames().len(), 3);
-        assert!(adapter.replay_frames().len() < MAX_REPLAY_FRAMES);
+        assert!(adapter.replay_frames().len() < MAX_SCROLL_REPLAY_FRAMES);
     }
 
     #[test]
@@ -1274,19 +1284,19 @@ mod tests {
             .unwrap();
         adapter.mark_dispatched(&down, dispatch(&down, 11)).unwrap();
         let staged = adapter
-            .stage_update(projection(48.0, 4, 4, 11), Vec::new())
+            .stage_update(projection(0.0, 4, 4, 11), Vec::new())
             .unwrap();
         adapter.publish(staged.into_token()).unwrap();
 
         let moved = adapter
-            .begin_pointer_event(pointer(90.0, PointerPhase::Moved))
+            .begin_pointer_event(pointer(30.0, PointerPhase::Moved))
             .unwrap();
         adapter
             .mark_dispatched(&moved, dispatch(&moved, 12))
             .unwrap();
         assert_eq!(
             adapter.stage_update(
-                projection(78.0, 6, 6, 11),
+                projection(-30.0, 6, 6, 11),
                 vec![frame(ProtocolFrameKind::Incremental, 5, 11)],
             ),
             Err(AdapterError::ReceiptMismatch)
@@ -1302,7 +1312,7 @@ mod tests {
             .mark_dispatched(&down, dispatch(&down, 11))
             .unwrap();
         let staged = replayed
-            .stage_update(projection(48.0, 4, 4, 11), Vec::new())
+            .stage_update(projection(0.0, 4, 4, 11), Vec::new())
             .unwrap();
         replayed.publish(staged.into_token()).unwrap();
         let moved = replayed
@@ -1323,7 +1333,7 @@ mod tests {
             .unwrap();
         adapter.mark_dispatched(&down, dispatch(&down, 11)).unwrap();
         let staged = adapter
-            .stage_update(projection(48.0, 4, 4, 11), Vec::new())
+            .stage_update(projection(0.0, 4, 4, 11), Vec::new())
             .unwrap();
         adapter.publish(staged.into_token()).unwrap();
 
@@ -1375,7 +1385,7 @@ mod tests {
             .unwrap();
         adapter.mark_dispatched(&down, dispatch(&down, 11)).unwrap();
         let staged = adapter
-            .stage_update(projection(48.0, 4, 4, 11), Vec::new())
+            .stage_update(projection(0.0, 4, 4, 11), Vec::new())
             .unwrap();
         adapter.publish(staged.into_token()).unwrap();
 
@@ -1384,7 +1394,7 @@ mod tests {
             .unwrap();
         adapter.mark_dispatched(&up, dispatch(&up, 12)).unwrap();
         let staged = adapter
-            .stage_update(projection(48.0, 5, 5, 12), Vec::new())
+            .stage_update(projection(0.0, 5, 5, 12), Vec::new())
             .unwrap();
         adapter.publish(staged.into_token()).unwrap();
         assert!(!adapter.is_dragging());
@@ -1397,7 +1407,7 @@ mod tests {
             .mark_dispatched(&fresh, dispatch(&fresh, 13))
             .unwrap();
         let staged = adapter
-            .stage_update(projection(48.0, 6, 6, 13), Vec::new())
+            .stage_update(projection(0.0, 6, 6, 13), Vec::new())
             .unwrap();
         adapter.publish(staged.into_token()).unwrap();
         assert!(adapter.is_dragging());
@@ -1411,7 +1421,7 @@ mod tests {
             .unwrap();
         adapter.mark_dispatched(&down, dispatch(&down, 11)).unwrap();
         let staged = adapter
-            .stage_update(projection(48.0, 4, 4, 11), Vec::new())
+            .stage_update(projection(0.0, 4, 4, 11), Vec::new())
             .unwrap();
         adapter.publish(staged.into_token()).unwrap();
 
@@ -1423,7 +1433,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             adapter.stage_update(
-                projection(79.0, 6, 6, 12),
+                projection(31.0, 6, 6, 12),
                 vec![frame(ProtocolFrameKind::Incremental, 5, 12)],
             ),
             Err(AdapterError::InvalidProtocolHistory)
@@ -1521,11 +1531,12 @@ mod tests {
         let moved = adapter
             .begin_pointer_event(pointer(328.0 / 3.0, PointerPhase::Moved))
             .unwrap();
-        adapter.mark_dispatched(&moved, dispatch(&moved, 12)).unwrap();
+        adapter
+            .mark_dispatched(&moved, dispatch(&moved, 12))
+            .unwrap();
         // Narrow through f32 exactly as the adapter does when routing pointer
         // samples, or the f64-vs-f32 gap reappears as a padding mismatch.
-        let expected_offset = (SCROLL_INITIAL_OFFSET
-            + f64::from(328.0_f32 / 3.0)
+        let expected_offset = (SCROLL_INITIAL_OFFSET + f64::from(328.0_f32 / 3.0)
             - f64::from(371.0_f32 / 3.0))
         .clamp(SCROLL_MIN_OFFSET, SCROLL_MAX_OFFSET);
         let staged = adapter

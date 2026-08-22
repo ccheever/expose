@@ -583,6 +583,51 @@ fix the early exit, drive the producer offset (not just a present translation)
 during fling, and iterate the constants against felt feedback. Evidence:
 `n-silver-scroll-202/runs/20260812T083920Z` (bench).
 
+**Early-exit root cause found; range + tuning landed off-device 2026-08-22
+(rung NOT complete — no device run yet).** Re-reading the run-202 ACM log
+located the true early-exit mechanism: not timing at all — the session died
+with `direct-scroll_replay_history_exceeds_its_reviewed_bound` at
+`host_sequence=98` when the accumulated replay history crossed the generic
+64-frame ceiling shared with the counter. Fixes and changes, all verified by
+the host gate's built-in corpus including **real-producer** ready parity and
+drag parity on the Minisforum gatebuild:
+
+1. **Scroll-specific replay ceiling.** New adapter constant
+   `MAX_SCROLL_REPLAY_FRAMES = 20_000` (300 s × ~60 events/s an Exact
+   round-trip sustains; byte ceiling unchanged) used by
+   `validate_scroll_replay`, `normalize_scroll_projection`, and an orderly
+   `session=reviewed-replay-bound` finish in the scroll loop mirroring the
+   counter loop. Counter bounds untouched.
+2. **Real scroll range (cross-repo).** Producer (`exact-native-ui`
+   `direct_scroll.rs`, pin `fc8775a9` streaming lineage) and adapter mirror
+   moved from 8 items / `[0, 96]` to **40 items / `[−1544, 0]`** (~8.5
+   viewports of travel; list top anchored at offset 0, bottom at MIN via
+   `16 + MIN + 39·44 + 36 = 224`). Initial offset 0. The worker's independent
+   state-restore path (`live_root.rs`) had its own hardcoded `48.0` default
+   and `(0.0..=96.0)` admission check — it rejected every mount until aligned
+   to the component constants; the failure surfaced as an opaque worker-fatal
+   Diagnostic before the reconnect tracker's `XN_SEQUENCE_GAP`. Host gate
+   node-count bounds updated 26→122 and the region children allowlist is now
+   count-derived; drag-parity script extended past both clamp bounds.
+3. **Physics retuned for the first felt A/B:** ζ=0.85 (LLP 0034 "alive"
+   overshoot), settle floor decoupled at 120 pt/s (the λ≈0.12/s exponential
+   tail to 50 pt/s coasts tens of seconds unbounded), frame cap 2400, and the
+   overscroll entry-velocity cap made exact for any ζ.
+
+Exact-side delta recorded as
+`/home/ccheever/scroll-188-gatebuild/exact-scroll-delta-v2-rung6.patch`
+(SHA-256 `953ae88caf6e0de79ab4b67a9a0186245da7ff9f3d9c0499ff72fdc7faab5e14`)
+against pin `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f`; rebuilt gate binary
+SHA-256 `7455988092c33fe9226223b88f8dbf01dfc03bfb1181640de56f08270dbf7236`.
+Remaining for the rung: assemble an N-BLACK boot image through the ACM-163
+runbook (module-archive provenance against stock `2603231635` must be verified
+per module), bootloader unlock (owner authorization pending — N-BLACK is a
+deep-reserve unit), then attended fling iteration on the target range. Bones
+Mac mini is provisioned as the alternate bench (bash 5.3, flock, coreutils,
+platform-tools); the bench runner template needs a macOS port (ioreg-based
+ACM pinning replacing sysfs) and macOS CDC-ACM binding of the stage0 gadget is
+verified only at first boot.
+
 ### 7. Cold boot and persistent rootfs
 
 Every phone integration run so far is `fastboot boot` — temporary, tethered,

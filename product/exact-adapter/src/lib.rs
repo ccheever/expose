@@ -24,6 +24,17 @@ pub use scroll::*;
 /// The accepted replay ceiling is part of the integration input identity.
 pub const MAX_REPLAY_FRAMES: usize = 64;
 
+/// Direct-manipulation scroll appends at least one replay frame per accepted
+/// pointer event, so a five-minute attended session overflows the generic
+/// 64-frame ceiling long before its window closes: image 202 failed with
+/// `direct-scroll_replay_history_exceeds_its_reviewed_bound` at host_sequence
+/// 98 (~15 s in). Scroll keeps full-session replay evidence rather than
+/// trimming it, so its ceiling scales to the attended window (300 s × the
+/// ~60 events/s an Exact round-trip per action can sustain) instead of
+/// reusing the counter bound. The byte ceiling still bounds memory.
+/// @ref LLP 0157#6-fling-physics — scroll-specific reviewed replay bound.
+pub const MAX_SCROLL_REPLAY_FRAMES: usize = 20_000;
+
 /// Raw authenticated protocol bytes retained from the admitted full snapshot.
 pub const MAX_REPLAY_BYTES: usize = 8 * 1024 * 1024;
 

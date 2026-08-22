@@ -60,18 +60,24 @@ pub const OVERSCROLL_PEAK_FRACTION: f64 = 0.33;
 
 /// Overscroll spring natural frequency (rad/s). ~18 → ~300–400 ms settle.
 pub const SPRING_OMEGA: f64 = 18.0;
-/// Damping ratio. 1.0 = critically damped (no overshoot). LLP 0034 suggests a
-/// touch of underdamping (~0.85) for a ~1–2 pt "alive" overshoot — kept
-/// critically damped for the safe v1; expected to be tuned down attended.
-pub const SPRING_ZETA: f64 = 1.0;
+/// Damping ratio. LLP 0034 suggests a touch of underdamping (~0.85) for a
+/// ~1–2 pt "alive" overshoot; image 202's critically damped v1 (ζ=1.0) was one
+/// of the owner's felt complaints. Start the next attended A/B at 0.85.
+pub const SPRING_ZETA: f64 = 0.85;
 
-/// Coast ends (settle) once |v| drops below this.
-pub const FLING_SETTLE_VELOCITY_PT_S: f64 = VELOCITY_MIN_PT_S;
+/// Coast ends (settle) once |v| drops below this. Deliberately higher than the
+/// fling-initiation floor (`VELOCITY_MIN_PT_S`): with λ≈0.120/s an exponential
+/// tail down to 50 pt/s coasts for ~20–35 s, which no finger expects. A
+/// 120 pt/s cut lands hard flicks at a few seconds while keeping slow flicks
+/// alive; expected to move after felt A/B.
+pub const FLING_SETTLE_VELOCITY_PT_S: f64 = 120.0;
 /// Spring is done once displacement and its velocity are both under these.
 pub const SPRING_SETTLE_DISP_PT: f64 = 0.1;
 pub const SPRING_SETTLE_VEL_PT_S: f64 = 1.0;
-/// Safety cap so a pathological curve can never loop forever (~15 s at 60 Hz).
-pub const FLING_MAX_FRAMES: u32 = 900;
+/// Safety cap so a pathological curve can never loop forever. Worst honest
+/// coast: v0 = VELOCITY_MAX (8000 pt/s) decaying to the 120 pt/s floor takes
+/// ln(8000/120)/λ ≈ 35 s ≈ 2100 frames at 60 Hz; cap above that.
+pub const FLING_MAX_FRAMES: u32 = 2400;
 
 /// Nominal target present interval for the fling loop's pacing (≈60 Hz). The
 /// physics uses *measured* dt regardless; this only paces the sleep so we don't
@@ -79,16 +85,25 @@ pub const FLING_MAX_FRAMES: u32 = 900;
 pub const FLING_TARGET_FRAME_INTERVAL_S: f64 = 1.0 / 60.0;
 
 /// Limit the velocity transferring from a coast into the overscroll spring so
-/// the peak stretch stays within `OVERSCROLL_PEAK_FRACTION · dim`. For a
-/// critically-damped spring starting at zero displacement, the peak excursion
-/// is `v / (ω·e)`, so cap `v` accordingly.
+/// the peak stretch stays within `OVERSCROLL_PEAK_FRACTION · dim`. For a spring
+/// started at zero displacement with entry velocity `v`, the peak excursion is
+/// `v/ω · k(ζ)` — `k = 1/e` when critically damped; for ζ < 1,
+/// `k = e^(−ζθ/√(1−ζ²))·sin(θ)/√(1−ζ²)` with `θ = atan2(√(1−ζ²), ζ)` — so cap
+/// `v` accordingly for the configured damping, not just the critical case.
 #[must_use]
 pub fn cap_overscroll_entry_velocity(velocity: f64, dim: f64) -> f64 {
     if dim <= 0.0 {
         return velocity;
     }
-    let peak_cap = OVERSCROLL_PEAK_FRACTION * dim;
-    let max_velocity = SPRING_OMEGA * std::f64::consts::E * peak_cap;
+    let zeta = SPRING_ZETA;
+    let k = if zeta >= 1.0 {
+        std::f64::consts::E.recip()
+    } else {
+        let root = (1.0 - zeta * zeta).sqrt();
+        let theta = root.atan2(zeta);
+        (-zeta * theta / root).exp() * theta.sin() / root
+    };
+    let max_velocity = SPRING_OMEGA * k * OVERSCROLL_PEAK_FRACTION * dim;
     velocity.clamp(-max_velocity, max_velocity)
 }
 
@@ -332,7 +347,13 @@ impl FlingState {
     /// while overscrolled (rubber-band was active). `overscroll0` is the current
     /// signed stretch and `over_velocity0` the residual velocity to carry in.
     #[must_use]
-    pub fn new_spring(overscroll0: f64, over_velocity0: f64, lift: f64, bound: f64, dim: f64) -> Self {
+    pub fn new_spring(
+        overscroll0: f64,
+        over_velocity0: f64,
+        lift: f64,
+        bound: f64,
+        dim: f64,
+    ) -> Self {
         let lambda = decay_lambda(DECEL_RATE_NORMAL, DECEL_REFERENCE_FRAME_INTERVAL_S);
         Self {
             velocity: 0.0,
@@ -428,8 +449,8 @@ impl FlingState {
             FlingMode::Spring => {
                 // Critically damped spring pulling overscroll → 0.
                 // x'' = −ω²x − 2ζω x'  (semi-implicit Euler for stability).
-                let acceleration =
-                    -SPRING_OMEGA * SPRING_OMEGA * self.overscroll - 2.0 * SPRING_ZETA * SPRING_OMEGA * self.over_velocity;
+                let acceleration = -SPRING_OMEGA * SPRING_OMEGA * self.overscroll
+                    - 2.0 * SPRING_ZETA * SPRING_OMEGA * self.over_velocity;
                 self.over_velocity += acceleration * dt;
                 self.overscroll += self.over_velocity * dt;
                 if self.overscroll.abs() < SPRING_SETTLE_DISP_PT
@@ -564,8 +585,14 @@ mod tests {
             }
             guard += 1;
         }
-        assert!(saw_spring, "hard fling into the bound must enter the spring");
-        assert!(peak_overscroll > 0.0, "overscroll must stretch past the edge");
+        assert!(
+            saw_spring,
+            "hard fling into the bound must enter the spring"
+        );
+        assert!(
+            peak_overscroll > 0.0,
+            "overscroll must stretch past the edge"
+        );
         assert!(
             peak_overscroll <= OVERSCROLL_PEAK_FRACTION * DIM + 2.0,
             "overscroll peak {peak_overscroll} exceeded the viewport-fraction cap"
