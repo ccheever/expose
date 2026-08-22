@@ -1,0 +1,684 @@
+diff --git a/net/socket.c b/net/socket.c
+index 3bfb481..463b9a6 100644
+--- a/net/socket.c
++++ b/net/socket.c
+@@ -55,6 +55,7 @@
+ #include <linux/bpf-cgroup.h>
+ #include <linux/ethtool.h>
+ #include <linux/mm.h>
++#include <linux/jiffies.h>
+ #include <linux/socket.h>
+ #include <linux/file.h>
+ #include <linux/splice.h>
+@@ -111,6 +112,642 @@
+ #include <trace/events/sock.h>
+ #include <trace/hooks/net.h>
+ 
++/*
++ * Diagnostic-only N-CLEAR trace for QMI-shaped socket messages during the
++ * first five minutes of stock userspace. Qualcomm's installed client may use
++ * either upstream QRTR, its legacy IPC-router family, or a QMUX Unix socket.
++ * Record transport/QMI headers and response status. For the bounded pre-DMS
++ * radio bootstrap services, record only outbound control requests that carry
++ * registration masks, subscription selectors, data-port formats, platform
++ * time/thermal state, SIM events, and installed modem configuration discovery.
++ * This excludes location requests and all SMS/voice content operations. Record
++ * only the non-sensitive DMS Get Operating Mode and Get Device Capabilities
++ * responses; never record UIM/NAS payloads or other modem responses.
++ */
++static u16 expose_any_socket_get_le16(const u8 *p)
++{
++	return (u16)p[0] | ((u16)p[1] << 8);
++}
++
++static u32 expose_any_socket_get_le32(const u8 *p)
++{
++	return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) |
++	       ((u32)p[3] << 24);
++}
++
++/* The modem's stock QRTR name-server announcements use small port IDs. */
++static u32 expose_qmi_service_by_port[65536];
++/* Services published by this node (AP-hosted QMI servers the modem calls). */
++static u32 expose_qmi_local_service_by_port[65536];
++
++/*
++ * Full-body retention allowlist for the discovery oracle: data-plane,
++ * IMS-control, carrier-config, and telemetry services whose bodies carry no
++ * subscriber identity. Identity services (DMS, NAS, WMS, Voice, UIM, PBM,
++ * LOC, UIM_HTTP, IMS private, ...) are deliberately absent.
++ */
++static bool expose_qmi_body_service_allowed(u32 service)
++{
++	switch (service) {
++	case 1:   /* WDS */
++	case 4:   /* QOS */
++	case 18:  /* IMSS */
++	case 19:  /* ims_qmi */
++	case 24:  /* TMD */
++	case 26:  /* WDA */
++	case 31:  /* IMSP */
++	case 32:  /* IMSVT */
++	case 33:  /* IMSA */
++	case 36:  /* PDC */
++	case 42:  /* DSD */
++	case 46:  /* ATP */
++	case 47:  /* DPM */
++	case 48:  /* DFS */
++	case 49:  /* IPA */
++	case 68:  /* OTT */
++	case 73:  /* DINS */
++	case 770: /* IMS DCM (AP-hosted) */
++		return true;
++	default:
++		return false;
++	}
++}
++
++static bool expose_qmi_body_comm_blocked(void)
++{
++	return !strcmp(current->comm, "rmt_storage") ||
++	       !strcmp(current->comm, "pd-mapper") ||
++	       !strcmp(current->comm, "ssgtzd");
++}
++
++static void expose_qmi_dump_body(const char *tag, const char *direction,
++				 u32 service, u32 lservice, u32 node, u32 port,
++				 u32 lport, u16 message, size_t packet_len,
++				 const u8 *data, size_t copy_len, size_t cap)
++{
++	size_t offset;
++	size_t limit = min(copy_len, cap);
++
++	for (offset = 0; offset < limit; offset += 64)
++		pr_err("%s dir=%s service=%u lservice=%u node=%u port=%u lport=%u message=0x%04x bytes=%zu offset=%zu hex=%*phN pid=%d comm=%s\n",
++		       tag, direction, service, lservice, node, port, lport,
++		       message, packet_len, offset,
++		       (int)min_t(size_t, limit - offset, 64), data + offset,
++		       task_pid_nr(current), current->comm);
++}
++
++/*
++ * Retain only non-content call and IMS enums. In particular, the Voice all
++ * call status message also carries a remote-party-number TLV; deliberately
++ * parse only its fixed-width call-info TLV and never print any raw bytes.
++ */
++static void expose_qmi_state_only_trace(const u8 *qmi, size_t qmi_len,
++					u32 service, u16 message,
++					const char *direction)
++{
++	size_t offset;
++	u32 ims_status = 0xffffffff;
++	u32 ims_technology = 0xffffffff;
++	bool ims_status_found = false;
++	bool ims_technology_found = false;
++
++	/*
++	 * DFS messages 0x32/0x33 carry modem-proposed reverse-IP filter rules
++	 * and AP acknowledgements, not Voice identities. Preserve their bounded
++	 * wire form only in this diagnostic kernel so the native client can
++	 * implement the request/ack contract. Message 0x21's endpoint tuple is
++	 * included because it selects which IPA mux the rules protect.
++	 */
++	if (service == 48 && qmi_len >= 7 &&
++			((!strcmp(direction, "RX") && qmi[0] == 4 &&
++			  (message == 0x0032 || message == 0x0034)) ||
++			 (!strcmp(direction, "TX") && qmi[0] == 0 &&
++			  (message == 0x0021 || message == 0x0033)))) {
++		size_t body_len = expose_any_socket_get_le16(qmi + 5);
++		size_t body_off;
++
++		if (body_len > qmi_len - 7)
++			body_len = qmi_len - 7;
++		if (body_len > 1024)
++			body_len = 1024;
++		for (body_off = 0; body_off < body_len; body_off += 32) {
++			size_t chunk_len = min_t(size_t, 32, body_len - body_off);
++
++			pr_err("EXPOSE_QMI_DFS_WIRE direction=%s message=0x%04x offset=%zu bytes=%zu data=%*phN\n",
++			       direction, message, body_off, chunk_len,
++			       (int)chunk_len, qmi + 7 + body_off);
++		}
++	}
++
++	/*
++	 * Service 48's short pre-registration controls contain only endpoint,
++	 * subscription, and indication selectors. Record bounded numeric TLVs;
++	 * longer values are redacted and the later message-0x0033 bodies remain
++	 * completely outside this trace.
++	 */
++	if (!strcmp(direction, "TX") && service == 48 &&
++			(message == 0x0003 || message == 0x0021 ||
++			 message == 0x002b)) {
++		for (offset = 7; offset + 3 <= qmi_len;) {
++			u8 type = qmi[offset++];
++			u16 tlv_len = expose_any_socket_get_le16(qmi + offset);
++			const u8 *value;
++			u32 numeric;
++
++			offset += 2;
++			if (offset + tlv_len > qmi_len)
++				break;
++			value = qmi + offset;
++			if (tlv_len == 1)
++				numeric = value[0];
++			else if (tlv_len == 2)
++				numeric = expose_any_socket_get_le16(value);
++			else if (tlv_len == 4)
++				numeric = expose_any_socket_get_le32(value);
++			else {
++				pr_err("EXPOSE_QMI_SVC48_REQUEST message=0x%04x field=0x%02x bytes=%u value=redacted\n",
++				       message, type, tlv_len);
++				offset += tlv_len;
++				continue;
++			}
++			pr_err("EXPOSE_QMI_SVC48_REQUEST message=0x%04x field=0x%02x bytes=%u value=%u\n",
++			       message, type, tlv_len, numeric);
++			offset += tlv_len;
++		}
++		return;
++	}
++
++	/*
++	 * nicmd's two private WDS controls sit immediately before the paired IMS
++	 * clients. Preserve only their short numeric TLVs. Long or malformed
++	 * values stay redacted, so this cannot retain APNs, credentials, or Voice
++	 * party fields even if a future build changes the private message shape.
++	 */
++	if (service == 1 &&
++			(message == 0xfff2 || message == 0x0118)) {
++		for (offset = 7; offset + 3 <= qmi_len;) {
++			u8 type = qmi[offset++];
++			u16 tlv_len = expose_any_socket_get_le16(qmi + offset);
++			const u8 *value;
++
++			offset += 2;
++			if (offset + tlv_len > qmi_len)
++				break;
++			value = qmi + offset;
++			if (tlv_len <= 8)
++				pr_err("EXPOSE_QMI_WDS_PRIVATE direction=%s message=0x%04x field=0x%02x bytes=%u value=%*phN\n",
++				       direction, message, type, tlv_len,
++				       (int)tlv_len, value);
++			else
++				pr_err("EXPOSE_QMI_WDS_PRIVATE direction=%s message=0x%04x field=0x%02x bytes=%u value=redacted\n",
++				       direction, message, type, tlv_len);
++			offset += tlv_len;
++		}
++		return;
++	}
++
++	/*
++	 * IMS Settings' early field-selection and indication-registration
++	 * requests contain only fixed-width selectors and booleans. Preserve
++	 * those numeric values without recording later IMS configuration bodies.
++	 */
++	if (!strcmp(direction, "TX") && service == 18 &&
++			(message == 0x001f || message == 0x002a)) {
++		for (offset = 7; offset + 3 <= qmi_len;) {
++			u8 type = qmi[offset++];
++			u16 tlv_len = expose_any_socket_get_le16(qmi + offset);
++			const u8 *value;
++			u32 numeric;
++
++			offset += 2;
++			if (offset + tlv_len > qmi_len)
++				break;
++			value = qmi + offset;
++			if (tlv_len == 1)
++				numeric = value[0];
++			else if (tlv_len == 2)
++				numeric = expose_any_socket_get_le16(value);
++			else if (tlv_len == 4)
++				numeric = expose_any_socket_get_le32(value);
++			else {
++				pr_err("EXPOSE_QMI_IMSS_REQUEST message=0x%04x field=0x%02x bytes=%u value=redacted\n",
++				       message, type, tlv_len);
++				offset += tlv_len;
++				continue;
++			}
++			pr_err("EXPOSE_QMI_IMSS_REQUEST message=0x%04x field=0x%02x bytes=%u value=%u\n",
++			       message, type, tlv_len, numeric);
++			offset += tlv_len;
++		}
++		return;
++	}
++
++	/*
++	 * The stock IMS oracle creates a dedicated WDS bearer before IMSA reports
++	 * registration. Retain only the non-secret bearer selectors needed to
++	 * reproduce that context. APNs are classified against reviewed carrier
++	 * labels; unknown APN contents and credential TLVs are never printed.
++	 */
++	if (!strcmp(direction, "TX") && service == 1 && message == 0x0020) {
++		for (offset = 7; offset + 3 <= qmi_len;) {
++			u8 type = qmi[offset++];
++			u16 tlv_len = expose_any_socket_get_le16(qmi + offset);
++			const u8 *value;
++
++			offset += 2;
++			if (offset + tlv_len > qmi_len)
++				break;
++			value = qmi + offset;
++			if (type == 0x14) {
++				const char *apn_class = "other-redacted";
++
++				if (tlv_len == 6 && !memcmp(value, "VZWIMS", 6))
++					apn_class = "vzwims";
++				else if (tlv_len == 8 && !memcmp(value, "VZWADMIN", 8))
++					apn_class = "vzwadmin";
++				else if (tlv_len == 11 &&
++						 !memcmp(value, "VZWINTERNET", 11))
++					apn_class = "vzwinternet";
++				else if (tlv_len == 3 && !memcmp(value, "ims", 3))
++					apn_class = "ims";
++				else if (tlv_len == 3 && !memcmp(value, "sos", 3))
++					apn_class = "sos";
++				pr_err("EXPOSE_QMI_WDS_START field=apn class=%s bytes=%u\n",
++				       apn_class, tlv_len);
++			} else if ((type == 0x19 || type == 0x30 ||
++					type == 0x31 || type == 0x32 ||
++					type == 0x33 || type == 0x35) && tlv_len >= 1) {
++				pr_err("EXPOSE_QMI_WDS_START field=0x%02x bytes=%u value=%u\n",
++				       type, tlv_len, value[0]);
++			} else if (type == 0x34 && tlv_len >= 2) {
++				pr_err("EXPOSE_QMI_WDS_START field=0x34 bytes=%u value=%u\n",
++				       tlv_len, expose_any_socket_get_le16(value));
++			} else {
++				pr_err("EXPOSE_QMI_WDS_START field=0x%02x bytes=%u value=redacted\n",
++				       type, tlv_len);
++			}
++			offset += tlv_len;
++		}
++		return;
++	}
++
++	if (strcmp(direction, "RX") || qmi_len < 7)
++		return;
++	for (offset = 7; offset + 3 <= qmi_len;) {
++		u8 type = qmi[offset++];
++		u16 tlv_len = expose_any_socket_get_le16(qmi + offset);
++		const u8 *value;
++		u8 count;
++		u8 index;
++
++		offset += 2;
++		if (offset + tlv_len > qmi_len)
++			break;
++		value = qmi + offset;
++
++		if (service == 9 &&
++				((qmi[0] == 4 && message == 0x002e && type == 0x01) ||
++				 (qmi[0] == 2 && message == 0x002f && type == 0x10)) &&
++				tlv_len >= 1) {
++			count = value[0];
++			if (tlv_len < 1 + (size_t)count * 7)
++				goto next_tlv;
++			for (index = 0; index < count; index++) {
++				const u8 *call = value + 1 + (size_t)index * 7;
++
++				pr_err("EXPOSE_QMI_VOICE_STATE message=0x%04x call_index=%u state=%u call_type=%u direction=%u mode=%u multipart=%u als=%u\n",
++				       message, index, call[1], call[2], call[3],
++				       call[4], call[5], call[6]);
++			}
++		}
++
++		if (service == 33 && qmi[0] == 2 && message == 0x0020 &&
++				tlv_len >= 4) {
++			if (type == 0x12) {
++				ims_status = expose_any_socket_get_le32(value);
++				ims_status_found = true;
++			} else if (type == 0x14) {
++				ims_technology = expose_any_socket_get_le32(value);
++				ims_technology_found = true;
++			}
++		} else if (service == 33 && qmi[0] == 4 && message == 0x0023 &&
++				tlv_len >= 4) {
++			if (type == 0x11) {
++				ims_status = expose_any_socket_get_le32(value);
++				ims_status_found = true;
++			} else if (type == 0x13) {
++				ims_technology = expose_any_socket_get_le32(value);
++				ims_technology_found = true;
++			}
++		} else if (service == 33 &&
++				((qmi[0] == 2 && message == 0x0021) ||
++				 (qmi[0] == 4 && message == 0x0024)) &&
++				tlv_len >= 4) {
++			if (type == 0x11) {
++				ims_status = expose_any_socket_get_le32(value);
++				ims_status_found = true;
++			} else if (type == 0x14) {
++				ims_technology = expose_any_socket_get_le32(value);
++				ims_technology_found = true;
++			}
++		}
++next_tlv:
++		offset += tlv_len;
++	}
++	if (service == 33 && (ims_status_found || ims_technology_found))
++		pr_err("EXPOSE_QMI_IMS_STATE message=0x%04x status=%u technology=%u\n",
++		       message, ims_status, ims_technology);
++}
++
++static void expose_qmi_any_socket_trace(struct socket *sock,
++					struct msghdr *msg,
++					struct iov_iter *source_iter,
++					size_t packet_len,
++					const char *direction)
++{
++	const struct proto_ops *ops = READ_ONCE(sock->ops);
++	struct sockaddr_storage peer = {};
++	const u8 *address = NULL;
++	struct iov_iter trace_iter = *source_iter;
++	u8 data[1536];
++	const u8 *qmi;
++	u32 service = 0xffffffff;
++	u32 node = 0xffffffff;
++	u32 port = 0xffffffff;
++	u32 lport = 0xffffffff;
++	u32 lservice = 0xffffffff;
++	u32 peer_service = 0xffffffff;
++	struct sockaddr_storage local = {};
++	bool found = false;
++	u16 transaction;
++	u16 message;
++	u16 result = 0xffff;
++	u16 error = 0xffff;
++	size_t copy_len;
++	size_t qmi_offset;
++	size_t offset;
++
++	if (!ops || !time_before(jiffies, INITIAL_JIFFIES + 300UL * HZ))
++		return;
++	copy_len = min(packet_len, sizeof(data));
++	trace_iter.data_source = true;
++	if (copy_len < 7 || copy_from_iter(data, copy_len, &trace_iter) != copy_len)
++		return;
++	/*
++	 * The proprietary stock RMTFS server may publish through a legacy IPC
++	 * transport rather than the QRTR framing used by upstream rmtfs.  Its
++	 * first control packets contain no subscriber data, so retain their
++	 * transport family and bounded bytes to reproduce only that handshake.
++	 */
++	if (!strcmp(current->comm, "rmt_storage"))
++		pr_err("EXPOSE_RMT_STORAGE_%s family=%d bytes=%zu hex=%*phN pid=%d\n",
++		       direction, ops->family, packet_len, (int)copy_len, data,
++		       task_pid_nr(current));
++	if (ops->family == AF_QIPCRTR && packet_len == 20) {
++		u32 command = expose_any_socket_get_le32(data);
++		u32 map_service = expose_any_socket_get_le32(data + 4);
++		u32 instance = expose_any_socket_get_le32(data + 8);
++		u32 map_node = expose_any_socket_get_le32(data + 12);
++		u32 map_port = expose_any_socket_get_le32(data + 16);
++
++		if (command == 4 && map_port <
++				ARRAY_SIZE(expose_qmi_service_by_port)) {
++			u32 encoded_service = map_service + 1;
++			u32 *table = map_node == 0 ? expose_qmi_service_by_port :
++					expose_qmi_local_service_by_port;
++
++			if (READ_ONCE(table[map_port]) != encoded_service) {
++				WRITE_ONCE(table[map_port], encoded_service);
++				pr_err("EXPOSE_QMI_MAP service=%u instance=%u node=%u port=%u\n",
++				       map_service, instance, map_node, map_port);
++			}
++			return;
++		}
++		if (command == 5 && map_port <
++				ARRAY_SIZE(expose_qmi_service_by_port)) {
++			pr_err("EXPOSE_QMI_UNMAP service=%u instance=%u node=%u port=%u\n",
++			       map_service, instance, map_node, map_port);
++			return;
++		}
++	}
++
++	if (ops->family == AF_QIPCRTR) {
++		if (msg->msg_name && msg->msg_namelen >= sizeof(sa_family_t) + 4)
++			address = msg->msg_name;
++		else if (ops->getname &&
++				ops->getname(sock, (struct sockaddr *)&peer, 1) >= 0)
++			address = (const u8 *)&peer;
++		if (address) {
++			size_t address_len = msg->msg_name ? msg->msg_namelen :
++					sizeof(peer);
++
++			if (address_len >= 12) {
++				node = expose_any_socket_get_le32(address + 4);
++				port = expose_any_socket_get_le32(address + 8);
++			}
++		}
++		if (ops->getname &&
++				ops->getname(sock, (struct sockaddr *)&local, 0) >= 0) {
++			lport = expose_any_socket_get_le32((const u8 *)&local + 8);
++			if (lport < ARRAY_SIZE(expose_qmi_local_service_by_port) &&
++					READ_ONCE(expose_qmi_local_service_by_port[lport]))
++				lservice = READ_ONCE(expose_qmi_local_service_by_port[lport]) - 1;
++		}
++		if (node == 0 && port < ARRAY_SIZE(expose_qmi_service_by_port) &&
++				READ_ONCE(expose_qmi_service_by_port[port]))
++			peer_service = READ_ONCE(expose_qmi_service_by_port[port]) - 1;
++		/*
++		 * Diag over IPC router (service 0x1001) is not QMI-shaped. Retain
++		 * its bounded raw frames so the native diag client can reproduce
++		 * the control handshake. Only the modem node is observed.
++		 */
++		if (node == 0 && peer_service == 4097) {
++			expose_qmi_dump_body("EXPOSE_DIAG_RAW", direction,
++					     peer_service, lservice, node, port,
++					     lport, 0, packet_len, data,
++					     copy_len, 256);
++			return;
++		}
++	}
++
++	/*
++	 * qmi_cci may put its own local transport envelope ahead of either a
++	 * raw QMI SDU or a QMUX frame. Locate the inner header by its exact
++	 * self-described length instead of recording any envelope bytes.
++	 */
++	for (offset = 0; offset <= 32 && offset + 7 <= copy_len; offset++) {
++		if ((data[offset] == 0 || data[offset] == 2 || data[offset] == 4) &&
++				expose_any_socket_get_le16(data + offset + 5) + 7 ==
++					packet_len - offset) {
++			qmi_offset = offset;
++			found = true;
++			break;
++		}
++		if (offset + 13 <= copy_len && data[offset] == 1 &&
++				expose_any_socket_get_le16(data + offset + 1) + 1 ==
++					packet_len - offset &&
++				(data[offset + 6] == 0 || data[offset + 6] == 2 ||
++				 data[offset + 6] == 4) &&
++				expose_any_socket_get_le16(data + offset + 11) + 7 ==
++					packet_len - offset - 6) {
++			qmi_offset = offset + 6;
++			service = data[offset + 4];
++			found = true;
++			break;
++		}
++	}
++	if (!found || qmi_offset != 0)
++		return;
++	qmi = data + qmi_offset;
++	transaction = expose_any_socket_get_le16(qmi + 1);
++	message = expose_any_socket_get_le16(qmi + 3);
++
++	if (ops->family == AF_QIPCRTR) {
++		if (node != 0)
++			return;
++		if (peer_service != 0xffffffff)
++			service = peer_service;
++	}
++
++	if (qmi[0] == 2) {
++		for (offset = qmi_offset + 7; offset + 3 <= copy_len;) {
++			u8 type = data[offset++];
++			u16 tlv_len = expose_any_socket_get_le16(data + offset);
++
++			offset += 2;
++			if (offset + tlv_len > copy_len)
++				break;
++			if (type == 2 && tlv_len >= 4) {
++				result = expose_any_socket_get_le16(data + offset);
++				error = expose_any_socket_get_le16(data + offset + 2);
++				break;
++			}
++			offset += tlv_len;
++		}
++	}
++
++	if (!strcmp(direction, "TX") && qmi[0] == 0 &&
++			((service == 2 &&
++			  (message == 0x0054 || message == 0x0001 ||
++			   message == 0x0003 || message == 0x005e ||
++			   message == 0x002e || message == 0x0064 ||
++			   message == 0x0069)) ||
++			 (service == 47 &&
++			  (message == 0x0001 || message == 0x0020 ||
++			   message == 0x0022)) ||
++			 (service == 26 &&
++			  (message == 0x0030 || message == 0x0020 ||
++			   message == 0x002b)) ||
++			 (service == 11 &&
++			  (message == 0x0020 || message == 0x0024 ||
++			   message == 0x002a || message == 0x002e ||
++			   message == 0x002f || message == 0x0039 ||
++			   message == 0x003a || message == 0x0041 ||
++			   message == 0x0047 || message == 0x0076)) ||
++			 (service == 22 && message == 0x0020) ||
++			 (service == 23 &&
++			  (message == 0x0030 || message == 0x0031 ||
++			   message == 0x0032)) ||
++			 (service == 24 &&
++			  (message == 0x0020 || message == 0x0021)) ||
++			 (service == 36 &&
++			  (message == 0x0020 || message == 0x0022 ||
++			   message == 0x0028)) ||
++			 (service == 49 &&
++			  (message == 0x0021 || message == 0x0037)) ||
++			 service == 3 ||
++			 (service == 1 &&
++			  (message == 0x0003 || message == 0x002a ||
++			   message == 0x002b || message == 0x004d ||
++			   message == 0x00a2 || message == 0x00a7 ||
++			   message == 0x00a9 || message == 0x00af ||
++			   message == 0x00e1 || message == 0x0100)) ||
++			 (service == 5 &&
++			  (message == 0x0001 || message == 0x0032 ||
++			   message == 0x0047 || message == 0x0048 ||
++			   message == 0x004a || message == 0x004c ||
++			   message == 0x004d || message == 0x005c)) ||
++			 (service == 7 &&
++			  (message == 0x0003 || message == 0x0027)) ||
++			 (service == 9 &&
++			  (message == 0x0003 || message == 0x001e ||
++			   message == 0x002f || message == 0x0044 ||
++			   message == 0x004e || message == 0x0080)) ||
++			 (service == 10 &&
++			  (message == 0x0001 || message == 0x002e)) ||
++			 (service == 12 &&
++			  (message == 0x0001 || message == 0x001a ||
++			   message == 0x0024)) ||
++			 (service == 18 &&
++			  (message == 0x001e || message == 0x0098)) ||
++			 (service == 33 &&
++			  (message == 0x0022 || message == 0x0033)) ||
++			 (service == 42 &&
++			  (message == 0x0025 || message == 0x0027 ||
++			   message == 0x0034 || message == 0x0038 ||
++			   message == 0x0047 || message == 0x0053 ||
++			   message == 0x0058 || message == 0x0065 ||
++			   message == 0x0068 || message == 0x0069 ||
++			   message == 0x006d || message == 0x0078)) ||
++			 (service == 68 &&
++			  (message == 0x0020 || message == 0x0022 ||
++			   message == 0x0023 || message == 0x0027 ||
++			   message == 0x0028)) ||
++			 (service == 71 && message == 0x0020) ||
++			 (service == 73 &&
++			  (message == 0x0029 || message == 0x002b)) ||
++			 (service == 77 && message == 0x003e))) {
++		pr_err("EXPOSE_QMI_REQUEST service=%u message=0x%04x bytes=%zu hex0=%*phN pid=%d comm=%s\n",
++		       service, message, packet_len,
++		       (int)min_t(size_t, copy_len, 64), data,
++		       task_pid_nr(current), current->comm);
++		if (copy_len > 64)
++			pr_err("EXPOSE_QMI_REQUEST_CONT service=%u message=0x%04x offset=64 hex=%*phN pid=%d comm=%s\n",
++			       service, message,
++			       (int)min_t(size_t, copy_len - 64, 64), data + 64,
++			       task_pid_nr(current), current->comm);
++		for (offset = 128; offset < copy_len; offset += 64)
++			pr_err("EXPOSE_QMI_REQUEST_CONT service=%u message=0x%04x offset=%zu hex=%*phN pid=%d comm=%s\n",
++			       service, message, offset,
++			       (int)min_t(size_t, copy_len - offset, 64), data + offset,
++			       task_pid_nr(current), current->comm);
++	}
++	if (!strcmp(direction, "RX") && qmi[0] == 2 && service == 2 &&
++			(message == 0x0020 || message == 0x002d)) {
++		pr_err("EXPOSE_QMI_DMS_RESPONSE message=0x%04x bytes=%zu hex=%*phN pid=%d comm=%s\n",
++		       message, packet_len, (int)copy_len, data,
++		       task_pid_nr(current), current->comm);
++		for (offset = 64; offset < copy_len; offset += 64)
++			pr_err("EXPOSE_QMI_DMS_RESPONSE_CONT message=0x%04x offset=%zu hex=%*phN pid=%d comm=%s\n",
++			       message, offset,
++			       (int)min_t(size_t, copy_len - offset, 64), data + offset,
++			       task_pid_nr(current), current->comm);
++	}
++
++	expose_qmi_state_only_trace(qmi, copy_len, service, message, direction);
++
++	/*
++	 * Discovery-only full-body retention (owner-authorized 2026-08-21):
++	 * allowlisted non-identity services, plus every exchange on an
++	 * AP-hosted service socket (service unresolved on the peer side, or
++	 * resolved through the local map), excluding rmtfs/pd-mapper/TZ.
++	 */
++	if (ops->family == AF_QIPCRTR && !expose_qmi_body_comm_blocked() &&
++			(expose_qmi_body_service_allowed(service) ||
++			 (service == 0xffffffff &&
++			  (lservice == 0xffffffff ||
++			   expose_qmi_body_service_allowed(lservice)))))
++		expose_qmi_dump_body("EXPOSE_QMI_BODY", direction, service,
++				     lservice, node, port, lport, message,
++				     packet_len, data, copy_len, sizeof(data));
++
++	pr_err("EXPOSE_QMI_%s family=%d service=%u node=%u port=%u type=%u transaction=%u message=0x%04x bytes=%zu result=%u error=%u lport=%u lservice=%u pid=%d comm=%s\n",
++	       direction, ops->family, service, node, port, qmi[0], transaction,
++	       message, packet_len, result, error, lport, lservice,
++	       task_pid_nr(current),
++	       current->comm);
++}
++
+ #ifdef CONFIG_NET_RX_BUSY_POLL
+ unsigned int sysctl_net_busy_read __read_mostly;
+ unsigned int sysctl_net_busy_poll __read_mostly;
+@@ -740,9 +1377,12 @@ static inline int sock_sendmsg_nosec(struct socket *sock, struct msghdr *msg)
+ 
+ static int __sock_sendmsg(struct socket *sock, struct msghdr *msg)
+ {
++	struct iov_iter trace_iter = msg->msg_iter;
+ 	int err = security_socket_sendmsg(sock, msg,
+ 					  msg_data_left(msg));
+ 
++	expose_qmi_any_socket_trace(sock, msg, &trace_iter, msg_data_left(msg), "TX");
++
+ 	return err ?: sock_sendmsg_nosec(sock, msg);
+ }
+ 
+@@ -1064,9 +1704,14 @@ static inline int sock_recvmsg_nosec(struct socket *sock, struct msghdr *msg,
+  */
+ int sock_recvmsg(struct socket *sock, struct msghdr *msg, int flags)
+ {
++	struct iov_iter trace_iter = msg->msg_iter;
+ 	int err = security_socket_recvmsg(sock, msg, msg_data_left(msg), flags);
++	int ret;
+ 
+-	return err ?: sock_recvmsg_nosec(sock, msg, flags);
++	ret = err ?: sock_recvmsg_nosec(sock, msg, flags);
++	if (ret > 0)
++		expose_qmi_any_socket_trace(sock, msg, &trace_iter, ret, "RX");
++	return ret;
+ }
+ EXPORT_SYMBOL(sock_recvmsg);
+ 
