@@ -234,7 +234,14 @@ static inline int expose_qmi_voice_call_list(const uint8_t *packet,
         }
         offset += value_length;
     }
+#ifdef EXPOSE_RUNG17B_DISCOVERY_DIAL
+    /* N-CLEAR omits the call-list TLV entirely when no call exists. The
+     * discovery arm reads that as an empty table; the credited parser keeps
+     * requiring an explicit (possibly empty) list. */
+    return list_seen <= 1u ? 0 : -1;
+#else
     return list_seen == 1u ? 0 : -1;
+#endif
 }
 
 /* Return 0 for a decoded index, 1 when the list/index is absent, or -1 when
