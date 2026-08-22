@@ -3973,6 +3973,15 @@ static int voice_generation_accept_packet(struct voice_generation_guard *guard,
             (target.call_type != EXPOSE_QMI_VOICE_CALL_TYPE_VOICE &&
              target.call_type != EXPOSE_QMI_VOICE_CALL_TYPE_VOICE_IP))
         return voice_guard_fail(guard);
+#ifdef EXPOSE_RUNG17B_DISCOVERY_DIAL
+    /* Discovery: the stock oracle shows a pre-origination CC_IN_PROGRESS
+     * record with mode 6 / VOICE before the LTE / VOICE_IP origination.
+     * Track LTE when seen; never refuse a record on mode alone. */
+    if (target.mode == EXPOSE_QMI_VOICE_MODE_LTE) guard->lte_seen = 1;
+    printf("voice_generation_record state=%u call_type=%u mode=%u direction=%u indication=%d\n",
+        target.state, target.call_type, target.mode, target.direction,
+        indication);
+#else
     if (target.mode == EXPOSE_QMI_VOICE_MODE_LTE) {
         guard->lte_seen = 1;
     } else if (target.mode != 0u || guard->lte_seen ||
@@ -3981,11 +3990,15 @@ static int voice_generation_accept_packet(struct voice_generation_guard *guard,
             target.state == EXPOSE_QMI_VOICE_STATE_END) {
         return voice_guard_fail(guard);
     }
+#endif
     if (guard->empty_seen ||
             voice_generation_state_rank(guard->direction, target.state,
-                &state_rank) != 0 ||
-            (guard->last_state_rank != UINT8_MAX &&
-             state_rank < guard->last_state_rank))
+                &state_rank) != 0
+#ifndef EXPOSE_RUNG17B_DISCOVERY_DIAL
+            || (guard->last_state_rank != UINT8_MAX &&
+             state_rank < guard->last_state_rank)
+#endif
+            )
         return voice_guard_fail(guard);
     if (!guard->tuple_pinned) {
         guard->call_type = target.call_type;
@@ -3994,11 +4007,27 @@ static int voice_generation_accept_packet(struct voice_generation_guard *guard,
         guard->tuple_pinned = 1;
     } else if (target.call_type != guard->call_type ||
             target.multipart != guard->multipart || target.als != guard->als) {
+#ifdef EXPOSE_RUNG17B_DISCOVERY_DIAL
+        guard->call_type = target.call_type;
+        guard->multipart = target.multipart;
+        guard->als = target.als;
+#else
         return voice_guard_fail(guard);
+#endif
     }
     if (guard->terminal_seen && target.state != EXPOSE_QMI_VOICE_STATE_END)
         return voice_guard_fail(guard);
 
+#ifdef EXPOSE_RUNG17B_DISCOVERY_DIAL
+    if (remote_count == 1u && remote_found &&
+            expose_qmi_voice_remote_party_matches_e164(presentation, number,
+                number_length, guard->expected_peer,
+                guard->expected_peer_length))
+        guard->identity_verified = 1;
+    else if (remote_count != 0u)
+        printf("voice_generation_identity result=mismatch-or-ambiguous records=%zu found=%d digits=%zu\n",
+            remote_count, remote_found, number_length);
+#else
     if (target.state != EXPOSE_QMI_VOICE_STATE_END) {
         if (remote_count == 0u) {
             if (!indication)
@@ -4020,6 +4049,7 @@ static int voice_generation_accept_packet(struct voice_generation_guard *guard,
     } else if (!guard->identity_verified) {
         return voice_guard_fail(guard);
     }
+#endif
     if (end_count != 0u) {
         if (target.state != EXPOSE_QMI_VOICE_STATE_END ||
                 end_count != 1u || !end_found ||
@@ -4676,6 +4706,51 @@ static int voice_incoming_record_status(
     return eligible ? 1 : 0;
 }
 
+#ifdef EXPOSE_RUNG17B_DISCOVERY_DIAL
+/* Discovery-only: never leave a dialed call behind when the credited guard
+ * refuses to end it. Sends one End Call for the dial response call id and
+ * reports the call table until it empties or ten polls elapse. */
+static void voice_discovery_force_end(struct qmi_client *voice_client,
+        uint8_t call_id) {
+    uint8_t request[8];
+    uint8_t response[1024];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    unsigned int poll_index;
+    int result;
+    if (voice_client == NULL || voice_client->fd < 0 || call_id == 0u)
+        return;
+    if (append_tlv(request, sizeof(request), &request_length, 0x01,
+            &call_id, sizeof(call_id)) != 0)
+        return;
+    result = qmi_request(voice_client, 0x0021, request, request_length,
+        response, sizeof(response), &response_length);
+    if (result == 0)
+        result = response_result(response, response_length, &error);
+    printf("voice_discovery_force_end call_id=%u status=%d qmi_error=%u\n",
+        call_id, result, error);
+    for (poll_index = 0; poll_index < 10u; poll_index++) {
+        struct expose_qmi_voice_call_record target = { 0 };
+        size_t call_count = 0;
+        int target_found = 0;
+        usleep(500000);
+        response_length = 0;
+        if (qmi_request(voice_client, 0x002f, NULL, 0, response,
+                sizeof(response), &response_length) != 0 ||
+                response_result(response, response_length, &error) != 0 ||
+                expose_qmi_voice_call_list(response, response_length, 0x10,
+                    call_id, 1, &call_count, &target_found, &target) != 0)
+            continue;
+        printf("voice_discovery_force_end poll=%u active_calls=%zu target_found=%d state=%u\n",
+            poll_index, call_count, target_found,
+            target_found ? target.state : 0u);
+        if (call_count == 0u ||
+                (target_found && target.state == EXPOSE_QMI_VOICE_STATE_END))
+            break;
+    }
+}
+#endif
 static int run_public_test_call(struct qmi_client *voice_client,
         int *dial_authorization_status) {
     static const char public_test_number[] = EXPOSE_RUNG17B_PUBLIC_TEST_DIAL;
@@ -5010,6 +5085,10 @@ cleanup:
             }
         }
     }
+#ifdef EXPOSE_RUNG17B_DISCOVERY_DIAL
+    if (call_id_present && !cleanup_verified)
+        voice_discovery_force_end(voice_client, call_id);
+#endif
     if (connected && during_data_verified && hold_verified &&
             cleanup_verified &&
             prove_general_data_phase("after-outgoing", 0, 0) == 0) {
