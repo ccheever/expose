@@ -65,6 +65,9 @@ RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS="${RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS
 RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED="${RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS:-}"
+RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY="${RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY:-}"
+RUNG17B_IMSS_REGISTRATION_ENABLE_ARM_ENV="${RUNG17B_IMSS_REGISTRATION_ENABLE_ARM:-}"
+RUNG17B_IMSS_REGISTRATION_ENABLE_ARM="$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM_ENV"
 # V36 retains the repaired quiet PRE, reserve-only NAS tail, reserve/no-send
 # liveness package, and close-at-cutoff owner lifetime internally. Historical
 # selectors are rejected instead of creating a mixed image.
@@ -113,6 +116,7 @@ SND_AGMPLAY="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/snd-agmplay.h"
 SND_AGM_DEVNODES="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/snd-agm-devnodes.h"
 QMI_CELLULAR_SOURCE="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-qmi-cellular.c"
 QMI_PDC_WIRE="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-qmi-pdc-wire.h"
+QMI_IMSS_WIRE="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-qmi-imss-wire.h"
 QMI_VOICE_WIRE="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-qmi-voice-wire.h"
 QMI_WDS_WIRE="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-qmi-wds-wire.h"
 RUNG17B_DATA_WIRE="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-rung17b-data-wire.h"
@@ -126,6 +130,7 @@ STAGE0_CDISPATCH="$REPO_ROOT/tools/stage0-check/cdispatch.py"
 STAGE0_GEN_REGISTRY="$REPO_ROOT/tools/stage0-check/gen_registry.py"
 STAGE0_LIFECYCLE_TEST="$REPO_ROOT/tools/rung17b/test_stage0_child_lifecycle.c"
 QMI_PDC_WIRE_TEST="$REPO_ROOT/tools/rung17b/test_qmi_pdc_wire.c"
+QMI_IMSS_WIRE_TEST="$REPO_ROOT/tools/rung17b/test_qmi_imss_wire.c"
 QMI_WDS_WIRE_TEST="$REPO_ROOT/tools/rung17b/test_qmi_wds_wire.c"
 FETCH_SOURCE="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-rung13-fetch-input.c"
 EXACT_MODULE_MANIFEST="$REPO_ROOT/docs/d6-fleet/manifests/20260806-n-silver-2601281407-vendor_dlkm-modules-sha256.txt"
@@ -156,6 +161,8 @@ diagnostic_ims_wds_second_start_strategy_argument=""
 diagnostic_ims_wds_second_start_strategy_argument_count=0
 diagnostic_ims_wds_second_start_rejection_class_projection_argument=""
 diagnostic_ims_wds_second_start_rejection_class_projection_argument_count=0
+diagnostic_imss_registration_enable_arm_argument=""
+diagnostic_imss_registration_enable_arm_argument_count=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --ims-wds-second-start-strategy)
@@ -167,6 +174,17 @@ while [ "$#" -gt 0 ]; do
             [ "$diagnostic_ims_wds_second_start_strategy_argument_count" -eq 1 ] ||
                 die "--ims-wds-second-start-strategy must be passed exactly once"
             diagnostic_ims_wds_second_start_strategy_argument="$2"
+            shift 2
+            ;;
+        --imss-registration-enable-arm)
+            [ "$#" -ge 2 ] ||
+                die "--imss-registration-enable-arm requires a value"
+            diagnostic_imss_registration_enable_arm_argument_count=$((
+                diagnostic_imss_registration_enable_arm_argument_count + 1
+            ))
+            [ "$diagnostic_imss_registration_enable_arm_argument_count" -eq 1 ] ||
+                die "--imss-registration-enable-arm must be passed exactly once"
+            diagnostic_imss_registration_enable_arm_argument="$2"
             shift 2
             ;;
         --ims-wds-second-start-rejection-class-projection)
@@ -224,12 +242,33 @@ if [ "$diagnostic_ims_wds_second_start_rejection_class_projection_argument_count
         die "--ims-wds-second-start-rejection-class-projection is invalid"
     RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION="$diagnostic_ims_wds_second_start_rejection_class_projection_argument"
 fi
+if [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM_ENV" ] &&
+        [ "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM_ENV" != "$diagnostic_imss_registration_enable_arm_argument" ]; then
+    die "--imss-registration-enable-arm conflicts with the inherited selector"
+fi
+if [ "$diagnostic_imss_registration_enable_arm_argument_count" -eq 1 ]; then
+    case "$diagnostic_imss_registration_enable_arm_argument" in
+        reserve|send) ;;
+        *) die "--imss-registration-enable-arm is invalid" ;;
+    esac
+    RUNG17B_IMSS_REGISTRATION_ENABLE_ARM="$diagnostic_imss_registration_enable_arm_argument"
+fi
 case "$RUNG17B_IMS_DIAGNOSTIC" in
     1)
-        [ "$diagnostic_ims_wds_second_start_strategy_argument_count" -eq 1 ] ||
-            die "the v36 IMS diagnostic requires --ims-wds-second-start-strategy exactly once"
-        [ "$diagnostic_ims_wds_second_start_rejection_class_projection_argument_count" -eq 1 ] ||
-            die "the v36 IMS diagnostic requires --ims-wds-second-start-rejection-class-projection exactly once"
+        if [ "$diagnostic_imss_registration_enable_arm_argument_count" -eq 1 ]; then
+            [ "$diagnostic_ims_wds_second_start_strategy_argument_count" -eq 0 ] &&
+                [ "$diagnostic_ims_wds_second_start_rejection_class_projection_argument_count" -eq 0 ] &&
+                [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY_ENV" ] &&
+                [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION_ENV" ] ||
+                die "the IMSS enable edge rejects historical second-Start selectors"
+        else
+            [ "$diagnostic_ims_wds_second_start_strategy_argument_count" -eq 1 ] ||
+                die "the v36 IMS diagnostic requires --ims-wds-second-start-strategy exactly once"
+            [ "$diagnostic_ims_wds_second_start_rejection_class_projection_argument_count" -eq 1 ] ||
+                die "the v36 IMS diagnostic requires --ims-wds-second-start-rejection-class-projection exactly once"
+            [ -z "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM_ENV" ] ||
+                die "the v36 IMS diagnostic rejects an inherited IMSS enable arm"
+        fi
         ;;
     "")
         [ "$diagnostic_ims_wds_second_start_strategy_argument_count" -eq 0 ] &&
@@ -237,6 +276,9 @@ case "$RUNG17B_IMS_DIAGNOSTIC" in
             [ "$diagnostic_ims_wds_second_start_rejection_class_projection_argument_count" -eq 0 ] &&
             [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION_ENV" ] ||
             die "IMS WDS second-Start selectors are valid only in IMS diagnostic mode"
+        [ "$diagnostic_imss_registration_enable_arm_argument_count" -eq 0 ] &&
+            [ -z "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM_ENV" ] ||
+            die "the IMSS registration-enable selector is valid only in IMS diagnostic mode"
         ;;
     *) die "RUNG17B_IMS_DIAGNOSTIC must be empty or 1" ;;
 esac
@@ -278,6 +320,13 @@ if [ -n "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" ] &&
         [ "$RUNG17B_IMS_DIAGNOSTIC" != "1" ]; then
     die "the sole post-DFS IMS-owner settings hypothesis is valid only in IMS diagnostic mode"
 fi
+[ -z "$RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY" ] ||
+    [ "$RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY" = "1" ] ||
+    die "RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY must be empty or 1"
+if [ -n "$RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY" ] &&
+        [ "$RUNG17B_IMS_DIAGNOSTIC" != "1" ]; then
+    die "the WMS transport-registration query is valid only in IMS diagnostic mode"
+fi
 diagnostic_hypothesis_count=0
 [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] ||
     diagnostic_hypothesis_count=$((diagnostic_hypothesis_count + 1))
@@ -312,30 +361,56 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         die "the v36 IMS diagnostic rejects historical schedule selectors"
     [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] ||
         die "the v36 IMS diagnostic fixes the quiet PRE internally"
-    case "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" in
-        close-nas-owner-at-cutoff) ;;
-        *) die "the v36 IMS diagnostic fixes close-at-cutoff owner lifetime" ;;
-    esac
-    case "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" in
-        reserve-second-same-owner-ims-wds-start|send-second-same-owner-ims-wds-start-once) ;;
-        *) die "the v36 IMS diagnostic requires an IMS WDS second Start strategy" ;;
-    esac
-    [ "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION" = "$IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION" ] ||
-        die "the v36 IMS diagnostic requires the closed rejection-class projection"
-    case "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" in
-        reserve-second-same-owner-ims-wds-start)
-            expected_v36_image_number=169
-            expected_v36_output_label="bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-from-acm163-169"
-            ;;
-        send-second-same-owner-ims-wds-start-once)
-            expected_v36_image_number=170
-            expected_v36_output_label="bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-from-acm163-170"
-            ;;
-    esac
-    [ "$IMAGE_NUMBER" = "$expected_v36_image_number" ] ||
-        die "the v36 IMS diagnostic image number does not match its arm"
-    [ "$OUTPUT_LABEL" = "$expected_v36_output_label" ] ||
-        die "the v36 IMS diagnostic output label does not match its arm"
+    if [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" ]; then
+        [ -z "$RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY" ] ||
+            die "the IMSS enable edge rejects the WMS readback discriminator"
+        [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" ] &&
+            [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION" ] ||
+            die "the IMSS enable edge rejects second-Start state"
+        case "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" in
+            reserve)
+                expected_diagnostic_image_number=172
+                expected_diagnostic_output_label="bootimg-nclear-rung17b-imss-registration-enable-reserve-no-dial-from-acm163-172"
+                ;;
+            send)
+                expected_diagnostic_image_number=173
+                expected_diagnostic_output_label="bootimg-nclear-rung17b-imss-registration-enable-send-no-dial-from-acm163-173"
+                ;;
+        esac
+    else
+        case "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" in
+            close-nas-owner-at-cutoff) ;;
+            *) die "the v36 IMS diagnostic fixes close-at-cutoff owner lifetime" ;;
+        esac
+        case "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" in
+            reserve-second-same-owner-ims-wds-start|send-second-same-owner-ims-wds-start-once) ;;
+            *) die "the v36 IMS diagnostic requires an IMS WDS second Start strategy" ;;
+        esac
+        [ "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION" = "$IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION" ] ||
+            die "the v36 IMS diagnostic requires the closed rejection-class projection"
+        if [ "$RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY" = "1" ]; then
+            [ "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" = \
+                "reserve-second-same-owner-ims-wds-start" ] ||
+                die "the WMS discriminator forbids a second IMS WDS Start"
+            expected_diagnostic_image_number=171
+            expected_diagnostic_output_label="bootimg-nclear-rung17b-ims-bootstrap-wms-transport-query-no-dial-from-acm163-171"
+        else
+            case "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" in
+                reserve-second-same-owner-ims-wds-start)
+                    expected_diagnostic_image_number=169
+                    expected_diagnostic_output_label="bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-from-acm163-169"
+                    ;;
+                send-second-same-owner-ims-wds-start-once)
+                    expected_diagnostic_image_number=170
+                    expected_diagnostic_output_label="bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-from-acm163-170"
+                    ;;
+            esac
+        fi
+    fi
+    [ "$IMAGE_NUMBER" = "$expected_diagnostic_image_number" ] ||
+        die "the IMS diagnostic image number does not match its experiment"
+    [ "$OUTPUT_LABEL" = "$expected_diagnostic_output_label" ] ||
+        die "the IMS diagnostic output label does not match its experiment"
     [ -z "$QMI_TRACE_PATCH" ] ||
         die "the v36 IMS diagnostic forbids an unadmitted QMI trace patch"
 else
@@ -345,6 +420,11 @@ else
         die "diagnostic strategy selectors are valid only in IMS diagnostic mode"
 fi
 diagnostic_experiment="ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only"
+if [ "$RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY" = "1" ]; then
+    diagnostic_experiment="post-dfs-wms-transport-registration-query-quiet-pre-no-dial-read-only"
+elif [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" ]; then
+    diagnostic_experiment="imss-registration-enable-idempotent-reassert-$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM-positive-imsa-no-dial"
+fi
 diagnostic_ims_link_liveness_packets_reserved=1
 diagnostic_ims_link_liveness_packets_sent=0
 diagnostic_ims_link_liveness_send_successes=0
@@ -359,6 +439,10 @@ diagnostic_ims_wds_second_start_transactions_reserved=0
 diagnostic_ims_wds_second_start_requests_sent=0
 diagnostic_ims_wds_second_start_response_successes=0
 diagnostic_ims_wds_second_start_accepted=0
+diagnostic_runner_success_summary_field_count=132
+if [ "$RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY" = "1" ]; then
+    diagnostic_runner_success_summary_field_count=133
+fi
 case "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" in
     reserve-second-same-owner-ims-wds-start)
         diagnostic_ims_wds_second_start_reserve_strategy=1
@@ -381,6 +465,17 @@ emit_v36_diagnostic_contract() {
     echo "ims_link_liveness_strategy=$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY"
     echo "nas_owner_lifetime_strategy=$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY"
     echo "ims_wds_second_start_strategy=$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY"
+    if [ "$RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY" = "1" ]; then
+        echo "wms_transport_query_strategy=send-empty-once-post-dfs-pre-imsa"
+        echo "wms_transport_query_service=5"
+        echo "wms_transport_query_message=0x004a"
+        echo "wms_transport_query_request_body_bytes=0"
+        echo "wms_transport_query_requests_sent=1"
+        echo "wms_transport_query_owner_retained_through_observation=1"
+    else
+        echo "wms_transport_query_strategy=absent"
+        echo "wms_transport_query_requests_sent=0"
+    fi
     echo "call_action=compile-time-disabled"
     echo "cellular_ui_publication=disabled-diagnostic"
     echo "diagnostic_purpose=ims-bootstrap-runtime-mutation-no-dial"
@@ -644,7 +739,7 @@ emit_v36_diagnostic_contract() {
     echo "runner_launch_receipt_schema=nclear-rung17b-ims-diagnostic-launch-v16"
     echo "runner_failure_receipt_schema=nclear-rung17b-ims-diagnostic-failure-v16"
     echo "runner_result_receipt_schema=nclear-rung17b-ims-diagnostic-result-v19"
-    echo "runner_success_summary_field_count=132"
+    echo "runner_success_summary_field_count=$diagnostic_runner_success_summary_field_count"
     echo "nas_owner_lifetime_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1"
     echo "ims_wds_second_start_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1"
     echo "payload_done_public_physical_lines=81"
@@ -686,6 +781,67 @@ emit_v36_diagnostic_contract() {
     echo "ims_wds_second_start_response_successes=$diagnostic_ims_wds_second_start_response_successes"
     echo "ims_wds_second_start_accepted=$diagnostic_ims_wds_second_start_accepted"
     echo "diagnostic_experiment=$diagnostic_experiment"
+}
+
+# @ref LLP 0157#imss-registration-enable-edge — this matched reserve/send
+# pair exercises one typed, idempotent control edge only when the modem already
+# reports IMS registration service enabled.  It is not a replay of a stock
+# pre-registration write; the stock oracle registered before every setter.
+emit_imss_registration_enable_contract() {
+    local set_requests=0
+    [ "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" = "reserve" ] ||
+        set_requests=1
+    echo "diagnostic_experiment=$diagnostic_experiment"
+    echo "call_action=compile-time-disabled"
+    echo "cellular_ui_publication=disabled-diagnostic"
+    echo "dial_literal=invalid-diagnostic-sentinel"
+    echo "target=diagnostic-none"
+    echo "target_credit=none"
+    echo "imss_registration_enable_arm=$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM"
+    echo "imss_registration_enable_causal_class=novel-idempotent-action-edge-not-stock-trigger-v1"
+    echo "imss_registration_enable_owner=retained-provisioned-secondary-binding1-v1"
+    echo "imss_registration_enable_insertion=after-same-owner-post-dfs-settings-before-imsa-positive-observer-v1"
+    echo "imss_registration_enable_pre_message=0x0090"
+    echo "imss_registration_enable_pre_request_body_bytes=0"
+    echo "imss_registration_enable_pre_response_tlv=0x19-len1-bool-v1"
+    echo "imss_registration_enable_pre_required_present=1"
+    echo "imss_registration_enable_pre_required_value=1"
+    echo "imss_registration_enable_disabled_baseline_policy=refuse-before-write-v1"
+    echo "imss_registration_enable_set_message=0x008f"
+    echo "imss_registration_enable_set_request_body_bytes=4"
+    echo "imss_registration_enable_set_request_body_hex=18010001"
+    echo "imss_registration_enable_set_request_tlv=0x18-len1-value1-v1"
+    echo "imss_registration_enable_set_response=exact-standard-result-only-14-bytes-success-v1"
+    echo "imss_registration_enable_set_requests=$set_requests"
+    echo "imss_registration_enable_transactions_reserved=$((1 - set_requests))"
+    echo "imss_registration_enable_post_message=0x0090"
+    echo "imss_registration_enable_post_delay_ms=250"
+    echo "imss_registration_enable_post_required_present=1"
+    echo "imss_registration_enable_post_required_value=1"
+    echo "imss_registration_enable_value_delta=0"
+    echo "imss_registration_enable_restore_requests=0"
+    echo "imsa_pre_observation=positive-admitting-active-queries-v1"
+    echo "imsa_pre_observation_attempts=60"
+    echo "imsa_pre_observation_interval_ms=1000"
+    echo "imsa_pre_observation_accepts=registration-state1-or-state2-v1"
+    echo "imsa_final_observation=registration-and-voice-readiness-active-queries-v1"
+    echo "imsa_final_observation_attempts=16"
+    echo "imsa_final_observation_interval_ms=3000"
+    echo "imsa_final_observation_accepts=registration2-voice2-wwan1-v1"
+    echo "imsa_fixed_window=0"
+    echo "wms_transport_query_requests_sent=0"
+    echo "ims_wds_second_start_requests_sent=0"
+    echo "nas_auto_register_requests_sent=0"
+    echo "runner_reducer_schema=nclear-imss-enable-edge-v1"
+    echo "runner_success_summary_field_count=12"
+}
+
+emit_diagnostic_contract() {
+    if [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" ]; then
+        emit_imss_registration_enable_contract
+    else
+        emit_v36_diagnostic_contract
+    fi
 }
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ] &&
         { [ -n "$RUNG17B_PUBLIC_TEST_DIAL" ] ||
@@ -764,6 +920,7 @@ require_file "$SND_AGMPLAY"
 require_file "$SND_AGM_DEVNODES"
 require_file "$QMI_CELLULAR_SOURCE"
 require_file "$QMI_PDC_WIRE"
+require_file "$QMI_IMSS_WIRE"
 require_file "$QMI_VOICE_WIRE"
 require_file "$QMI_WDS_WIRE"
 require_file "$RUNG17B_DATA_WIRE"
@@ -777,6 +934,7 @@ require_file "$STAGE0_CDISPATCH"
 require_file "$STAGE0_GEN_REGISTRY"
 require_file "$STAGE0_LIFECYCLE_TEST"
 require_file "$QMI_PDC_WIRE_TEST"
+require_file "$QMI_IMSS_WIRE_TEST"
 require_file "$QMI_WDS_WIRE_TEST"
 require_file "$FETCH_SOURCE"
 require_sha256 "$EXACT_HOST" "$EXACT_HOST_SHA256"
@@ -912,6 +1070,19 @@ grep -Fqx 'qmi_pdc_wire_tests=PASS' \
     "$tmp_lifecycle_dir/qmi-pdc-wire-result.txt" ||
     die "native QMI PDC wire gate did not pass exactly"
 
+# Exercise the exact typed IMSS GET/SET grammar even for historical images;
+# this keeps the newly admitted edge inseparable from its strict parser.
+# @ref LLP 0157#imss-registration-enable-edge — malformed, duplicate, absent,
+# non-Boolean, or nonstandard responses cannot authorize a setter request.
+"$HOST_CC" -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+    -o "$tmp_lifecycle_dir/test-qmi-imss-wire" \
+    "$QMI_IMSS_WIRE_TEST"
+"$tmp_lifecycle_dir/test-qmi-imss-wire" \
+    >"$tmp_lifecycle_dir/qmi-imss-wire-result.txt"
+grep -Fqx 'qmi_imss_wire_tests=PASS' \
+    "$tmp_lifecycle_dir/qmi-imss-wire-result.txt" ||
+    die "native QMI IMSS wire gate did not pass exactly"
+
 [ ! -e "$NEW_ROOT" ] || die "refusing to reuse integration root: $NEW_ROOT"
 [ ! -e "$OUTPUT_DIR" ] || die "refusing to reuse output directory: $OUTPUT_DIR"
 mkdir -p "$(dirname "$NEW_ROOT")" "$OUTPUT_DIR/integration-evidence"
@@ -1009,54 +1180,61 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     qmi_cellular_cppflags+=(
         '-DEXPOSE_RUNG17B_PUBLIC_TEST_DIAL="DIAGNOSTIC-NO-DIAL"'
         -DEXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY=1
-        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW=1
-        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET=1
-        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1
-        -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1
-        -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1
-        -DEXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1
-        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE=1
-        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE=1
-        -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE=1
-        -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF=1
-        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE=1
-        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION=1
+        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS=1
+        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED=1
+        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS=1
     )
-    if [ "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" = "1" ]; then
+    if [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" ]; then
         qmi_cellular_cppflags+=(
-            -DEXPOSE_RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS=1
+            -DEXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_EXPERIMENT=1
+            -DEXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS=60
+            -DEXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US=1000000
         )
-    fi
-    if [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" = "1" ]; then
+        case "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" in
+            reserve)
+                qmi_cellular_cppflags+=(
+                    -DEXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_RESERVE=1
+                )
+                ;;
+            send)
+                qmi_cellular_cppflags+=(
+                    -DEXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_SEND_ONCE=1
+                )
+                ;;
+        esac
+    else
         qmi_cellular_cppflags+=(
-            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION=1
         )
-    fi
-    if [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" = "1" ]; then
-        qmi_cellular_cppflags+=(
-            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS=1
-            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED=1
-        )
-    fi
-    if [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ]; then
-        qmi_cellular_cppflags+=(
-            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS=1
-            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED=1
-            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS=1
-        )
-    fi
-    case "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" in
-        reserve-second-same-owner-ims-wds-start)
+        if [ "$RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY" = "1" ]; then
             qmi_cellular_cppflags+=(
-                -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE=1
+                -DEXPOSE_RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY=1
             )
-            ;;
-        send-second-same-owner-ims-wds-start-once)
-            qmi_cellular_cppflags+=(
-                -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE=1
-            )
-            ;;
-    esac
+        fi
+        case "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" in
+            reserve-second-same-owner-ims-wds-start)
+                qmi_cellular_cppflags+=(
+                    -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE=1
+                )
+                ;;
+            send-second-same-owner-ims-wds-start-once)
+                qmi_cellular_cppflags+=(
+                    -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE=1
+                )
+                ;;
+        esac
+    fi
 fi
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     # @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
@@ -1068,6 +1246,70 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     "$AARCH64_CC" -E -P -Os -Wall -Wextra -Werror \
         "${qmi_cellular_cppflags[@]}" \
         -o "$qmi_cellular_preprocessed" "$QMI_CELLULAR_SOURCE"
+    if [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" ]; then
+        python3 -B -I -S - "$qmi_cellular_preprocessed" \
+            "$QMI_CELLULAR_SOURCE" "$QMI_IMSS_WIRE" \
+            "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" <<'PYEOF' || \
+            die "production IMSS enable-edge preprocessing changed"
+import sys
+
+preprocessed_path, source_path, wire_path, arm = sys.argv[1:]
+with open(preprocessed_path, "rb") as handle:
+    preprocessed = handle.read()
+with open(source_path, "rb") as handle:
+    source = handle.read()
+with open(wire_path, "rb") as handle:
+    wire = handle.read()
+
+required = (
+    b"run_imss_registration_enable_experiment",
+    b"query_imss_registration_enabled",
+    b"wait_imsa_registration_started",
+    b"query_imsa_voice_ready",
+    b"imss_registration_enable_status",
+)
+forbidden = (
+    b"run_imsa_pre_window",
+    b"run_nas_auto_register_package",
+    b"run_nas_auto_register_readiness_tail",
+    b"run_ims_wds_second_start_slot5_action",
+    b"bootstrap_wms_transport_registration",
+    b"return (int)sendmsg(",
+)
+if any(needle not in preprocessed for needle in required) or \
+        any(needle in preprocessed for needle in forbidden):
+    raise SystemExit(1)
+if arm == "reserve":
+    if (b"reserve_imss_registration_enable_transaction" not in
+            preprocessed or
+            b"result=reserved set_requests=0 transactions_reserved=1" not in
+            preprocessed or
+            b"arm=send phase=set message=0x008f requested=1 status=0" in
+            preprocessed):
+        raise SystemExit(1)
+elif arm == "send":
+    if (b"arm=send phase=set message=0x008f requested=1 status=0" not in
+            preprocessed or
+            b"reserve_imss_registration_enable_transaction" in
+            preprocessed or
+            b"result=reserved set_requests=0 transactions_reserved=1" in
+            preprocessed):
+        raise SystemExit(1)
+else:
+    raise SystemExit(1)
+if (source.count(b"EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_EXPERIMENT") < 4 or
+        wire.count(b"enabled != 1u") != 1 or
+        wire.count(b"EXPOSE_QMI_IMSS_SET_SERVICE_ENABLED_TLV") != 2 or
+        b"request[3] = enabled" not in wire):
+    raise SystemExit(1)
+PYEOF
+        "$AARCH64_CC" -static -c -Os -Wall -Wextra -Werror \
+            "${qmi_cellular_cppflags[@]}" \
+            -o "$qmi_cellular_object" "$QMI_CELLULAR_SOURCE"
+        "$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror \
+            "${qmi_cellular_cppflags[@]}" \
+            -o "$NEW_ROOT/expose-qmi-cellular" "$QMI_CELLULAR_SOURCE"
+    else
     python3 -B -I -S - "$qmi_cellular_preprocessed" \
         "$QMI_CELLULAR_SOURCE" \
         "$QMI_WDS_WIRE" \
@@ -1209,6 +1451,7 @@ PYEOF
     "$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror \
         "${qmi_cellular_cppflags[@]}" \
         -o "$NEW_ROOT/expose-qmi-cellular" "$QMI_CELLULAR_SOURCE"
+    fi
 else
     "$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror \
         "${qmi_cellular_cppflags[@]}" \
@@ -1309,8 +1552,12 @@ pd_mapper_binary_sha256="$(sha256sum "$NEW_ROOT/expose-pd-mapper" | awk '{ print
 tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print $1 }')"
 {
     if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
-        echo "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic"
-        emit_v36_diagnostic_contract
+        if [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" ]; then
+            echo "variant=nclear-rung17b-imss-registration-enable-no-dial-diagnostic"
+        else
+            echo "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic"
+        fi
+        emit_diagnostic_contract
         echo "builtin_initramfs_mtime_epoch=$INITRAMFS_MTIME_EPOCH"
         echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
         echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
@@ -1321,6 +1568,8 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
     echo "repo_commit=$(git -C "$REPO_ROOT" rev-parse HEAD)"
     echo "builder_sha256=$(sha256sum "$0" | awk '{ print $1 }')"
     echo "qmi_cellular_source_sha256=$(sha256sum "$QMI_CELLULAR_SOURCE" | awk '{ print $1 }')"
+    echo "qmi_imss_wire_sha256=$(sha256sum "$QMI_IMSS_WIRE" | awk '{ print $1 }')"
+    echo "qmi_imss_wire_test_sha256=$(sha256sum "$QMI_IMSS_WIRE_TEST" | awk '{ print $1 }')"
     echo "payload_sha256=$(sha256sum "$PAYLOAD" | awk '{ print $1 }')"
     echo "base_kernel_commit=$BASE_KERNEL_COMMIT"
     echo "qrtr_source_commit=$QRTR_SOURCE_COMMIT"
@@ -1400,6 +1649,7 @@ sha256sum \
     "$STAGE0_GEN_REGISTRY" \
     "$STAGE0_LIFECYCLE_TEST" \
     "$QMI_PDC_WIRE_TEST" \
+    "$QMI_IMSS_WIRE_TEST" \
     "$QMI_WDS_WIRE_TEST" \
     "$TOOL_SOURCE" \
     "$SND_SPEAKER_CONTROLS" \
@@ -1408,6 +1658,7 @@ sha256sum \
     "$FETCH_SOURCE" \
     "$QMI_CELLULAR_SOURCE" \
     "$QMI_PDC_WIRE" \
+    "$QMI_IMSS_WIRE" \
     "$QMI_VOICE_WIRE" \
     "$QMI_WDS_WIRE" \
     "$RUNG17B_DATA_WIRE" \
@@ -1458,7 +1709,7 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     # @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
     # — derive embedded typed metadata from the exact v36 identity contract.
     diagnostic_contract_json="$(
-        emit_v36_diagnostic_contract |
+        emit_diagnostic_contract |
             jq -Rn 'reduce inputs as $line ({};
                 ($line | capture("^(?<key>[A-Za-z0-9_]+)=(?<value>.*)$")) as $field |
                 .[$field.key] = (

@@ -38,10 +38,9 @@ BUILTIN_INITRAMFS_MANIFEST="$RUN_ROOT/builtin-initramfs.manifest"
 ADMISSION="$RUN_ROOT/diagnostic-admission.json"
 EXPECTED_ADMISSION_SHA256="${EXPECTED_ADMISSION_SHA256:-}"
 EXPECTED_STOCK_KERNEL_SHA256="${EXPECTED_STOCK_KERNEL_SHA256:-}"
-EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only}"
-# @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
-# — NAS reservations, liveness, and close-at-cutoff owner lifetime are fixed;
-# the sole arm selector controls transaction-8 reserve versus send.
+# @ref LLP 0157#17b-phone-call — the WMS query is the sole v37 treatment;
+# the historical second-Start axis is fixed to its reserve-only control arm.
+EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-post-dfs-wms-transport-registration-query-quiet-pre-no-dial-read-only}"
 EXPECTED_NAS_STRATEGY_LEGACY="${EXPECTED_NAS_STRATEGY:-}"
 EXPECTED_NAS_TAIL_STRATEGY_LEGACY="${EXPECTED_NAS_TAIL_STRATEGY:-}"
 EXPECTED_NAS_TAIL_STRATEGY="reserve-nas-tail-24"
@@ -49,7 +48,7 @@ EXPECTED_IMS_LINK_LIVENESS_STRATEGY_LEGACY="${EXPECTED_IMS_LINK_LIVENESS_STRATEG
 EXPECTED_IMS_LINK_LIVENESS_STRATEGY="reserve-late-ims-rs-once"
 EXPECTED_NAS_OWNER_LIFETIME_STRATEGY_LEGACY="${EXPECTED_NAS_OWNER_LIFETIME_STRATEGY:-}"
 EXPECTED_NAS_OWNER_LIFETIME_STRATEGY="close-nas-owner-at-cutoff"
-EXPECTED_IMS_WDS_SECOND_START_STRATEGY="${EXPECTED_IMS_WDS_SECOND_START_STRATEGY:-}"
+EXPECTED_IMS_WDS_SECOND_START_STRATEGY="${EXPECTED_IMS_WDS_SECOND_START_STRATEGY:-reserve-second-same-owner-ims-wds-start}"
 HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-detail-closed-v8"
 CELLULAR_DONE_INVALID_PROJECTION="producer-marker-joined-closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-ims-wds-second-start-no-raw-v5"
 IMS_LINK_LIVENESS_PROJECTION="producer-c0-plus110-slot4-single-rs-no-raw-closed-v1"
@@ -79,6 +78,9 @@ POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION="fixed-status1-buffered-wait-comma
 # — the fresh producer validates one closed rejection class and discards the
 # result/error pair, handle, packet, and branch-local values.
 IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION="result1-error26-no-effect-result1-other-nonzero-error-noncanonical-rejected-pair-values-validated-dropped-no-raw-v1"
+# @ref LLP 0157#17b-phone-call — retain only exact WMS query success;
+# registration status and raw QMI values remain private.
+WMS_TRANSPORT_REGISTRATION_PROJECTION="exact-service5-message004a-empty-request-success-after-post-dfs-link-before-imsa-pre-registration-value-dropped-no-raw-v1"
 LOCK_PATH="/home/ccheever/n-clear-phone.lock"
 PYTHON_BIN="/usr/bin/python3"
 PYTHON_LAUNCH=(
@@ -410,9 +412,8 @@ HASH = re.compile(r"(?:[0-9a-f]{64}|absent)")
 STAMP = re.compile(r"[0-9]{8}T[0-9]{6}Z")
 EXIT_STATUS = re.compile(r"(?:absent|0|[1-9][0-9]{0,2})")
 EXPERIMENT = (
-    "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-"
-    "close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-"
-    "final-read-only"
+    "post-dfs-wms-transport-registration-query-quiet-pre-no-dial-"
+    "read-only"
 )
 NAS_TAIL_STRATEGIES = {"reserve-nas-tail-24"}
 IMS_LINK_LIVENESS_STRATEGIES = {
@@ -436,7 +437,7 @@ CLOSED_REDUCER_STATUS = re.compile(
     rb"(?: [a-z][a-z0-9_]*=(?:-?[0-9]+|[a-z0-9][a-z0-9_-]*))*\n"
 )
 # Every member of this set has an explicit fieldless ReduceError emitter on
-# the public-v19 preparation/core path.  Semantic invalid families are kept
+# the public-v37 adapter/core path.  Semantic invalid families are kept
 # separate below so a reserved structured code can never fall through bare.
 CODE_ONLY_REDUCER_CODES = {
     "input_bytes_bound", "input_line_bound", "experiment_contract",
@@ -447,7 +448,7 @@ CODE_ONLY_REDUCER_CODES = {
     "cellular_done_shape", "call_done_shape",
     "ims_link_liveness_shape", "ims_link_liveness_order",
     "nas_owner_lifetime_shape", "nas_owner_lifetime_order",
-    "ims_wds_second_start_shape",
+    "ims_wds_second_start_shape", "wms_transport_registration_contract",
     "nas_primary_projection_invalid", "io", "internal",
 }
 STRUCTURED_REDUCER_CODES = {
@@ -2774,9 +2775,9 @@ try:
             "nas_tail_strategy", "safety", "schema"}:
         fail()
     if (
-        document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v36"
+        document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v37"
         or experiment
-        != "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only"
+        != "post-dfs-wms-transport-registration-query-quiet-pre-no-dial-read-only"
         or document["experiment"] != experiment
         or nas_tail_strategy != "reserve-nas-tail-24"
         or document["nas_tail_strategy"] != "reserve-nas-tail-24"
@@ -2790,6 +2791,8 @@ try:
             != "close-nas-owner-at-cutoff"
         or document["ims_wds_second_start_strategy"]
             != ims_wds_second_start_strategy
+        or ims_wds_second_start_strategy
+            != "reserve-second-same-owner-ims-wds-start"
     ):
         fail()
     arm = {
@@ -2803,17 +2806,6 @@ try:
             "ims_wds_second_start_requests_sent": 0,
             "ims_wds_second_start_response_successes": 0,
             "ims_wds_second_start_accepted": 0,
-        },
-        "send-second-same-owner-ims-wds-start-once": {
-            "ims_wds_second_start_reserve_strategy": 0,
-            "ims_wds_second_start_send_strategy": 1,
-            "ims_wds_second_start_terminal": 1,
-            "ims_wds_second_start_deadline_met": 1,
-            "ims_wds_second_start_wds_drains": 2,
-            "ims_wds_second_start_transactions_reserved": 0,
-            "ims_wds_second_start_requests_sent": 1,
-            "ims_wds_second_start_response_successes": 1,
-            "ims_wds_second_start_accepted": 1,
         },
     }.get(ims_wds_second_start_strategy)
     if arm is None:
@@ -2870,12 +2862,14 @@ try:
                 "fixed-status1-buffered-wait-command-failed-line79-payload-done-failures1-stage0-exit-status1-values-validated-dropped-no-raw-v1",
             "ims_wds_second_start_rejection_class_projection":
                 "result1-error26-no-effect-result1-other-nonzero-error-noncanonical-rejected-pair-values-validated-dropped-no-raw-v1",
+            "wms_transport_registration_projection":
+                "exact-service5-message004a-empty-request-success-after-post-dfs-link-before-imsa-pre-registration-value-dropped-no-raw-v1",
             "producer_explicit_qmi_request_delta": 1,
             "producer_explicit_qmi_response_delta": 1,
             "producer_application_packet_delta": 0,
             "producer_owner_close_boundary_delta": 0,
             "producer_total_wire_delta":
-                "not-claimed-second-start-request-is-treatment-v1",
+                "one-wms-transport-registration-query-request-response-v1",
             "raw_retention": "forbidden",
         }
     host_reduction = document["host_reduction"]
@@ -2895,6 +2889,13 @@ try:
         "dial_literal": "invalid-diagnostic-sentinel",
         "target": "diagnostic-none",
         "target_credit": "none",
+        "wms_transport_query_strategy":
+            "send-empty-once-post-dfs-pre-imsa",
+        "wms_transport_query_service": 5,
+        "wms_transport_query_message": "0x004a",
+        "wms_transport_query_request_body_bytes": 0,
+        "wms_transport_query_requests_sent": 1,
+        "wms_transport_query_owner_retained_through_observation": 1,
         "nas_action_terminal_failure_projection":
             "closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-ims-wds-second-start-no-raw-v5",
         "nas_action_terminal_failure_causal_behavior_delta": 0,
@@ -3118,7 +3119,7 @@ try:
             "nclear-rung17b-ims-diagnostic-failure-v16",
         "runner_result_receipt_schema":
             "nclear-rung17b-ims-diagnostic-result-v19",
-        "runner_success_summary_field_count": 132,
+        "runner_success_summary_field_count": 133,
         "nas_owner_lifetime_receipt_projection":
             "launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1",
         "ims_wds_second_start_receipt_projection":
@@ -3253,6 +3254,12 @@ try:
             "ims_wds_second_start_rejection_class_projection"
         ]
     )
+    print(
+        "wms_transport_registration_projection="
+        + document["host_reduction"][
+            "wms_transport_registration_projection"
+        ]
+    )
 except (OSError, UnicodeError, ValueError, TypeError, KeyError):
     fail()
 PY
@@ -3360,7 +3367,7 @@ IMS_WDS_SECOND_START_STRATEGIES = {
     "reserve-second-same-owner-ims-wds-start": (1, 0, 1, 1, 2, 1, 0, 0, 0),
     "send-second-same-owner-ims-wds-start-once": (0, 1, 1, 1, 2, 0, 1, 1, 1),
 }
-# This duplicate verifier intentionally carries the same explicit public-v19
+# This duplicate verifier intentionally carries the same explicit public-v37
 # code-only/structured partition as failure-receipt publication.
 CODE_ONLY_REDUCER_CODES = {
     "input_bytes_bound", "input_line_bound", "experiment_contract",
@@ -3371,7 +3378,7 @@ CODE_ONLY_REDUCER_CODES = {
     "cellular_done_shape", "call_done_shape",
     "ims_link_liveness_shape", "ims_link_liveness_order",
     "nas_owner_lifetime_shape", "nas_owner_lifetime_order",
-    "ims_wds_second_start_shape",
+    "ims_wds_second_start_shape", "wms_transport_registration_contract",
     "nas_primary_projection_invalid", "io", "internal",
 }
 STRUCTURED_REDUCER_CODES = {
@@ -5127,6 +5134,7 @@ expected = (
     "dfs_policy_success_steps",
     "ims_owner_post_dfs_settings_success",
     "ims_owner_post_dfs_settings_transaction",
+    "wms_transport_registration_success",
     "imsa_pre_quiet_strategy",
     "imsa_pre_entry",
     "imsa_pre_slot_records",
@@ -5335,7 +5343,7 @@ if [ "$MODE" = "--execute-unattended-no-dial" ]; then
         die "set the externally reviewed EXPECTED_STOCK_KERNEL_SHA256"
 fi
 [ "$EXPECTED_EXPERIMENT" = \
-    "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only" ] ||
+    "post-dfs-wms-transport-registration-query-quiet-pre-no-dial-read-only" ] ||
     die "EXPECTED_EXPERIMENT is invalid"
 [ -z "$EXPECTED_NAS_STRATEGY_LEGACY" ] ||
     die "EXPECTED_NAS_STRATEGY is a rejected v22 selector"
@@ -5355,15 +5363,10 @@ expected_liveness_send_successes=0
 [ "$EXPECTED_NAS_OWNER_LIFETIME_STRATEGY" = close-nas-owner-at-cutoff ] ||
     die "internal NAS-owner-lifetime strategy changed"
 expected_owner_tuple="1:0:1:1:1:1:0:0:1"
-case "$EXPECTED_IMS_WDS_SECOND_START_STRATEGY" in
-    reserve-second-same-owner-ims-wds-start)
-        expected_second_start_tuple="1:0:1:1:2:1:0:0:0"
-        ;;
-    send-second-same-owner-ims-wds-start-once)
-        expected_second_start_tuple="0:1:1:1:2:0:1:1:1"
-        ;;
-    *) die "EXPECTED_IMS_WDS_SECOND_START_STRATEGY is invalid" ;;
-esac
+[ "$EXPECTED_IMS_WDS_SECOND_START_STRATEGY" = \
+        reserve-second-same-owner-ims-wds-start ] ||
+    die "IMS-WDS second-Start must remain on the reserve-only control arm"
+expected_second_start_tuple="1:0:1:1:2:1:0:0:0"
 if [ "$MODE" = "--execute-unattended-no-dial" ]; then
     [[ "$RUN_ROOT" =~ ^/home/ccheever/n-clear-rung17b-ims-diagnostic(-[A-Za-z0-9._-]+)?$ ]] ||
         die "RUN_ROOT is outside the closed N-CLEAR diagnostic namespace"
@@ -5392,7 +5395,7 @@ for artifact in "$BOOT_IMAGE" "$BUILD_IDENTITY" "$INTEGRATION_INPUTS" \
 done
 admission_values="$(verify_admission)" || die "diagnostic artifact admission failed"
 mapfile -t admission_lines <<<"$admission_values"
-[ "${#admission_lines[@]}" -eq 17 ] || die "diagnostic admission output changed"
+[ "${#admission_lines[@]}" -eq 18 ] || die "diagnostic admission output changed"
 [[ "${admission_lines[0]}" =~ ^boot_image=([0-9a-f]{64})$ ]] ||
     die "diagnostic boot admission is malformed"
 ADMITTED_BOOT_SHA256="${BASH_REMATCH[1]}"
@@ -5457,6 +5460,10 @@ ADMITTED_POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION="${admission_lines[15]#*=
         "ims_wds_second_start_rejection_class_projection=$IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION" ] ||
     die "diagnostic admission second-Start rejection-class projection changed"
 ADMITTED_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION="${admission_lines[16]#*=}"
+[ "${admission_lines[17]}" = \
+        "wms_transport_registration_projection=$WMS_TRANSPORT_REGISTRATION_PROJECTION" ] ||
+    die "diagnostic admission WMS transport-registration projection changed"
+ADMITTED_WMS_TRANSPORT_REGISTRATION_PROJECTION="${admission_lines[17]#*=}"
 grep -Fqx "diagnostic_experiment=$EXPECTED_EXPERIMENT" "$BUILD_IDENTITY" ||
     die "build identity does not match the selected experiment"
 grep -Fqx "nas_tail_strategy=$EXPECTED_NAS_TAIL_STRATEGY" "$BUILD_IDENTITY" ||
@@ -5475,6 +5482,12 @@ grep -Fqx \
     die "build identity does not match the selected IMS-WDS second-Start strategy"
 for identity_contract in \
         "target=diagnostic-none" \
+        "wms_transport_query_strategy=send-empty-once-post-dfs-pre-imsa" \
+        "wms_transport_query_service=5" \
+        "wms_transport_query_message=0x004a" \
+        "wms_transport_query_request_body_bytes=0" \
+        "wms_transport_query_requests_sent=1" \
+        "wms_transport_query_owner_retained_through_observation=1" \
         "nas_action_terminal_failure_projection=closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-ims-wds-second-start-no-raw-v5" \
         "nas_action_terminal_failure_causal_behavior_delta=0" \
         "nas_action_terminal_failure_report_line_delta=1" \
@@ -5645,7 +5658,7 @@ for identity_contract in \
         "runner_launch_receipt_schema=nclear-rung17b-ims-diagnostic-launch-v16" \
         "runner_failure_receipt_schema=nclear-rung17b-ims-diagnostic-failure-v16" \
         "runner_result_receipt_schema=nclear-rung17b-ims-diagnostic-result-v19" \
-        "runner_success_summary_field_count=132" \
+        "runner_success_summary_field_count=133" \
         "nas_owner_lifetime_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1" \
         "ims_wds_second_start_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1" \
         "payload_done_public_physical_lines=81" \
@@ -5857,6 +5870,7 @@ trap 'defer_child_signal 143' TERM HUP
     "$ADMITTED_NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION" \
     "$ADMITTED_POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION" \
     "$ADMITTED_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION" \
+    "$ADMITTED_WMS_TRANSPORT_REGISTRATION_PROJECTION" \
     <"$FIFO_PATH" >"$EVIDENCE_ROOT/ims-summary.txt" \
     2>"$EVIDENCE_ROOT/reducer-status.txt" &
 REDUCER_PID=$!
@@ -5942,9 +5956,10 @@ status_request_count="$(summary_value ims_owner_connection_status_request_succes
 connected_indication_count="$(summary_value ims_owner_connected_indication_success)"
 immediate_settings_transaction="$(summary_value ims_owner_immediate_settings_transaction)"
 post_dfs_settings_transaction="$(summary_value ims_owner_post_dfs_settings_transaction)"
-[ "$settings_count:$post_dfs_settings_count:$status_request_count:$connected_indication_count:$immediate_settings_transaction:$post_dfs_settings_transaction" = \
-        "0:1:0:1:0:7" ] ||
-    die "observed IMS-owner transaction schedule does not match v19"
+wms_transport_registration_success="$(summary_value wms_transport_registration_success)"
+[ "$settings_count:$post_dfs_settings_count:$status_request_count:$connected_indication_count:$immediate_settings_transaction:$post_dfs_settings_transaction:$wms_transport_registration_success" = \
+        "0:1:0:1:0:7:1" ] ||
+    die "observed IMS-owner/WMS transaction schedule does not match v37"
 
 pre_quiet_strategy="$(summary_value imsa_pre_quiet_strategy)"
 pre_entry="$(summary_value imsa_pre_entry)"

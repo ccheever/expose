@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-21 (risk-retirement rungs added; rung 10 candidate 322 classified the phone UDC string as stale, candidate 323 classified as coordination-unexercised, and candidate 324 staged with Count: 0 as the final live cue plus local-touch and pinned-host-token link evidence; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminators advanced through the v25 matched NAS-tail result, the v26 C0-plus-110-second IMS-link-liveness discriminator, the v27 closed NAS-order checkpoint, and the v28 closed PID1 payload-completion tail projection)
+**Revised:** 2026-08-21 (risk-retirement rungs added; rung 10 candidate 325 failed to restore Count: 0 and lost its post-reconnect replay, candidate 326 was superseded unrun, and candidate 327 is staged with reconnect-gated host replay plus exact failure attribution; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS work advanced through v36, image 171's v37 WMS contract refusal, and a corrected stock/native differential; device variants are paused at the unresolved vendor-service/modem-offload boundary)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -1169,6 +1169,84 @@ The verified image and runner (SHA-256 `6fa3cb12...`) are staged at
 post-reconnection exact-stock samples through `20260821T110314Z` preserved
 serial `00339362A000940`, build `2601281407`, slot `_a`, completed boot, and
 pinned `usb:3-2` before the next attended start.
+
+Candidate 324's attended run at
+`/home/ccheever/n-silver-rung10-system-freeze-physical-usb-324/runs/20260821T225454Z`
+reached Count: 0, physical removal, and local DONE. About five seconds later
+the display went black, remained black for about 15 seconds, never restored
+Count: 0, and rebooted. Pinned ACM closed at `20260821T225553Z`, temporary
+fastboot appeared at `20260821T225637Z`, and exact stock returned at
+`20260821T225709Z`. The review records screen-off `yes` but restored-state,
+touch/haptic, software-cycle, tether-cycle, and output-replay `no`; it earns no
+rung credit. Its bugreport is `1d333f8d...`, but the newest recovery
+`last_kmsg` is stale candidate-323 data (`91e0ef34...`), so the internal PM
+failure boundary remains unclassified.
+
+Candidate 325 retains the mechanism and adds a fail-safe evidence rendezvous.
+Once local DONE has confirmed physical removal, any later error waits up to
+120 seconds for the serial-pinned Minisforum token before allowing PID 1 to
+replay and exit. The replay allowlist now covers the current disconnect,
+USB-quiesce, exact-failure, and rendezvous marker names; candidate 324 still
+carried stale predecessor spellings. All 26 tests pass. Host-source,
+unstripped-host, stripped-host, PID-1, kernel-Image, and `boot.img` SHA-256
+values are `d5fb9bcf...`, `a9aef7c1...`, `bc2fa1dd...`, `423cde0a...`,
+`ec4bb225...`, and `381beeb4...`; the kernel diff is empty,
+`Module.symvers` remains `5139c877...`, and no fatal build diagnostic appears.
+The verified image and runner (`e540f789...`) are staged at
+`/home/ccheever/n-silver-rung10-system-freeze-physical-usb-325`. Three exact
+stock recovery samples through `20260821T230818Z` preserved serial
+`00339362A000940`, build `2601281407`, slot `_a`, completed boot, and pinned
+`usb:3-2` before the next attended start.
+
+Candidate 325's attended run at
+`/home/ccheever/n-silver-rung10-system-freeze-physical-usb-325/runs/20260821T232218Z`
+reached Count: 0, physical removal, local DONE, and a fully black display, but
+never restored Count: 0. Reconnection reopened pinned ACM and sent the exact
+serial-bound token before the temporary OS returned to fastboot. No phone-side
+checkpoint replay arrived. The review records screen-off `yes` and all
+software-cycle, tether-cycle, restored-state, touch/haptic, and replay fields
+`no`; it earns no rung credit. ACM, review, postflight, timeline, and
+post-failure bugreport SHA-256 values are `33727ef5...`, `2c14a6fd...`,
+`0f83f7cf...`, `bf315522...`, and `7958fa7b...`. The bugreport's newest
+recovery `last_kmsg` remains stale candidate-323 data (`91e0ef34...`). Three
+further exact-stock probes through `20260821T234200Z` confirmed the pinned
+serial, build, slot, completed boot, and `usb:3-2`.
+
+Candidate 326 keeps the same acceptance mechanism and changes only the
+post-failure evidence boundary. Direct ACM markers remain disabled while the
+cable is absent; after the resident host consumes the pinned reconnect token,
+it reenables the bounded nonblocking transport and sends the exact original
+post-freeze error before exit. Thus a failed next run can identify its real
+PM/display boundary even if PID 1 replay is lost during fastboot return. All 26
+tests pass. Host-source, unstripped-host, stripped-host, PID-1, kernel-Image,
+and `boot.img` SHA-256 values are `89bb137f...`, `79d5bd40...`, `b9e87a3d...`,
+`2d8e5626...`, `cf8a5260...`, and `cf9b9707...`; the kernel diff is empty,
+`Module.symvers` remains `5139c877...`, and no fatal build diagnostic appears.
+The verified image and hash-pinned runner (`9b8853c2...`) are staged at
+`/home/ccheever/n-silver-rung10-system-freeze-physical-usb-326`.
+
+A pre-run audit superseded candidate 326 unexecuted because its success path
+still relied on the PID-1 replay channel already lost by candidate 325.
+Candidate 327 reenables bounded nonblocking ACM only after the serial-pinned
+token, then replays the selected rung-10 checkpoint namespace from a
+131072-byte snapshot with a 64-record hard cap and explicit truncation result.
+Both failure and success therefore carry their retained absent-link
+checkpoints over the restored link; failures additionally send the exact
+original error, while successes send final reconnect/pass markers directly.
+The runner fails closed unless either this host replay or the PID-1 fallback
+replay is present.
+
+All 27 tests pass. Host-source, unstripped-host, stripped-host, PID-1,
+kernel-Image, and `boot.img` SHA-256 values are `37bc7378...`, `54f08898...`,
+`f14093b7...`, `996c90f0...`, `8d384848...`, and `338ed229...`; the kernel
+diff is empty, `Module.symvers` remains `5139c877...`, and no fatal build
+diagnostic appears. The Minisforum runner opens one bidirectional ACM
+description and starts its reader before sending the reconnect token, so a
+fast phone replay cannot precede `cat`. The verified image and hash-pinned
+runner (`380506ff...`) are staged at
+`/home/ccheever/n-silver-rung10-system-freeze-physical-usb-327`. Three fresh
+stock samples through `20260821T235231Z` reconfirmed the exact serial, product,
+build, slot, completed boot, and pinned `usb:3-2` path.
 
 #### 10b. Event wake from idle
 
@@ -6223,6 +6301,134 @@ is localization evidence only: it permits no treatment conclusion, causal
 claim, pair inference, Stop-then-Start change, or rung credit. This section
 authorizes no build, sealing, transfer, boot, device access, invocation, call,
 or rung credit by itself.
+
+##### Image 171 v37 WMS refusal and corrected differential stop
+
+Image 171 was a single reserve-arm attempt to send one empty WMS service-5
+message `0x004a` after the retained DFS prefix and before IMSA observation. It
+did not dial or send the reserved second IMS WDS Start. Its boot-image SHA-256
+is `7f0fa32fefb49d0e199cb4e2b8005de411f535c8effeaa0c1b74229a5bb3c6ae`;
+its admission SHA-256 is
+`d537460e2ce5b4c25f0577af1d3f69cf4772502066b807f4c2f90a467f5143e4`.
+The sole run is retained at:
+
+```text
+/home/ccheever/n-clear-rung17b-ims-diagnostic-171-v37-wms-transport-registration-query/runs/20260821T235231Z.nclear-ims.87Gfs6
+```
+
+The run produced no semantic IMS result. `failure-result.txt` records
+`primary_exit_status=1`, `final_exit_status=1`, `acm_exit_status=13`,
+`reducer_exit_status=1`, `reducer_status_validation=closed`,
+`child_outcome=reducer-closed-acm-auxiliary-failure`, and exact-stock
+restoration. Its digest-bound `reducer-status.txt` contains the fieldless
+public code `wms_transport_registration_contract`; `ims-summary.txt` is empty.
+The contract failed before IMS observation, so it establishes neither WMS
+query success nor an IMSA state outcome and must not be described as a modem
+rejection. Independent restoration matched stock-kernel SHA-256
+`145da45aeccd8cddb2d5b5f2cd15b24bddddcf3d98e66a810ac6e822c55579ab`.
+There is no image-171 retry.
+
+The subsequent read-only stock/native differential corrected the premise of
+that experiment and the proposed architectural-wall claim:
+
+- WMS `0x004a` is an empty transport-registration-status getter. In both
+  inspected successful stock captures the late target-associated receiving
+  stream observes modem indication `0x004b` before the response-correlated
+  `0x004a`; IMSA state 1 follows about eight to nine milliseconds later. An
+  earlier successful getter exists on the other WMS stream. Image 171 was
+  built to use a fresh, late, unbound client, drop the returned status, and
+  reject nonzero IMSA state as a positive result. The refused run does not
+  establish that those runtime steps completed. It was not a test of the stock
+  WMS topology or a semantics-capable registration trigger.
+- Decimal service 49 is IPA, not IMS Settings. Its 189-byte `0x0021` request is
+  Qualcomm `QMI_IPA_INIT_MODEM_DRIVER_REQ_V01`; the native vendor kernel
+  already sends and successfully completes that exchange. The later `0x0037`
+  traffic installs IPA filters and is reproduced by the native producer. It is
+  not evidence of an omitted IMS-provisioning write.
+- Stock service-33 traffic is IMSA bind, indication registration, and status
+  readback. Stock service-36 traffic registers for PDC events and reads
+  selected-config/config-info state; the PDC Set Selected and Activate
+  mutators are absent before state 1. Calling either group registration or
+  carrier-configuration writes is unsupported.
+- Services 68 and 73 are genuine mapped vendor QMI services that the native
+  producer does not open. Their public schemas are unknown and the retained
+  headers do not expose semantics sufficient to label their pre-state-1
+  messages. Service 68's clearly large traffic begins after state 2. Service
+  73's large pre-state-1 `0x002f` repeats across the registration boundary,
+  while its `0x0031`/`0x0032`/`0x0035` DataModule/qcrilNrd traffic begins after
+  state 2. They remain bounded structural hypotheses, not identified
+  registration actions.
+
+The current native package has no AP-side SIP/P-CSCF/AKA/IKE/IPsec
+registration engine. That is an important architecture boundary, but it is
+not proof that stock requires an Android-hosted SIP stack: IMS may be partially
+or fully modem-offloaded behind a private vendor control interface. The safe
+differential proves omitted stock client choreography, not where SIP executes
+or which unknown message causes registration.
+
+Stop v36 systemd-helper work, v37 WMS work, new reducer projections, repeat
+runs, and device variants. Preserve the captures, image-171 refusal, and stock
+restoration. The next work is offline identification, beginning with services
+68 and 73, of the stock vendor-IMS/modem-offload control boundary from existing
+evidence; those services are priority hypotheses, not an exhaustive list.
+Reopen the device only after that work identifies an exact absent transaction
+or client topology with documented or independently decoded semantics
+plausibly capable of changing registration, proves it can be implemented
+without importing prohibited Android policy, and defines a matched control
+that admits IMSA state 1 or 2 as a positive result. If the required signaling
+is instead shown to be inseparable from a prohibited proprietary Android
+stack, record that wall and defer the polished call. Until then rung 17b
+remains open and causally unresolved. See
+`docs/nothing-phone-rung17b-ims-registration-differential.md` for the bounded
+evidence table and primary protocol references.
+
+##### IMSS registration-enable edge
+
+The bounded offline differential is now closed beyond the earlier stop point.
+Qualcomm's shipped objects and call sites identify service 68 as QMI OTT v1.7
+link-capacity telemetry and service 73 as DINS data policy. Neither is an IMS
+registration service. The final IMS WDS, IPA, DFS, and same-owner post-DFS
+Current Settings bodies and order match stock; the IMSS discovery prefix also
+matches. These lanes are no longer candidate registration treatments.
+
+Stock's MMTel path is modem-offloaded through QTI ImsService, qcrilNrd, and
+`libqcrilNrImsModule.so` into QMI IMSS/IMSA/UIM/Voice. The module exposes one
+typed registration control: IMSS `0x008f` Set IMS Services Enabled Setting,
+with IMS service-enable Boolean TLV `0x18`. IMSS `0x0090` reads the corresponding
+registration-service Boolean from stock response TLV `0x19`. The exact enable
+body is `18 01 00 01`.
+
+This is not an observed stock boot trigger. In the matched oracle IMSA state 1
+and state 2 precede the first captured `0x008f`. The next native pair therefore
+tests an idempotent action edge, not replayed stock causality:
+
+1. use the retained provisioned secondary IMSS owner only after the matched
+   IMS WDS/IPA/DFS/post-DFS-settings prefix;
+2. GET `0x0090` and require QMI success plus one Boolean-true TLV `0x19`;
+3. reserve arm: advance exactly one local QMI transaction cursor and send
+   nothing; treatment arm: consume that corresponding transaction with one
+   exact `0x008f` body `18 01 00 01` and require the standard success response;
+4. after one common monotonic 250 ms interval, GET `0x0090` again and require
+   true;
+5. run the positive-admitting IMSA observer, accepting state 1 or 2 and then
+   registered/voice-available/WWAN as the actual result; never dial in this
+   first pair; and
+6. refuse before SET if the baseline is false, absent, malformed, duplicated,
+   or non-Boolean. No disable/toggle request and no opaque value retention are
+   admitted, so intended persistent-value delta is zero.
+
+The pair must use fresh images and a small schema that admits positive IMSA
+states. Its runner is reserve-first: send is released only by an exact reserve
+receipt with baseline true, 60 one-second state-0 samples,
+`clean-state0-timeout`, no call or rung credit, exact-stock restoration, and
+the same admitted pair manifest/source/reducer/runner/stock-kernel relation.
+Any reserve IMSA progress, disabled baseline, invalidity, or unproved
+restoration stops the pair. A send positive after that clean reserve can
+support an action-edge effect, not retrospective stock causality. A clean send
+timeout rules out only this documented true-to-true reassertion as sufficient
+within the frozen 60-by-1-second plus 16-by-3-second schedule. It does not
+authorize another reducer-only generation, WMS retry, OTT/DINS client, opaque
+QMI replay, or Android policy import.
 
 ### 17c. SMS
 

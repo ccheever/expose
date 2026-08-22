@@ -92,6 +92,14 @@ IMS_OWNER_POST_DFS_LINK_CONFIGURED = (
     b"ims_wds phase=link-configured-post-dfs-diagnostic owner=ims-ipv6 "
     b"transaction=7 status=0"
 )
+WMS_TRANSPORT_REGISTRATION_SUCCESS = (
+    b"bootstrap domain=wms-transport-registration message=0x004a "
+    b"status=0 qmi_error=0 registration_present=1 bytes=18"
+)
+WMS_TRANSPORT_REGISTRATION_PROJECTION = (
+    "exact-service5-message004a-empty-request-success-after-post-dfs-link-"
+    "before-imsa-pre-registration-value-dropped-no-raw-v1"
+)
 IMSA_READY = b"imsa_ready registration=registered service=available technology=wwan"
 IMSA_TIMEOUT = (
     b"imsa_ready result=timeout registration_required=2 "
@@ -319,6 +327,9 @@ FINAL_OBSERVATION_EXPERIMENT = (
     "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-"
     "close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-"
     "quiet-final-read-only"
+)
+WMS_TRANSPORT_REGISTRATION_EXPERIMENT = (
+    "post-dfs-wms-transport-registration-query-quiet-pre-no-dial-read-only"
 )
 _V18_HOST_REDUCTION_CONTRACT = (
     "first-required-substep-qmi-error-class-detail-closed-v3"
@@ -2226,6 +2237,14 @@ V33_OUTPUT_ORDER = V32_OUTPUT_ORDER
 V34_OUTPUT_ORDER = V33_OUTPUT_ORDER
 V35_OUTPUT_ORDER = V34_OUTPUT_ORDER
 V36_OUTPUT_ORDER = V35_OUTPUT_ORDER
+_V37_WMS_OUTPUT_INDEX = V36_OUTPUT_ORDER.index(
+    "ims_owner_post_dfs_settings_transaction"
+) + 1
+V37_OUTPUT_ORDER = (
+    *V36_OUTPUT_ORDER[:_V37_WMS_OUTPUT_INDEX],
+    "wms_transport_registration_success",
+    *V36_OUTPUT_ORDER[_V37_WMS_OUTPUT_INDEX:],
+)
 
 QMI_CALL_DONE_KEYS = (
     "imss_primary",
@@ -2418,6 +2437,9 @@ class ErrorCode(str, Enum):
     DFS_POLICY_CONTRACT = "dfs_policy_contract"
     IMS_OWNER_POST_DFS_SETTINGS_CONTRACT = "ims_owner_post_dfs_settings_contract"
     IMS_OWNER_POST_DFS_LINK_CONTRACT = "ims_owner_post_dfs_link_contract"
+    WMS_TRANSPORT_REGISTRATION_CONTRACT = (
+        "wms_transport_registration_contract"
+    )
     IMSA_PRE_SHAPE = "imsa_pre_shape"
     IMSA_PRE_ORDER = "imsa_pre_order"
     IMSA_PRE_DOMAIN = "imsa_pre_domain"
@@ -3253,6 +3275,13 @@ PUBLIC_V35_CODE_ONLY_ERROR_CODES = PUBLIC_V34_CODE_ONLY_ERROR_CODES
 PUBLIC_V35_STRUCTURED_ERROR_CODES = PUBLIC_V34_STRUCTURED_ERROR_CODES
 PUBLIC_V36_CODE_ONLY_ERROR_CODES = PUBLIC_V35_CODE_ONLY_ERROR_CODES
 PUBLIC_V36_STRUCTURED_ERROR_CODES = PUBLIC_V35_STRUCTURED_ERROR_CODES
+PUBLIC_V37_CODE_ONLY_ERROR_CODES = frozenset(
+    {
+        *PUBLIC_V36_CODE_ONLY_ERROR_CODES,
+        ErrorCode.WMS_TRANSPORT_REGISTRATION_CONTRACT,
+    }
+)
+PUBLIC_V37_STRUCTURED_ERROR_CODES = PUBLIC_V36_STRUCTURED_ERROR_CODES
 
 
 class ContinuityError(ReduceError):
@@ -14459,9 +14488,133 @@ def reduce_v36_stream(
         ) from error
 
 
+def _prepare_v37_wms_stream(source: BinaryIO) -> BinaryIO:
+    """Remove one exact WMS discriminator row after proving its boundary."""
+    consumed = 0
+    post_dfs_link_seen = False
+    wms_seen = False
+    pre_started = False
+    transformed = io.BytesIO()
+
+    while True:
+        line = source.readline(MAX_LINE_BYTES + 1)
+        if not line:
+            break
+        consumed += len(line)
+        if consumed > MAX_INPUT_BYTES:
+            raise ReduceError(ErrorCode.INPUT_BYTES_BOUND)
+        if len(line) > MAX_LINE_BYTES:
+            raise ReduceError(ErrorCode.INPUT_LINE_BOUND)
+        body = _exact_record_body(line)
+
+        if body == IMS_OWNER_POST_DFS_LINK_CONFIGURED:
+            post_dfs_link_seen = True
+        if line.startswith(b"bootstrap domain=wms-transport-registration"):
+            if (
+                line != WMS_TRANSPORT_REGISTRATION_SUCCESS + b"\n"
+                or not post_dfs_link_seen
+                or wms_seen
+                or pre_started
+            ):
+                raise ReduceError(
+                    ErrorCode.WMS_TRANSPORT_REGISTRATION_CONTRACT
+                )
+            wms_seen = True
+            continue
+        if body is not None and body.startswith(b"imsa_pre_window "):
+            if not wms_seen:
+                raise ReduceError(
+                    ErrorCode.WMS_TRANSPORT_REGISTRATION_CONTRACT
+                )
+            pre_started = True
+        transformed.write(line)
+
+    if not wms_seen:
+        raise ReduceError(ErrorCode.WMS_TRANSPORT_REGISTRATION_CONTRACT)
+    transformed.seek(0)
+    return transformed
+
+
+def reduce_v37_stream(
+    source: BinaryIO,
+    expected_experiment: str | None = None,
+    expected_nas_tail_strategy: str | None = None,
+    expected_ims_link_liveness_strategy: str | None = None,
+    expected_nas_owner_lifetime_strategy: str | None = None,
+    expected_ims_wds_second_start_strategy: str | None = None,
+    expected_host_contract: str | None = None,
+    expected_cellular_done_invalid_projection: str | None = None,
+    expected_ims_link_liveness_projection: str | None = None,
+    expected_nas_auto_register_order_projection: str | None = None,
+    expected_stage0_payload_completion_projection: str | None = None,
+    expected_nas_owner_lifetime_projection: str | None = None,
+    expected_ims_wds_second_start_projection: str | None = None,
+    expected_ims_wds_second_start_order_projection: str | None = None,
+    expected_post_qmi_wlan0_optional_stat_projection: str | None = None,
+    expected_nas_auto_register_continuity_order_projection: str | None = None,
+    expected_nas_auto_register_voice_gate_state_projection: str | None = None,
+    expected_post_qmi_cellular_failed_wait_tail_projection: str | None = None,
+    expected_ims_wds_second_start_rejection_class_projection: str | None = None,
+    expected_wms_transport_registration_projection: str | None = None,
+) -> bytes:
+    """Add one WMS row while preserving v36's already-closed projection."""
+    if expected_experiment != WMS_TRANSPORT_REGISTRATION_EXPERIMENT:
+        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    if (
+        expected_ims_wds_second_start_strategy
+        != "reserve-second-same-owner-ims-wds-start"
+    ):
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if (
+        expected_wms_transport_registration_projection
+        != WMS_TRANSPORT_REGISTRATION_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.WMS_TRANSPORT_REGISTRATION_CONTRACT)
+
+    v36_output = reduce_v36_stream(
+        _prepare_v37_wms_stream(source),
+        FINAL_OBSERVATION_EXPERIMENT,
+        expected_nas_tail_strategy,
+        expected_ims_link_liveness_strategy,
+        expected_nas_owner_lifetime_strategy,
+        expected_ims_wds_second_start_strategy,
+        expected_host_contract,
+        expected_cellular_done_invalid_projection,
+        expected_ims_link_liveness_projection,
+        expected_nas_auto_register_order_projection,
+        expected_stage0_payload_completion_projection,
+        expected_nas_owner_lifetime_projection,
+        expected_ims_wds_second_start_projection,
+        expected_ims_wds_second_start_order_projection,
+        expected_post_qmi_wlan0_optional_stat_projection,
+        expected_nas_auto_register_continuity_order_projection,
+        expected_nas_auto_register_voice_gate_state_projection,
+        expected_post_qmi_cellular_failed_wait_tail_projection,
+        expected_ims_wds_second_start_rejection_class_projection,
+    )
+    lines = v36_output.splitlines(keepends=True)
+    if len(lines) != len(V36_OUTPUT_ORDER):
+        raise ReduceError(ErrorCode.INTERNAL)
+    for name, line in zip(V36_OUTPUT_ORDER, lines):
+        if not line.startswith(name.encode("ascii") + b"=") or not line.endswith(
+            b"\n"
+        ):
+            raise ReduceError(ErrorCode.INTERNAL)
+    lines.insert(
+        _V37_WMS_OUTPUT_INDEX,
+        b"wms_transport_registration_success=1\n",
+    )
+    return b"".join(lines)
+
+
 def main() -> int:
     try:
-        if len(sys.argv) != 19 or sys.argv[1] != FINAL_OBSERVATION_EXPERIMENT:
+        v37 = len(sys.argv) == 20
+        if len(sys.argv) not in {19, 20} or sys.argv[1] != (
+            WMS_TRANSPORT_REGISTRATION_EXPERIMENT
+            if v37
+            else FINAL_OBSERVATION_EXPERIMENT
+        ):
             raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
         if sys.argv[2] != RESERVE_NAS_TAIL_STRATEGY:
             raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
@@ -14497,28 +14650,17 @@ def main() -> int:
             raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
         if sys.argv[18] != IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION:
             raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+        if v37 and sys.argv[19] != WMS_TRANSPORT_REGISTRATION_PROJECTION:
+            raise ReduceError(ErrorCode.WMS_TRANSPORT_REGISTRATION_CONTRACT)
+        reducer = reduce_v37_stream if v37 else reduce_v36_stream
+        reducer_args = [
+            sys.stdin.buffer,
+            *sys.argv[1:19],
+        ]
+        if v37:
+            reducer_args.append(sys.argv[19])
         sys.stdout.buffer.write(
-            reduce_v36_stream(
-                sys.stdin.buffer,
-                sys.argv[1],
-                sys.argv[2],
-                sys.argv[3],
-                sys.argv[4],
-                sys.argv[5],
-                sys.argv[6],
-                sys.argv[7],
-                sys.argv[8],
-                sys.argv[9],
-                sys.argv[10],
-                sys.argv[11],
-                sys.argv[12],
-                sys.argv[13],
-                sys.argv[14],
-                sys.argv[15],
-                sys.argv[16],
-                sys.argv[17],
-                sys.argv[18],
-            )
+            reducer(*reducer_args)
         )
         sys.stdout.buffer.flush()
         return 0
@@ -14555,10 +14697,10 @@ def main() -> int:
             error.code == ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
             and isinstance(error, V34NasAutoRegisterContinuityOrderError)
         )
-        if error.code in PUBLIC_V36_STRUCTURED_ERROR_CODES and not structured:
+        if error.code in PUBLIC_V37_STRUCTURED_ERROR_CODES and not structured:
             error = ReduceError(ErrorCode.INTERNAL)
         elif error.code not in (
-            PUBLIC_V36_CODE_ONLY_ERROR_CODES | PUBLIC_V36_STRUCTURED_ERROR_CODES
+            PUBLIC_V37_CODE_ONLY_ERROR_CODES | PUBLIC_V37_STRUCTURED_ERROR_CODES
         ):
             error = ReduceError(ErrorCode.INTERNAL)
         detail = f" {error.detail}" if structured else ""

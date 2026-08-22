@@ -41,6 +41,7 @@
 #include <unistd.h>
 
 #include "expose-qmi-pdc-wire.h"
+#include "expose-qmi-imss-wire.h"
 #include "expose-qmi-voice-wire.h"
 #include "expose-qmi-wds-wire.h"
 #include "expose-rung17b-data-wire.h"
@@ -90,6 +91,37 @@
 #if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET) && \
         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW)
 #error "the quiet IMSA arm requires the common fixed-window implementation"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY) && \
+        (!defined(EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE) || \
+         defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE))
+#error "the WMS transport query requires the quiet, sole-owner, no-dial diagnostic"
+#endif
+#if defined(EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_EXPERIMENT) && \
+        (!defined(EXPOSE_RUNG17B_PUBLIC_TEST_DIAL) || \
+         !defined(EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY) || \
+         defined(EXPOSE_RUNG17B_CALL_ENABLED) || \
+         defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS) || \
+         defined(EXPOSE_RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY))
+#error "the IMSS enable edge requires the positive-admitting sole-owner no-dial path"
+#endif
+#if (defined(EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_RESERVE) || \
+        defined(EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_SEND_ONCE)) && \
+        !defined(EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_EXPERIMENT)
+#error "an IMSS enable arm requires the common experiment package"
+#endif
+#if defined(EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_EXPERIMENT) && \
+        ((!defined(EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_RESERVE) && \
+          !defined(EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_SEND_ONCE)) || \
+         (defined(EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_RESERVE) && \
+          defined(EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_SEND_ONCE)))
+#error "the IMSS enable edge requires exactly one reserve or send arm"
 #endif
 #if (defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY) || \
         defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET)) && \
@@ -2579,21 +2611,8 @@ static int bootstrap_voice(struct qmi_client *client,
         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET)
 static int parse_imsa_u32_tlv(const uint8_t *message, size_t length,
         uint8_t wanted_type, uint32_t *value) {
-    size_t offset = sizeof(struct qmi_header);
-
-    while (offset + 3 <= length) {
-        uint8_t type = message[offset++];
-        uint16_t tlv_length = get_le16(message + offset);
-
-        offset += 2;
-        if (offset + tlv_length > length) return -1;
-        if (type == wanted_type && tlv_length >= 4) {
-            *value = get_le32(message + offset);
-            return 0;
-        }
-        offset += tlv_length;
-    }
-    return -1;
+    return expose_qmi_wire_exact_u32_tlv(message, length, wanted_type,
+        value);
 }
 #endif
 
@@ -2659,6 +2678,180 @@ static int bootstrap_imss(struct qmi_client *client, uint32_t binding) {
     return result;
 }
 
+#ifdef EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_EXPERIMENT
+static const char *imss_registration_enable_arm(void) {
+#ifdef EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_SEND_ONCE
+    return "send";
+#else
+    return "reserve";
+#endif
+}
+
+static int wait_imss_registration_enable_readback(void) {
+    struct timespec deadline;
+    int64_t origin_ms = monotonic_milliseconds();
+    int64_t deadline_ms;
+    int64_t now_ms;
+    int wait_result;
+
+    if (origin_ms < 0 || origin_ms > INT64_MAX - 250) return -1;
+    deadline_ms = origin_ms + 250;
+    deadline.tv_sec = (time_t)(deadline_ms / 1000);
+    deadline.tv_nsec = (long)(deadline_ms % 1000) * 1000000L;
+    for (;;) {
+        if (qmi_stop_requested) {
+            errno = ECANCELED;
+            return -1;
+        }
+        now_ms = monotonic_milliseconds();
+        if (now_ms < 0) return -1;
+        if (now_ms >= deadline_ms) break;
+        wait_result = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME,
+            &deadline, NULL);
+        if (wait_result == EINTR) continue;
+        if (wait_result != 0) {
+            errno = wait_result;
+            return -1;
+        }
+    }
+    if (now_ms > deadline_ms + 100) {
+        errno = ETIMEDOUT;
+        return -1;
+    }
+    return 0;
+}
+
+#ifdef EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_RESERVE
+static int reserve_imss_registration_enable_transaction(
+        struct qmi_client *client) {
+    if (client == NULL || client->fd < 0 || client->transaction == 0u ||
+            client->transaction == UINT16_MAX)
+        return -1;
+    client->transaction++;
+    return client->transaction != 0u ? 0 : -1;
+}
+#endif
+
+static int query_imss_registration_enabled(struct qmi_client *client,
+        const char *phase, uint8_t *enabled) {
+    uint8_t response[512];
+    size_t response_length = 0;
+    uint16_t error = 0xffffu;
+    int result;
+
+    if (client == NULL || phase == NULL || enabled == NULL) return -1;
+    if (qmi_request(client, EXPOSE_QMI_IMSS_GET_SERVICES_ENABLED, NULL, 0,
+            response, sizeof(response), &response_length) != 0) {
+        printf("imss_registration_enable arm=%s phase=%s message=0x0090 transport_failed errno=%d\n",
+            imss_registration_enable_arm(), phase, errno);
+        return -1;
+    }
+    result = response_result(response, response_length, &error);
+    if (result != 0 || expose_qmi_imss_parse_registration_enabled(response,
+            response_length, enabled) != 0) {
+        printf("imss_registration_enable arm=%s phase=%s message=0x0090 status=%d qmi_error=%u result=response-invalid bytes=%zu\n",
+            imss_registration_enable_arm(), phase, result, error,
+            response_length);
+        return 1;
+    }
+    printf("imss_registration_enable arm=%s phase=%s message=0x0090 status=0 qmi_error=0 present=1 enabled=%u bytes=%zu\n",
+        imss_registration_enable_arm(), phase, (unsigned int)*enabled,
+        response_length);
+    return 0;
+}
+
+/*
+ * Exercise one typed registration-control edge without changing its stored
+ * value. A false baseline is evidence, not permission: both arms stop before
+ * any setter request. The send arm reasserts true exactly once; the reserve
+ * arm reserves that transaction and performs the same pre/post reads.
+ *
+ * @ref LLP 0157#imss-registration-enable-edge — stock registered before its
+ * captured setter, so this is an idempotent edge-trigger hypothesis rather
+ * than a claim that Android provisioned IMS with this message.
+ */
+static int run_imss_registration_enable_experiment(
+        struct qmi_client *client) {
+    uint8_t pre_enabled = 0xffu;
+    uint8_t post_enabled = 0xffu;
+    unsigned int set_requests = 0u;
+    int pre_result;
+    int post_result;
+
+    pre_result = query_imss_registration_enabled(client, "pre",
+        &pre_enabled);
+    if (pre_result != 0) {
+        printf("imss_registration_enable arm=%s result=invalid-pre set_requests=0\n",
+            imss_registration_enable_arm());
+        return 1;
+    }
+    if (pre_enabled != 1u) {
+        printf("imss_registration_enable arm=%s result=refused-baseline-disabled pre_enabled=0 set_requests=0\n",
+            imss_registration_enable_arm());
+        return 2;
+    }
+
+#ifdef EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_SEND_ONCE
+    {
+        uint8_t request[4];
+        uint8_t response[64];
+        size_t request_length = 0;
+        size_t response_length = 0;
+        uint16_t error = 0xffffu;
+        int result;
+
+        if (expose_qmi_imss_build_registration_enabled(1u, request,
+                sizeof(request), &request_length) != 0)
+            return 1;
+        set_requests = 1u;
+        if (qmi_request(client, EXPOSE_QMI_IMSS_SET_SERVICES_ENABLED,
+                request, request_length, response, sizeof(response),
+                &response_length) != 0) {
+            printf("imss_registration_enable arm=send phase=set message=0x008f requested=1 transport_failed errno=%d set_requests=1 transactions_reserved=0\n",
+                errno);
+            return 1;
+        }
+        result = response_result(response, response_length, &error);
+        if (result != 0 || expose_qmi_imss_set_response_is_success(response,
+                response_length) != 0) {
+            printf("imss_registration_enable arm=send phase=set message=0x008f requested=1 status=%d qmi_error=%u result=response-invalid bytes=%zu set_requests=1 transactions_reserved=0\n",
+                result, error, response_length);
+            return 1;
+        }
+        printf("imss_registration_enable arm=send phase=set message=0x008f requested=1 status=0 qmi_error=0 bytes=%zu set_requests=1 transactions_reserved=0\n",
+            response_length);
+    }
+#else
+    if (reserve_imss_registration_enable_transaction(client) != 0) {
+        puts("imss_registration_enable arm=reserve phase=set message=0x008f requested=1 result=reservation-invalid set_requests=0 transactions_reserved=0");
+        return 1;
+    }
+    puts("imss_registration_enable arm=reserve phase=set message=0x008f requested=1 result=reserved set_requests=0 transactions_reserved=1");
+#endif
+
+    /* Keep the readback boundary common while giving the modem one bounded
+     * scheduling interval to emit any edge-triggered state change. */
+    if (wait_imss_registration_enable_readback() != 0) {
+        printf("imss_registration_enable arm=%s phase=wait result=invalid interval_ms=250 errno=%d\n",
+            imss_registration_enable_arm(), errno);
+        return 1;
+    }
+    printf("imss_registration_enable arm=%s phase=wait result=complete interval_ms=250\n",
+        imss_registration_enable_arm());
+    post_result = query_imss_registration_enabled(client, "post",
+        &post_enabled);
+    if (post_result != 0 || post_enabled != 1u) {
+        printf("imss_registration_enable arm=%s result=invalid-post pre_enabled=1 set_requests=%u\n",
+            imss_registration_enable_arm(), set_requests);
+        return 1;
+    }
+    printf("imss_registration_enable arm=%s result=complete pre_enabled=1 post_enabled=1 set_requests=%u transactions_reserved=%u value_delta=0\n",
+        imss_registration_enable_arm(), set_requests,
+        set_requests == 0u ? 1u : 0u);
+    return 0;
+}
+#endif
+
 static int bootstrap_dfs_policy(struct qmi_client *client) {
     static const uint8_t endpoint_mux[] = {
         0x12, 0x08, 0x00, 0x04, 0x00, 0x00, 0x00,
@@ -2699,6 +2892,86 @@ static int bootstrap_dfs_policy(struct qmi_client *client) {
     // contract without running vendor.dpmd or importing a vendor island.
     return result;
 }
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY
+static int bootstrap_wms_transport_registration(struct qmi_client *client) {
+    uint8_t response[64];
+    size_t response_length = 0;
+    size_t offset;
+    uint16_t error = 0xffff;
+    int result;
+    unsigned int result_seen = 0;
+    unsigned int registration_seen = 0;
+
+    if (client_open(client, 5) != 0) {
+        printf("bootstrap domain=wms-transport-registration lookup_failed errno=%d\n",
+            errno);
+        return -1;
+    }
+    // All three successful stock registrations create one WMS owner and send
+    // this empty Get Transport Network Registration Status request after the
+    // DFS policy prefix and immediately before IMSA first reports state 1.
+    // The documented operation is read-only: this tests client ownership and
+    // ordering, not an inferred carrier-provisioning write.
+    // @ref LLP 0157#17b-phone-call — test the sole new, untried stock-row
+    // omission at the state-0 boundary before declaring an architectural wall.
+    if (qmi_request(client, 0x004a, NULL, 0, response, sizeof(response),
+            &response_length) != 0) {
+        printf("bootstrap domain=wms-transport-registration message=0x004a transport_failed errno=%d\n",
+            errno);
+        return -1;
+    }
+    result = response_result(response, response_length, &error);
+    if (result != 0) {
+        printf("bootstrap domain=wms-transport-registration message=0x004a status=%d qmi_error=%u bytes=%zu\n",
+            result, error, response_length);
+        return result;
+    }
+    if (response_length != sizeof(struct qmi_header) + 11u) {
+        printf("bootstrap domain=wms-transport-registration message=0x004a result=response-invalid bytes=%zu\n",
+            response_length);
+        return 1;
+    }
+    for (offset = sizeof(struct qmi_header); offset < response_length;) {
+        uint8_t type;
+        uint16_t tlv_length;
+
+        if (response_length - offset < 3u) {
+            printf("bootstrap domain=wms-transport-registration message=0x004a result=response-invalid bytes=%zu\n",
+                response_length);
+            return 1;
+        }
+        type = response[offset++];
+        tlv_length = get_le16(response + offset);
+
+        offset += 2;
+        if (tlv_length > response_length - offset) {
+            printf("bootstrap domain=wms-transport-registration message=0x004a result=response-invalid bytes=%zu\n",
+                response_length);
+            return 1;
+        }
+        if (type == 0x02 && tlv_length == 4 && result_seen++ == 0) {
+            /* response_result() already proved both result words are zero. */
+        } else if (type == 0x10 && tlv_length == 1 &&
+                registration_seen++ == 0) {
+            /* Deliberately retain only presence, never the live status value. */
+        } else {
+            printf("bootstrap domain=wms-transport-registration message=0x004a result=response-invalid bytes=%zu\n",
+                response_length);
+            return 1;
+        }
+        offset += tlv_length;
+    }
+    if (result_seen != 1 || registration_seen != 1) {
+        printf("bootstrap domain=wms-transport-registration message=0x004a result=response-invalid bytes=%zu\n",
+            response_length);
+        return 1;
+    }
+    printf("bootstrap domain=wms-transport-registration message=0x004a status=0 qmi_error=0 registration_present=1 bytes=%zu\n",
+        response_length);
+    return 0;
+}
+#endif
 
 static int prepare_dfs_watch(struct qmi_client *client) {
     static const uint8_t indications[] = {
@@ -2893,10 +3166,18 @@ static int query_imsa_voice_ready(struct qmi_client *client,
             registration_result = response_result(response, response_length,
                 &error);
         if (registration_result == 0) {
-            (void)parse_imsa_u32_tlv(response, response_length, 0x12,
-                &registration);
-            (void)parse_imsa_u32_tlv(response, response_length, 0x14,
-                &registration_technology);
+            uint32_t parsed_registration;
+            uint32_t parsed_technology;
+
+            if (parse_imsa_u32_tlv(response, response_length, 0x12,
+                    &parsed_registration) != 0 ||
+                    parse_imsa_u32_tlv(response, response_length, 0x14,
+                    &parsed_technology) != 0) {
+                registration_result = 1;
+            } else {
+                registration = parsed_registration;
+                registration_technology = parsed_technology;
+            }
         }
         printf("imsa_registration attempt=%d status=%d qmi_error=%u registration=%u technology=%u\n",
             attempt, registration_result, error, registration,
@@ -2910,10 +3191,18 @@ static int query_imsa_voice_ready(struct qmi_client *client,
             services_result = response_result(response, response_length,
                 &error);
         if (services_result == 0) {
-            (void)parse_imsa_u32_tlv(response, response_length, 0x11,
-                &voice_service);
-            (void)parse_imsa_u32_tlv(response, response_length, 0x14,
-                &voice_technology);
+            uint32_t parsed_service;
+            uint32_t parsed_technology;
+
+            if (parse_imsa_u32_tlv(response, response_length, 0x11,
+                    &parsed_service) != 0 ||
+                    parse_imsa_u32_tlv(response, response_length, 0x14,
+                    &parsed_technology) != 0) {
+                services_result = 1;
+            } else {
+                voice_service = parsed_service;
+                voice_technology = parsed_technology;
+            }
         }
         printf("imsa_voice attempt=%d status=%d qmi_error=%u service=%u technology=%u\n",
             attempt, services_result, error, voice_service, voice_technology);
@@ -3006,12 +3295,21 @@ static int wait_imsa_registration_started(struct qmi_client *client,
         if (result == 0)
             result = response_result(response, response_length, &error);
         if (result == 0) {
-            registration_present = parse_imsa_u32_tlv(response,
-                response_length, 0x12, &registration) == 0;
-            record_imsa_pre_window_registration(stats,
-                registration_present, registration);
-            (void)parse_imsa_u32_tlv(response, response_length, 0x14,
-                &technology);
+            uint32_t parsed_registration;
+            uint32_t parsed_technology;
+
+            if (parse_imsa_u32_tlv(response, response_length, 0x12,
+                    &parsed_registration) != 0 ||
+                    parse_imsa_u32_tlv(response, response_length, 0x14,
+                    &parsed_technology) != 0) {
+                result = 1;
+            } else {
+                registration = parsed_registration;
+                technology = parsed_technology;
+                registration_present = 1;
+                record_imsa_pre_window_registration(stats,
+                    registration_present, registration);
+            }
         } else stats->query_failures++;
         printf("imsa_pre_sockets attempt=%d status=%d qmi_error=%u registration=%u technology=%u registration_present=%d\n",
             attempt, result, error, registration, technology,
@@ -12823,6 +13121,9 @@ int main(void) {
     struct expose_qmi_wds_connected_observation ims_wds_connected = { 0 };
     struct qmi_client ims_link_observer_client = { .fd = -1 };
     struct qmi_client wds_policy_client = { .fd = -1 };
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY
+    struct qmi_client wms_transport_client = { .fd = -1 };
+#endif
 #endif
     struct qmi_client nas_primary = { .fd = -1 };
     struct qmi_client nas_secondary = { .fd = -1 };
@@ -12855,6 +13156,12 @@ int main(void) {
     int ims_link_observer;
     int wds_policy;
     int dfs_policy;
+#ifdef EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_EXPERIMENT
+    int imss_registration_enable_status = 1;
+#endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY
+    int wms_transport_query = 1;
+#endif
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
     int imsa_pre_window_status =
         EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED;
@@ -13149,9 +13456,27 @@ int main(void) {
         }
     }
 #endif
-#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+#ifdef EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_EXPERIMENT
     if (ims_wds == 0 && dfs_policy == 0 &&
             post_dfs_settings_result == 0) {
+        imss_registration_enable_status =
+            run_imss_registration_enable_experiment(&imss_secondary);
+        if (imss_registration_enable_status != 0) dfs_policy = 1;
+    }
+#endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY
+    if (ims_wds == 0 && dfs_policy == 0 &&
+            post_dfs_settings_result == 0)
+        wms_transport_query = bootstrap_wms_transport_registration(
+            &wms_transport_client);
+#endif
+    if (ims_wds == 0 && dfs_policy == 0 &&
+            post_dfs_settings_result == 0
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY
+            && wms_transport_query == 0
+#endif
+            ) {
         imsa_pre_window_status = run_imsa_pre_window(&imsa_secondary,
             &ims_wds_client, &ims_wds_connected);
     }
@@ -13360,6 +13685,12 @@ int main(void) {
         dsd_primary_rebind == 0 && dsd_ims == 0 && ims_control == 0 &&
         ims_qos == 0 && ims_wds == 0 && ims_link_observer == 0 &&
         wds_policy == 0 && dfs_policy == 0 &&
+#ifdef EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_EXPERIMENT
+        imss_registration_enable_status == 0 &&
+#endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY
+        wms_transport_query == 0 &&
+#endif
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
         imsa_pre_window_status ==
             EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE &&
@@ -13650,6 +13981,9 @@ int main(void) {
     if (ims_link_observer_client.fd >= 0)
         close(ims_link_observer_client.fd);
     if (wds_policy_client.fd >= 0) close(wds_policy_client.fd);
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY
+    if (wms_transport_client.fd >= 0) close(wms_transport_client.fd);
+#endif
 #endif
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
     cleanup_nas_owner_lifetime_quiet(NULL);
@@ -13792,6 +14126,16 @@ int main(void) {
         dial_authorization_status, voice_call, incoming_call);
 #endif
 #else
+#ifdef EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_EXPERIMENT
+    printf("qmi_call_done imss_primary=%d imss_secondary=%d imss_rebind=%d imsa_init=%d dfs_watch=%d dsd_secondary_rebind=%d admin_wds=%d dsd_primary_rebind=%d dsd_ims=%d ims_control=%d ims_qos=%d ims_wds=%d ims_link_observer=%d wds_policy=%d dfs_policy=%d imss_registration_enable_status=%d imsa_pre_sockets=%d dfs_socket_prepare=%d dfs_sockets=%d prerequisites_ok=%d imsa_status=%d dial_authorization=%d outgoing_call=%d incoming_call=%d android_stack=false target=diagnostic-none\n",
+        imss_primary_init, imss_secondary_init, imss_rebind, imsa_init,
+        dfs_watch, dsd_secondary_rebind, admin_wds, dsd_primary_rebind,
+        dsd_ims, ims_control, ims_qos, ims_wds, ims_link_observer,
+        wds_policy, dfs_policy, imss_registration_enable_status,
+        imsa_pre_sockets, dfs_socket_prepare, dfs_sockets,
+        voice_prerequisites_ok, imsa_status, dial_authorization_status,
+        voice_call, incoming_call);
+#else
     printf("qmi_call_done imss_primary=%d imss_secondary=%d imss_rebind=%d imsa_init=%d dfs_watch=%d dsd_secondary_rebind=%d admin_wds=%d dsd_primary_rebind=%d dsd_ims=%d ims_control=%d ims_qos=%d ims_wds=%d ims_link_observer=%d wds_policy=%d dfs_policy=%d imsa_pre_sockets=%d dfs_socket_prepare=%d dfs_sockets=%d prerequisites_ok=%d imsa_status=%d dial_authorization=%d outgoing_call=%d incoming_call=%d android_stack=false target=attended-peer\n",
         imss_primary_init, imss_secondary_init, imss_rebind, imsa_init,
         dfs_watch, dsd_secondary_rebind, admin_wds, dsd_primary_rebind,
@@ -13799,6 +14143,7 @@ int main(void) {
         wds_policy, dfs_policy, imsa_pre_sockets, dfs_socket_prepare,
         dfs_sockets, voice_prerequisites_ok, imsa_status,
         dial_authorization_status, voice_call, incoming_call);
+#endif
 #endif
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
     /* A registration discriminator completes successfully whether IMSA is
@@ -13810,6 +14155,9 @@ int main(void) {
     final_result = 0;
     if (imss_primary_init != 0 || imss_secondary_init != 0 ||
             imss_rebind != 0 || imsa_init != 0 || dfs_watch != 0 ||
+#ifdef EXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_EXPERIMENT
+            imss_registration_enable_status != 0 ||
+#endif
             dsd_secondary_rebind != 0 || admin_wds != 0 ||
             dsd_primary_rebind != 0 || dsd_ims != 0 || ims_control != 0 ||
             ims_qos != 0 || ims_wds != 0 ||

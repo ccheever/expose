@@ -269,10 +269,13 @@ class NclearImsAdmissionTest(unittest.TestCase):
             setattr(arguments, role, str(path))
         return arguments
 
-    def test_create_and_verify_each_strategy_binds_every_role(self) -> None:
-        for ims_wds_second_start_strategy, expected_arm in (
-            admission.IMS_WDS_SECOND_START_STRATEGIES.items()
+    def test_create_and_verify_v37_reserve_arm_binds_every_role(self) -> None:
+        for ims_wds_second_start_strategy in (
+            admission.IMS_WDS_SECOND_START_RESERVE_STRATEGY,
         ):
+            expected_arm = admission.IMS_WDS_SECOND_START_STRATEGIES[
+                ims_wds_second_start_strategy
+            ]
             with self.subTest(
                 ims_wds_second_start_strategy=ims_wds_second_start_strategy
             ):
@@ -292,7 +295,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     self.assertEqual(document["schema"], admission.SCHEMA)
                     self.assertEqual(
                         document["schema"],
-                        "nclear-rung17b-ims-diagnostic-admission-v36",
+                        "nclear-rung17b-ims-diagnostic-admission-v37",
                     )
                     self.assertEqual(document["experiment"], admission.EXPERIMENT)
                     self.assertEqual(
@@ -392,6 +395,12 @@ class NclearImsAdmissionTest(unittest.TestCase):
                         ],
                         admission.POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
                     )
+                    self.assertEqual(
+                        document["host_reduction"][
+                            "wms_transport_registration_projection"
+                        ],
+                        admission.WMS_TRANSPORT_REGISTRATION_PROJECTION,
+                    )
                     self.assertIs(
                         type(document["host_reduction"][
                             "cellular_done_invalid_projection"
@@ -400,7 +409,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     )
                     self.assertEqual(
                         document["host_reduction"]["producer_total_wire_delta"],
-                        "not-claimed-second-start-request-is-treatment-v1",
+                        "one-wms-transport-registration-query-request-response-v1",
                     )
                     self.assertEqual(set(document["files"]), set(admission.ROLES))
                     for key, value in expected_arm.items():
@@ -414,12 +423,20 @@ class NclearImsAdmissionTest(unittest.TestCase):
 
     def test_second_start_axis_and_common_schedule_are_exact_and_typed(self) -> None:
         close = admission._safety_values(
-            "reserve-second-same-owner-ims-wds-start"
+            admission.IMS_WDS_SECOND_START_RESERVE_STRATEGY
         )
-        retain = admission._safety_values(
-            "send-second-same-owner-ims-wds-start-once"
-        )
-        differing = {key for key in close if close[key] != retain[key]}
+        historical_send = {
+            **admission.COMMON_SAFETY,
+            **admission.NAS_TAIL_SAFETY,
+            **admission.IMS_LINK_LIVENESS_SAFETY,
+            **admission.NAS_OWNER_LIFETIME_SAFETY,
+            **admission.IMS_WDS_SECOND_START_STRATEGIES[
+                admission.IMS_WDS_SECOND_START_SEND_STRATEGY
+            ],
+        }
+        differing = {
+            key for key in close if close[key] != historical_send[key]
+        }
         self.assertEqual(
             differing,
             {
@@ -437,19 +454,19 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 for key in admission.IMS_WDS_SECOND_START_STRATEGY_KEYS
             },
             admission.IMS_WDS_SECOND_START_STRATEGIES[
-                "reserve-second-same-owner-ims-wds-start"
+                admission.IMS_WDS_SECOND_START_RESERVE_STRATEGY
             ],
         )
         self.assertEqual(
             {
-                key: retain[key]
+                key: historical_send[key]
                 for key in admission.IMS_WDS_SECOND_START_STRATEGY_KEYS
             },
             admission.IMS_WDS_SECOND_START_STRATEGIES[
-                "send-second-same-owner-ims-wds-start-once"
+                admission.IMS_WDS_SECOND_START_SEND_STRATEGY
             ],
         )
-        for values in (close, retain):
+        for values in (close, historical_send):
             self.assertEqual(values["nas_total_requests_sent"], 5)
             self.assertEqual(values["nas_total_responses"], 5)
             self.assertEqual(values["nas_tail_transactions_reserved"], 25)
@@ -646,7 +663,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 "after-nas-owner-lifetime-status-v1",
             "ims_wds_second_start_raw_retention": "none",
         }
-        for values in (close, retain):
+        for values in (close, historical_send):
             for key, value in causal_facts.items():
                 with self.subTest(causal_fact=key):
                     self.assertEqual(values[key], value)
@@ -693,7 +710,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "pre_window_entry_blocker_owner_lifetime_delta": 0,
             "pre_window_entry_blocker_raw_retention": "none",
         }
-        for values in (close, retain):
+        for values in (close, historical_send):
             for key, value in marker_facts.items():
                 with self.subTest(marker_fact=key):
                     self.assertEqual(values[key], value)
@@ -758,7 +775,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "public-v19-to-private-v18-v1",
         )
         self.assertIs(type(close["payload_done_normalization"]), str)
-        for values in (close, retain):
+        for values in (close, historical_send):
             for key, value in values.items():
                 with self.subTest(key=key):
                     self.assertIn(type(value), (int, str))
@@ -772,6 +789,14 @@ class NclearImsAdmissionTest(unittest.TestCase):
             admission._safety_values("reserve-late-ims-rs-once")
         with self.assertRaises(admission.AdmissionError):
             admission._safety_values("close-nas-owner-at-cutoff")
+        with self.assertRaises(admission.AdmissionError):
+            admission._safety_values(
+                admission.IMS_WDS_SECOND_START_SEND_STRATEGY
+            )
+        with self.assertRaises(admission.AdmissionError):
+            admission._identity_safety_values(
+                admission.IMS_WDS_SECOND_START_SEND_STRATEGY
+            )
 
     def test_v35_host_only_projections_are_exact_and_typed(self) -> None:
         expected: dict[str, object] = {
@@ -816,8 +841,12 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "producer_explicit_qmi_response_delta": 1,
             "producer_application_packet_delta": 0,
             "producer_owner_close_boundary_delta": 0,
+            "wms_transport_registration_projection":
+                "exact-service5-message004a-empty-request-success-after-"
+                "post-dfs-link-before-imsa-pre-registration-value-dropped-"
+                "no-raw-v1",
             "producer_total_wire_delta":
-                "not-claimed-second-start-request-is-treatment-v1",
+                "one-wms-transport-registration-query-request-response-v1",
         }
         self.assertEqual(
             {
@@ -891,10 +920,10 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.verify(arguments)
 
-    def test_v36_fresh_identity_and_host_projection_split_are_exact(
+    def test_v37_fresh_identity_and_host_projection_split_are_exact(
         self,
     ) -> None:
-        strategy = "reserve-second-same-owner-ims-wds-start"
+        strategy = admission.IMS_WDS_SECOND_START_RESERVE_STRATEGY
         admitted = admission._safety_values(strategy)
         identity = admission._identity_safety_values(strategy)
         receipt_keys = {
@@ -928,6 +957,29 @@ class NclearImsAdmissionTest(unittest.TestCase):
         self.assertTrue(product_keys <= admitted.keys())
         self.assertTrue(product_keys <= identity.keys())
         self.assertTrue(product_keys.isdisjoint(admission.V30_IDENTITY_COMMON_SAFETY))
+        self.assertEqual(
+            {
+                key: admitted[key]
+                for key in admission.WMS_TRANSPORT_QUERY_SAFETY
+            },
+            admission.WMS_TRANSPORT_QUERY_SAFETY,
+        )
+        self.assertTrue(
+            set(admission.WMS_TRANSPORT_QUERY_SAFETY)
+            <= admission.IDENTITY_KEYS
+        )
+        self.assertTrue(
+            set(admission.WMS_TRANSPORT_QUERY_SAFETY).isdisjoint(
+                admission.V36_IDENTITY_COMMON_SAFETY
+            )
+        )
+        self.assertEqual(admitted["runner_success_summary_field_count"], 133)
+        self.assertEqual(
+            admission.V36_IDENTITY_COMMON_SAFETY[
+                "runner_success_summary_field_count"
+            ],
+            132,
+        )
         self.assertEqual(
             admission.HOST_REDUCTION[
                 "ims_wds_second_start_rejection_class_projection"
@@ -982,6 +1034,29 @@ class NclearImsAdmissionTest(unittest.TestCase):
         self.assertIn(
             "post_qmi_cellular_failed_wait_tail_projection",
             admission.HOST_REDUCTION,
+        )
+        self.assertEqual(
+            admission.HOST_REDUCTION[
+                "wms_transport_registration_projection"
+            ],
+            admission.WMS_TRANSPORT_REGISTRATION_PROJECTION,
+        )
+        self.assertNotIn(
+            "wms_transport_registration_projection",
+            admission.IDENTITY_KEYS,
+        )
+        self.assertEqual(admission.VERIFIER_OUTPUT_LINE_COUNT, 18)
+        self.assertEqual(
+            admission.VERIFIER_OUTPUT_FILE_ROLES,
+            ("boot_image", "build_identity", "reducer", "runner"),
+        )
+        self.assertEqual(
+            admission.VERIFIER_OUTPUT_HOST_REDUCTION_KEYS[-1],
+            "wms_transport_registration_projection",
+        )
+        self.assertEqual(
+            len(set(admission.VERIFIER_OUTPUT_HOST_REDUCTION_KEYS)),
+            14,
         )
 
     def test_every_safety_token_and_type_is_closed(self) -> None:
@@ -1044,6 +1119,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
 
             mutations = []
             for schema in (
+                "nclear-rung17b-ims-diagnostic-admission-v36",
+                "nclear-rung17b-ims-diagnostic-admission-v35",
+                "nclear-rung17b-ims-diagnostic-admission-v34",
                 "nclear-rung17b-ims-diagnostic-admission-v33",
                 "nclear-rung17b-ims-diagnostic-admission-v32",
                 "nclear-rung17b-ims-diagnostic-admission-v31",
@@ -1070,6 +1148,16 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 )
             mutations.extend(
                 (
+                    (
+                        "v36-experiment",
+                        lambda document: document.__setitem__(
+                            "experiment",
+                            "ims-owner-quiet-pre-nas-reserve-tail-reserve-"
+                            "late-ims-rs-110s-close-nas-owner-at-cutoff-"
+                            "second-same-owner-ims-wds-start-quiet-final-"
+                            "read-only",
+                        ),
+                    ),
                     (
                         "old-pre-key",
                         lambda document: document.__setitem__(
@@ -1255,6 +1343,62 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.verify(arguments)
 
+    def test_v37_rejects_old_experiment_and_send_arm_at_creation(self) -> None:
+        old_experiment = (
+            "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-"
+            "close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-"
+            "quiet-final-read-only"
+        )
+        self.assertEqual(tuple(admission.EXPERIMENTS), (admission.EXPERIMENT,))
+        self.assertEqual(
+            admission.EXPERIMENT,
+            "post-dfs-wms-transport-registration-query-quiet-pre-no-dial-"
+            "read-only",
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(
+                Path(temporary),
+                experiment=old_experiment,
+            )
+            with self.assertRaises(admission.AdmissionError):
+                admission.create(arguments)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            arguments.ims_wds_second_start_strategy = (
+                admission.IMS_WDS_SECOND_START_SEND_STRATEGY
+            )
+            with self.assertRaises(admission.AdmissionError):
+                admission.create(arguments)
+
+    def test_v37_build_identity_wms_fields_and_summary_count_are_exact(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            identity = Path(arguments.build_identity)
+            original = identity.read_text(encoding="ascii")
+            expected = {
+                **admission.WMS_TRANSPORT_QUERY_SAFETY,
+                "runner_success_summary_field_count": 133,
+            }
+            for key, value in expected.items():
+                line = f"{key}={value}\n"
+                self.assertEqual(original.count(line), 1)
+                for label, replacement in (
+                    ("missing", ""),
+                    ("changed", f"{key}={value}-changed\n"),
+                ):
+                    with self.subTest(key=key, mutation=label):
+                        identity.write_text(
+                            original.replace(line, replacement),
+                            encoding="ascii",
+                        )
+                        with self.assertRaises(admission.AdmissionError):
+                            admission.create(arguments)
+            identity.write_text(original, encoding="ascii")
+            admission.create(arguments)
+
     def test_noncanonical_extra_identity_and_digest_fail(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             arguments = self.fixture(Path(temporary))
@@ -1342,6 +1486,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
             if not stripped.startswith('echo "') or not stripped.endswith('"'):
                 continue
             key, value = stripped[6:-1].split("=", 1)
+            if key.startswith("wms_transport_query_"):
+                continue
             self.assertNotIn(key, pairs)
             pairs[key] = value
 
@@ -1358,8 +1504,18 @@ class NclearImsAdmissionTest(unittest.TestCase):
                         + str(value) + '"',
                         text,
                     )
+                elif key == "runner_success_summary_field_count":
+                    self.assertEqual(
+                        pairs[key],
+                        "$diagnostic_runner_success_summary_field_count",
+                    )
                 else:
                     self.assertEqual(pairs[key], str(value))
+        for key, value in admission.WMS_TRANSPORT_QUERY_SAFETY.items():
+            with self.subTest(v37_wms_identity=key):
+                self.assertIn(f'echo "{key}={value}"', block)
+        self.assertIn("diagnostic_runner_success_summary_field_count=132", text)
+        self.assertIn("diagnostic_runner_success_summary_field_count=133", text)
         self.assertEqual(
             pairs["nas_tail_strategy"],
             "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY",
@@ -1472,7 +1628,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
             pairs["payload_done_normalization"],
             "public-v19-to-private-v18-v1",
         )
-        self.assertEqual(text.count("emit_v36_diagnostic_contract"), 3)
+        self.assertEqual(text.count("emit_v36_diagnostic_contract"), 2)
+        self.assertIn("emit_diagnostic_contract() {", text)
+        self.assertIn("emit_imss_registration_enable_contract", text)
         self.assertIn("jq -Rn 'reduce inputs as $line", text)
         self.assertIn("then ($field.value | tonumber)", text)
         self.assertNotIn("qmi_tx_wire_delta_from_v18", text)
@@ -1520,12 +1678,15 @@ class NclearImsAdmissionTest(unittest.TestCase):
             ],
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_"
             "REJECTION_CLASS_PROJECTION=1",
-            "expected_v36_image_number=169",
-            "expected_v36_image_number=170",
+            "expected_diagnostic_image_number=169",
+            "expected_diagnostic_image_number=170",
+            "expected_diagnostic_image_number=171",
             "bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-"
             "from-acm163-169",
             "bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-"
             "from-acm163-170",
+            "bootimg-nclear-rung17b-ims-bootstrap-wms-transport-query-"
+            "no-dial-from-acm163-171",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1",

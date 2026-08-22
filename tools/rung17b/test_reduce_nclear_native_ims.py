@@ -15,7 +15,11 @@ from tools.rung17b.reduce_nclear_native_ims import ContinuityError
 from tools.rung17b.reduce_nclear_native_ims import (
     ENTRY_IMSA_DRAIN_FAILURE_CLASSES,
 )
-from tools.rung17b.reduce_nclear_native_ims import ErrorCode, MAX_INPUT_BYTES
+from tools.rung17b.reduce_nclear_native_ims import (
+    ErrorCode,
+    MAX_INPUT_BYTES,
+    MAX_LINE_BYTES,
+)
 from tools.rung17b.reduce_nclear_native_ims import (
     _V26_FINAL_OBSERVATION_EXPERIMENT as V26_EXPERIMENT,
 )
@@ -44,6 +48,9 @@ from tools.rung17b.reduce_nclear_native_ims import (
     NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
     POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
     IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
+    WMS_TRANSPORT_REGISTRATION_EXPERIMENT,
+    WMS_TRANSPORT_REGISTRATION_PROJECTION,
+    WMS_TRANSPORT_REGISTRATION_SUCCESS,
     STAGE0_PAYLOAD_COMPLETION_PROJECTION,
     V26_CELLULAR_DONE_INVALID_PROJECTION as CELLULAR_DONE_INVALID_PROJECTION,
 )
@@ -82,6 +89,8 @@ from tools.rung17b.reduce_nclear_native_ims import (
     PUBLIC_V35_STRUCTURED_ERROR_CODES,
     PUBLIC_V36_CODE_ONLY_ERROR_CODES,
     PUBLIC_V36_STRUCTURED_ERROR_CODES,
+    PUBLIC_V37_CODE_ONLY_ERROR_CODES,
+    PUBLIC_V37_STRUCTURED_ERROR_CODES,
 )
 from tools.rung17b.reduce_nclear_native_ims import (
     PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS,
@@ -114,6 +123,7 @@ from tools.rung17b.reduce_nclear_native_ims import V33_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V34_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V35_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V36_OUTPUT_ORDER
+from tools.rung17b.reduce_nclear_native_ims import V37_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V19ProjectionError
 from tools.rung17b.reduce_nclear_native_ims import NasAutoRegisterOrderError
 from tools.rung17b.reduce_nclear_native_ims import Stage0PayloadCompletionError
@@ -277,6 +287,7 @@ from tools.rung17b.reduce_nclear_native_ims import reduce_v33_stream
 from tools.rung17b.reduce_nclear_native_ims import reduce_v34_stream
 from tools.rung17b.reduce_nclear_native_ims import reduce_v35_stream
 from tools.rung17b.reduce_nclear_native_ims import reduce_v36_stream
+from tools.rung17b.reduce_nclear_native_ims import reduce_v37_stream
 
 
 REDUCER = Path(__file__).with_name("reduce_nclear_native_ims.py")
@@ -8639,6 +8650,50 @@ def reduced_v36(source: bytes, strategy: str) -> dict[str, int]:
         NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
         POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
         IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
+    )
+    return {
+        key: int(value)
+        for key, value in (
+            line.split("=", 1) for line in output.decode("ascii").splitlines()
+        )
+    }
+
+
+def v37_stream(source: bytes | None = None) -> bytes:
+    source = source or v30_stream(
+        RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY
+    )
+    if source.count(SOLE_POST_DFS_LINK) != 1:
+        raise AssertionError("test stream must contain one post-DFS link row")
+    return source.replace(
+        SOLE_POST_DFS_LINK,
+        SOLE_POST_DFS_LINK + WMS_TRANSPORT_REGISTRATION_SUCCESS + b"\n",
+        1,
+    )
+
+
+def reduced_v37(source: bytes) -> dict[str, int]:
+    output = reduce_v37_stream(
+        BytesIO(source),
+        WMS_TRANSPORT_REGISTRATION_EXPERIMENT,
+        RESERVE_NAS_TAIL_STRATEGY,
+        RESERVE_LATE_IMS_RS_STRATEGY,
+        CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+        RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY,
+        V19_HOST_REDUCTION_CONTRACT,
+        V30_CELLULAR_DONE_INVALID_PROJECTION,
+        IMS_LINK_LIVENESS_PROJECTION,
+        NAS_AUTO_REGISTER_ORDER_PROJECTION,
+        STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+        NAS_OWNER_LIFETIME_PROJECTION,
+        IMS_WDS_SECOND_START_PROJECTION,
+        IMS_WDS_SECOND_START_ORDER_PROJECTION,
+        POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+        NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+        NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+        POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+        IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
+        WMS_TRANSPORT_REGISTRATION_PROJECTION,
     )
     return {
         key: int(value)
@@ -20876,7 +20931,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
             "normalization",
             LLP_0157.read_text(encoding="utf-8"),
         )
-        self.assertIn("if len(sys.argv) != 19", reducer_text)
+        self.assertIn("if len(sys.argv) not in {19, 20}", reducer_text)
         self.assertIn("sys.argv[17]", reducer_text)
         self.assertEqual(reducer_text.count("def reduce_v35_stream("), 1)
 
@@ -21489,7 +21544,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
         )
         self.assertEqual(reducer_text.count(f"@ref LLP 0157#{anchor}"), 1)
         self.assertEqual(reducer_text.count("def reduce_v36_stream("), 1)
-        self.assertIn("if len(sys.argv) != 19", reducer_text)
+        self.assertIn("if len(sys.argv) not in {19, 20}", reducer_text)
 
     def test_v36_all_33_raw_rows_surface_only_the_closed_class(self) -> None:
         target = ("action-window", "start-rejected", "start-result")
@@ -21714,6 +21769,107 @@ class NativeImsReducerV19Test(unittest.TestCase):
                     b"failures=1", b"pid=", b"elapsed=",
                 ):
                     self.assertNotIn(private, failed.stderr)
+
+    def test_v37_wms_query_exact_order_projection_and_cli(self) -> None:
+        source = v37_stream()
+        projection = reduced_v37(source)
+        self.assertEqual(projection["wms_transport_registration_success"], 1)
+        self.assertEqual(len(projection), 133)
+        self.assertEqual(len(V37_OUTPUT_ORDER), 133)
+        wms_output_index = V37_OUTPUT_ORDER.index(
+            "wms_transport_registration_success"
+        )
+        self.assertEqual(
+            V37_OUTPUT_ORDER[wms_output_index],
+            "wms_transport_registration_success",
+        )
+        self.assertEqual(
+            V37_OUTPUT_ORDER[wms_output_index - 1],
+            "ims_owner_post_dfs_settings_transaction",
+        )
+        self.assertEqual(
+            PUBLIC_V37_CODE_ONLY_ERROR_CODES - PUBLIC_V36_CODE_ONLY_ERROR_CODES,
+            {ErrorCode.WMS_TRANSPORT_REGISTRATION_CONTRACT},
+        )
+        self.assertEqual(
+            PUBLIC_V37_STRUCTURED_ERROR_CODES,
+            PUBLIC_V36_STRUCTURED_ERROR_CODES,
+        )
+
+        wms_line = WMS_TRANSPORT_REGISTRATION_SUCCESS + b"\n"
+        pre_entry = b"imsa_pre_window phase=entry "
+        first_pre = next(
+            line + b"\n"
+            for line in source.splitlines()
+            if line.startswith(pre_entry)
+        )
+        without = source.replace(wms_line, b"", 1)
+        malformed = (
+            wms_line.replace(b"bytes=18", b"bytes=14"),
+            wms_line.replace(b"bytes=18", b"bytes=018"),
+            wms_line.replace(b"message=0x004a", b"message=0x004b"),
+            wms_line.replace(b"status=0", b"status=1"),
+            wms_line.replace(b"qmi_error=0", b"qmi_error=1"),
+            wms_line.replace(b"registration_present=1", b"registration_present=0"),
+            b"bootstrap domain=wms-transport-registration message=0x004a "
+            b"transport_failed errno=110\n",
+            wms_line[:-1] + b" extra=1\n",
+            wms_line[:-1] + b"\r\n",
+        )
+        misplaced = (
+            without.replace(SOLE_POST_DFS_SETTINGS, wms_line + SOLE_POST_DFS_SETTINGS, 1),
+            without.replace(SOLE_POST_DFS_LINK, wms_line + SOLE_POST_DFS_LINK, 1),
+            without.replace(first_pre, first_pre + wms_line, 1),
+        )
+        for label, damaged in (
+            ("missing", without),
+            ("duplicate", source.replace(wms_line, wms_line * 2, 1)),
+            *((f"malformed-{index}", source.replace(wms_line, row, 1))
+              for index, row in enumerate(malformed)),
+            *((f"misplaced-{index}", row)
+              for index, row in enumerate(misplaced)),
+        ):
+            with self.subTest(label=label), self.assertRaises(ReduceError) as caught:
+                reduced_v37(damaged)
+            self.assertEqual(
+                caught.exception.code,
+                ErrorCode.WMS_TRANSPORT_REGISTRATION_CONTRACT,
+            )
+
+        with self.assertRaises(ReduceError) as caught:
+            reduced_v37(b"x" * (MAX_LINE_BYTES + 1) + b"\n" + source)
+        self.assertEqual(caught.exception.code, ErrorCode.INPUT_LINE_BOUND)
+
+        program_args = [
+            WMS_TRANSPORT_REGISTRATION_EXPERIMENT,
+            RESERVE_NAS_TAIL_STRATEGY,
+            RESERVE_LATE_IMS_RS_STRATEGY,
+            CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+            RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY,
+            V19_HOST_REDUCTION_CONTRACT,
+            V30_CELLULAR_DONE_INVALID_PROJECTION,
+            IMS_LINK_LIVENESS_PROJECTION,
+            NAS_AUTO_REGISTER_ORDER_PROJECTION,
+            STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+            NAS_OWNER_LIFETIME_PROJECTION,
+            IMS_WDS_SECOND_START_PROJECTION,
+            IMS_WDS_SECOND_START_ORDER_PROJECTION,
+            POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
+            NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
+            NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
+            POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
+            IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
+            WMS_TRANSPORT_REGISTRATION_PROJECTION,
+        ]
+        completed = subprocess.run(
+            [sys.executable, "-B", "-I", "-S", str(REDUCER), *program_args],
+            input=source,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(len(completed.stdout.splitlines()), 133)
 
 
 if __name__ == "__main__":

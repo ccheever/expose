@@ -148,6 +148,37 @@ static inline int expose_qmi_wire_exact_u8_tlv(const uint8_t *packet,
     return present ? 0 : -1;
 }
 
+/* Return zero only when exactly one four-byte little-endian TLV is present. */
+static inline int expose_qmi_wire_exact_u32_tlv(const uint8_t *packet,
+        size_t packet_length, uint8_t wanted_type, uint32_t *value) {
+    size_t offset;
+    unsigned int seen = 0;
+    uint32_t candidate = 0;
+
+    if (value == NULL ||
+            expose_qmi_wire_validate(packet, packet_length) != 0)
+        return -1;
+    offset = EXPOSE_QMI_WIRE_HEADER_SIZE;
+    while (offset < packet_length) {
+        uint8_t type = packet[offset];
+        uint16_t value_length = expose_qmi_wire_le16(packet + offset + 1);
+
+        offset += 3u;
+        if (type == wanted_type) {
+            if (value_length != 4u || seen != 0u) return -1;
+            candidate = (uint32_t)packet[offset] |
+                ((uint32_t)packet[offset + 1u] << 8) |
+                ((uint32_t)packet[offset + 2u] << 16) |
+                ((uint32_t)packet[offset + 3u] << 24);
+            seen++;
+        }
+        offset += value_length;
+    }
+    if (seen != 1u) return -1;
+    *value = candidate;
+    return 0;
+}
+
 /*
  * Parse a Voice call-list TLV (0x01 indication or 0x10 query response). The
  * entire count-delimited record array must be present. A target call ID may

@@ -87,11 +87,12 @@ PAYLOAD = (
     / "src/phase0/nothing-builtin-init/payload"
     / "expose-rung17b-n-clear-ims-diagnostic-target.rc"
 )
-EXPERIMENT = (
+V36_EXPERIMENT = (
     "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-"
     "close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-"
     "final-read-only"
 )
+EXPERIMENT = admission.EXPERIMENT
 V29_EXPERIMENT = (
     "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-"
     "nas-owner-lifetime-quiet-final-read-only"
@@ -158,6 +159,7 @@ SECOND_START_STRATEGIES = (
     "reserve-second-same-owner-ims-wds-start",
     "send-second-same-owner-ims-wds-start-once",
 )
+V37_SECOND_START_STRATEGIES = (SECOND_START_STRATEGIES[0],)
 V29_OWNER_INVALID_COMMON = (
     ("cutoff-action", "internal-contract", "terminal-progress"),
     ("cutoff-action", "clock-invalid", "action-origin"),
@@ -522,7 +524,7 @@ def reduced_current(strategy: str, **kwargs: object) -> bytes:
             source = source.replace(old, new, 1)
     return reducer.reduce_v31_stream(
         BytesIO(source),
-        EXPERIMENT,
+        V36_EXPERIMENT,
         NAS_STRATEGY,
         IMS_LINK_LIVENESS_STRATEGIES[0],
         STRATEGIES[0],
@@ -536,6 +538,23 @@ def reduced_current(strategy: str, **kwargs: object) -> bytes:
         IMS_WDS_SECOND_START_PROJECTION,
         IMS_WDS_SECOND_START_ORDER_PROJECTION,
     )
+
+
+def v37_summary_from_v36(summary: bytes) -> bytes:
+    """Lift one frozen 132-field v36 projection into v37's field order."""
+    rows = summary.decode("ascii").splitlines()
+    if len(rows) != len(reducer.V36_OUTPUT_ORDER):
+        raise AssertionError("historical summary field count changed")
+    values: dict[str, str] = {}
+    for expected, row in zip(reducer.V36_OUTPUT_ORDER, rows, strict=True):
+        key, separator, value = row.partition("=")
+        if separator != "=" or key != expected or key in values:
+            raise AssertionError("historical summary field order changed")
+        values[key] = value
+    values["wms_transport_registration_success"] = "1"
+    return (
+        "".join(f"{key}={values[key]}\n" for key in reducer.V37_OUTPUT_ORDER)
+    ).encode("ascii")
 
 
 class NclearImsDiagnosticV29Test(unittest.TestCase):
@@ -577,8 +596,6 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 'case "$EXPECTED_IMS_WDS_SECOND_START_STRATEGY" in',
                 '  reserve-second-same-owner-ims-wds-start) '
                 'expected_second_start_tuple="1:0:1:1:2:1:0:0:0" ;;',
-                '  send-second-same-owner-ims-wds-start-once) '
-                'expected_second_start_tuple="0:1:1:1:2:0:1:1:1" ;;',
                 '  *) exit 98 ;;',
                 'esac',
                 "PYTHON_LAUNCH=(/usr/bin/env -i LC_ALL=C PATH=/usr/bin:/bin "
@@ -717,7 +734,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 "-I",
                 "-S",
                 str(REDUCER),
-                EXPERIMENT,
+                V36_EXPERIMENT,
                 NAS_STRATEGY,
                 IMS_LINK_LIVENESS_STRATEGIES[0],
                 STRATEGIES[0],
@@ -772,7 +789,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             )
         )
 
-    def test_shell_syntax_and_v36_host_contracts(self) -> None:
+    def test_shell_syntax_and_v37_host_contracts(self) -> None:
         for path in (BUILDER, RUNNER):
             with self.subTest(path=path.name):
                 completed = subprocess.run(
@@ -804,7 +821,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             with self.subTest(stage0_source_default=forbidden):
                 self.assertNotIn(forbidden, self.builder)
         for token in (
-            "nclear-rung17b-ims-diagnostic-admission-v36",
+            "nclear-rung17b-ims-diagnostic-admission-v37",
             EXPERIMENT,
             HOST_CONTRACT,
             "EXPECTED_NAS_OWNER_LIFETIME_STRATEGY",
@@ -1052,19 +1069,24 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 self.assertIn(f'"{key}": {python_value}', self.runner)
                 self.assertIn(f'"{key}={value}"', self.runner)
 
-    def test_builder_selector_is_exactly_once_and_cli_only_for_v36(self) -> None:
+    def test_builder_selector_is_exactly_once_and_cli_only_for_v36_v37(
+        self,
+    ) -> None:
         for token in (
             "--ims-wds-second-start-strategy",
             "diagnostic_ims_wds_second_start_strategy_argument_count",
             "--ims-wds-second-start-rejection-class-projection",
             "diagnostic_ims_wds_second_start_rejection_class_projection_"
             "argument_count",
-            "expected_v36_image_number=169",
-            "expected_v36_image_number=170",
+            "expected_diagnostic_image_number=169",
+            "expected_diagnostic_image_number=170",
+            "expected_diagnostic_image_number=171",
             "bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-"
             "from-acm163-169",
             "bootimg-nclear-rung17b-ims-bootstrap-no-dial-diagnostic-"
             "from-acm163-170",
+            "bootimg-nclear-rung17b-ims-bootstrap-wms-transport-query-"
+            "no-dial-from-acm163-171",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1",
@@ -1075,6 +1097,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY=1",
         ):
             self.assertIn(token, self.builder)
         exact_pair = (
@@ -1181,19 +1204,27 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 self.assertNotEqual(completed.returncode, 0)
                 self.assertIn(expected, completed.stderr)
 
-    def test_builder_identity_and_noncredit_share_admission_contract(self) -> None:
+    def test_builder_identity_and_noncredit_share_v37_admission_contract(
+        self,
+    ) -> None:
         start = self.builder.index("emit_v36_diagnostic_contract() {")
         end = self.builder.index("\n}", start)
         block = self.builder[start:end]
+        # The builder retains a field-minimal historical branch for auditing
+        # v36 images.  Select only the v37 WMS-enabled branch plus the common
+        # tail when comparing the fresh identity with the v37 admission.
+        wms_else = block.index("    else\n")
+        wms_fi = block.index("    fi\n", wms_else) + len("    fi\n")
+        v37_block = block[:wms_else] + block[wms_fi:]
         emitted: dict[str, str] = {}
-        for line in block.splitlines():
+        for line in v37_block.splitlines():
             stripped = line.strip()
             if not stripped.startswith('echo "') or not stripped.endswith('"'):
                 continue
             key, value = stripped[6:-1].split("=", 1)
             self.assertNotIn(key, emitted)
             emitted[key] = value
-        for key, value in admission.V36_IDENTITY_COMMON_SAFETY.items():
+        for key, value in admission.V37_IDENTITY_COMMON_SAFETY.items():
             with self.subTest(key=key):
                 if key == "ims_wds_second_start_rejection_class_projection":
                     self.assertEqual(
@@ -1206,6 +1237,15 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                         + str(value) + '"',
                         self.builder,
                     )
+                elif key == "runner_success_summary_field_count":
+                    self.assertEqual(
+                        emitted[key],
+                        "$diagnostic_runner_success_summary_field_count",
+                    )
+                    self.assertIn(
+                        "diagnostic_runner_success_summary_field_count=133",
+                        self.builder,
+                    )
                 else:
                     self.assertEqual(emitted[key], str(value))
         for host_only_key in (
@@ -1214,6 +1254,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             "nas_auto_register_continuity_order_projection",
             "nas_auto_register_voice_gate_state_projection",
             "post_qmi_cellular_failed_wait_tail_projection",
+            "wms_transport_registration_projection",
         ):
             with self.subTest(host_only_identity_key=host_only_key):
                 self.assertNotIn(host_only_key, emitted)
@@ -1221,11 +1262,13 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 self.assertIn(host_only_key, admission.HOST_REDUCTION)
         projection_key = "ims_wds_second_start_rejection_class_projection"
         self.assertEqual(
-            admission.V36_IDENTITY_COMMON_SAFETY[projection_key],
+            admission.V37_IDENTITY_COMMON_SAFETY[projection_key],
             admission.HOST_REDUCTION[projection_key],
         )
         self.assertIn(projection_key, admission.IDENTITY_KEYS)
-        self.assertEqual(self.builder.count("emit_v36_diagnostic_contract"), 3)
+        self.assertEqual(self.builder.count("emit_v36_diagnostic_contract"), 2)
+        self.assertIn("emit_diagnostic_contract() {", self.builder)
+        self.assertIn("emit_imss_registration_enable_contract", self.builder)
         self.assertIn("jq -Rn 'reduce inputs as $line", self.builder)
         self.assertNotIn("qmi_tx_wire_delta_from_v18", self.builder)
 
@@ -1581,7 +1624,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         )
         self.assertIn(invocation, self.runner)
         base = (
-            EXPERIMENT, NAS_STRATEGY, IMS_LINK_LIVENESS_STRATEGIES[0],
+            V36_EXPERIMENT, NAS_STRATEGY, IMS_LINK_LIVENESS_STRATEGIES[0],
             STRATEGIES[0], SECOND_START_STRATEGIES[0], HOST_CONTRACT,
             CELLULAR_DONE_INVALID_PROJECTION, IMS_LINK_LIVENESS_PROJECTION,
             NAS_AUTO_REGISTER_ORDER_PROJECTION,
@@ -1694,7 +1737,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                     strategy=strategy, trigger_tick=trigger_tick
                 ):
                     projected = reducer.reduce_stream(
-                        BytesIO(source), EXPERIMENT, NAS_STRATEGY,
+                        BytesIO(source), V36_EXPERIMENT, NAS_STRATEGY,
                         IMS_LINK_LIVENESS_STRATEGIES[0], STRATEGIES[0],
                         strategy,
                         HOST_CONTRACT, CELLULAR_DONE_INVALID_PROJECTION,
@@ -2012,17 +2055,17 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
 
     def test_runner_accepts_all_reduced_outcomes_and_readiness_booleans(self) -> None:
         cases = []
-        for strategy in SECOND_START_STRATEGIES:
+        for strategy in V37_SECOND_START_STRATEGIES:
             for registration_ready in (0, 1):
                 for voice_ready in (0, 1):
                     cases.append(
                         (
                             strategy,
-                            reduced_current(
+                            v37_summary_from_v36(reduced_current(
                                 strategy,
                                 registration_ready=registration_ready,
                                 voice_ready=voice_ready,
-                            ),
+                            )),
                             "continuity-survived",
                             bool(registration_ready),
                             bool(voice_ready),
@@ -2032,24 +2075,24 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 (
                     (
                         strategy,
-                        reduced_current(
+                        v37_summary_from_v36(reduced_current(
                             strategy,
                             result="target-disconnected",
                             boundary="slot-post-subslots",
                             slot=6,
-                        ),
+                        )),
                         "primary-disconnect-observed",
                         False,
                         False,
                     ),
                     (
                         strategy,
-                        reduced_current(
+                        v37_summary_from_v36(reduced_current(
                             strategy,
                             result="non-target",
                             boundary="slot-start",
                             slot=4,
-                        ),
+                        )),
                         "non-target-semantic-observed",
                         False,
                         False,
@@ -2071,8 +2114,12 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 )
 
     def test_runner_rejects_reordered_mutated_and_cross_arm_summaries(self) -> None:
-        clean = reduced_current(SECOND_START_STRATEGIES[0])
-        reserve_clean = reduced_current(SECOND_START_STRATEGIES[1])
+        clean = v37_summary_from_v36(
+            reduced_current(SECOND_START_STRATEGIES[0])
+        )
+        send_clean = v37_summary_from_v36(
+            reduced_current(SECOND_START_STRATEGIES[1])
+        )
         rows = clean.splitlines(keepends=True)
         reordered = b"".join((rows[1], rows[0], *rows[2:]))
         mutated = clean.replace(
@@ -2080,9 +2127,14 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             b"nas_auto_register_total_requests=6\n",
             1,
         )
-        reserve_latch = reserve_clean.replace(
-            b"nas_legacy_registration_one=0\n",
-            b"nas_legacy_registration_one=1\n",
+        reserve_latch = clean.replace(
+            b"ims_wds_second_start_reserve_strategy=1\n",
+            b"ims_wds_second_start_reserve_strategy=0\n",
+            1,
+        )
+        wms_zero = clean.replace(
+            b"wms_transport_registration_success=1\n",
+            b"wms_transport_registration_success=0\n",
             1,
         )
         leading_zero_unused = clean.replace(
@@ -2106,8 +2158,9 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         for label, summary, strategy in (
             ("reordered", reordered, SECOND_START_STRATEGIES[0]),
             ("mutated", mutated, SECOND_START_STRATEGIES[0]),
-            ("cross-arm", clean, SECOND_START_STRATEGIES[1]),
-            ("reserve-latch", reserve_latch, SECOND_START_STRATEGIES[1]),
+            ("cross-arm", send_clean, SECOND_START_STRATEGIES[0]),
+            ("reserve-latch", reserve_latch, SECOND_START_STRATEGIES[0]),
+            ("wms-zero", wms_zero, SECOND_START_STRATEGIES[0]),
             ("leading-zero-unused", leading_zero_unused, SECOND_START_STRATEGIES[0]),
             ("leading-zero-range", leading_zero_range, SECOND_START_STRATEGIES[0]),
             ("leading-zero-exact", leading_zero_exact, SECOND_START_STRATEGIES[0]),
@@ -4003,15 +4056,15 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         namespace: dict[str, object] = {}
         exec(declarations, namespace)
         structured = {
-            code.value for code in reducer.PUBLIC_V36_STRUCTURED_ERROR_CODES
+            code.value for code in reducer.PUBLIC_V37_STRUCTURED_ERROR_CODES
         }
         code_only = {
-            code.value for code in reducer.PUBLIC_V36_CODE_ONLY_ERROR_CODES
+            code.value for code in reducer.PUBLIC_V37_CODE_ONLY_ERROR_CODES
         }
         unreachable = {
             code.value for code in reducer.ErrorCode
         } - structured - code_only
-        self.assertEqual(len(code_only), 20)
+        self.assertEqual(len(code_only), 21)
         self.assertEqual(len(structured), 12)
         self.assertEqual(namespace["CODE_ONLY_REDUCER_CODES"], code_only)
         self.assertEqual(namespace["STRUCTURED_REDUCER_CODES"], structured)
@@ -5062,7 +5115,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             )
         ]
         for token in (
-            EXPERIMENT,
+            V36_EXPERIMENT,
             "nclear-rung17b-ims-diagnostic-admission-v31",
             "ims_wds_second_start_order_projection="
             + IMS_WDS_SECOND_START_ORDER_PROJECTION,
@@ -5107,7 +5160,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         self.assertEqual(llp.count(heading), 1)
         section = llp[llp.index(heading):llp.index("\n### 17c. SMS")]
         for token in (
-            EXPERIMENT,
+            V36_EXPERIMENT,
             "nclear-rung17b-ims-diagnostic-admission-v32",
             "post_qmi_wlan0_optional_stat_projection="
             + POST_QMI_WLAN0_OPTIONAL_STAT_PROJECTION,
@@ -5156,7 +5209,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         self.assertEqual(llp.count(heading), 1)
         section = llp[llp.index(heading):llp.index("\n### 17c. SMS")]
         for token in (
-            EXPERIMENT,
+            V36_EXPERIMENT,
             "nclear-rung17b-ims-diagnostic-admission-v33",
             "nas_auto_register_continuity_order_projection="
             + NAS_AUTO_REGISTER_CONTINUITY_ORDER_PROJECTION,
@@ -5239,7 +5292,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         self.assertEqual(llp.count(heading), 1)
         section = llp[llp.index(heading):llp.index("\n### 17c. SMS")]
         for token in (
-            EXPERIMENT,
+            V36_EXPERIMENT,
             "nclear-rung17b-ims-diagnostic-admission-v34",
             "nas_auto_register_voice_gate_state_projection="
             + NAS_AUTO_REGISTER_VOICE_GATE_STATE_PROJECTION,
@@ -5322,7 +5375,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         self.assertEqual(llp.count(heading), 1)
         section = llp[llp.index(heading):llp.index("\n### 17c. SMS")]
         for token in (
-            EXPERIMENT,
+            V36_EXPERIMENT,
             "nclear-rung17b-ims-diagnostic-admission-v35",
             "post_qmi_cellular_failed_wait_tail_projection="
             + POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION,
@@ -5446,7 +5499,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         self.assertEqual(llp.count(heading), 1)
         section = llp[llp.index(heading):llp.index("\n### 17c. SMS")]
         for token in (
-            EXPERIMENT,
+            V36_EXPERIMENT,
             "nclear-rung17b-ims-diagnostic-admission-v36",
             "ims_wds_second_start_rejection_class_projection="
             + IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION,
@@ -5557,6 +5610,86 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         self.assertNotIn(
             "--ims-wds-second-start-rejection-class-projection",
             self.runner,
+        )
+
+    def test_v37_wms_transport_query_is_one_empty_read_before_imsa(
+        self,
+    ) -> None:
+        function_start = self.producer.index(
+            "static int bootstrap_wms_transport_registration("
+        )
+        function_end = self.producer.index(
+            "\n}\n#endif", function_start
+        )
+        function = self.producer[function_start:function_end]
+        for token in (
+            "client_open(client, 5)",
+            "qmi_request(client, 0x004a, NULL, 0",
+            "response_length != sizeof(struct qmi_header) + 11u",
+            "type == 0x02 && tlv_length == 4",
+            "type == 0x10 && tlv_length == 1",
+            "registration_present=1 bytes=%zu",
+        ):
+            with self.subTest(producer_token=token):
+                self.assertIn(token, function)
+        self.assertNotIn("response[offset]", function)
+        self.assertEqual(function.count("qmi_request(client, 0x004a"), 1)
+
+        main_call = self.producer.index(
+            "wms_transport_query = bootstrap_wms_transport_registration("
+        )
+        imsa_pre = self.producer.index(
+            "imsa_pre_window_status = run_imsa_pre_window(", main_call
+        )
+        cleanup = self.producer.index(
+            "if (wms_transport_client.fd >= 0) "
+            "close(wms_transport_client.fd);",
+            imsa_pre,
+        )
+        self.assertLess(main_call, imsa_pre)
+        self.assertLess(imsa_pre, cleanup)
+        guard_start = self.producer.index(
+            "#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY)"
+        )
+        guard_end = self.producer.index("#endif", guard_start)
+        guard = self.producer[guard_start:guard_end]
+        self.assertIn(
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE",
+            guard,
+        )
+        self.assertIn(
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE",
+            guard,
+        )
+
+        for token in (
+            "expected_diagnostic_image_number=171",
+            "bootimg-nclear-rung17b-ims-bootstrap-wms-transport-query-"
+            "no-dial-from-acm163-171",
+            "-DEXPOSE_RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY=1",
+            'echo "wms_transport_query_strategy='
+            'send-empty-once-post-dfs-pre-imsa"',
+            'echo "wms_transport_query_service=5"',
+            'echo "wms_transport_query_message=0x004a"',
+            'echo "wms_transport_query_request_body_bytes=0"',
+            'echo "wms_transport_query_requests_sent=1"',
+            'echo "wms_transport_query_owner_retained_through_observation=1"',
+            "diagnostic_runner_success_summary_field_count=133",
+        ):
+            with self.subTest(builder_token=token):
+                self.assertIn(token, self.builder)
+
+        self.assertEqual(
+            admission.WMS_TRANSPORT_REGISTRATION_PROJECTION,
+            reducer.WMS_TRANSPORT_REGISTRATION_PROJECTION,
+        )
+        self.assertEqual(len(reducer.V37_OUTPUT_ORDER), 133)
+        wms_index = reducer.V37_OUTPUT_ORDER.index(
+            "wms_transport_registration_success"
+        )
+        self.assertEqual(
+            reducer.V37_OUTPUT_ORDER[wms_index - 1],
+            "ims_owner_post_dfs_settings_transaction",
         )
 
     def test_v28_stage0_completion_failure_projection_is_exact_in_both_classifiers(self) -> None:
@@ -6288,7 +6421,9 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
 
     def stage_artifacts(self, root: Path, strategy: str) -> tuple[Path, str]:
         fixture = admission_tests.NclearImsAdmissionTest(
-            methodName="test_create_and_verify_each_strategy_binds_every_role"
+            methodName=(
+                "test_create_and_verify_v37_reserve_arm_binds_every_role"
+            )
         )
         fixture.setUp()
         try:
@@ -6338,8 +6473,10 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         finally:
             fixture.tearDown()
 
-    def test_verify_artifacts_only_accepts_each_v36_arm_and_rejects_old_selectors(self) -> None:
-        for strategy in SECOND_START_STRATEGIES:
+    def test_verify_artifacts_only_accepts_v37_reserve_and_rejects_old_selectors(
+        self,
+    ) -> None:
+        for strategy in V37_SECOND_START_STRATEGIES:
             with self.subTest(strategy=strategy):
                 with tempfile.TemporaryDirectory() as temporary:
                     root = Path(temporary)

@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v36"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v37"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
@@ -27,9 +27,7 @@ BUILTIN_INITRAMFS_TOPOLOGY_SHA256 = (
 )
 BASE_KERNEL_COMMIT = "3637f4904cf55eb3e7eccb9d747d754a4e199740"
 EXPERIMENT = (
-    "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-"
-    "close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-"
-    "final-read-only"
+    "post-dfs-wms-transport-registration-query-quiet-pre-no-dial-read-only"
 )
 EXPERIMENTS = {
     EXPERIMENT: {
@@ -76,8 +74,14 @@ NAS_OWNER_LIFETIME_SAFETY = {
 # @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
 # — vary only whether transaction 8 is locally reserved or sent as the exact
 # second Start request on the already-bound IMS WDS owner.
+IMS_WDS_SECOND_START_RESERVE_STRATEGY = (
+    "reserve-second-same-owner-ims-wds-start"
+)
+IMS_WDS_SECOND_START_SEND_STRATEGY = (
+    "send-second-same-owner-ims-wds-start-once"
+)
 IMS_WDS_SECOND_START_STRATEGIES = {
-    "reserve-second-same-owner-ims-wds-start": {
+    IMS_WDS_SECOND_START_RESERVE_STRATEGY: {
         "ims_wds_second_start_reserve_strategy": 1,
         "ims_wds_second_start_send_strategy": 0,
         "ims_wds_second_start_terminal": 1,
@@ -88,7 +92,7 @@ IMS_WDS_SECOND_START_STRATEGIES = {
         "ims_wds_second_start_response_successes": 0,
         "ims_wds_second_start_accepted": 0,
     },
-    "send-second-same-owner-ims-wds-start-once": {
+    IMS_WDS_SECOND_START_SEND_STRATEGY: {
         "ims_wds_second_start_reserve_strategy": 0,
         "ims_wds_second_start_send_strategy": 1,
         "ims_wds_second_start_terminal": 1,
@@ -136,6 +140,12 @@ POST_QMI_CELLULAR_FAILED_WAIT_TAIL_PROJECTION = (
 IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION = (
     "result1-error26-no-effect-result1-other-nonzero-error-noncanonical-"
     "rejected-pair-values-validated-dropped-no-raw-v1"
+)
+# @ref LLP 0157#17b-phone-call — v37 admits the sole newly observed stock
+# pre-registration row only as one exact, value-dropping WMS projection.
+WMS_TRANSPORT_REGISTRATION_PROJECTION = (
+    "exact-service5-message004a-empty-request-success-after-post-dfs-link-"
+    "before-imsa-pre-registration-value-dropped-no-raw-v1"
 )
 # @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator — v26
 # preserves the v24 host repair and v25 PRE projection around the late RS axis.
@@ -223,14 +233,56 @@ HOST_REDUCTION = {
     "ims_wds_second_start_rejection_class_projection": (
         IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION
     ),
+    "wms_transport_registration_projection": (
+        WMS_TRANSPORT_REGISTRATION_PROJECTION
+    ),
     "producer_explicit_qmi_request_delta": 1,
     "producer_explicit_qmi_response_delta": 1,
     "producer_application_packet_delta": 0,
     "producer_owner_close_boundary_delta": 0,
     "producer_total_wire_delta": (
-        "not-claimed-second-start-request-is-treatment-v1"
+        "one-wms-transport-registration-query-request-response-v1"
     ),
     "raw_retention": "forbidden",
+}
+VERIFIER_OUTPUT_FILE_ROLES = (
+    "boot_image",
+    "build_identity",
+    "reducer",
+    "runner",
+)
+VERIFIER_OUTPUT_HOST_REDUCTION_KEYS = (
+    "bootstrap_nas_primary_projection",
+    "cellular_done_invalid_projection",
+    "ims_link_liveness_projection",
+    "nas_auto_register_order_projection",
+    "stage0_payload_completion_projection",
+    "nas_owner_lifetime_projection",
+    "ims_wds_second_start_projection",
+    "ims_wds_second_start_order_projection",
+    "post_qmi_wlan0_optional_stat_projection",
+    "nas_auto_register_continuity_order_projection",
+    "nas_auto_register_voice_gate_state_projection",
+    "post_qmi_cellular_failed_wait_tail_projection",
+    "ims_wds_second_start_rejection_class_projection",
+    "wms_transport_registration_projection",
+)
+VERIFIER_OUTPUT_LINE_COUNT = (
+    len(VERIFIER_OUTPUT_FILE_ROLES)
+    + len(VERIFIER_OUTPUT_HOST_REDUCTION_KEYS)
+)
+if (
+    VERIFIER_OUTPUT_LINE_COUNT != 18
+    or any(key not in HOST_REDUCTION for key in VERIFIER_OUTPUT_HOST_REDUCTION_KEYS)
+):
+    raise RuntimeError("v37 admission verifier output contract changed")
+WMS_TRANSPORT_QUERY_SAFETY = {
+    "wms_transport_query_strategy": "send-empty-once-post-dfs-pre-imsa",
+    "wms_transport_query_service": 5,
+    "wms_transport_query_message": "0x004a",
+    "wms_transport_query_request_body_bytes": 0,
+    "wms_transport_query_requests_sent": 1,
+    "wms_transport_query_owner_retained_through_observation": 1,
 }
 COMMON_SAFETY = {
     "call_action": "compile-time-disabled",
@@ -601,7 +653,7 @@ COMMON_SAFETY = {
     "runner_result_receipt_schema": (
         "nclear-rung17b-ims-diagnostic-result-v19"
     ),
-    "runner_success_summary_field_count": 132,
+    "runner_success_summary_field_count": 133,
     "nas_owner_lifetime_receipt_projection": (
         "launch-failure-selected-strategy-expected-nine-success-observed-"
         "status-nine-v1"
@@ -617,16 +669,27 @@ COMMON_SAFETY = {
     "payload_done_private_v18_physical_lines": 80,
     "payload_done_normalization": "public-v19-to-private-v18-v1",
     "target_credit": "none",
+    **WMS_TRANSPORT_QUERY_SAFETY,
     **EXPERIMENTS[EXPERIMENT],
 }
 # The v31-v35 admissions and receipts are host-only.  The reused Images 167/168
 # identities remain the exact v30 producer contract, including its receipt
 # schema literals.  Keep that immutable identity namespace separate from the
 # admitted host safety values rather than pretending the boot was rebuilt.
-V30_IDENTITY_COMMON_SAFETY = {
+# Keep the prior producer identities explicit so retained v30/v36 artifacts can
+# still be audited without pretending that they contain the v37 WMS fields.
+V36_IDENTITY_COMMON_SAFETY = {
     **{
         key: value
         for key, value in COMMON_SAFETY.items()
+        if key not in WMS_TRANSPORT_QUERY_SAFETY
+    },
+    "runner_success_summary_field_count": 132,
+}
+V30_IDENTITY_COMMON_SAFETY = {
+    **{
+        key: value
+        for key, value in V36_IDENTITY_COMMON_SAFETY.items()
         if key
         not in {
             "ims_wds_second_start_rejection_class_projection",
@@ -644,14 +707,14 @@ V30_IDENTITY_COMMON_SAFETY = {
         "nclear-rung17b-ims-diagnostic-result-v13"
     ),
 }
-V36_IDENTITY_COMMON_SAFETY = COMMON_SAFETY
+V37_IDENTITY_COMMON_SAFETY = COMMON_SAFETY
 if (
     HOST_REDUCTION["ims_wds_second_start_rejection_class_projection"]
-    != V36_IDENTITY_COMMON_SAFETY[
+    != V37_IDENTITY_COMMON_SAFETY[
         "ims_wds_second_start_rejection_class_projection"
     ]
 ):
-    raise RuntimeError("v36 producer and reducer rejection projections differ")
+    raise RuntimeError("v37 producer and reducer rejection projections differ")
 ROLES = (
     "boot_image",
     "build_identity",
@@ -687,7 +750,7 @@ IDENTITY_KEYS = frozenset(
         "ims_link_liveness_strategy",
         "nas_owner_lifetime_strategy",
         "ims_wds_second_start_strategy",
-        *V36_IDENTITY_COMMON_SAFETY,
+        *V37_IDENTITY_COMMON_SAFETY,
         *NAS_TAIL_SAFETY,
         *IMS_LINK_LIVENESS_SAFETY,
         *NAS_OWNER_LIFETIME_SAFETY,
@@ -838,8 +901,8 @@ def _parse_document(raw: bytes) -> dict[str, object]:
 def _safety_values(
     ims_wds_second_start_strategy: str,
 ) -> dict[str, int | str]:
-    if ims_wds_second_start_strategy not in IMS_WDS_SECOND_START_STRATEGIES:
-        raise AdmissionError("diagnostic IMS WDS second Start strategy is invalid")
+    if ims_wds_second_start_strategy != IMS_WDS_SECOND_START_RESERVE_STRATEGY:
+        raise AdmissionError("v37 requires the reserved IMS WDS second Start arm")
     return {
         **COMMON_SAFETY,
         **NAS_TAIL_SAFETY,
@@ -852,10 +915,10 @@ def _safety_values(
 def _identity_safety_values(
     ims_wds_second_start_strategy: str,
 ) -> dict[str, int | str]:
-    if ims_wds_second_start_strategy not in IMS_WDS_SECOND_START_STRATEGIES:
-        raise AdmissionError("diagnostic IMS WDS second Start strategy is invalid")
+    if ims_wds_second_start_strategy != IMS_WDS_SECOND_START_RESERVE_STRATEGY:
+        raise AdmissionError("v37 requires the reserved IMS WDS second Start arm")
     return {
-        **V36_IDENTITY_COMMON_SAFETY,
+        **V37_IDENTITY_COMMON_SAFETY,
         **NAS_TAIL_SAFETY,
         **IMS_LINK_LIVENESS_SAFETY,
         **NAS_OWNER_LIFETIME_SAFETY,
@@ -1234,6 +1297,7 @@ def _validate_document(
         raise AdmissionError("admission has an unexpected top-level schema")
     if (
         document.get("schema") != SCHEMA
+        or experiment != EXPERIMENT
         or document.get("experiment") != experiment
         or document.get("nas_tail_strategy") != NAS_TAIL_STRATEGY
         or document.get("ims_link_liveness_strategy")
@@ -1242,6 +1306,8 @@ def _validate_document(
             != NAS_OWNER_LIFETIME_STRATEGY
         or document.get("ims_wds_second_start_strategy")
             != ims_wds_second_start_strategy
+        or ims_wds_second_start_strategy
+            != IMS_WDS_SECOND_START_RESERVE_STRATEGY
     ):
         raise AdmissionError(
             "admission schema, experiment, or second Start strategy changed"
@@ -1362,7 +1428,7 @@ def parser() -> argparse.ArgumentParser:
     create_parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
     create_parser.add_argument(
         "--ims-wds-second-start-strategy",
-        choices=tuple(IMS_WDS_SECOND_START_STRATEGIES),
+        choices=(IMS_WDS_SECOND_START_RESERVE_STRATEGY,),
         required=True,
     )
     _add_roles(create_parser)
@@ -1372,7 +1438,7 @@ def parser() -> argparse.ArgumentParser:
     verify_parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
     verify_parser.add_argument(
         "--ims-wds-second-start-strategy",
-        choices=tuple(IMS_WDS_SECOND_START_STRATEGIES),
+        choices=(IMS_WDS_SECOND_START_RESERVE_STRATEGY,),
         required=True,
     )
     _add_roles(verify_parser)
