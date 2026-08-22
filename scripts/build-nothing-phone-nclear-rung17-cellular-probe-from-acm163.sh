@@ -67,6 +67,9 @@ RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED="${RUNG17B_DIAGNOSTIC_IMS_OWNER_P
 RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS:-}"
 RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY="${RUNG17B_DIAGNOSTIC_WMS_TRANSPORT_QUERY:-}"
 RUNG17B_IMSS_REGISTRATION_ENABLE_ARM_ENV="${RUNG17B_IMSS_REGISTRATION_ENABLE_ARM:-}"
+# @ref LLP 0157#17b-phone-call — discovery arm that additionally hosts the
+# AP-side IMS DCM service (770) the modem IMS stack calls to activate its PDP.
+RUNG17B_IMS_DCM_DISCOVERY="${RUNG17B_IMS_DCM_DISCOVERY:-}"
 RUNG17B_IMSS_REGISTRATION_ENABLE_ARM="$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM_ENV"
 # @ref LLP 0157#imss-registration-enable-edge — an arm without the explicit
 # successor policy remains the closed 172/173 generation; image number alone
@@ -172,8 +175,18 @@ diagnostic_imss_registration_enable_arm_argument=""
 diagnostic_imss_registration_enable_arm_argument_count=0
 diagnostic_imss_registration_enable_control_policy_argument=""
 diagnostic_imss_registration_enable_control_policy_argument_count=0
+diagnostic_ims_dcm_discovery_argument_count=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
+        --ims-dcm-discovery)
+            diagnostic_ims_dcm_discovery_argument_count=$((
+                diagnostic_ims_dcm_discovery_argument_count + 1
+            ))
+            [ "$diagnostic_ims_dcm_discovery_argument_count" -eq 1 ] ||
+                die "--ims-dcm-discovery must be passed at most once"
+            RUNG17B_IMS_DCM_DISCOVERY=1
+            shift
+            ;;
         --ims-wds-second-start-strategy)
             [ "$#" -ge 2 ] ||
                 die "--ims-wds-second-start-strategy requires a value"
@@ -287,7 +300,16 @@ if [ "$diagnostic_imss_registration_enable_control_policy_argument_count" -eq 1 
 fi
 case "$RUNG17B_IMS_DIAGNOSTIC" in
     1)
-        if [ "$diagnostic_imss_registration_enable_arm_argument_count" -eq 1 ]; then
+        if [ "$RUNG17B_IMS_DCM_DISCOVERY" = "1" ]; then
+            [ "$diagnostic_imss_registration_enable_arm_argument_count" -eq 0 ] &&
+                [ -z "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM_ENV" ] &&
+                [ "$diagnostic_imss_registration_enable_control_policy_argument_count" -eq 0 ] &&
+                [ "$diagnostic_ims_wds_second_start_strategy_argument_count" -eq 0 ] &&
+                [ "$diagnostic_ims_wds_second_start_rejection_class_projection_argument_count" -eq 0 ] &&
+                [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY_ENV" ] &&
+                [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_REJECTION_CLASS_PROJECTION_ENV" ] ||
+                die "the IMS DCM discovery arm rejects the IMSS-edge and v36 selectors"
+        elif [ "$diagnostic_imss_registration_enable_arm_argument_count" -eq 1 ]; then
             [ "$diagnostic_ims_wds_second_start_strategy_argument_count" -eq 0 ] &&
                 [ "$diagnostic_ims_wds_second_start_rejection_class_projection_argument_count" -eq 0 ] &&
                 [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY_ENV" ] &&
@@ -310,6 +332,8 @@ case "$RUNG17B_IMS_DIAGNOSTIC" in
         fi
         ;;
     "")
+        [ "$RUNG17B_IMS_DCM_DISCOVERY" != "1" ] ||
+            die "--ims-dcm-discovery is valid only in IMS diagnostic mode"
         [ "$diagnostic_ims_wds_second_start_strategy_argument_count" -eq 0 ] &&
             [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY_ENV" ] &&
             [ "$diagnostic_ims_wds_second_start_rejection_class_projection_argument_count" -eq 0 ] &&
@@ -999,8 +1023,24 @@ emit_imss_registration_enable_contract() {
     echo "runner_success_summary_field_count=12"
 }
 
+emit_ims_dcm_discovery_contract() {
+    echo "diagnostic_experiment=ims-dcm-service-770-native-responder-discovery-no-dial-v1"
+    echo "call_action=compile-time-disabled"
+    echo "ims_dcm_server=forked-child-before-modem-bootstrap"
+    echo "ims_dcm_link_addr_response=standard-success-only"
+    echo "ims_dcm_service_enable_status_response=standard-success-only"
+    echo "ims_dcm_pdp_activate_response=result-pdp-id-0x10-cookie-0x11-instance-0x12"
+    echo "ims_dcm_pdp_activate_indication=result-pdp-id-0x01-cookie-0x10-link-0x11-instance-0x12-after-ims-interface-global-ipv6"
+    echo "imsa_pre_observation=active-registration-queries-v1"
+    echo "imsa_pre_observation_attempts=90"
+    echo "imsa_pre_observation_interval_ms=1000"
+    echo "post_registration=dfs-socket-handshake-then-registration-and-voice-readiness"
+    echo "imsa_fixed_window=0"
+}
 emit_diagnostic_contract() {
-    if [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" ]; then
+    if [ "$RUNG17B_IMS_DCM_DISCOVERY" = "1" ]; then
+        emit_ims_dcm_discovery_contract
+    elif [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" ]; then
         emit_imss_registration_enable_contract
     else
         emit_v36_diagnostic_contract
@@ -1347,7 +1387,16 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED=1
         -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS=1
     )
-    if [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" ]; then
+    if [ "$RUNG17B_IMS_DCM_DISCOVERY" = "1" ]; then
+        # Non-fixed-window bootstrap: active IMSA registration polling, the
+        # post-registering DFS socket handshake, and the registration/voice
+        # readiness observer, plus the native IMS DCM responder child.
+        qmi_cellular_cppflags+=(
+            -DEXPOSE_RUNG17B_IMS_DCM_SERVER=1
+            -DEXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS=90
+            -DEXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US=1000000
+        )
+    elif [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" ]; then
         qmi_cellular_cppflags+=(
             -DEXPOSE_RUNG17B_IMSS_REGISTRATION_ENABLE_EXPERIMENT=1
             -DEXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS=60
@@ -1409,7 +1458,38 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     "$AARCH64_CC" -E -P -Os -Wall -Wextra -Werror \
         "${qmi_cellular_cppflags[@]}" \
         -o "$qmi_cellular_preprocessed" "$QMI_CELLULAR_SOURCE"
-    if [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" ]; then
+    if [ "$RUNG17B_IMS_DCM_DISCOVERY" = "1" ]; then
+        python3 -B -I -S - "$qmi_cellular_preprocessed" <<'PYEOF' || \
+            die "IMS DCM discovery preprocessing changed"
+import sys
+
+with open(sys.argv[1], "rb") as handle:
+    preprocessed = handle.read()
+required = (
+    b"run_ims_dcm_server",
+    b"start_ims_dcm_server",
+    b"stop_ims_dcm_server",
+    b"wait_imsa_registration_started",
+    b"prepare_dfs_socket_queries",
+    b"query_imsa_voice_ready",
+)
+forbidden = (
+    b"run_imsa_pre_window",
+    b"run_imss_registration_enable_experiment",
+    b"run_ims_wds_second_start_slot5_action",
+    b"bootstrap_wms_transport_registration",
+)
+if any(needle not in preprocessed for needle in required) or \
+        any(needle in preprocessed for needle in forbidden):
+    raise SystemExit(1)
+PYEOF
+        "$AARCH64_CC" -static -c -Os -Wall -Wextra -Werror \
+            "${qmi_cellular_cppflags[@]}" \
+            -o "$qmi_cellular_object" "$QMI_CELLULAR_SOURCE"
+        "$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror \
+            "${qmi_cellular_cppflags[@]}" \
+            -o "$NEW_ROOT/expose-qmi-cellular" "$QMI_CELLULAR_SOURCE"
+    elif [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" ]; then
         python3 -B -I -S - "$qmi_cellular_preprocessed" \
             "$QMI_CELLULAR_SOURCE" "$QMI_IMSS_WIRE" \
             "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" <<'PYEOF' || \
@@ -1715,7 +1795,13 @@ pd_mapper_binary_sha256="$(sha256sum "$NEW_ROOT/expose-pd-mapper" | awk '{ print
 tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print $1 }')"
 {
     if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
-        if [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" ]; then
+        if [ "$RUNG17B_IMS_DCM_DISCOVERY" = "1" ]; then
+            echo "variant=nclear-rung17b-ims-dcm-discovery-no-dial-diagnostic"
+            echo "ims_dcm_service=770"
+            echo "ims_dcm_instance=1"
+            echo "ims_dcm_pdp_id=0x15"
+            echo "ims_dcm_contract=stock-oracle-20260822T052345Z-link-addr-ack-service-enable-ack-pdp-activate-response-and-indication-v1"
+        elif [ -n "$RUNG17B_IMSS_REGISTRATION_ENABLE_ARM" ]; then
             echo "variant=nclear-rung17b-imss-registration-enable-no-dial-diagnostic"
         else
             echo "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic"

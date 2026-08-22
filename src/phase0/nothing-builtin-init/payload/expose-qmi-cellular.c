@@ -14,6 +14,7 @@
 #include <endian.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <ifaddrs.h>
 #include <limits.h>
 #include <net/if.h>
 #include <net/route.h>
@@ -849,6 +850,333 @@ static int stop_syshealth_server(pid_t pid) {
     return 0;
 }
 
+#ifdef EXPOSE_RUNG17B_IMS_DCM_SERVER
+/* IMS DCM (QMI service 770, "IMS Data Connection Manager").
+ *
+ * The modem-resident IMS/MMTel stack does not own its PDN. It asks an
+ * AP-hosted DCM service to activate the IMS PDP and only starts registering
+ * after the AP reports the PDN's global IPv6 address back. Stock hosts this
+ * service from imsdaemon (lib-imscommon.so, qmi_csi). The 2026-08-22 N-CLEAR
+ * full-body oracle observed exactly this exchange: LINK_ADDR (0x0023),
+ * SERVICE_ENABLE_STATUS (0x0034), 0x002e, then PDP_ACTIVATE_REQ 0x0020 with
+ * APN "vzwims", a 32-byte response carrying a PDP id, and a 79-byte
+ * PDP_ACTIVATE_IND 0x0020 carrying the address string, followed 11 ms later
+ * by IMSA state 1. Every earlier native image left this service unhosted.
+ *
+ * This discovery-only responder acknowledges every request and answers
+ * PDP_ACTIVATE with the stock-shaped response and indication, using the IMS
+ * bearer lease the main process already materializes on the mux-2 link. It
+ * never starts or stops a bearer itself.
+ * @ref LLP 0157#17b-phone-call — native reimplementation of the observed
+ * modem->AP DCM contract; no Android component runs.
+ */
+#define EXPOSE_QMI_IMS_DCM_SERVICE 770u
+#define EXPOSE_QMI_IMS_DCM_INSTANCE 1u
+#define EXPOSE_QMI_IMS_DCM_PDP_ACTIVATE 0x0020u
+#define EXPOSE_QMI_IMS_DCM_PDP_ID 0x15u
+#define EXPOSE_QMI_IMS_DCM_ADDRESS_WAIT_MS 150000
+static int append_tlv(uint8_t *message, size_t capacity, size_t *length,
+        uint8_t type, const void *value, uint16_t value_length);
+static int64_t monotonic_milliseconds(void);
+static volatile sig_atomic_t ims_dcm_stop_requested;
+static void handle_ims_dcm_stop(int signal_number) {
+    (void)signal_number;
+    ims_dcm_stop_requested = 1;
+}
+static int ims_dcm_find_tlv(const uint8_t *packet, size_t length,
+        uint8_t wanted, const uint8_t **value, uint16_t *value_length) {
+    size_t offset = sizeof(struct qmi_header);
+    while (offset + 3 <= length) {
+        uint8_t type = packet[offset++];
+        uint16_t tlv_length = get_le16(packet + offset);
+        offset += 2;
+        if (offset + tlv_length > length) return -1;
+        if (type == wanted) {
+            *value = packet + offset;
+            *value_length = tlv_length;
+            return 0;
+        }
+        offset += tlv_length;
+    }
+    return -1;
+}
+static int ims_dcm_interface_global_ipv6(char *text, size_t capacity) {
+    struct ifaddrs *list = NULL;
+    struct ifaddrs *entry;
+    int found = -1;
+    if (getifaddrs(&list) != 0) return -1;
+    for (entry = list; entry != NULL; entry = entry->ifa_next) {
+        const struct sockaddr_in6 *address;
+        if (entry->ifa_addr == NULL || entry->ifa_name == NULL ||
+                entry->ifa_addr->sa_family != AF_INET6 ||
+                strcmp(entry->ifa_name, CELLULAR_IMS_INTERFACE) != 0)
+            continue;
+        address = (const struct sockaddr_in6 *)entry->ifa_addr;
+        if (IN6_IS_ADDR_LINKLOCAL(&address->sin6_addr) ||
+                IN6_IS_ADDR_UNSPECIFIED(&address->sin6_addr))
+            continue;
+        if (inet_ntop(AF_INET6, &address->sin6_addr, text,
+                (socklen_t)capacity) == NULL)
+            continue;
+        found = 0;
+        break;
+    }
+    freeifaddrs(list);
+    return found;
+}
+static void ims_dcm_log_packet(const char *phase, const uint8_t *packet,
+        size_t length, const struct sockaddr_qrtr *peer) {
+    char hex[2 * 96 + 1];
+    size_t shown = length < 96 ? length : 96;
+    size_t i;
+    for (i = 0; i < shown; i++)
+        snprintf(hex + 2 * i, sizeof(hex) - 2 * i, "%02x", packet[i]);
+    hex[2 * shown] = '\0';
+    printf("ims_dcm phase=%s type=%u transaction=%u message=0x%04x bytes=%zu node=%u port=%u hex=%s\n",
+        phase, length >= 1 ? packet[0] : 0u,
+        length >= 3 ? get_le16(packet + 1) : 0u,
+        length >= 5 ? get_le16(packet + 3) : 0u, length,
+        peer->sq_node, peer->sq_port, hex);
+}
+static int run_ims_dcm_server(void) {
+    struct sockaddr_qrtr local;
+    struct sockaddr_qrtr control;
+    struct qrtr_ctrl_pkt publish;
+    socklen_t local_length = sizeof(local);
+    struct timeval timeout = { .tv_sec = 0, .tv_usec = 200000 };
+    uint8_t request[1024];
+    uint8_t reply[256];
+    struct sockaddr_qrtr pending_peer;
+    int pending = 0;
+    uint32_t pending_cookie = 0;
+    uint32_t pending_instance = 0;
+    int64_t pending_deadline_ms = 0;
+    uint16_t indication_transaction = 1;
+    unsigned int handled = 0;
+    unsigned int activations = 0;
+    int fd;
+    fd = socket(AF_QIPCRTR, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd < 0 || setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout,
+            sizeof(timeout)) != 0) {
+        printf("ims_dcm result=socket-failed errno=%d\n", errno);
+        if (fd >= 0) close(fd);
+        return 1;
+    }
+    memset(&local, 0, sizeof(local));
+    if (getsockname(fd, (struct sockaddr *)&local, &local_length) != 0) {
+        printf("ims_dcm result=getname-failed errno=%d\n", errno);
+        close(fd);
+        return 1;
+    }
+    memset(&publish, 0, sizeof(publish));
+    publish.cmd = htole32(QRTR_TYPE_NEW_SERVER);
+    publish.server.service = htole32(EXPOSE_QMI_IMS_DCM_SERVICE);
+    publish.server.instance = htole32(EXPOSE_QMI_IMS_DCM_INSTANCE);
+    memset(&control, 0, sizeof(control));
+    control.sq_family = AF_QIPCRTR;
+    control.sq_node = local.sq_node;
+    control.sq_port = QRTR_PORT_CTRL;
+    if (sendto(fd, &publish, sizeof(publish), 0,
+            (struct sockaddr *)&control, sizeof(control)) !=
+            (ssize_t)sizeof(publish)) {
+        printf("ims_dcm result=publish-failed errno=%d\n", errno);
+        close(fd);
+        return 1;
+    }
+    printf("ims_dcm result=published service=%u instance=%u node=%u port=%u interface=%s\n",
+        EXPOSE_QMI_IMS_DCM_SERVICE, EXPOSE_QMI_IMS_DCM_INSTANCE,
+        local.sq_node, local.sq_port, CELLULAR_IMS_INTERFACE);
+    memset(&pending_peer, 0, sizeof(pending_peer));
+    while (!ims_dcm_stop_requested) {
+        struct sockaddr_qrtr remote;
+        socklen_t remote_length = sizeof(remote);
+        ssize_t length;
+        uint16_t message;
+        size_t reply_length;
+        if (pending) {
+            char address_text[INET6_ADDRSTRLEN];
+            int64_t now_ms = monotonic_milliseconds();
+            if (ims_dcm_interface_global_ipv6(address_text,
+                    sizeof(address_text)) == 0) {
+                uint8_t body[128];
+                size_t body_length = 0;
+                uint8_t pdp_id = EXPOSE_QMI_IMS_DCM_PDP_ID;
+                uint8_t result_tlv[4] = { 0, 0, 0, 0 };
+                uint8_t cookie_le[4];
+                uint8_t instance_le[4];
+                uint8_t link[64];
+                size_t text_length = strlen(address_text);
+                size_t link_length;
+                put_le32(cookie_le, pending_cookie);
+                put_le32(instance_le, pending_instance);
+                put_le32(link, 1u);
+                link[4] = (uint8_t)text_length;
+                memcpy(link + 5, address_text, text_length);
+                link_length = 5 + text_length;
+                append_tlv(body, sizeof(body), &body_length, 0x02,
+                    result_tlv, sizeof(result_tlv));
+                append_tlv(body, sizeof(body), &body_length, 0x01,
+                    &pdp_id, sizeof(pdp_id));
+                append_tlv(body, sizeof(body), &body_length, 0x10,
+                    cookie_le, sizeof(cookie_le));
+                append_tlv(body, sizeof(body), &body_length, 0x11,
+                    link, (uint16_t)link_length);
+                append_tlv(body, sizeof(body), &body_length, 0x12,
+                    instance_le, sizeof(instance_le));
+                reply[0] = 4;
+                put_le16(reply + 1, indication_transaction++);
+                put_le16(reply + 3, EXPOSE_QMI_IMS_DCM_PDP_ACTIVATE);
+                put_le16(reply + 5, (uint16_t)body_length);
+                memcpy(reply + 7, body, body_length);
+                reply_length = 7 + body_length;
+                if (sendto(fd, reply, reply_length, 0,
+                        (struct sockaddr *)&pending_peer,
+                        sizeof(pending_peer)) != (ssize_t)reply_length)
+                    printf("ims_dcm phase=pdp-activate-ind result=send-failed errno=%d\n",
+                        errno);
+                else {
+                    ims_dcm_log_packet("pdp-activate-ind", reply,
+                        reply_length, &pending_peer);
+                    printf("ims_dcm phase=pdp-activate-ind result=sent pdp_id=%u cookie=%u instance=%u address_chars=%zu\n",
+                        pdp_id, pending_cookie, pending_instance,
+                        text_length);
+                }
+                pending = 0;
+            } else if (now_ms < 0 || now_ms >= pending_deadline_ms) {
+                printf("ims_dcm phase=pdp-activate-ind result=address-timeout cookie=%u instance=%u\n",
+                    pending_cookie, pending_instance);
+                pending = 0;
+            }
+        }
+        memset(&remote, 0, sizeof(remote));
+        length = recvfrom(fd, request, sizeof(request), 0,
+            (struct sockaddr *)&remote, &remote_length);
+        if (length < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)
+                continue;
+            printf("ims_dcm result=receive-failed errno=%d handled=%u\n",
+                errno, handled);
+            close(fd);
+            return 1;
+        }
+        if ((size_t)length < sizeof(struct qmi_header)) continue;
+        if (request[0] != 0) {
+            ims_dcm_log_packet("non-request", request, (size_t)length,
+                &remote);
+            continue;
+        }
+        message = get_le16(request + 3);
+        ims_dcm_log_packet("request", request, (size_t)length, &remote);
+        reply[0] = 2;
+        memcpy(reply + 1, request + 1, 4);
+        reply[7] = 2;
+        put_le16(reply + 8, 4);
+        put_le16(reply + 10, 0);
+        put_le16(reply + 12, 0);
+        reply_length = 14;
+        if (message == EXPOSE_QMI_IMS_DCM_PDP_ACTIVATE) {
+            const uint8_t *value = NULL;
+            uint16_t value_length = 0;
+            uint8_t pdp_id = EXPOSE_QMI_IMS_DCM_PDP_ID;
+            uint8_t cookie_le[4];
+            uint8_t instance_le[4];
+            size_t body_length = 7;
+            pending_cookie = 100u;
+            pending_instance = 2u;
+            if (ims_dcm_find_tlv(request, (size_t)length, 0x10, &value,
+                    &value_length) == 0 && value_length == 4)
+                pending_cookie = get_le32(value);
+            if (ims_dcm_find_tlv(request, (size_t)length, 0x12, &value,
+                    &value_length) == 0 && value_length == 4)
+                pending_instance = get_le32(value);
+            put_le32(cookie_le, pending_cookie);
+            put_le32(instance_le, pending_instance);
+            append_tlv(reply + 7, sizeof(reply) - 7, &body_length, 0x10,
+                &pdp_id, sizeof(pdp_id));
+            append_tlv(reply + 7, sizeof(reply) - 7, &body_length, 0x11,
+                cookie_le, sizeof(cookie_le));
+            append_tlv(reply + 7, sizeof(reply) - 7, &body_length, 0x12,
+                instance_le, sizeof(instance_le));
+            reply_length = 7 + body_length;
+            pending_peer = remote;
+            pending = 1;
+            pending_deadline_ms = monotonic_milliseconds() +
+                EXPOSE_QMI_IMS_DCM_ADDRESS_WAIT_MS;
+            activations++;
+        }
+        put_le16(reply + 5, (uint16_t)(reply_length - 7));
+        if (sendto(fd, reply, reply_length, 0, (struct sockaddr *)&remote,
+                sizeof(remote)) != (ssize_t)reply_length) {
+            printf("ims_dcm message=0x%04x result=reply-failed errno=%d\n",
+                message, errno);
+            continue;
+        }
+        handled++;
+        ims_dcm_log_packet("response", reply, reply_length, &remote);
+        printf("ims_dcm message=0x%04x request_bytes=%zd result=%s node=%u port=%u handled=%u activations=%u\n",
+            message, length,
+            message == EXPOSE_QMI_IMS_DCM_PDP_ACTIVATE ?
+                "pdp-activate-accepted" : "acknowledged",
+            remote.sq_node, remote.sq_port, handled, activations);
+    }
+    printf("ims_dcm result=done handled=%u activations=%u pending=%d\n",
+        handled, activations, pending);
+    close(fd);
+    return 0;
+}
+static int start_ims_dcm_server(pid_t *pid_out) {
+    pid_t pid;
+    if (pid_out == NULL) {
+        errno = EINVAL;
+        return 1;
+    }
+    *pid_out = -1;
+    pid = fork();
+    if (pid < 0) {
+        printf("ims_dcm result=fork-failed errno=%d\n", errno);
+        return 1;
+    }
+    if (pid == 0) {
+        struct sigaction action;
+        if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() == 1)
+            _exit(126);
+        memset(&action, 0, sizeof(action));
+        action.sa_handler = handle_ims_dcm_stop;
+        if (sigemptyset(&action.sa_mask) != 0 ||
+                sigaction(SIGTERM, &action, NULL) != 0)
+            _exit(126);
+        ims_dcm_stop_requested = 0;
+        _exit(run_ims_dcm_server());
+    }
+    *pid_out = pid;
+    printf("ims_dcm result=launched pid=%d\n", (int)pid);
+    return 0;
+}
+static int stop_ims_dcm_server(pid_t pid) {
+    unsigned int waited_ms;
+    int status = 0;
+    pid_t reaped;
+    if (pid <= 0) return 1;
+    if (kill(pid, SIGTERM) != 0 && errno != ESRCH) {
+        printf("ims_dcm result=stop-failed errno=%d\n", errno);
+        return 1;
+    }
+    for (waited_ms = 0; waited_ms < 5000; waited_ms += 50) {
+        reaped = waitpid(pid, &status, WNOHANG);
+        if (reaped == pid) {
+            printf("ims_dcm result=stopped exit=%d\n",
+                WIFEXITED(status) ? WEXITSTATUS(status) : -1);
+            return 0;
+        }
+        if (reaped < 0 && errno != EINTR) return 1;
+        usleep(50000);
+    }
+    kill(pid, SIGKILL);
+    waitpid(pid, &status, 0);
+    printf("ims_dcm result=killed\n");
+    return 1;
+}
+#endif
 static int set_timeout(int fd, int seconds) {
     struct timeval timeout = { .tv_sec = seconds, .tv_usec = 0 };
     return setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout,
@@ -13206,6 +13534,10 @@ int main(void) {
     int ipa_filter;
     int syshealth;
     pid_t syshealth_pid = -1;
+#ifdef EXPOSE_RUNG17B_IMS_DCM_SERVER
+    int ims_dcm;
+    pid_t ims_dcm_pid = -1;
+#endif
     int nas;
     unsigned int nas_serving_observation = 1u;
     unsigned int nas_legacy_registration_one = 0u;
@@ -13293,6 +13625,9 @@ int main(void) {
     // @ref LLP 0157#17-cellular-data — complete the native modem boot graph at
     // the QRTR boundary without admitting a Tier-4 vendor island.
     syshealth = start_syshealth_server(&syshealth_pid);
+#ifdef EXPOSE_RUNG17B_IMS_DCM_SERVER
+    ims_dcm = start_ims_dcm_server(&ims_dcm_pid);
+#endif
     // The stock trace synchronizes modem time, registers two PDC clients, and
     // completes its retained dual-subscription radio/data/UIM bootstrap before
     // the first DMS capability and operating-mode requests. This process is
@@ -13995,6 +14330,9 @@ int main(void) {
     if (dsd_primary.fd >= 0) close(dsd_primary.fd);
     if (dsd_secondary.fd >= 0) close(dsd_secondary.fd);
     if (uim_primary.fd >= 0) close(uim_primary.fd);
+#ifdef EXPOSE_RUNG17B_IMS_DCM_SERVER
+    if (ims_dcm == 0) ims_dcm = stop_ims_dcm_server(ims_dcm_pid);
+#endif
     if (syshealth == 0) {
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
         syshealth_stop_attempted = 1u;
