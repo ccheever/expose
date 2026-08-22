@@ -4818,6 +4818,17 @@ static int run_discovery_sms(void) {
         close(wms.fd);
         return 1;
     }
+    /* Verizon carries SMS over IMS on LTE and has no CS transport; ask the
+     * modem to route this MO SMS over IMS (WMS TLV 0x13 = true). */
+    {
+        uint8_t sms_on_ims = 1u;
+        if (append_tlv(request, sizeof(request), &request_length, 0x13,
+                &sms_on_ims, sizeof(sms_on_ims)) != 0) {
+            puts("sms result=request-too-large");
+            close(wms.fd);
+            return 1;
+        }
+    }
     result = qmi_request(&wms, 0x0020, request, request_length, response,
         sizeof(response), &response_length);
     if (result == 0)
