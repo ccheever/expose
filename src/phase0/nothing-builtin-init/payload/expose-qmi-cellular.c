@@ -4354,6 +4354,54 @@ static int voice_peer_acm_read_frame(uint8_t *frame, size_t frame_capacity,
     return 0;
 }
 
+#ifdef EXPOSE_RUNG17B_DISCOVERY_DIAL
+/* Discovery dial: the bench host may have probed the freshly enumerated
+ * Stage0 console (ModemManager AT probes) long before this routine runs.
+ * Discard whatever is queued, wait for 300 ms of silence, and only then
+ * issue the challenge. The credited routine keeps its strict no-pending
+ * guard; this drain exists only in the discovery arm. */
+static int voice_peer_acm_drain_stale_input(void) {
+    uint8_t sink[256];
+    size_t drained = 0;
+    unsigned int quiet_polls = 0;
+    if (qmi_evidence_fd < 0 ||
+            (fcntl(qmi_evidence_fd, F_GETFL) & O_ACCMODE) != O_RDWR) {
+        errno = ENOTCONN;
+        return -1;
+    }
+    while (quiet_polls < 3u && drained < 65536u) {
+        struct pollfd descriptor = { .fd = qmi_evidence_fd, .events = POLLIN };
+        int ready = poll(&descriptor, 1, 100);
+        if (ready < 0) {
+            if (errno == EINTR) continue;
+            return -1;
+        }
+        if (ready == 0 || (descriptor.revents & POLLIN) == 0) {
+            quiet_polls++;
+            continue;
+        }
+        {
+            ssize_t count = read(qmi_evidence_fd, sink, sizeof(sink));
+            if (count < 0) {
+                if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
+                    quiet_polls++;
+                    continue;
+                }
+                return -1;
+            }
+            if (count == 0) {
+                quiet_polls++;
+                continue;
+            }
+            drained += (size_t)count;
+            quiet_polls = 0;
+        }
+    }
+    printf("voice_dial_authorization phase=drain stale_bytes=%zu quiet_polls=%u\n",
+        drained, quiet_polls);
+    return 0;
+}
+#endif
 static int voice_dial_authorization_receive(
         struct voice_dial_authorization *authorization,
         size_t target_digits) {
@@ -4362,6 +4410,9 @@ static int voice_dial_authorization_receive(
     size_t response_length = 0;
     int challenge_length;
 
+#ifdef EXPOSE_RUNG17B_DISCOVERY_DIAL
+    if (voice_peer_acm_drain_stale_input() != 0) return -1;
+#endif
     if (authorization == NULL || target_digits < 9u || target_digits > 16u ||
             voice_peer_acm_require_no_pending_input() != 0 ||
             voice_peer_random_bytes(authorization->nonce,
