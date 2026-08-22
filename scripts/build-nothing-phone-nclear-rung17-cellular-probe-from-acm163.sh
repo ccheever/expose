@@ -125,9 +125,6 @@ PAYLOAD="$CELLULAR_PAYLOAD"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     PAYLOAD="$IMS_DIAGNOSTIC_PAYLOAD"
 fi
-if [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ]; then
-    PAYLOAD="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-rung17b-n-clear-ims-dcm-call-discovery-target.rc"
-fi
 TOOL_SOURCE="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-tool.c"
 SND_SPEAKER_CONTROLS="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/snd-speaker-controls.h"
 SND_AGMPLAY="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/snd-agmplay.h"
@@ -280,6 +277,11 @@ if [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ]; then
     esac
     [ "$RUNG17B_DISCOVERY_DIAL_AUTHORIZATION" = "attended-non-emergency-consenting-peer" ] ||
         die "RUNG17B_DISCOVERY_DIAL_AUTHORIZATION must record the reviewed consenting peer"
+    # The discovery dial needs the live-ACM QMI launcher so the attended
+    # nonce permit can reach the client; select that recipe only now, after
+    # the selector parser has run.
+    PAYLOAD="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-rung17b-n-clear-ims-dcm-call-discovery-target.rc"
+    require_file "$PAYLOAD"
 fi
 if [ -n "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_LEGACY" ]; then
     die "RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY is a rejected v23-v25 selector"
