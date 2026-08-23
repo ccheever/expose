@@ -1069,13 +1069,19 @@ down), not a host/cmdline tweak — so the next step is analysis of the msm DSI
 resume path, and a candidate there will need the re-baselined initramfs
 template (builder now has 1.1 TB free).
 
-**Cross-session note:** N-SILVER is also wanted by the rung-17b VOICE session
-(expose-68) for an armed two-way call that needs N-SILVER to auto-answer; its
-`run-n-clear-rung17b-stage2-step2.sh` (PID 369544) held the `n-silver-phone.lock`
-earlier. rung-10 runs wedge N-SILVER, so N-SILVER access must be coordinated
-between rung-10 and rung-17b. expose-68 was not reachable on the message bus;
-relayed via expose-af and holding further rung-10 N-SILVER runs pending
-coordination / owner arbitration.
+**Cross-session coordination (agreed 2026-08-23):** N-SILVER is shared with the
+rung-17b Stage-2 native call-audio session (supervisor **expose-c3**), which
+needs N-SILVER as the consenting call peer + TX acoustic recorder for armed
+two-way runs — stock, booted, ringing-capable, unwedged. rung-10 wedge-risk runs
+drop N-SILVER off USB (needing owner re-plug) and stalled an authorized rung-17b
+armed run ~1 hour twice today. Agreed protocol: hold `n-silver-phone.lock` for
+the full run; ping expose-c3 before a wedge-risk N-SILVER run and again once
+N-SILVER is confirmed back to stock (the "recovered-to-stock" ping, not
+lock-free, is the all-clear — the runner releases the lock on wedge-exit while
+the phone stays wedged); never run during their armed windows
+(N-SILVER+N-PINK+N-CLEAR, ~15 min); the owner arbitrates who goes first.
+**rung-10 N-SILVER runs are ON HOLD** pending rung-17b's IMS blocker resolution
+or owner arbitration.
 
 ### Constraint: the DSI driver is source-less; the fix must be host-side
 
