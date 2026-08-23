@@ -3,7 +3,7 @@
 **Opened:** 2026-08-17
 **Systems:** Power, DRM, Input, Haptics, Device Support
 **Related:** LLP 0157 §10, LLP 0126
-**Severity:** blocks rung-10 completion; candidate 328 (phone-self-disconnect, unattended) dropped the USB link cleanly but did not return an evidenced freeze/wake cycle and left N-SILVER electrically absent; N-SILVER needs owner physical recovery, then a `last_kmsg` read to localize the freeze/wake boundary; attended acceptance still remains
+**Severity:** blocks rung-10 completion, but candidate 328 removed the week-long `-EBUSY` blocker: `mode=none` reaches controller LPM unattended and the phone now truly enters suspend-to-idle. The sole remaining blocker is that rtc0 does not wake `freeze` (s2idle); next candidate uses deep suspend (`mem`). N-SILVER recovered to exact stock; attended acceptance still remains
 
 ## Current boundary
 
@@ -845,14 +845,44 @@ behind a hardware USB switch that isolates the host. The owner must physically
 recover the Minisforum (and confirm it re-enumerates all three pinned Nothing
 units) in addition to power-recovering N-SILVER.
 
-Because `emit_stage0_marker` best-effort mirrors every checkpoint to
-`/dev/kmsg`, a warm-reboot-preserved recovery `last_kmsg` is the decisive
-next evidence: it will show whether `freeze` entered and whether
-`wake=system-freeze-returned` ever appeared, distinguishing a stuck-in-freeze
-failure from a reattach failure. **N-SILVER now requires the owner's physical
-recovery** (Nothing's 15-second Power hold, or Power + Volume Up) before any
-further run; capture a privileged bugreport immediately after recovery so the
-ramoops console is preserved.
+**Recovery and decisive last_kmsg (2026-08-23 ~08:37Z).** The owner rebooted
+the LAN router (the Minisforum offline was the router, not a USB-host cascade)
+and power-recovered N-SILVER; it returned to exact stock (serial
+`00339362A000940`, build `2601281407`, slot `_a`, boot completed, `usb:3-2`,
+100%). A post-recovery bugreport
+(`post-recovery-bugreport.zip`, SHA-256
+`361ced29c0a00d93778ef5ba22aa498bcdfb02012678ad0cf0335b1995f1f67b`) preserved
+the candidate-328 boot's warm-reboot `last_kmsg` (SHA-256
+`e50534628647ba0e91385e3d520b196ce199ecd93ddef5da34ea8b2cd0c5790a`) at
+`.../runs/20260823T080330Z/post-recovery-bugreport.zip`. It is the decisive
+evidence and it re-scopes the whole rung:
+
+- `mode=none` drove the vendor `dwc3_msm` controller into **LPM in 250 ms**:
+  `suspend=usb-link-self-disconnected ... mode_readback=none
+  ssusb_runtime_status=suspended dwc3_runtime_status=suspended
+  phone_udc_state=not_attached elapsed_ms=250 polls=2`. This is the first time
+  the controller reached LPM without a physical unplug and it solves,
+  unattended, the exact `-EBUSY` "peripheral mode still active" blocker that
+  candidates 293/294 hit.
+- The dwc3 `prepare` hook then **admitted suspend-to-idle**:
+  `suspend=system-freeze-enter ... rtc_alarm_epoch=9860811
+  requested_off_seconds=5`, followed by `PM: suspend entry (s2idle)`, user-space
+  freeze, and `printk: Suspending console(s)` — **no `-EBUSY`**. Candidates
+  293/294 were aborted at `prepare` and therefore never actually tested rtc0 as
+  a wake source; candidate 328 is the first true s2idle entry on this device.
+- **The log ends at `Suspending console(s)`. There is no resume, no rtc wake,
+  no `wake=system-freeze-returned`.** The phone hung in s2idle until physical
+  recovery. `/proc/interrupts` on the recovered phone shows a real
+  `pm8xxx_rtc_alarm` IRQ (via `pmic_arb`), count 0.
+
+**The remaining blocker is now precisely: rtc0 does not wake s2idle (`freeze`)
+on this platform.** The mechanism up to and including entering suspend works.
+The most likely fix is deep suspend (`mem`/S3), which on Qualcomm wires the
+PMIC RTC alarm through the PDC wake path that s2idle apparently does not use
+here; `mem` still needs the proven `mode=none` self-disconnect to pass the
+dwc3 `prepare` hook. Note the safety asymmetry: a suspend that *aborts* (a
+device fails to suspend) returns and leaves the phone alive, but a suspend that
+*enters and is never woken* hangs the phone and requires physical recovery.
 
 The inline N-SILVER Cynthion is still present on the Minisforum as USB
 Analyzer `1d50:615b`, flash UID `2a3a4adf30c460de`, on `usb:7-1`. Its gateware
@@ -882,24 +912,22 @@ recovery before anything else. Hold Power for at least 15 seconds (or Power +
 Volume Up until the Nothing logo), then wait for the exact ADB or fastboot
 serial `00339362A000940`.
 
-0. Recover N-SILVER physically, then **immediately capture a privileged
-   bugreport** (`adb -s 00339362A000940 bugreport`) and extract
-   `FS/data/misc/recovery/last_kmsg*`. Confirm it is candidate-328 data (kernel
-   build host `expose-rung10-system-freeze`, tag
-   `...self-disconnect-328`) and search it for `suspend=usb-link-self-`,
-   `suspend=system-freeze-enter`, and `wake=system-freeze-returned`. This
-   localizes candidate 328's failure: if `system-freeze-enter` appears with no
-   `system-freeze-returned`, the phone hung in s2idle (rtc0 did not wake it once
-   the controller was in LPM) and the next candidate must fix the wake path
-   before the self-disconnect; if `usb-link-self-disconnected` never appears,
-   the `mode=none` write itself did not reach LPM.
+0. DONE 2026-08-23: candidate 328's `last_kmsg` was captured
+   (`.../runs/20260823T080330Z/post-recovery-bugreport.zip`) and localized the
+   failure — `mode=none` reached LPM, s2idle entered, but rtc0 never woke it.
+   The next candidate (329) therefore uses deep suspend (`mem`/S3) with the same
+   `mode=none` self-disconnect; it is a smaller wake-source change, not a
+   redesign.
 1. Reconfirm N-SILVER serial `00339362A000940`, stock build `2601281407`, slot
    `_a`, completed boot, and `usb:3-2` over several spaced ADB probes.
 2. Retain candidate 317's `20260819T150146Z` and `20260819T210021Z` evidence as
    the classified software-marker false positive; do not rerun 311–317.
-   Candidate 328 is a classified failure with no rung credit; do not rerun the
-   `phone-self-disconnect` policy until step 0's `last_kmsg` shows the freeze
-   actually returned.
+   Candidate 328 is a classified failure with no rung credit, but keep its
+   `mode=none` self-disconnect: it is the proven way past the dwc3 `-EBUSY`.
+   Candidate 329 changes only the suspend state to `mem` (deep) to get a working
+   rtc0 wake. Remember the safety asymmetry: an aborted suspend leaves the phone
+   alive, but an entered-and-unwoken suspend hangs it and needs physical
+   recovery — run wake experiments only with the owner present.
 3. **Attended acceptance remains the credit path.** Start candidate 327 with
    `--execute-attended` (physical-unplug policy), or a self-disconnect
    successor with `--execute-attended` once step 0 proves the freeze/wake

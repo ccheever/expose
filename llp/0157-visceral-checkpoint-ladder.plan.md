@@ -757,13 +757,17 @@ same Exact state and accept the next real input. Power management is a classic
 reason alternative phone systems become unusable, so this stays ahead of the
 app capstone even though the flexible track permits earlier work elsewhere.
 
-**Real suspend-to-idle is the active path; attended acceptance still pending
-2026-08-23.** The attended physical-unplug coordination (candidates 318–327)
-kept failing to synchronize; candidate 328 moved the link teardown onto the
-phone itself (`dwc3_msm` `mode=none` → LPM → `freeze` → `mode=peripheral`), but
-its unattended run left N-SILVER electrically absent with no evidence across
-the link, so a recovery `last_kmsg` read is required to localize the freeze/wake
-boundary before the next attended run. See the candidate history below. The
+**Real suspend now enters; the last blocker is the s2idle wake source
+(2026-08-23).** The attended physical-unplug coordination (candidates 318–327)
+kept failing to synchronize, so candidate 328 moved the link teardown onto the
+phone itself (`dwc3_msm` `mode=none`). Its recovery `last_kmsg` proved
+`mode=none` reaches controller LPM in 250 ms and that the dwc3 `prepare` hook
+then admits suspend-to-idle (`PM: suspend entry (s2idle)`) with no `-EBUSY` —
+the first true suspend entry on this device and the end of the week-long
+`-EBUSY` blocker. It did **not** resume: rtc0 does not wake `freeze` here, so
+the phone hung until physical recovery. The next candidate uses deep suspend
+(`mem`/S3), whose PDC wake path should honor the PMIC RTC alarm, keeping the
+proven `mode=none` self-disconnect. See the candidate history below. The
 Exact host treats screen-off as
 one explicit transaction: confirm RT6010 `play=0`, close the FocalTech evdev
 descriptor and discard queued contacts, then preserve the connector, mode,
@@ -1338,14 +1342,25 @@ but N-SILVER then never returned on `usb:3-2`, fastboot, or ADB. With direct
 ACM disabled across the absent-link window by design, no self-disconnected,
 freeze, wake, or reattach marker crossed, and the 600-second watchdog restored
 no enumerable device (`stock_adb_not_seen` at `20260823T082008Z`). This is a
-classified failure with no rung credit: the unattended self-disconnect step
-works, but the freeze/wake or the `mode=peripheral` reattach did not return a
-usable link, and the phone stopped enumerating. Because every checkpoint is
-best-effort mirrored to `/dev/kmsg`, a warm-reboot-preserved recovery
-`last_kmsg` is the decisive next evidence — whether `system-freeze-enter`
-appears without `system-freeze-returned` (stuck s2idle, wake not honored once
-the controller is in LPM) or whether the self-disconnect never reached LPM.
-N-SILVER requires the owner's physical recovery before the next run.
+classified failure with no rung credit, but its recovery `last_kmsg` (preserved
+in a post-recovery bugreport, SHA-256 `361ced29...`) is a milestone that
+re-scopes the rung. `mode=none` drove the vendor `dwc3_msm` controller into LPM
+in 250 ms (`ssusb`/`dwc3` `runtime_status=suspended`, `udc=not_attached`),
+solving unattended the exact `-EBUSY` "peripheral mode still active" blocker
+that candidates 293/294 hit. The dwc3 `prepare` hook then admitted
+suspend-to-idle: `system-freeze-enter`, `PM: suspend entry (s2idle)`,
+user-space freeze, `Suspending console(s)` — with no `-EBUSY`. But the log ends
+there: no resume, no rtc wake, no `system-freeze-returned`. The phone hung in
+s2idle until physical recovery. Candidates 293/294 aborted at `prepare` and so
+never actually exercised rtc0 as a wake source; candidate 328 is the first true
+s2idle entry, and it isolates the sole remaining blocker: **rtc0 does not wake
+s2idle (`freeze`) on this platform.** The likely fix is deep suspend
+(`mem`/S3), which wires the PMIC RTC alarm through the Qualcomm PDC wake path,
+still using the proven `mode=none` self-disconnect to pass the dwc3 `prepare`
+hook. The safety asymmetry matters: an aborted suspend returns and leaves the
+phone alive; a suspend that enters and is never woken hangs the phone. The LAN
+router (not a USB-host cascade) caused the concurrent Minisforum drop; the
+owner recovered both and N-SILVER returned to exact stock.
 
 #### 10b. Event wake from idle
 
