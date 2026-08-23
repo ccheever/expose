@@ -6,7 +6,7 @@ set -euo pipefail
 
 BUILD_ROOT="${EXPOSE_BUILD_ROOT:-/home/ccheever/expose-build}"
 STOCK_MODULE_DIR="${STOCK_MODULE_DIR:-$BUILD_ROOT/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635/unpacked/_peek_vendor/lib/modules}"
-MODULE_SIGNING_CERTS_STATE_DIR="${MODULE_SIGNING_CERTS_STATE_DIR:-$BUILD_ROOT/rung4-pins/certs-state/certs}"
+MODULE_SIGNING_CERTS_STATE_DIR="${MODULE_SIGNING_CERTS_STATE_DIR:-/home/ccheever/rung6-nblack-certs-state-001}"
 
 export OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-black-rung6-fling-from-acm163-002}"
 export EXPOSE_INIT_TAG="exactphone-n-black-rung6-fling-from-acm163-002"
