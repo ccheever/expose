@@ -761,18 +761,23 @@ same Exact state and accept the next real input. Power management is a classic
 reason alternative phone systems become unusable, so this stays ahead of the
 app capstone even though the flexible track permits earlier work elsewhere.
 
-**Real suspend now enters; the last blocker is the s2idle wake source
-(2026-08-23).** The attended physical-unplug coordination (candidates 318–327)
-kept failing to synchronize, so candidate 328 moved the link teardown onto the
-phone itself (`dwc3_msm` `mode=none`). Its recovery `last_kmsg` proved
-`mode=none` reaches controller LPM in 250 ms and that the dwc3 `prepare` hook
-then admits suspend-to-idle (`PM: suspend entry (s2idle)`) with no `-EBUSY` —
-the first true suspend entry on this device and the end of the week-long
-`-EBUSY` blocker. It did **not** resume: rtc0 does not wake `freeze` here, so
-the phone hung until physical recovery. The next candidate uses deep suspend
-(`mem`/S3), whose PDC wake path should honor the PMIC RTC alarm, keeping the
-proven `mode=none` self-disconnect. See the candidate history below. The
-Exact host treats screen-off as
+**Real suspend enters cleanly; the true blocker is the msm DSI panel resume
+(2026-08-23).** Candidate 328 moved the USB link teardown onto the phone
+(`dwc3_msm` `mode=none`), which reaches controller LPM in 250 ms and lets the
+dwc3 `prepare` hook admit `PM: suspend entry` with no `-EBUSY` — the first true
+suspend entry on this device, ending the week-long `-EBUSY` blocker. 328
+(s2idle) and 329 (deep S3) both entered but hung; ramoops was blind past
+`Suspending console(s)`. Candidate 331 (330 + `no_console_suspend`) exposed the
+real cause: device **suspend completes** (touch off, reaches the pm_test
+auto-resume checkpoint), but on **resume** the DSI display controller floods
+`*ERROR* dsi-ctrl-0: Command transfer failed` (`dsi_ctrl_dma_cmd_wait_for_done`)
+and never finishes — the panel re-init hangs. So rung 10's blocker is the msm
+DSI panel resume (same wall as candidate 317's 50 ms-then-black), not the wake
+source; wake questions are moot until the panel can be brought back up on
+resume. Next: analyze the msm DSI resume path (PHY/panel-reset sequencing while
+Exact holds the DRM device resident; whether `sde_kms_pm_resume` can restore
+with a resident external master), a display-driver-level fix. See the candidate
+history below. The Exact host treats screen-off as
 one explicit transaction: confirm RT6010 `play=0`, close the FocalTech evdev
 descriptor and discard queued contacts, then preserve the connector, mode,
 plane, framebuffer, and resident Exact Count: 0 state while setting connector

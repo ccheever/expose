@@ -1034,6 +1034,49 @@ the runner correctly refuses. Coordinating with that session; the 331 run is
 queued for when the lock frees and the owner is available to recover the
 expected wedge.
 
+### Candidate 331 root cause — resume hangs in the msm DSI panel re-init
+
+Candidate 331 (330 + `no_console_suspend`) ran `20260823T220935Z`, wedged as
+expected, and — with the console kept alive — its recovery `last_kmsg` finally
+shows the whole suspend/resume path. Post-recovery bugreport SHA-256
+`9096944a3ded0033b0030486...`; `last_kmsg` SHA-256 `70115e97ee87fea1617db916...`
+at `.../runs/20260823T220935Z/post-recovery-bugreport.zip`. Decisive sequence:
+
+- **Suspend completes.** `mode=none` self-disconnect, `PM: suspend entry (deep)`,
+  user-space + freezable tasks frozen, `fts_ts_suspend` (touch) powers off
+  cleanly, one benign `cesata:0 mode2 entry failed ret:-16` warning, then
+  `PM: suspend debug: Waiting for 5 second(s).` — the pm_test=devices
+  auto-resume checkpoint. So the entire device **suspend** side works.
+- **Resume hangs in the display.** After the 5 s wait, devices resume; when the
+  DSI display controller re-inits (`dsi-ctrl-0: IRQ 225 registered`) it then
+  emits `*ERROR* dsi-ctrl-0: Command transfer failed` (from
+  `dsi_ctrl_dma_cmd_wait_for_done`) **47+ times in a row** and never finishes:
+  no `PM: suspend exit`, no `Restarting tasks`. The panel re-initialization
+  DMA command transfers time out, so resume never completes and the phone
+  hangs.
+
+**This is the true rung-10 blocker: the msm DSI panel resume, not the wake
+source.** Earlier reads (328/329/330) were blind because the console suspends
+before this point. It is the same wall as candidate 317 (Count: 0 for ~50 ms
+then black): bringing the DSI panel back up fails. The wake-source questions
+(rtc0/ioctl, deep vs s2idle) are moot until the panel can be re-initialized on
+resume. Likely contributors to investigate: DSI PHY/link or panel-reset
+sequencing on resume while Exact holds the DRM device resident; whether the
+driver's own `sde_kms_pm_resume` modeset restore can run at all with a resident
+external DRM master; or a panel power/regulator ordering gap. A fix is
+display-driver-level (or a resume strategy that avoids powering the DSI panel
+down), not a host/cmdline tweak — so the next step is analysis of the msm DSI
+resume path, and a candidate there will need the re-baselined initramfs
+template (builder now has 1.1 TB free).
+
+**Cross-session note:** N-SILVER is also wanted by the rung-17b VOICE session
+(expose-68) for an armed two-way call that needs N-SILVER to auto-answer; its
+`run-n-clear-rung17b-stage2-step2.sh` (PID 369544) held the `n-silver-phone.lock`
+earlier. rung-10 runs wedge N-SILVER, so N-SILVER access must be coordinated
+between rung-10 and rung-17b. expose-68 was not reachable on the message bus;
+relayed via expose-af and holding further rung-10 N-SILVER runs pending
+coordination / owner arbitration.
+
 The inline N-SILVER Cynthion is still present on the Minisforum as USB
 Analyzer `1d50:615b`, flash UID `2a3a4adf30c460de`, on `usb:7-1`. Its gateware
 currently exposes analyzer protocol 0, however, and `/dev/bus/usb/007/003` is
