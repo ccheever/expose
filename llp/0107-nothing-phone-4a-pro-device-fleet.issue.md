@@ -5,7 +5,7 @@
 **Systems:** Hardware, Device Support, Operations
 **Author:** Charlie Cheever / Claude Opus 4.6
 **Date:** 2026-04-12
-**Revised:** 2026-04-28
+**Revised:** 2026-08-21 (N-BLACK-CASE and N-BLACK retail intake)
 **Related:** LLP 0091, LLP 0103, LLP 0104, LLP 0105, LLP 0106, LLP 0109, LLP 0113, LLP 0122, LLP 0123
 
 ## Summary
@@ -121,8 +121,10 @@ recoverable; ambiguity is not.** Capture evidence first.
 | **Pink** | Pink | A069P | 12 GB / 256 GB | A10400316 | 2026-02-10 | **Experiment** | **Recovered from EDL to Android/ADB on 2026-04-27 per LLP 0113; persistent source-kernel stage0 `boot_a` flash/restore passed on 2026-04-29 UTC per LLP 0114** |
 | **Silver / Unit 2** | Silver | A069P | TBD | TBD | TBD | **Experiment** | **Linux-side baseline captured; non-persistent source-kernel built-in initramfs PID 1 probes succeeded, and a persistent source-kernel stage0 `boot_a` flash/restore drill passed on 2026-04-28 per LLP 0114** |
 | **Clear / Unit 3** | Silver | A069P | 12 GB / 256 GB | A10400339 | 2026-03-14 | **Experiment-capable reserve** | Silver phone in clear case; retail-box identifiers and first stock captures recorded on 2026-04-28; bootloader unlocked; non-persistent source-kernel and 30-second stage0 control-plane probes returned to Android |
+| **N-BLACK-CASE / Unit 4** | Black, clear case | A069P | 8 GB / 128 GB | A10400333 | 2026-07-07 | **Deep reserve** | Retail, stock Android, and locked-bootloader intake complete on Bones; EEA build `2604241447`, OEM unlock permitted, bootloader still locked |
+| **N-BLACK / Unit 5** | Black, uncased | A069P | 12 GB / 256 GB | A10400338 | 2026-05-12 | **Experiment (unlocked)** | Retail, stock Android, and locked-bootloader intake complete on Bones; non-EEA build `2603231635`; **bootloader unlocked 2026-08-23 UTC by owner instruction for the rung-6/12 lane** — userdata wiped, stock `2603231635` retained, USB debugging re-enabled post-wipe |
 
-**Current fleet state (2026-04-29):** the pink unit has been recovered from
+**Current fleet state (revised 2026-08-21):** the pink unit has been recovered from
 Qualcomm `9008` EDL to stock Android with authorized `adb` per LLP 0113 and has
 already proven persistent `init_boot_a` stock, build-prop, and minimal-wrapper
 flows per LLP 0114. On 2026-04-29 UTC it also passed the Windows-bench
@@ -143,7 +145,11 @@ recorded, and its bootloader was unlocked after the operator confirmed the
 device-side prompt. Clear has completed both a clean source-kernel
 `fastboot boot` probe and a 30-second native PID 1 stage0 control-plane probe,
 then returned to stock Android, so it is now an experiment-capable reserve
-rather than a sealed or locked reserve.
+rather than a sealed or locked reserve. Units 4 and 5 have arrived and their
+retail and visual identities are recorded below. Their first ADB handshakes,
+stock captures, and locked bootloader captures completed on the Bones Mac mini
+on 2026-08-21 local time (2026-08-22 UTC). Both remain locked, stock deep
+reserves.
 
 ### Pink unit (current primary)
 
@@ -187,9 +193,10 @@ These are the identifiers that an EDL recovery programmer must match. They are p
 2. **2026-04-10** — first stock capture recorded in LLP 0122; device was unlocked and booting normally
 3. **Between 2026-04-10 and 2026-04-12** — a modified `init_boot` image was flashed; device fell out of Android and ordinary fastboot and landed in host-visible Qualcomm `05c6:9008` EDL / QDL mode
 4. **2026-04-12** — LLP 0106 opened to define the recovery plan; `bkerler/edl` with a near-match Nothing programmer was rejected with Sahara error `0x29`
+5. **2026-04-20** — Curetech Electronics, a third-party repair shop the unit had been handed to for external evaluation, returned a preliminary diagnosis by email: the device "receives power but is not progressing through the normal startup protocol," which they attributed to likely failure of "core internal components, such as the main storage and processor," and recommended against repair unless for data recovery. We do not treat that diagnosis as authoritative. It is inconsistent with the existing repo evidence: the unit still enumerates reliably as Qualcomm `05c6:9008`, which requires the SoC Primary Bootloader and the USB path to be operating; Sahara handshake has been reached with only signed-programmer rejection (`0x29`), not transport or storage failure; and the brick is traceable to a specific software event (the modified `init_boot` flash in step 3), not a hardware fault. The shop almost certainly did not identify the device as being in 9008/EDL. Pick the unit up and continue recovery along LLP 0106.
 
-5. **2026-04-27** - Windows `NothingFlashTool` with the staged `25111Pro` service package recovered the unit to stock Android / authorized `adb`; see LLP 0113 for the field guide and evidence paths
-6. **2026-04-29 UTC** - Windows `fastboot flash boot_a` of the source-kernel stage0 probe booted Android with `kleaf@expose-persist-stage0-001`, then Windows `fastboot flash boot_a` of the fresh stock readback restored Android to `kleaf@build-host`; see LLP 0114 for the evidence bundle
+6. **2026-04-27** - Windows `NothingFlashTool` with the staged `25111Pro` service package recovered the unit to stock Android / authorized `adb`; see LLP 0113 for the field guide and evidence paths
+7. **2026-04-29 UTC** - Windows `fastboot flash boot_a` of the source-kernel stage0 probe booted Android with `kleaf@expose-persist-stage0-001`, then Windows `fastboot flash boot_a` of the fresh stock readback restored Android to `kleaf@build-host`; see LLP 0114 for the evidence bundle
 
 Recovery work on this unit is now tracked by LLP 0113. LLP 0106 remains historical context for the original EDL-brick plan.
 
@@ -272,6 +279,120 @@ Operational record and rule for this unit:
 - keep the clear case on while using **Clear** as its bench name; if the case comes off, add a different physical label before bench work
 - when a persistent partition write on Clear is going to happen, capture the target partition, slot, input image SHA-256, stock restore image SHA-256, and host recovery route into the evidence bundle so the result is interpretable
 
+### N-BLACK-CASE / Unit 4 (new intake)
+
+Full identity from the retail-box photo recorded on 2026-08-21:
+
+- **Retail name:** Nothing Phone (4a) Pro
+- **Codename:** `FroggerPro` (`FroggerProEEA` product build)
+- **Model:** `A069P`
+- **Color:** Black
+- **Bench identifier:** `N-BLACK-CASE` (clear case; keep the case with this unit)
+- **RAM / ROM:** 8 GB / 128 GB
+- **SKU:** `A10400333`
+- **EAN / barcode:** `6974434228139`
+- **Serial number:** `00333366J002730`
+- **IMEI (1):** `356396152150621`
+- **IMEI (2):** `356396152150639`
+- **EID:** `89033023553429010000055122150498`
+- **Manufacture date:** 2026-07-07
+- **Lifecycle carbon footprint (as labeled):** 50.5 kg CO2e
+- **Charger spec on box:** 2.5-50 W USB PD
+- **Country of manufacture:** China
+
+Intake completed on the Bones Mac mini on 2026-08-21 local time (2026-08-22
+UTC):
+
+- Current host: Bones Mac mini `100.106.94.95`, macOS USB location
+  `0x02110000`, ADB path `usb:2-1.1`
+- Stock-state bundle:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/stock-state/20260822T040216Z/`
+- Stock identity: product build `FroggerProEEA`, device `FroggerPro`, platform
+  `sun`, SoC `SM7750`, bootloader `00324-PAKALA-1`, slot `_a`
+- Stock fingerprint:
+  `Nothing/FroggerProEEA/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2604241447:user/release-keys`
+- Locked-bootloader bundle:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260822T040256Z-n-black-case-intake-locked/`
+- Bootloader result: exact serial matched, product `FroggerPro`,
+  `unlocked=no`, `secure=yes`, current slot `a`, slot count `2`,
+  `is-userspace=no`, and `get_unlock_ability: 1`
+- Developer Options and USB debugging enabled; automatic system updates
+  disabled; wireless debugging off at final capture
+- `hwid` and `pkhash` are not exposed as ordinary fastboot getvars on this
+  firmware; the explicit unsupported responses are preserved in the bundle
+
+Because it is the fleet's first 8 GB / 128 GB unit, do not reuse 12 GB / 256 GB
+partition-layout assumptions, factory images, or restore sets until its layout
+has been explicitly compared. Keep the clear case with this unit.
+
+### N-BLACK / Unit 5 (new intake)
+
+Full identity from the retail-box photo recorded on 2026-08-21:
+
+- **Retail name:** Nothing Phone (4a) Pro
+- **Codename:** `FroggerPro`
+- **Model:** `A069P`
+- **Color:** Black
+- **Bench identifier:** `N-BLACK` (uncased black unit)
+- **RAM / ROM:** 12 GB / 256 GB
+- **SKU:** `A10400338`
+- **EAN / barcode:** `6974434228207`
+- **Serial number:** `003383658003733`
+- **IMEI (1):** `356396151439769`
+- **IMEI (2):** `356396151439777`
+- **EID:** `89033023553429010000055121302815`
+- **Manufacture date:** 2026-05-12
+- **Lifecycle carbon footprint (as labeled):** 50.5 kg CO2e
+- **Charger spec on box:** 2.5-50 W USB PD
+- **Country of manufacture:** China
+
+Intake completed on the Bones Mac mini on 2026-08-21 local time (2026-08-22
+UTC):
+
+- Current host: Bones Mac mini `100.106.94.95`, macOS USB location
+  `0x02120000`, ADB path `usb:2-1.2`
+- Stock-state bundle:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/stock-state/20260822T040222Z/`
+- Stock identity: product and device `FroggerPro`, platform `sun`, SoC
+  `SM7750`, bootloader `00324-PAKALA-1`, slot `_a`
+- Stock fingerprint:
+  `Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2603231635:user/release-keys`
+- Locked-bootloader bundle:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260822T040329Z-n-black-intake-locked/`
+- Bootloader result: exact serial matched, product `FroggerPro`,
+  `unlocked=no`, `secure=yes`, current slot `a`, slot count `2`,
+  `is-userspace=no`, and `get_unlock_ability: 1`
+- Developer Options and USB debugging enabled; automatic system updates
+  disabled; wireless debugging off at final capture
+- `hwid` and `pkhash` are not exposed as ordinary fastboot getvars on this
+  firmware; the explicit unsupported responses are preserved in the bundle
+
+Its capacity matches the established 12 GB / 256 GB fleet, but image
+compatibility still requires explicit build and partition-layout checks; its
+installed `2603231635` build differs from N-BLACK-CASE's EEA `2604241447`.
+
+### N-BLACK / Unit 5 bootloader unlock (2026-08-23 UTC)
+
+Charlie authorized the unlock for the rung-6 (fling physics) and rung-12
+(on-screen keyboard) lane on N-BLACK, deliberately changing its risk tier from
+deep reserve to experiment per the operational rules above. Evidence:
+
+- Pre-unlock bundle:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260823T015843Z-n-black-unlock/`
+  (`unlocked=no`, product `FroggerPro`, slot `a`, battery 4413 mV)
+- `fastboot flashing unlock` issued over the pinned Bones path; owner confirmed
+  the device-side prompt physically. The wipe completed and the unit rebooted
+  to stock post-wipe setup with USB debugging reset.
+- Post-unlock bundle:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260823T020543Z-post-nblack-unlock-fastboot/`
+  (`unlocked=yes`, product `FroggerPro`, current slot `a`, `secure=yes`,
+  battery 4419 mV).
+- Post-wipe note: the stock build remains `2603231635`; ADB did not re-attach
+  on macOS until USB debugging was re-enabled through setup, and the gadget's
+  USB product-name suffix (`KERA-QRD_SN:<hex>`) is a per-boot instance id, not
+  the phone serial — identity must be matched via the USB serial number or
+  fastboot/adb serial, never the product name.
+
 ## Operational rules
 
 ### On arrival of a new unit
@@ -334,3 +455,4 @@ Until then, the full identifiers are recorded inline so they are usable from the
 3. Should the fleet eventually include a fourth "dissection" unit whose sole purpose is destructive physical inspection (serial / UART probing, test-point identification) rather than software experiments?
 4. Why does Clear / Unit 3 report `get_unlock_ability: 1` but remain `unlocked: no` after successful-returning `fastboot flashing unlock` commands?
 5. Should Clear / Unit 3 stay reserve-only now that its baseline is captured, or does the fleet deliberately accept three simultaneous experiment-capable units?
+6. Decide whether N-BLACK-CASE and N-BLACK remain deep reserves on Bones or receive experiment roles after intake.

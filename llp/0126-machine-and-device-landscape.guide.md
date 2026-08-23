@@ -5,7 +5,7 @@
 **Systems:** Operations, Hardware, Device Support
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-29
-**Revised:** 2026-05-11
+**Revised:** 2026-08-21 (two black Nothing units entered into intake)
 **Related:** LLP 0107, LLP 0113, LLP 0114, LLP 0116, LLP 0120, LLP 0125, docs/build-infrastructure.md, docs/nothing-phone-4a-pro-pink-windows-bench.md
 
 ## Summary
@@ -45,7 +45,10 @@ adb -s "$ANDROID_SERIAL" devices -l
 fastboot -s "$FASTBOOT_SERIAL" getvar product
 ```
 
-The Linux build machine currently has the silver Nothing unit, two Pixel 10 Pro XL bodies (Porcelain and Green), and a Pixel 10a (Lavender) physically attached, so unqualified `adb` or `fastboot` is unsafe there. Device visibility varies by lane state, and all phone commands on this host must be serial-pinned.
+The Linux build machine / Minisforum currently has three Nothing units visible
+over ADB: Pink, Silver, and Clear. Unqualified `adb` or `fastboot` is unsafe
+there. Device visibility varies by lane state, and all phone commands on this
+host must be serial-pinned.
 
 ## Machine Summary
 
@@ -54,7 +57,7 @@ The Linux build machine currently has the silver Nothing unit, two Pixel 10 Pro 
 | This MacBook Pro | local shell | repo editing, macOS USB monitoring, Clear/macOS temporary control when the Clear unit is attached | no local `adb` device seen on 2026-04-29 |
 | Other Mac laptops | Tailscale names below; currently unverified | spare operator shells; exact role needs confirmation when online | none verified |
 | Palo Alto Mac mini | `ssh ccheever@100.106.94.95` | remote Mac utility host; no Android tools installed yet | none verified |
-| Linux build machine | `ssh build-machine` or `ssh build-machine-ts` | Linux `adb`/`fastboot`, kernel/source builds, evidence capture, Tailscale inventory, Cynthion USB analysis | silver Nothing, Pixel 10 Pro XL, and two Cynthions |
+| Linux build machine / Minisforum | `ssh build-machine`, `ssh build-machine-ts`, or `ssh ccheever@100.126.225.7` | Linux `adb`/`fastboot`, kernel/source builds, evidence capture, Tailscale inventory, Cynthion USB analysis | Pink (`5-1`), Silver (`3-2`), and Clear (`3-1`) Nothing units; one Cynthion currently enumerated |
 | Windows bench | `ssh cchee@100.85.26.90` | Nothing service tooling, Qualcomm/EDL recovery, pink Windows bench drills | pink Nothing |
 | Hetzner builders | public SSH with pinned installed host keys | heavy cloud compilation and warm caches | no USB devices |
 
@@ -115,7 +118,8 @@ The Palo Alto Mac mini is now reachable by SSH as of 2026-04-29.
 - Chip: Apple M4
 - CPU: 10 cores
 - Memory: 16 GB
-- Android tools: `adb` and `fastboot` not installed at capture
+- Android tools: `$HOME/Library/Android/sdk/platform-tools/adb` and `fastboot`
+  (installed but not on the non-interactive SSH `PATH` as of 2026-08-21)
 
 Access:
 
@@ -123,7 +127,13 @@ Access:
 ssh ccheever@100.106.94.95
 ```
 
-Use this as a remote Mac utility host when a task needs macOS but not the local MacBook Pro. It is not currently a phone host. Install Android platform tools and update this LLP before assigning it `adb` / `fastboot` work.
+Use this as a remote Mac utility host when a task needs macOS but not the local
+MacBook Pro. It currently hosts both new black Nothing intake units. On
+2026-08-21 macOS first matched both retail serials over USB in MTP-only mode.
+After Developer Options and USB debugging were enabled and authorized, both
+became serial-pinned ADB devices and completed stock and locked-fastboot intake.
+Invoke platform tools by full path or prepend
+`$HOME/Library/Android/sdk/platform-tools` to `PATH` in SSH sessions.
 
 A second older Mac mini entry, `charlies-mac-mini--durand.tailb248b0.ts.net` / `100.85.133.74`, was offline and last seen 55 days before the capture.
 
@@ -151,7 +161,12 @@ ssh build-machine
 ssh build-machine-ts
 ```
 
-Devices physically attached to this host as of 2026-05-03: silver Nothing (`00339362A000940`), Pixel 10 Pro XL Porcelain (`58160DLCQ001ZL`), Pixel 10 Pro XL Green (`63180DLCQ000AN`), and Pixel 10a Lavender (`5B281JEA315841`). Green and Lavender were plugged in on 2026-05-03 and both appeared in `adb devices -l` during the 2026-05-03T23:27Z dry inventory. Lavender has since completed restore, post-restore recapture, and qualification smoke.
+Current ADB inventory captured on 2026-08-21: Pink
+(`003163628001520`, USB `5-1`), Silver (`00339362A000940`, USB `3-2`), and
+Clear (`00339362A001843`, USB `3-1`). The two new black intake units were not
+USB-visible on this host or the local Mac at that capture. Pixel devices were
+also absent from ADB/fastboot in this snapshot; their last-known operational
+routing remains recorded below and must be rechecked before use.
 
 2026-05-10 Cynthion update: the operator reports two Cynthions are physically
 attached on the Linux build machine: one inline/on `P-GREEN`, and one
@@ -384,9 +399,11 @@ Use `scripts/cloud-builders/` for install/provisioning work. Read LLP 0125 befor
 
 | Device | Serial | Primary host | Current use |
 |---|---|---|---|
-| Nothing Phone (4a) Pro Pink | `003163628001520` | Windows bench | recovery-heavy and installed-mode pink validation |
-| Nothing Phone (4a) Pro Silver | `00339362A000940` | Linux build machine | Linux-side reversible probes and display/storage work |
-| Nothing Phone (4a) Pro Clear | `00339362A001843` | this Mac when attached | Clear/macOS temporary no-handoff control route |
+| Nothing Phone (4a) Pro Pink | `003163628001520` | Minisforum (`100.126.225.7`, USB `5-1`) | temporary-boot Wi-Fi/Exact validation; Windows remains the recovery host |
+| Nothing Phone (4a) Pro Silver | `00339362A000940` | Minisforum (`100.126.225.7`, USB `3-2`) | Linux-side reversible probes and display/storage work |
+| Nothing Phone (4a) Pro Clear | `00339362A001843` | Minisforum (`100.126.225.7`, USB `3-1`) | temporary-boot native camera/Exact validation; Clear/macOS remains a proven alternate control route |
+| Nothing Phone (4a) Pro Black 8/128 (`N-BLACK-CASE`) | `00333366J002730` | Bones Mac mini (`100.106.94.95`, USB location `0x02110000`, ADB `2-1.1`) | clear-cased deep reserve; EEA `2604241447`; stock and locked-bootloader intake complete |
+| Nothing Phone (4a) Pro Black 12/256 (`N-BLACK`) | `003383658003733` | Bones Mac mini (`100.106.94.95`, USB location `0x02120000`, ADB `2-1.2`) | uncased deep reserve; non-EEA `2603231635`; stock and locked-bootloader intake complete |
 | Pixel 10 Pro XL Porcelain | `58160DLCQ001ZL` | Linux build machine | D3-visible Pixel/Tensor co-lead candidate; D4 keyboard topology pending |
 | Pixel 10 Pro XL Green | `63180DLCQ000AN` | Linux build machine | admission, locked bootloader baseline, unlock, and official restore transcript complete; post-restore stock/unlocked recaptures pending |
 | Pixel 10a Lavender | `5B281JEA315841` | Linux build machine | stock admission + unlock + official restore proof + post-restore recapture + qualification smoke PASS; Exynos display/USB inventory captured; no D6 phone proof |
@@ -401,9 +418,13 @@ The detailed fleet registry is LLP 0107. This guide records only operational rou
 - Serial: `003163628001520`
 - Color: pink
 - Capacity: 12 GB / 256 GB
-- Host: Windows bench `DESKTOP-L4B2E3H`
+- Current attachment: Minisforum `100.126.225.7`, USB port `5-1`
+- Recovery host: Windows bench `DESKTOP-L4B2E3H`
 - Recovery posture: strongest recovery history; recovered from EDL through Windows service tooling per LLP 0113
-- Use for: Windows bench readiness, `NothingFlashTool` / `25111Pro`, installed `boot_a` flash/restore validation, pink recovery drills
+- Use for: serial-pinned Linux temporary boots on the Minisforum; Windows
+  bench readiness, `NothingFlashTool` / `25111Pro`, installed `boot_a`
+  flash/restore validation, and pink recovery drills remain available after a
+  deliberate physical move
 - Avoid for: assuming same-boot ACM/HID endpoint availability; pink/Windows has not matched Clear/macOS same-boot control
 
 Windows command template:
@@ -417,9 +438,9 @@ ssh cchee@100.85.26.90 \
 
 - Model: Nothing Phone (4a) Pro, `A069P`, `FroggerPro`
 - Serial: `00339362A000940`
-- Host: Linux build machine
+- Current attachment: Minisforum `100.126.225.7`, USB port `3-2`
 - Use for: Linux-side source-built kernel probes, display module inventory, silver/no-handoff evidence, parallel non-persistent work
-- Important constraint: Pixel `58160DLCQ001ZL` is attached to the same host, so serial pinning is mandatory
+- Important constraint: Pink and Clear are attached to the same host, so serial pinning is mandatory
 
 Linux command template:
 
@@ -437,11 +458,16 @@ fastboot -s "$FASTBOOT_SERIAL" getvar product
 - Serial: `00339362A001843`
 - Color: silver phone in clear case
 - Capacity: 12 GB / 256 GB
-- Default route: Clear/macOS temporary `fastboot boot` when attached to this Mac
-- Use for: same-boot control and temporary no-handoff experiments. Clear/macOS has operational ACM and HID command/ACK evidence in the M10 path.
-- Caveat: no local Android device was attached to this Mac during the 2026-04-29 capture, so verify physical connection before running Clear commands.
+- Current attachment: Minisforum `100.126.225.7`, USB port `3-1`
+- Current route: serial-pinned Linux temporary `fastboot boot` on the
+  Minisforum. Clear/macOS remains a proven alternate same-boot control route
+  after a deliberate physical move.
+- Use for: native camera/Exact validation and temporary no-handoff
+  experiments. Clear/macOS has operational ACM and HID command/ACK evidence
+  in the M10 path; do not assume that host topology while Clear is attached to
+  the Minisforum.
 
-Command template when attached to this Mac:
+Command template on the current Minisforum attachment:
 
 ```sh
 export ANDROID_SERIAL=00339362A001843
@@ -449,6 +475,22 @@ export FASTBOOT_SERIAL=00339362A001843
 adb -s "$ANDROID_SERIAL" devices -l
 fastboot -s "$FASTBOOT_SERIAL" getvar product
 ```
+
+### Black intake units
+
+- `N-BLACK-CASE`: clear-cased black A069P, 8 GB / 128 GB, serial
+  `00333366J002730`, SKU `A10400333`; attached to Bones at USB location
+  `0x02110000` / ADB `usb:2-1.1`. Stock EEA build `2604241447`; locked intake
+  and OEM-unlock eligibility captured. Do not assume compatibility with the
+  12 GB / 256 GB restore sets.
+- `N-BLACK`: uncased black A069P, 12 GB / 256 GB, serial
+  `003383658003733`, SKU `A10400338`; attached to Bones at USB location
+  `0x02120000` / ADB `usb:2-1.2`. Stock non-EEA build `2603231635`; locked
+  intake and OEM-unlock eligibility captured.
+- Keep the clear case with `N-BLACK-CASE`; if it is removed, apply another
+  physical identifier before the two black phones share a bench.
+  2026-08-23: `N-BLACK`'s bootloader was unlocked by owner instruction
+  (rung-6/12 experiment lane); `N-BLACK-CASE` remains bootloader-locked.
 
 ## Pixel Devices
 
@@ -565,7 +607,7 @@ Use these defaults unless the current task says otherwise:
 | Pink Nothing recovery / service-tool work | Windows bench | proven `NothingFlashTool` / `25111Pro` path |
 | Pink installed `boot_a` validation | Windows bench | proven flash/restore drill and stock readbacks |
 | Silver Nothing Linux probe | `build-machine` | phone is attached there |
-| Clear temporary no-handoff control | this Mac, when Clear is attached | proven Clear/macOS ACM/HID path |
+| Clear temporary no-handoff control | Minisforum while currently attached; this Mac after a deliberate move | current USB ownership is Minisforum; Clear/macOS remains the proven ACM/HID alternate |
 | Pixel 10 Pro XL probes | `build-machine` | phone is attached there |
 | Heavy kernel compile without phone IO | Hetzner builder | cloud CPU/cache; no USB dependency |
 | Evidence review after Windows export | this Mac | local repo and review scripts |
