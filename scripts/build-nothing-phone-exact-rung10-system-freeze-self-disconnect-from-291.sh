@@ -30,12 +30,13 @@ SOURCE_MODULE_LIST_SHA256="98cd850a5932744319db1f4faf4444a1eaf7be235aba3c2319fda
 BASE_INIT_SOURCE_COMMIT="c2b5bcecdefbbb0b215599554605aefeca97a93d"
 BASE_INIT_SOURCE_SHA256="12edc66f693204c854ae46133544c3a83a6553c8808eed4aa6cfae234b3be871"
 REPRODUCED_INIT_SHA256="c8d706839ed7dd07e8fb737b4d0ffda5abb08615423d9b8a76acb6d39296e499"
-INTEGRATED_INIT_SHA256="${INTEGRATED_INIT_SHA256:-a40747ec15f3132245a0ab7947c66ddc54d56941fbb13e2ef47aa1028ed82447}"
-HOST_INPUT_SHA256="${HOST_INPUT_SHA256:-3d2cb114de5478868e969c6d5ff2c0ff6b5db10d26e838bd829e1cf505526bb8}"
+INTEGRATED_INIT_SHA256="${INTEGRATED_INIT_SHA256:-PENDING}"
+HOST_INPUT_SHA256="${HOST_INPUT_SHA256:-PENDING}"
 PAYLOAD_INPUT_SHA256="04673e5b28cbac14f0d0215e22aa63921b13ce289b76448274b0cee1d13ab12c"
 INIT_PATCH_SHA256="1737b83823f9fb92bd29746c9450b7b429a2a81c52eb770987ec0df40502503c"
-INIT_OUTPUT_PATCH_SHA256="8e36da65d0fe2dc21deddea31856b003f06dcc8763ae1f3467038a1543c1f7c8"
+INIT_OUTPUT_PATCH_SHA256="1fbde53a167427d94942908f52ce697aee4bb5ad888cf7b8b71718aa2666312e"
 USB_LINK_POLICY="phone-self-disconnect"
+SUSPEND_STATE="${SUSPEND_STATE:-freeze}"
 BASE_KERNEL_COMMIT="3637f4904cf55eb3e7eccb9d747d754a4e199740"
 
 IMAGE_NUMBER="${IMAGE_NUMBER:-328}"
@@ -174,11 +175,18 @@ strings "$NEW_ROOT/expose-exact-native-host-gate" | grep -F 'suspend=usb-link-se
     die "Exact host lacks the self-disconnect transaction"
 strings "$NEW_ROOT/expose-exact-native-host-gate" | grep -F '/expose-rung10-usb-link-policy' >/dev/null ||
     die "Exact host does not read the image USB link policy"
+strings "$NEW_ROOT/expose-exact-native-host-gate" | grep -F '/expose-rung10-suspend-state' >/dev/null ||
+    die "Exact host does not read the image suspend state"
 install -m 0644 "$PAYLOAD" "$NEW_ROOT/expose-rc"
 # The image, not the payload interpreter, selects the USB link policy. The
 # host reads this fixed root path only under system-freeze stage0 runs.
 printf '%s\n' "$USB_LINK_POLICY" >"$NEW_ROOT/expose-rung10-usb-link-policy"
 chmod 0644 "$NEW_ROOT/expose-rung10-usb-link-policy"
+# The image also selects the /sys/power/state string (freeze | mem). Candidate
+# 328 proved freeze enters s2idle but rtc0 does not wake it there; mem (deep/S3)
+# uses the Qualcomm PDC wake path.
+printf '%s\n' "$SUSPEND_STATE" >"$NEW_ROOT/expose-rung10-suspend-state"
+chmod 0644 "$NEW_ROOT/expose-rung10-suspend-state"
 
 {
     sha256sum \
@@ -197,7 +205,8 @@ chmod 0644 "$NEW_ROOT/expose-rung10-usb-link-policy"
         "$NEW_ROOT/expose-init" \
         "$NEW_ROOT/expose-exact-native-host-gate" \
         "$NEW_ROOT/expose-rc" \
-        "$NEW_ROOT/expose-rung10-usb-link-policy"
+        "$NEW_ROOT/expose-rung10-usb-link-policy" \
+        "$NEW_ROOT/expose-rung10-suspend-state"
 } >"$OUTPUT_DIR/integration-evidence/integration-inputs.sha256"
 integration_manifest_sha256="$(
     sha256sum "$OUTPUT_DIR/integration-evidence/integration-inputs.sha256" |

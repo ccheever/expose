@@ -122,6 +122,19 @@ const N_SILVER_SELF_DISCONNECT_LPM_TIMEOUT_SECONDS: u64 = 15;
 const N_SILVER_SELF_REATTACH_TIMEOUT_SECONDS: u64 = 20;
 #[cfg(target_os = "linux")]
 const N_SILVER_SELF_DISCONNECT_POST_WAKE_TOUCH_SECONDS: u64 = 20;
+// @ref LLP 0157#10-suspend-and-wake — candidate 328 proved the phone enters
+// suspend-to-idle (`freeze`) but rtc0 never wakes it there. This image file
+// selects the actual `/sys/power/state` string so a successor can request deep
+// suspend (`mem`/S3), whose Qualcomm PDC wake path honors the PMIC RTC alarm,
+// without any payload or protocol change. Absent → `freeze` (the 328 default).
+#[cfg(target_os = "linux")]
+const N_SILVER_SUSPEND_STATE_PATH: &str = "/expose-rung10-suspend-state";
+#[cfg(target_os = "linux")]
+const N_SILVER_SUSPEND_STATE_FREEZE: &str = "freeze";
+#[cfg(target_os = "linux")]
+const N_SILVER_SUSPEND_STATE_MEM: &str = "mem";
+#[cfg(target_os = "linux")]
+const SYSTEM_MEM_SLEEP_PATH: &str = "/sys/power/mem_sleep";
 #[cfg(target_os = "linux")]
 const WAKEUP_SOURCES_PATH: &str = "/sys/kernel/debug/wakeup_sources";
 #[cfg(target_os = "linux")]
@@ -1653,6 +1666,30 @@ fn n_silver_self_reattach_usb_link(phase: &str) -> Result<()> {
     }
 }
 
+// @ref LLP 0157#10-suspend-and-wake — the image selects the `/sys/power/state`
+// string: `freeze` (s2idle, candidate 328's default, which enters but does not
+// wake via rtc0 here) or `mem` (deep/S3, whose PDC wake path honors the PMIC
+// RTC alarm). Absent file → `freeze`.
+#[cfg(target_os = "linux")]
+fn selected_suspend_state() -> Result<&'static str> {
+    match fs::read_to_string(N_SILVER_SUSPEND_STATE_PATH) {
+        Ok(text) => match text.trim() {
+            N_SILVER_SUSPEND_STATE_FREEZE => Ok(N_SILVER_SUSPEND_STATE_FREEZE),
+            N_SILVER_SUSPEND_STATE_MEM => Ok(N_SILVER_SUSPEND_STATE_MEM),
+            other => Err(format!(
+                "{N_SILVER_SUSPEND_STATE_PATH} must be {N_SILVER_SUSPEND_STATE_FREEZE} or {N_SILVER_SUSPEND_STATE_MEM}, not {}",
+                compact_marker_text(other)
+            )),
+        },
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            Ok(N_SILVER_SUSPEND_STATE_FREEZE)
+        }
+        Err(error) => Err(format!(
+            "cannot read {N_SILVER_SUSPEND_STATE_PATH}: {error}"
+        )),
+    }
+}
+
 // @ref LLP 0157#10-suspend-and-wake — the system-freeze rung delegates
 // display/device quiesce to Linux PM while Exact's process and DRM state remain
 // resident. rtc0 is the sole bounded unattended wake source; a too-early wake
@@ -1661,6 +1698,7 @@ fn n_silver_self_reattach_usb_link(phase: &str) -> Result<()> {
 fn timed_system_freeze(
     off_seconds: u64,
     link_policy: NSilverUsbLinkPolicy,
+    suspend_state: &str,
 ) -> Result<SystemFreezeReceipt> {
     let link_confirmation = link_policy.link_confirmation();
     if off_seconds == 0 || off_seconds > 30 {
@@ -1671,11 +1709,36 @@ fn timed_system_freeze(
         .map_err(|error| format!("cannot read {SYSTEM_POWER_STATE_PATH}: {error}"))?;
     if !power_states
         .split_ascii_whitespace()
-        .any(|state| state == "freeze")
+        .any(|state| state == suspend_state)
     {
         return Err(format!(
-            "{SYSTEM_POWER_STATE_PATH} does not advertise suspend-to-idle freeze"
+            "{SYSTEM_POWER_STATE_PATH} does not advertise the requested suspend state {suspend_state}"
         ));
+    }
+    // Deep suspend must not silently degrade to s2idle: if mem_sleep exists and
+    // offers `deep`, force it and record the readback, so a `mem` request is a
+    // real S3 with the PDC wake path, not another s2idle in disguise.
+    if suspend_state == N_SILVER_SUSPEND_STATE_MEM {
+        match fs::read_to_string(SYSTEM_MEM_SLEEP_PATH) {
+            Ok(modes) => {
+                let offers_deep = modes.split_ascii_whitespace().any(|mode| {
+                    mode == "deep" || mode == "[deep]"
+                });
+                if offers_deep {
+                    let _ = fs::write(SYSTEM_MEM_SLEEP_PATH, b"deep\n");
+                }
+                emit_stage0_marker(&format!(
+                    "suspend=mem-sleep-selected requested=deep offers_deep={offers_deep} mem_sleep={}",
+                    compact_marker_text(&fs::read_to_string(SYSTEM_MEM_SLEEP_PATH).unwrap_or_default())
+                ));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                emit_stage0_marker("suspend=mem-sleep-selected requested=deep mem_sleep=absent");
+            }
+            Err(error) => {
+                return Err(format!("cannot read {SYSTEM_MEM_SLEEP_PATH}: {error}"));
+            }
+        }
     }
     let rtc_wakeup = fs::read_to_string(RTC_WAKEUP_PATH)
         .map_err(|error| format!("cannot read {RTC_WAKEUP_PATH}: {error}"))?;
@@ -1776,12 +1839,13 @@ fn timed_system_freeze(
                 }
 
                 emit_stage0_marker(&format!(
-                    "suspend=system-freeze-enter state=freeze wake_source=rtc0 rtc_alarm_epoch={} requested_off_seconds={off_seconds} suspend_attempt={suspend_attempt} usb_link={link_confirmation} host_acm_close=required usb_wakeup=enabled gadget=bound",
+                    "suspend=system-freeze-enter state={suspend_state} wake_source=rtc0 rtc_alarm_epoch={} requested_off_seconds={off_seconds} suspend_attempt={suspend_attempt} usb_link={link_confirmation} host_acm_close=required usb_wakeup=enabled gadget=bound",
                     compact_marker_text(&rtc_alarm_epoch),
                 ));
                 thread::sleep(Duration::from_millis(750));
                 let started = SystemTime::now();
-                let suspend_result = fs::write(SYSTEM_POWER_STATE_PATH, b"freeze\n");
+                let suspend_result =
+                    fs::write(SYSTEM_POWER_STATE_PATH, format!("{suspend_state}\n"));
                 let returned = SystemTime::now();
                 let clear_result = fs::write(RTC_WAKEALARM_PATH, b"0\n");
                 clear_result.map_err(|error| {
@@ -1813,7 +1877,7 @@ fn timed_system_freeze(
                     }
                     Err(error) => {
                         return Err(format!(
-                            "system-freeze write to {SYSTEM_POWER_STATE_PATH} failed on attempt {suspend_attempt}: {error}"
+                            "{suspend_state} write to {SYSTEM_POWER_STATE_PATH} failed on attempt {suspend_attempt}: {error}"
                         ));
                     }
                 }
@@ -1831,7 +1895,7 @@ fn timed_system_freeze(
         ));
     }
     emit_stage0_marker(&format!(
-        "wake=system-freeze-returned state=freeze wake_source=rtc0 requested_off_seconds={off_seconds} elapsed_wall_ms={elapsed_wall_ms} rtc_alarm_cleared=true suspend_attempts={suspend_attempts} usb_link={link_confirmation} host_acm_close=required usb_wakeup_policy=retained-enabled usb_gadget_binding=retained"
+        "wake=system-freeze-returned state={suspend_state} wake_source=rtc0 requested_off_seconds={off_seconds} elapsed_wall_ms={elapsed_wall_ms} rtc_alarm_cleared=true suspend_attempts={suspend_attempts} usb_link={link_confirmation} host_acm_close=required usb_wakeup_policy=retained-enabled usb_gadget_binding=retained"
     ));
     Ok(SystemFreezeReceipt {
         elapsed_wall_ms,
@@ -2667,6 +2731,7 @@ fn n_silver_checkpoint_line_selected(line: &str) -> bool {
         "EXACTPHONE suspend=usb-link-quiesced",
         "EXACTPHONE suspend=usb-link-quiesce-admitted",
         "EXACTPHONE suspend=usb-link-quiesce-ready",
+        "EXACTPHONE suspend=mem-sleep-selected",
         "EXACTPHONE suspend=system-freeze-enter",
         "EXACTPHONE suspend=system-freeze-retry",
         "EXACTPHONE wake=system-freeze-returned",
@@ -9430,12 +9495,13 @@ fn run_automated_transaction(
             .as_deref_mut()
             .ok_or_else(|| "suspend/wake requires the strict DRM presentation path".to_owned())?;
         let system_freeze_receipt = if suspend_mode.uses_system_freeze() {
+            let suspend_state = selected_suspend_state()?;
             emit_stage0_marker(&format!(
-                "suspend=display-quiesce-requested frame=count-0 authority=linux-device-pm state=freeze source_rgba_sha256={initial_hash}"
+                "suspend=display-quiesce-requested frame=count-0 authority=linux-device-pm state={suspend_state} source_rgba_sha256={initial_hash}"
             ));
-            let receipt = timed_system_freeze(off_seconds, usb_link_policy)?;
+            let receipt = timed_system_freeze(off_seconds, usb_link_policy, suspend_state)?;
             emit_stage0_marker(&format!(
-                "wake=display-resume-begin frame=count-0 authority=linux-device-pm state=freeze source_rgba_sha256={initial_hash}"
+                "wake=display-resume-begin frame=count-0 authority=linux-device-pm state={suspend_state} source_rgba_sha256={initial_hash}"
             ));
             emit_stage0_marker(&format!(
                 "wake=frame-preparation-begin frame=count-0 source_rgba_sha256={initial_hash}"
@@ -9504,7 +9570,7 @@ fn run_automated_transaction(
                 "rtc_alarm_epoch": receipt.rtc_alarm_epoch,
                 "semantics_equal": true,
                 "suspend_attempts": receipt.suspend_attempts,
-                "system_suspend_state": "freeze",
+                "system_suspend_state": selected_suspend_state().unwrap_or(N_SILVER_SUSPEND_STATE_FREEZE),
                 "touch_consumer_quiesced": true,
                 "touch_consumer_reopened": true,
                 "wake_source": "rtc0",
@@ -12135,6 +12201,9 @@ mod proof_cadence_tests {
         ));
         assert!(n_silver_checkpoint_line_selected(
             "EXACTPHONE wake=usb-link-self-reattached phase=wake"
+        ));
+        assert!(n_silver_checkpoint_line_selected(
+            "EXACTPHONE suspend=mem-sleep-selected requested=deep offers_deep=true mem_sleep=[deep]"
         ));
         assert!(n_silver_checkpoint_line_selected(
             "EXACTPHONE suspend=wakeup-source-active phase=before-system-freeze name=x"
