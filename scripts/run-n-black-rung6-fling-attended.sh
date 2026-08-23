@@ -225,10 +225,10 @@ cat <<'INSTRUCTIONS'
 
 N-BLACK rung-6 attended interaction (the image writes no partition):
   1. Keep the phone in hand and watch for the forty-row list.
-  2. Pull UP once at the initial top edge, release, and wait for spring-back.
-  3. Starting near the middle, flick DOWN briskly and fully lift your finger.
+  2. Pull DOWN once at the initial top edge, release, and wait for spring-back.
+  3. Starting near the middle, flick UP briskly and fully lift your finger.
      Confirm the list keeps moving, visibly slows, then becomes still.
-  4. Repeat the DOWN flick twice, once shorter/slower and once longer/faster.
+  4. Repeat the UP flick twice, once shorter/slower and once longer/faster.
   5. Tap the orange DONE control only after every motion is fully stopped.
 
 The log independently binds fling markers to genuine accepted finger-Up events.
