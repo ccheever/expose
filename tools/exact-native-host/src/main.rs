@@ -5440,6 +5440,7 @@ struct RealTouchStream {
     raw_y: RawAxisRange,
     options: TransformOptions,
     pending_events: VecDeque<PointerEvent>,
+    pointer_capture_active: bool,
 }
 
 #[cfg(target_os = "linux")]
@@ -5486,6 +5487,7 @@ impl RealTouchStream {
             raw_y,
             options,
             pending_events: VecDeque::new(),
+            pointer_capture_active: false,
         })
     }
 
@@ -5637,7 +5639,7 @@ impl RealTouchStream {
                     && event.y >= 0.0
                     && event.x < WIDTH as f32
                     && event.y < HEIGHT as f32;
-                if in_viewport {
+                if admit_viewport_pointer(event, in_viewport, &mut self.pointer_capture_active) {
                     self.pending_events.push_back(event);
                 }
             }) {
@@ -5654,6 +5656,7 @@ impl RealTouchStream {
                     diagnostics.observe_feed(summary);
                     if summary.resync_required {
                         self.pending_events.clear();
+                        self.pointer_capture_active = false;
                         if !self.reader.stream().decoder().can_resynchronize() {
                             continue;
                         }
@@ -5721,6 +5724,32 @@ fn read_real_touch_down(
     _wait_limit: Duration,
 ) -> Result<Option<InputEvent>> {
     Err("EXPOSE_TOUCH_EVDEV is available only on Linux".into())
+}
+
+// A contact that starts inside the logical surface owns its complete stream.
+// Filtering each sample independently loses the release whenever a fast flick
+// leaves a letterboxed viewport, which strands routing capture and erases the
+// velocity boundary needed by fling physics.
+//
+// @ref LLP 0157#5-direct-manipulation-scroll — Down establishes pointer
+// capture; later Move/Up events remain ordered barriers outside the surface.
+fn admit_viewport_pointer(
+    event: PointerEvent,
+    in_viewport: bool,
+    pointer_capture_active: &mut bool,
+) -> bool {
+    match event.phase {
+        PointerPhase::Down => {
+            *pointer_capture_active = in_viewport;
+            in_viewport
+        }
+        PointerPhase::Moved => *pointer_capture_active,
+        PointerPhase::Up => {
+            let admitted = *pointer_capture_active;
+            *pointer_capture_active = false;
+            admitted
+        }
+    }
 }
 
 fn pointer_phase_name(phase: PointerPhase) -> &'static str {
@@ -13261,6 +13290,66 @@ mod proof_cadence_tests {
     use std::ffi::OsStr;
 
     use super::*;
+
+    #[test]
+    fn viewport_pointer_capture_keeps_outside_move_and_release() {
+        let pointer = |phase| PointerEvent {
+            x: 10.0,
+            y: 10.0,
+            phase,
+        };
+        let mut captured = false;
+
+        assert!(admit_viewport_pointer(
+            pointer(PointerPhase::Down),
+            true,
+            &mut captured,
+        ));
+        assert!(captured);
+        assert!(admit_viewport_pointer(
+            pointer(PointerPhase::Moved),
+            false,
+            &mut captured,
+        ));
+        assert!(admit_viewport_pointer(
+            pointer(PointerPhase::Up),
+            false,
+            &mut captured,
+        ));
+        assert!(!captured);
+        assert!(!admit_viewport_pointer(
+            pointer(PointerPhase::Moved),
+            true,
+            &mut captured,
+        ));
+    }
+
+    #[test]
+    fn viewport_pointer_capture_rejects_contacts_that_start_outside() {
+        let pointer = |phase| PointerEvent {
+            x: -1.0,
+            y: -1.0,
+            phase,
+        };
+        let mut captured = false;
+
+        assert!(!admit_viewport_pointer(
+            pointer(PointerPhase::Down),
+            false,
+            &mut captured,
+        ));
+        assert!(!admit_viewport_pointer(
+            pointer(PointerPhase::Moved),
+            true,
+            &mut captured,
+        ));
+        assert!(!admit_viewport_pointer(
+            pointer(PointerPhase::Up),
+            true,
+            &mut captured,
+        ));
+        assert!(!captured);
+    }
 
     #[cfg(target_os = "linux")]
     #[test]
