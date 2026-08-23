@@ -1,7 +1,7 @@
 # Rung 17b Stage 2 — native T-Mobile call audio (AudioReach/AGM two-way voice)
 
 **Opened:** 2026-08-23
-**Status:** open (Image 210 Step 1 graph verified; Step 2 acoustic proof pending)
+**Status:** open and held for IMS throttle expiry (Image 210 graph verified; two Step 2 arms stopped pre-call on repeated IMS WDS QMI error 14; acoustic proof pending)
 **Depends on:** Stage 1 (native T-Mobile VoLTE call rings + connects) — DONE, see
 `docs/exact-drm-pixel-runs/20260823T0545Z-n-clear-rung17b-native-tmobile-ims-registered.md`
 and memory [[rung17b-ims-dcm-discovery]].
@@ -55,8 +55,9 @@ there is no RX/TX voice path. Source: Builder-2 branch `ims-dcm-call-tmobile-195
   `cmd connectivity airplane-mode enable`; the protected
   `android.intent.action.AIRPLANE_MODE` broadcast is not a valid shell path.
   Require the first two current `telephony.registry` voice records to report
-  `mVoiceRegState=3` (`POWER_OFF`), then retain at least 25 seconds of isolation
-  before entering the bootloader. After exact-stock restore, use
+  `mVoiceRegState=3` (`POWER_OFF`), then start a fresh timer and retain at least
+  30 seconds of post-POWER_OFF isolation before entering the bootloader. After
+  exact-stock restore, use
   `cmd connectivity airplane-mode disable` and wait for both SIMs to return to
   `LOADED,LOADED`.
 - General cellular *data* on T-Mobile needs 464XLAT/CLAT for IPv4 (separate);
@@ -259,7 +260,7 @@ result usable even if RX fails, without a separate TX-only boot.
 
 Do not arm until N-SILVER (`00339362A000940`) is USB-visible on the Minisforum
 and the owner confirms that the acoustic fleet-listener is ready. Preserve the
-same lock, serial pin, radio `POWER_OFF` plus 25-second isolation gate,
+same lock, serial pin, radio `POWER_OFF` plus 30-second post-observation gate,
 receiver-only route, active protection guard, and exact-stock restore. The raw
 or protected loudspeaker remains outside authorization.
 
@@ -271,7 +272,7 @@ N-SILVER together (plus N-PINK for automated capture), verifies every serial,
 stock build/slot/SIM state, peer operator and idle state, passes the inherited
 N-CLEAR lock into the serial-pinned runner, auto-answers N-SILVER only after a
 real ringing state, verifies its stock UI's speakerphone selection, and runs
-the existing airplane `POWER_OFF` plus 25-second gate. Its wrapper postflight
+the airplane `POWER_OFF` plus 30-second post-observation gate. Its wrapper postflight
 also recovers a returned fastboot device if needed and independently requires
 the exact stock kernel, airplane mode 0, and both N-CLEAR SIMs loaded.
 
@@ -297,3 +298,89 @@ presence: it is never evidence that the acoustic recorder is positioned or
 available. A Step-2 arm requires a new explicit owner relay naming either
 `attended-listen` or a coordinated `tone-detect` window; while held, even a
 visible N-PINK permits read-only checks only.
+
+### 2026-08-23 tone-detect arm: pre-call IMS result
+
+The owner explicitly selected the coordinated `tone-detect` mode. Transaction
+`/home/ccheever/n-clear-rung17b-dcm-discovery-call/step2-transactions/20260823T214121Z`
+acquired all three phone locks and ran exact Image 210, producing native
+evidence at
+`/home/ccheever/n-clear-rung17b-dcm-discovery-call/runs/20260823T214124Z`.
+The safety result remained clean: the reducer independently recovered
+`rx_ready=1`, `tx_ready=1`, `two_way_ready=1`, receiver profile verified,
+three receiver controls, 17 handset-mic controls, six absent protection
+checks, zero forbidden markers, and zero cleanup failures.
+
+This boot did not place a call. IMS WDS start returned QMI error 14 on every
+attempt and ended `passive-connect-invalid`; the terminal call state was
+`prerequisites_ok=0 imsa_status=2`. Consequently `dial_go_sent=0`, N-SILVER
+never rang, and the peer monitor correctly reported
+`runner_completed_without_ring`. Both acoustic directions are therefore
+infrastructure-inconclusive/not attempted; N-SILVER recorder concurrency was
+not exercised. No tone window or WAV capture began.
+
+The wrapper restored N-CLEAR to build 2601281407, slot `_a`, exact stock-kernel
+SHA-256 `5cb318637c95ee126e37a6ea34a8cee68fd9c64845f1ee83985ec45f233ddec9`,
+airplane mode 0, and `LOADED,LOADED`. A lock-coordinated postflight found all
+four temporary recorder/WAV paths absent from N-SILVER and N-PINK. Do not
+interpret this as an RX or TX acoustic failure, and do not retry without a new
+explicit owner relay.
+
+Forensics ruled out a Stage-2 regression in the Stage-1 general-data
+decoupling. Image 210's exact built-in `expose-qmi-cellular` binary has SHA-256
+`7d0a40eefbffe094bbcdf3d8ae86b037cc163665f3075155119436913d0a7958`
+and contains the compiled `skipped-tmobile-stage1` path. The failing
+prerequisite was the separate `ims_wds=1`; the adjacent general-data failure
+record was noncausal. The current local `main` is not descended from the
+Stage-1 decoupling commit even though Image 210's Builder-2 lineage is, so any
+future rebuild must explicitly preserve that lineage.
+
+### 2026-08-23 single corrected-isolation retry: repeated IMS throttle result
+
+The host runner now records `poweroff_verified`, starts a fresh timer at that
+observation, waits 30 seconds, and separately records `isolation_complete`.
+Runner SHA-256
+`d4fcced947627f494cd14dcbdad0595e26f820e00df6db83ee9dc113300810fd`
+is pinned by wrapper SHA-256
+`984b3754a22d69bf9a3b466c505f2691b486514a1b0a7541b9698704eae998ab`;
+Image 210 remains unchanged at
+`fbb335715feda30733369a8d6888432b93e5e2f744f5c759c648fdbd9a50d6be`.
+
+The one authorized retry is transaction
+`/home/ccheever/n-clear-rung17b-dcm-discovery-call/step2-transactions/20260823T215242Z`
+with native evidence
+`/home/ccheever/n-clear-rung17b-dcm-discovery-call/runs/20260823T215245Z`.
+It observed POWER_OFF at `21:52:48Z`, completed isolation at `21:53:18Z`, and
+did not begin fastboot boot until `21:53:30Z`. Despite that corrected gate,
+all eight IMS WDS Start attempts again returned QMI error 14 and ended
+`passive-connect-invalid`, `ims_wds=1`, `prerequisites_ok=0`, and
+`imsa_status=2`. No dial authorization was sent, N-SILVER never rang, and no
+tone window or WAV recording began. TX and RX acoustic results remain
+infrastructure-inconclusive/not attempted.
+
+The independent native graph result again passed `rx_ready=1`, `tx_ready=1`,
+`two_way_ready=1`, all six protection-absent checks, zero forbidden markers,
+and zero cleanup failures. N-CLEAR returned to exact stock with airplane mode
+0 and both SIMs loaded; all four temporary recorder/WAV paths were absent and
+all three locks were free. Do not retry again until the IMS throttle expiry
+window has been deliberately waited out and the owner issues new authority.
+
+The retained admin-PDN alternative is excluded by an ordered comparison with
+successful Stage-1 run `20260823T055145Z`. Both failed runs and Stage 1 bound
+admin WDS IPv4/IPv6 on mux 1, returned call-capability success for both,
+received `admin_wds phase=start status=0 qmi_error=0`, immediately observed
+status 2, and ended `admin_wds result=connected ... family=ipv6
+subscription=global`. All three then prepared IMS control on mux 2 and both
+IMS-family clients in the same order. Stage 1 next received and acknowledged
+the IMS-DCM PDP-activate request and its first IMS WDS Start succeeded; both
+failed runs recorded zero DCM activations and every IMS Start returned error
+14. The failing state is therefore after the healthy admin PDN, consistent
+with network/modem IMS state rather than the old missing-`linkloca` port-plan
+bug.
+
+N-CLEAR remains untouched on exact stock. Three read-only samples found both
+voice records registered (`mVoiceRegState=0`) and the stock T-Mobile IMS PDN
+CONNECTED, with build 2601281407, slot `_a`, airplane mode 0, and both SIMs
+loaded. Leave it in this state for approximately 45–60 minutes from the
+`21:56:34Z` stock-kernel restoration before even considering another arm; a
+new explicit owner relay is still mandatory.

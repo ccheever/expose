@@ -117,14 +117,15 @@ grep -Fqx "stock_kernel_before_sha256=$EXPECTED_STOCK_KERNEL_SHA256" \
 # Force a real modem/IMS de-registration while this process owns the device
 # lock. The Android setting is only supporting evidence: the admission gate is
 # telephony.registry reporting POWER_OFF for every observed voice registry.
-# Keep the radio isolated for at least 25 seconds before entering bootloader.
+# After POWER_OFF is first observed, keep the radio isolated for at least 30
+# additional seconds before entering the bootloader.
 #
 # @ref LLP 0157#17b-phone-call — each discovery boot must begin from a fresh
 # IMS binding and return the phone to exact stock with airplane mode disabled.
-isolation_started=$SECONDS
 adb -s "$SERIAL" shell cmd connectivity airplane-mode enable </dev/null
 AIRPLANE_CHANGED=1
 radio_powered_off=0
+poweroff_observed_at=0
 for _ in $(seq 1 45); do
     registry_snapshot="$(adb -s "$SERIAL" shell dumpsys telephony.registry \
         </dev/null 2>/dev/null | tr -d '\r' || true)"
@@ -138,20 +139,23 @@ for _ in $(seq 1 45); do
     if [ "$airplane_value" = "1" ] && [ "$voice_reg_count" = "2" ] &&
             [ "$voice_reg_states" = "3" ]; then
         radio_powered_off=1
+        poweroff_observed_at=$SECONDS
+        note poweroff_verified
         break
     fi
     sleep 1
 done
 [ "$radio_powered_off" -eq 1 ] || die "N-CLEAR radio did not reach POWER_OFF before temporary boot"
-while [ "$((SECONDS - isolation_started))" -lt 25 ]; do sleep 1; done
+while [ "$((SECONDS - poweroff_observed_at))" -lt 30 ]; do sleep 1; done
 {
     echo "airplane_mode=$airplane_value"
     echo "voice_reg_count=$voice_reg_count"
     echo "voice_reg_states=$voice_reg_states"
     echo "radio_powered_off=$radio_powered_off"
-    echo "isolation_seconds=$((SECONDS - isolation_started))"
+    echo "isolation_contract=post-power-off"
+    echo "isolation_seconds=$((SECONDS - poweroff_observed_at))"
 } >"$EVIDENCE_ROOT/preboot-radio-poweroff.txt"
-note airplane_deregister_poweroff_verified
+note isolation_complete
 
 adb -s "$SERIAL" reboot bootloader </dev/null
 for _ in $(seq 1 45); do

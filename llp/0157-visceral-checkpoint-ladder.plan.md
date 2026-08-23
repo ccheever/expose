@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-23 (rung 17b connected an outgoing native T-Mobile VoLTE call; Stage-2 Image 210 passed the unarmed guarded receiver-earpiece and handset-mic graph gate with independent RX/TX readiness; attended acoustic call proof remains)
+**Revised:** 2026-08-23 (rung 17b connected an outgoing native T-Mobile VoLTE call; Stage-2 Image 210 repeatedly passed the guarded receiver-earpiece and handset-mic graph gate, but two armed boots stopped before dialing on IMS WDS QMI error 14; hold for throttle expiry before any further acoustic attempt)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -6849,7 +6849,8 @@ TX, and tone injected through the call detected near N-CLEAR's earpiece for
 RX. The exact Image 210 per-direction records permit a TX-only result if RX
 fails. Do not arm until N-SILVER is USB-visible and the owner confirms the
 fleet-listener is ready; retain the physical-device lock, serial pin, radio
-POWER_OFF plus 25-second isolation, receiver-only route, protection guard, and
+POWER_OFF plus 30-second post-observation isolation, receiver-only route,
+protection guard, and
 exact-stock restore.
 
 The held Step-2 wrapper makes that boundary executable without granting
@@ -6870,6 +6871,43 @@ enumeration is not an acoustic-readiness signal: the independent rung-20 lane
 may enumerate or drop that shared phone during temporary boots. Only an
 explicit owner relay naming attended mode or a serialized tone-detect window
 may arm this step.
+
+The first explicitly authorized tone-detect arm, transaction
+`20260823T214121Z`, stopped safely before a call. Image 210 again reported
+independent receiver and handset-mic readiness with every protection check
+absent, but IMS WDS start repeatedly returned QMI error 14 and the call gate
+ended `prerequisites_ok=0 imsa_status=2`; no dial authorization was sent and
+the peer never rang. TX and RX acoustic results are both
+infrastructure-inconclusive/not attempted, not negative. No recorder window
+began, all temporary recorder/WAV files were absent after cleanup, and N-CLEAR
+returned to the exact stock kernel with airplane mode 0 and both SIMs loaded.
+Any retry requires another explicit owner relay.
+
+The owner authorized one retry after correcting the host gate to start a fresh
+30-second isolation timer only after POWER_OFF is observed. Transaction
+`20260823T215242Z` proves `poweroff_verified` at `21:52:48Z`,
+`isolation_complete` at `21:53:18Z`, and fastboot boot no earlier than
+`21:53:30Z`. Exact Image 210 still passed both native graph directions and all
+receiver/protection guards, but every one of eight IMS WDS Start attempts again
+returned QMI error 14. The peer never rang and no acoustic recorder window
+began, so both directions remain infrastructure-inconclusive/not attempted.
+Exact-stock and privacy cleanup passed. No further retry is authorized until
+the IMS throttle expiry window has elapsed.
+
+Image 210 did not drop the Stage-1 T-Mobile general-data decoupling: its exact
+built-in QMI binary contains the compiled skip path, while the separate
+`ims_wds=1` prerequisite caused these gates to close. Current local `main` does
+not contain that Builder-2 lineage; a future image rebuild must preserve it
+explicitly and receive a new image SHA gate.
+
+Both failed runs exclude the historical missing-admin-PDN cause: mux-1 admin
+WDS reached Start success and CONNECTED in the same order as successful Stage
+1. The divergence is later. Stage 1 received an IMS-DCM PDP activation and its
+first mux-2 IMS Start succeeded; both Stage-2 attempts had zero DCM activations
+and eight IMS Starts rejected with error 14. Treat this as network/modem IMS
+state, retain N-CLEAR untouched on exact stock with its stock IMS PDN connected,
+and wait 45–60 minutes from the `21:56:34Z` restoration before considering any
+new explicitly authorized attempt.
 
 ### 17c. SMS
 
