@@ -8858,7 +8858,7 @@ static int run_wds_admin(void) {
                 "admin_wds_ipv6") != 0)
         goto failed;
     {
-        const char apn[] = "VZWADMIN";
+        const char apn[] = "linkloca";  /* T-Mobile admin PDN (oracle) */
         uint8_t family = 6;
         uint16_t extended_technology = 0x8888;
         uint8_t call_type = 1;
@@ -14048,10 +14048,11 @@ int main(void) {
     dsd_secondary_rebind = dms == 0 && dsd_secondary_init == 0 ?
         rebind_dsd(&dsd_secondary, EXPOSE_QMI_PROVISIONED_BINDING,
             "dsd-rebind-secondary") : 1;
-    /* T-Mobile: the VZWADMIN administrative PDN has no T-Mobile
-     * equivalent gate; drop it and let the prerequisite pass. */
-    admin_wds = dsd_secondary_rebind == 0 && ipa == 0 ? 0 : 1;
-    (void)run_wds_admin;
+    /* T-Mobile has an administrative/first PDN too: the oracle shows an
+     * admin-style WDS Start (APN "linkloca", ext-tech 0x8888) connecting
+     * before the IMS Start. Without it the IMS Start fails qmi_error 14
+     * (CALL_FAILED), so keep the gate; the APN is retargeted in run_wds_admin. */
+    admin_wds = dsd_secondary_rebind == 0 && ipa == 0 ? run_wds_admin() : 1;
     dsd_primary_rebind = admin_wds == 0 && dsd_primary_init == 0 ?
         rebind_dsd(&dsd_primary, 0, "dsd-rebind-primary") : 1;
     dsd_ims = dsd_primary_rebind == 0 ?
