@@ -5,7 +5,7 @@
 **Systems:** Hardware, Device Support, Operations
 **Author:** Charlie Cheever / Claude Opus 4.6
 **Date:** 2026-04-12
-**Revised:** 2026-08-21 (N-BLACK-CASE and N-BLACK retail intake)
+**Revised:** 2026-08-22 (T-Mobile SIM allocation and N-PINK verification)
 **Related:** LLP 0091, LLP 0103, LLP 0104, LLP 0105, LLP 0106, LLP 0109, LLP 0113, LLP 0122, LLP 0123
 
 ## Summary
@@ -392,6 +392,28 @@ deep reserve to experiment per the operational rules above. Evidence:
   USB product-name suffix (`KERA-QRD_SN:<hex>`) is a per-boot instance id, not
   the phone serial — identity must be matched via the USB serial number or
   fastboot/adb serial, never the product name.
+
+## Cellular SIM registry
+
+Five T-Mobile US physical SIMs were purchased together and labeled `1` through
+`5`. Their carrier-account PIN and per-SIM PUK codes are credentials and live
+only in the private sidecar `$HOME/Dropbox/APIKeys/t-mobile.md`; do not copy
+them into this repository. The cards all show an activation deadline of
+2029-04-22.
+
+| SIM label | Line | Assigned phone | Phone serial | Physical slot | State |
+|---|---|---|---|---|---|
+| `1` | `+1 650-468-1718` | `N-PINK` | `003163628001520` | SIM 1 | Installed; ADB verified `LOADED`, `T-Mobile`, MCC/MNC `310260` on 2026-08-22 |
+| `2` | `+1 650-444-6497` | `N-SILVER` | `00339362A000940` | SIM 1 | Planned; both slots reported absent before installation |
+| `3` | `+1 650-841-2167` | `N-CLEAR` | `00339362A001843` | SIM 1 | Planned; preserve the existing Verizon SIM in SIM 2 |
+| `4` | `+1 650-841-2168` | `N-BLACK-CASE` | `00333366J002730` | SIM 1 | Planned; both slots reported absent before installation |
+| `5` | `+1 650-841-2171` | `N-BLACK` | `003383658003733` | SIM 1 | Planned; both slots reported absent before installation |
+
+Treat the handwritten number on the SIM carrier as the allocation authority
+until a live subscription reports a number. After installation, verify each
+phone by serial-pinned ADB: SIM state must be `LOADED` in the intended slot and
+the SIM operator must be `T-Mobile` / `310260`. Update `State` rather than
+assuming that physical insertion proves the card-to-phone mapping.
 
 ## Operational rules
 

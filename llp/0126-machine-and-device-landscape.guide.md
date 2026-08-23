@@ -5,7 +5,7 @@
 **Systems:** Operations, Hardware, Device Support
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-29
-**Revised:** 2026-08-21 (two black Nothing units entered into intake)
+**Revised:** 2026-08-22 (Nothing fleet cellular SIM routing)
 **Related:** LLP 0107, LLP 0113, LLP 0114, LLP 0116, LLP 0120, LLP 0125, docs/build-infrastructure.md, docs/nothing-phone-4a-pro-pink-windows-bench.md
 
 ## Summary
@@ -491,6 +491,15 @@ fastboot -s "$FASTBOOT_SERIAL" getvar product
   physical identifier before the two black phones share a bench.
   2026-08-23: `N-BLACK`'s bootloader was unlocked by owner instruction
   (rung-6/12 experiment lane); `N-BLACK-CASE` remains bootloader-locked.
+
+### Cellular SIM routing
+
+The canonical line-to-phone allocation and live verification state are in
+LLP 0107 under `## Cellular SIM registry`. In brief: T-Mobile cards `1` through
+`5` map in order to `N-PINK`, `N-SILVER`, `N-CLEAR`, `N-BLACK-CASE`, and
+`N-BLACK`. `N-CLEAR` already carries a Verizon SIM in SIM 2, so its T-Mobile
+card belongs in the empty SIM 1 position. Carrier credentials and PUK codes
+belong only in the private `$HOME/Dropbox/APIKeys/t-mobile.md` sidecar.
 
 ## Pixel Devices
 
