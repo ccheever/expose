@@ -922,6 +922,49 @@ suspend, the sysfs `wakealarm` path does not arm the hardware alarm the way the
 is understood; each entered-but-unwoken suspend wedges the phone and needs the
 owner.
 
+### Candidate 330 — safe `pm_test` suspend probe (no rung credit; wedged on resume)
+
+Because 328/329 wedged the phone (enter-but-no-wake), candidate 330 used
+`/sys/power/pm_test` (`CONFIG_PM_DEBUG=y`) to run the suspend path to the
+`devices` level and auto-resume after ~5 s with no wake source. A new image
+file `/expose-rung10-pm-test` (none | freezer | devices | platform |
+processors | core) selects it; the host arms it before the `mem` write, emits
+`suspend=pm-test-armed`, restores `none` after, and labels the returned marker
+`wake_source=pm-test-auto-resume`. Static host
+`455399c43ed3aa38e1c16f1e0bcf05e3aec84ddbd5a565845c0cfda230723fc0`; PID-1
+`71e88448d601f607911823fc72addd05f711506bc593990a98946334c500c5da`; PID-1
+output-replay patch `a10d19e7...`; `boot.img`
+`fc625ea48b764946fe2e6fe8dff954251da50a6fc7bdc9e2d470fbb1dfc49c4d`; empty
+kernel diff, `Module.symvers` `5139c877...`, stock `msm_drm.ko` `b40f4f88...`,
+AVB verified. Native tests 29/29. Built with `PM_TEST=devices SUSPEND_STATE=mem`.
+
+The intent was a non-wedging probe. It **still wedged**: the run
+(`.../runs/20260823T101639Z`) reached Count: 0 and self-disconnected (ACM close
+on `usb:3-2` at `20260823T101716Z`), then N-SILVER never returned; the 600 s
+stage-0 watchdog boundary (~10:27Z) passed with **no fastboot**, and
+`stage0_control_done_not_seen` was recorded at `20260823T103150Z`. Because the
+userspace watchdog cannot fire while tasks are frozen, a no-fastboot outcome
+means the kernel hung inside the suspend/resume path itself, not merely a
+missing wake. Since 328/329 completed device *suspend* (they reached deep sleep
+and only failed to wake), `pm_test=devices` — which forces a device *resume*
+right after suspend — implicates a device **`.resume`** hang (most likely the
+`msm_drm` display resume, echoing the old candidate-317 "Count: 0 for ~50 ms
+then black"). Correction to the earlier framing: `pm_test` removes the
+no-wake-source wedge but is **not** wedge-proof — a blocking device suspend/resume
+callback still hangs the phone. Candidate 330's post-recovery `last_kmsg` will
+show whether it hung entering suspend or during the auto-resume.
+
+**Decision point (2026-08-23):** three consecutive suspend candidates (328/329/330)
+have each wedged N-SILVER and required an owner physical recovery. The real-
+system-suspend path now shows two independent hard gaps — no working rtc0 wake
+(328/329) and a probable display/device resume hang (330) — on top of the
+already-hard display-quiesce family (288–317). Before spending more owner
+recovery cycles, pause blind wedge-risk runs: recover, read candidate 330's
+`last_kmsg` to localize the suspend-vs-resume hang, then decide with the owner
+whether to keep grinding real suspend or change approach. The milestone stands:
+`mode=none` reaches controller LPM unattended and the phone truly enters s2idle
+and deep S3 (the week-long `-EBUSY` blocker is gone).
+
 The inline N-SILVER Cynthion is still present on the Minisforum as USB
 Analyzer `1d50:615b`, flash UID `2a3a4adf30c460de`, on `usb:7-1`. Its gateware
 currently exposes analyzer protocol 0, however, and `/dev/bus/usb/007/003` is
