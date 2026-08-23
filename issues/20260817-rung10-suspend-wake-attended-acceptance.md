@@ -974,6 +974,34 @@ whether to keep grinding real suspend or change approach. The milestone stands:
 `mode=none` reaches controller LPM unattended and the phone truly enters s2idle
 and deep S3 (the week-long `-EBUSY` blocker is gone).
 
+### Builder environment loss (2026-08-23 ~21:30Z) — blocks new candidates
+
+While preparing candidate 331 (`no_console_suspend` diagnostic), the shared
+`expo-build-1000` builder hit 98% disk and its cleanup deleted the rung-10
+initramfs template chain: `initramfs/nothing-bootimg-exactphone-n-silver-rung10-*/root`
+are all gone, including the shared source
+`...-system-freeze-from-290-291/root`. Because every candidate root is a
+`cp -a` of the previous one back to a base whose root is also deleted, the
+template is not directly recoverable. Freed ~40 GB of my old rung-10 kernel
+`out/`+`worktrees/` (328/329 and 320–327) to 96% used / 80 GB free. Durable
+inputs that survive: the SGM-force vendor modules
+(`probes/nothing-4a-pro/vendor-modules-with-sgm-force-060c`, `msm_drm.ko`
+`b40f4f88` ✓, `dwc3-msm.ko`, `modules.load` `182bf322`, 183 files) and the
+base boot images (initramfs baked into the kernel Image, so not extractable).
+NOT recovered to matching hashes: base `expose-tool` (`a9ee3ff4`; artifacts has
+a different `2ab6741b`), `expose-modules.load` (`98cd850a`), and the 291 base
+host (`6d7b1595`). Since the build overwrites `expose-init`/host/`expose-rc`
+anyway, a fresh image only needs `lib/modules` + `expose-tool` +
+`expose-modules.load` + the noncredit JSON from the template, so a **re-baseline**
+onto a newly assembled root (060c modules + a current `expose-tool` + recompiled
+`expose-init` + a rung-10 host) is feasible but changes several `SOURCE_*_SHA256`
+pins and the provenance lineage. It should also be tarball-backed-up outside the
+auto-cleaned `initramfs/` tree (e.g. under `rung10/`) and the build made
+self-healing, or the next disk cleanup will wipe it again. Blocking question for
+the owner: free/allocate builder disk (the box is shared and actively cleaned),
+accept the re-baseline, or move rung-10 builds to a dedicated Hetzner lane
+(`expo-build-450a/b`).
+
 The inline N-SILVER Cynthion is still present on the Minisforum as USB
 Analyzer `1d50:615b`, flash UID `2a3a4adf30c460de`, on `usb:7-1`. Its gateware
 currently exposes analyzer protocol 0, however, and `/dev/bus/usb/007/003` is
