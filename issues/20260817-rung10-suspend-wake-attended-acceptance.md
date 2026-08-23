@@ -1077,6 +1077,35 @@ between rung-10 and rung-17b. expose-68 was not reachable on the message bus;
 relayed via expose-af and holding further rung-10 N-SILVER runs pending
 coordination / owner arbitration.
 
+### Constraint: the DSI driver is source-less; the fix must be host-side
+
+`CONFIG_DRM_MSM is not set`; there is no in-tree `drivers/gpu/drm/msm/dsi`
+source and no vendor/techpack display source on the builder. `msm_drm.ko` is a
+stock prebuilt (`b40f4f88`). So the failing `dsi_ctrl_dma_cmd_wait_for_done`
+resume path **cannot be patched in the driver** — there is no source. The fix
+must therefore be one of:
+
+1. **Exact-driven post-resume panel re-init (most promising).** Now that system
+   suspend/resume is proven to run up to the DSI step, have the resident Exact
+   host perform a full atomic modeset after `PM: suspend exit` — disable then
+   re-enable the connector/CRTC — to force a clean panel re-init instead of
+   relying on the driver's automatic restore (which hangs while Exact holds the
+   DRM device resident). Candidates 297–317 tried atomic `ACTIVE=1` wake submits
+   and blocked, but those were *without* a completed system suspend/resume; this
+   is a materially different starting state. This is a host change (needs the
+   re-baselined initramfs template) plus more N-SILVER wedge-risk runs.
+2. **A suspend that never powers the DSI panel down.** Rejected as a rung-10
+   solution: the rung explicitly requires the screen to go off, so keeping the
+   panel powered does not satisfy it.
+3. **Obtain the Nothing/Qualcomm vendor display source** to patch the DSI resume
+   directly — an external dependency, out of scope for autonomous work.
+
+Path 1 is the recommended next direction. Prerequisites before it can run:
+(a) re-baseline the deleted initramfs template (builder now has 1.1 TB free) so
+a host change can be built; (b) coordinate N-SILVER access with the rung-17b
+VOICE session (expose-68), which also needs N-SILVER (auto-answer) and whose
+runs contend for the same phone.
+
 The inline N-SILVER Cynthion is still present on the Minisforum as USB
 Analyzer `1d50:615b`, flash UID `2a3a4adf30c460de`, on `usb:7-1`. Its gateware
 currently exposes analyzer protocol 0, however, and `/dev/bus/usb/007/003` is
