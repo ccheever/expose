@@ -6859,6 +6859,10 @@ caller locks as one transaction, auto-answers only a live N-SILVER ringing
 state, and verifies peer speakerphone selection. Automated mode additionally
 locks N-PINK and reduces separate TX/RX recordings with a privacy-closed 100 ms
 Hann-window 1 kHz detector; attended mode records nonce-bound direction results.
+If N-SILVER's stock audio policy rejects concurrent in-call recording, only the
+TX acoustic direction is recorded as infrastructure-inconclusive; the wrapper
+still evaluates N-PINK's independent receiver capture, both native graph
+directions, every receiver/protection gate, and exact-stock restoration.
 Both modes join the acoustic result to the reconstructed Image-210 RX/TX graph
 record and an independent exact-stock postflight. This offline preparation
 does not permit a call while the peer or acoustic setup is absent.

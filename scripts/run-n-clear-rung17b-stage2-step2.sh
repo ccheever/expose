@@ -284,7 +284,17 @@ peer_automation() {
             echo "tx_capture_status=$silver_capture_rc"
             echo "rx_capture_status=$pink_capture_rc"
         } >>"$EVIDENCE_ROOT/peer.log"
-        [ "$silver_capture_rc" -eq 0 ] || return 1
+        if [ "$silver_capture_rc" -eq 0 ]; then
+            echo "tx_capture_result=recorded" >>"$EVIDENCE_ROOT/peer.log"
+        else
+            # Stock Android may deny a second AAudio input while N-SILVER is
+            # already carrying the call. That makes only the independent TX
+            # acoustic oracle inconclusive; it must not erase the live-call,
+            # native-graph, RX-capture, or exact-stock evidence from this boot.
+            echo "tx_capture_result=inconclusive" >>"$EVIDENCE_ROOT/peer.log"
+            echo "tx_capture_reason=n_silver_in_call_recorder_exit_$silver_capture_rc" \
+                >>"$EVIDENCE_ROOT/peer.log"
+        fi
         [ "$pink_capture_rc" -eq 0 ] || return 1
         : >"$EVIDENCE_ROOT/tone-captures-complete"
     fi
@@ -535,8 +545,28 @@ if [ "$MODE" = "tone-detect" ]; then
     # contains no call or subscriber payload.
     # shellcheck disable=SC1090
     source "$EVIDENCE_ROOT/tone-windows.env"
-    reduce_tone_capture "$SILVER_SERIAL" "$SILVER_REMOTE_WAV" tx \
-        "$tx_start_ms" "$tx_end_ms"
+    tx_capture_status="$(sed -n 's/^tx_capture_status=//p' \
+        "$EVIDENCE_ROOT/peer.log" | tail -n 1)"
+    if [ "$tx_capture_status" = "0" ]; then
+        reduce_tone_capture "$SILVER_SERIAL" "$SILVER_REMOTE_WAV" tx \
+            "$tx_start_ms" "$tx_end_ms"
+        tx_acoustic_reason=none
+    else
+        tx_acoustic_reason="$(sed -n 's/^tx_capture_reason=//p' \
+            "$EVIDENCE_ROOT/peer.log" | tail -n 1)"
+        [ -n "$tx_acoustic_reason" ] || die "TX capture failure lacks a reason"
+        {
+            echo "schema=rung17b-stage2-tone-result-v1"
+            echo "direction=tx"
+            echo "tone_detected=inconclusive"
+            echo "reason=$tx_acoustic_reason"
+        } >"$EVIDENCE_ROOT/tx-tone.txt"
+        {
+            echo "schema=rung17b-stage2-wav-metrics-v1"
+            echo "direction=tx"
+            echo "capture_status=inconclusive"
+        } >"$EVIDENCE_ROOT/tx-wav-metrics.txt"
+    fi
     reduce_tone_capture "$PINK_SERIAL" "$PINK_REMOTE_WAV" rx \
         "$rx_start_ms" "$rx_end_ms"
 else
@@ -552,6 +582,7 @@ fi
     echo "two_way_ready=1"
     if [ "$MODE" = "tone-detect" ]; then
         echo "tx_acoustic=$(sed -n 's/^tone_detected=//p' "$EVIDENCE_ROOT/tx-tone.txt")"
+        echo "tx_acoustic_reason=$tx_acoustic_reason"
         echo "rx_acoustic=$(sed -n 's/^tone_detected=//p' "$EVIDENCE_ROOT/rx-tone.txt")"
     else
         echo "tx_acoustic=$(sed -n 's/^tx_result=//p' "$EVIDENCE_ROOT/attended-acoustic.txt")"

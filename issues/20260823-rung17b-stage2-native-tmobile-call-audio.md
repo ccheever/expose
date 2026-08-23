@@ -284,5 +284,9 @@ deleted. The detector reuses rung 11's 100 ms Hann-window method, defaults to
 the same -30 dBFS threshold, checks stereo channels independently, and emits
 only bounded aggregates. The attended mode instead records independent,
 nonce-bound TX and RX heard/not-heard results. The automated N-SILVER recorder
-still needs its first in-call concurrency check, so the owner must choose and
-set up either method before the wrapper may run.
+still needs its first in-call concurrency check. If stock Android rejects that
+concurrent peer recording, the wrapper records only the TX acoustic direction
+as `inconclusive` with the recorder status and continues to require the native
+TX graph, independent N-PINK RX capture, all safety gates, and exact-stock
+restore. It never interprets a missing TX recording as a negative acoustic
+result.
