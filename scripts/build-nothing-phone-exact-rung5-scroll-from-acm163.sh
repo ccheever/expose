@@ -30,10 +30,13 @@ EXPOSE_INIT_SHA256="${EXPOSE_INIT_SHA256:-178554bc4f356dbfedea9ea553648a91eef3ca
 # against the same Exact 24c65ab5 direct-scroll lineage fc8775a9/7cabccac5f;
 # run target is runtime-selected via EXPOSE_RUN_TARGET); image 201 successor to
 # 193.
-EXACT_COMMIT="24c65ab5b6775602ecf82e17f579dc6d31ba0be5"
+EXACT_COMMIT="${EXACT_COMMIT:-24c65ab5b6775602ecf82e17f579dc6d31ba0be5}"
 EXACT_SOURCE_WORKTREE="${EXACT_SOURCE_WORKTREE:-/Users/ccheever/projects/exact-wt-rung5}"
+EXACT_BRANCH="${EXACT_BRANCH:-expose-rung5-scroll-fc8775a9}"
+EXACT_LINEAGE="${EXACT_LINEAGE:-fc8775a9a5+7cabccac5f+4c9752cd67+6a9c56ac13}"
+INTEGRATION_DELTA="${INTEGRATION_DELTA:-artifact-tag,run-target:direct-scroll,stage0-control-seconds:180-to-420,stage0-dwell-seconds:180-to-10}"
 EXACT_HOST_SHA256="${EXACT_HOST_SHA256:-c438b4848a5f5dde77ac889c6aba2f7d8fed25976d8d189608c58af177fb6931}"
-EXPOSE_TOOL_SHA256="85329d6913394c82f726322b13febe30716e94e9470721b20812157198d12db7"
+EXPOSE_TOOL_SHA256="${EXPOSE_TOOL_SHA256:-85329d6913394c82f726322b13febe30716e94e9470721b20812157198d12db7}"
 TOUCH_NOTIFY_SHA256="ac515744a3034c3798dc3afede00b98d04cc73caedfa419a1534cfff04e116fe"
 TOUCH_SPI_SHA256="d72822dd8102cad2b9a0a98e9d8e4154898835f7e27a5d24332fa4178b4ce0fd"
 TOUCH_FT3683G_SHA256="182cda93a804fa774818de776f602c9105641cdc71c134b82a4fac201b60f600"
@@ -113,7 +116,7 @@ require_sha256 "$INPUT_DIR/spi-msm-geni.ko" "$TOUCH_SPI_SHA256"
 require_sha256 "$INPUT_DIR/ft3683g.ko" "$TOUCH_FT3683G_SHA256"
 require_file "$INPUT_DIR/exact.commit"
 [ "$(tr -d '\r\n' <"$INPUT_DIR/exact.commit")" = "$EXACT_COMMIT" ] ||
-    die "staged Exact host is not the expose-rung5-scroll-fc8775a9 build"
+    die "staged Exact host does not match the pinned Exact commit"
 
 # A lane may raise the old adjacent-build claim ceiling only by proving every
 # inherited and touch module byte-identical to its installed stock archive.
@@ -256,11 +259,11 @@ fi
     echo "source_sha256=$BASE_INIT_SOURCE_SHA256"
     echo "reproduced_acm163_binary_sha256=$BASE_INIT_BINARY_SHA256"
     echo "integrated_binary_sha256=$EXPOSE_INIT_SHA256"
-    echo "exact_branch=expose-rung5-scroll-fc8775a9"
+    echo "exact_branch=$EXACT_BRANCH"
     echo "exact_commit=$EXACT_COMMIT"
     echo "exact_source_worktree=$EXACT_SOURCE_WORKTREE"
-    echo "exact_lineage=fc8775a9a5+7cabccac5f+4c9752cd67+6a9c56ac13"
-    echo "delta=artifact-tag,run-target:direct-scroll,stage0-control-seconds:180-to-420,stage0-dwell-seconds:180-to-10"
+    echo "exact_lineage=$EXACT_LINEAGE"
+    echo "delta=$INTEGRATION_DELTA"
     echo "installed_build=$INSTALLED_BUILD"
     echo "module_archive_build=$MODULE_ARCHIVE_BUILD"
     echo "archive_installed_build_relation=$ARCHIVE_INSTALLED_BUILD_RELATION"

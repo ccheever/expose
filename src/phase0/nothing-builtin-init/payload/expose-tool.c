@@ -5856,10 +5856,14 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
     }
     // @ref LLP 0157#5-direct-manipulation-scroll — direct-scroll is a
     // scene-only target: no haptic, glyph, or marker actuation rides on it.
+    // @ref LLP 0157#12-on-screen-keyboard — text-input is likewise a
+    // fixed touch-owned scene; its key surface and controlled field stay in
+    // the authenticated Exact/Expose transaction rather than marker modes.
     // 'counter' (or an absent run_target) is the default scene and the only
     // scene the marker path may run on.
     if (run_target != 0 && strcmp(run_target, "counter") != 0) {
-        if (strcmp(run_target, "direct-scroll") != 0 ||
+        if ((strcmp(run_target, "direct-scroll") != 0 &&
+                    strcmp(run_target, "text-input") != 0) ||
                 (haptic_mode != 0 && strcmp(haptic_mode, "off") != 0) ||
                 (glyph_mode != 0 && strcmp(glyph_mode, "off") != 0) ||
                 (marker_mode != 0 && strcmp(marker_mode, "off") != 0)) {

@@ -51,7 +51,7 @@ def has_error(manifest, needle):
 def main():
     registry, dispatch = load()
     check("registry in sync with C dispatch table", True)
-    check("all commands classified (104)", len(registry["commands"]) == 104,
+    check("all commands classified (109)", len(registry["commands"]) == 109,
           "got %d" % len(registry["commands"]))
 
     for command_name in ["remount-path-rw", "remount-path-ro"]:
@@ -77,8 +77,16 @@ def main():
           str(scroll_manifest["errors"]))
     run_target_admitted = scroll_command["enum_args"]["6"]
     check("registry carries the run_target scene allowlist at argv[6]",
-          run_target_admitted == ["counter", "direct-scroll"],
+          run_target_admitted == ["counter", "direct-scroll", "text-input"],
           repr(run_target_admitted))
+    text_input_recipe = os.path.join(
+        validate.REPO, "src", "phase0", "nothing-builtin-init", "payload",
+        "expose-rung12-n-black-text-input-target.rc")
+    text_input_manifest = validate.validate_recipe(
+        text_input_recipe, registry, dispatch)
+    check("rung12 text-input recipe parses clean",
+          not text_input_manifest["errors"],
+          str(text_input_manifest["errors"]))
 
     m = run_fixture("ok_noncredit_module_list.rc", registry, dispatch)
     check("noncredit module-list command parses clean", not m["errors"],
