@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-21 (risk-retirement rungs added; rung 10 candidate 325 failed to restore Count: 0 and lost its post-reconnect replay, candidate 326 was superseded unrun, and candidate 327 is staged with reconnect-gated host replay plus exact failure attribution; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS work advanced through v36, image 171's v37 WMS contract refusal, and a corrected stock/native differential; device variants are paused at the unresolved vendor-service/modem-offload boundary)
+**Revised:** 2026-08-23 (rung 17b connected an outgoing native T-Mobile VoLTE call; Stage-2 Image 205 reached configured native AGM RX/TX graphs but correctly stopped at the protected Awinic speaker boundary; safe TX-only and receiver-route discriminators recorded)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -1638,6 +1638,57 @@ rung 10b's delivery-from-idle evidence. The modem remains Bar B native-only
 per LLP 0104 and shape-3/4-heavy per LLP 0156. If IMS requires a prohibited
 Android policy stack, record that architectural wall rather than importing it
 under the label "modem firmware."
+
+**Stage-2 call-audio boundary, 2026-08-23.** N-CLEAR has now connected an
+outgoing native T-Mobile VoLTE call through CONVERSATION and clean END without
+Android, retiring the registration-and-dial portion of the earlier uncertainty.
+Image 205 then brought up the secure ADSP FastRPC transport and open listeners,
+mounted the installed DSP module partition read-only, loaded the required DSP
+dynamic modules, returned 0 from `agm_init`, and configured both voice AIFs,
+session/device/pair metadata, connections, physical mixer routes, and RX/TX
+hostless sessions. It stopped before dial and before session start because the
+instantiated RX graph contains Awinic speaker-protection tag `0xc0000029` with
+modules `0x10013d01` and `0x10013d02`. Stock PAL owns that path's calibration,
+VI feedback, and CPS policy; importing PAL would violate this rung's native-only
+boundary, while simply disabling the native client's fail-closed check could
+damage the amp or speaker. This is an architectural wall to record, not a guard
+to bypass.
+
+The exact retained ACDB/QWSP pair can separate the safe handset topology before
+another target image exists. An offline `ACDB_CMD_GET_TAGS_FROM_GKV` query found
+the speaker RX tag `0xc0000029` and both protected modules (`0x10013d01` at IID
+`0x49ee`, `0x10013d02` at IID `0x49f0`). The handset RX graph instead has seven
+tags and none of the known SP/VI/CPS tags or either protected module. Both
+speaker-mic and handset-mic TX graphs are clear of those tags. The handset route
+still traverses Awinic device 0, but under its vendor `Receiver` profile with
+device 1 disabled and `handset_protection_enabled=0`; it is not the protected
+loudspeaker graph. `tools/rung17b/query_acdb_graph_tags.c` is the reproducible
+host-side inspector for this pre-device safety check.
+
+The safe discriminator order is therefore:
+
+1. Prefer a bounded TX-only proof: preserve the safe handset RX graph as an
+   unstarted control-plane half, because open AudioReach PAL commit
+   `88ad5461a87735124c2daa321a114c5806445e4b` assigns VCPM VSID on RX before TX
+   channel info and graph prepare. Start only the handset-mic TX graph and do
+   not apply receiver controls or start RX. This does not energize an output
+   transducer and proves native uplink audio on an independently recorded fleet
+   peer, but does not complete rung 17b's two-way-audio requirement.
+2. For bounded two-way voice, start the statically validated handset receiver
+   RX graph under the Awinic device-0 `Receiver` profile, then pair it with the
+   same native TX proof. The runtime pre/post SP/VI/CPS rejection remains
+   mandatory.
+3. A raw or deliberately unprotected Awinic-speaker experiment is not an
+   autonomous next step. Even though rung-11 Image 287 bounded this exact amp to
+   an approximately six-second tone, sustained call-level use is a different
+   risk. It requires explicit owner sign-off on the exact image, duration,
+   level, stop condition, and attended recovery plan. That diagnostic still
+   would not establish a production call-audio architecture.
+
+The retained Stage-2 AGM binary has the speaker guard compiled in and exposes
+no runtime bypass. A TX-only or receiver-route experiment therefore needs a new
+bounded binary from the already pinned open AudioReach source closure; it is
+not authorized merely by the existence of the retained diagnostic binary.
 
 The current N-PINK implementation is deliberately fail-closed around one
 canonical call target. QMI control and call audio must embed and verify the
