@@ -406,7 +406,7 @@ them into this repository. The cards all show an activation deadline of
 | `1` | `+1 650-468-1718` | `N-PINK` | `003163628001520` | SIM 1 | Installed; ADB verified `LOADED`, `T-Mobile`, MCC/MNC `310260` on 2026-08-22 |
 | `2` | `+1 650-444-6497` | `N-SILVER` | `00339362A000940` | SIM 1 | Installed; ADB verified `LOADED`, T-Mobile `310260` in SIM 1 on LTE, with SIM 2 absent, on 2026-08-22 |
 | `3` | `+1 650-841-2167` | `N-CLEAR` | `00339362A001843` | SIM 1 | Installed; ADB verified both slots `LOADED`, T-Mobile `310260` in SIM 1 and preserved Verizon `311480` in SIM 2, both on LTE, on 2026-08-22 |
-| `4` | `+1 650-841-2168` | `N-BLACK-CASE` | `00333366J002730` | SIM 1 | Planned; both slots reported absent before installation |
+| `4` | `+1 650-841-2168` | `N-BLACK-CASE` | `00333366J002730` | SIM 1 | Installed; ADB verified `LOADED`, T-Mobile `310260` in SIM 1 on LTE, with SIM 2 absent, on 2026-08-22 |
 | `5` | `+1 650-841-2171` | `N-BLACK` | `003383658003733` | SIM 1 | Planned; both slots reported absent before installation |
 
 Treat the handwritten number on the SIM carrier as the allocation authority
