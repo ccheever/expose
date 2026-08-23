@@ -29,6 +29,8 @@ EXPECTED_IMAGE_SIZE="100663296"
 
 ADB="${ADB:-$HOME/Library/Android/sdk/platform-tools/adb}"
 FASTBOOT="${FASTBOOT:-$HOME/Library/Android/sdk/platform-tools/fastboot}"
+TIMEOUT="${TIMEOUT:-/opt/homebrew/bin/timeout}"
+STDBUF="${STDBUF:-/usr/bin/stdbuf}"
 RUN_ROOT="${RUN_ROOT:-$HOME/expose-build/firmware/nothing-4a-pro/n-black-case-7b}"
 CANDIDATE_IMAGE="${CANDIDATE_IMAGE:-$RUN_ROOT/images/rung7b-cold-boot-012.img}"
 STOCK_IMAGE="${STOCK_IMAGE:-$RUN_ROOT/images/restore-stock-boot_a.img}"
@@ -36,6 +38,7 @@ MODE="${1:-}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 BUNDLE="${2:-$RUN_ROOT/bundles/$STAMP-${MODE#--}}"
 SUMMARY="$BUNDLE/summary.txt"
+ACM_PID=""
 
 die() {
     printf 'ERROR: %s\n' "$*" >&2
@@ -74,6 +77,74 @@ fastboot_present() {
     "$FASTBOOT" devices </dev/null 2>/dev/null |
         awk -v serial="$SERIAL" '$1 == serial { found = 1 } END { exit !found }'
 }
+
+capture_serial_nodes() {
+    local node
+    for node in /dev/cu.usbmodem* /dev/tty.usbmodem*; do
+        if [ -e "$node" ]; then
+            printf '%s\n' "$node"
+        fi
+    done
+    return 0
+}
+
+resolve_fresh_console() {
+    capture_serial_nodes | awk '/\/cu\.usbmodem/ { print; exit }'
+}
+
+start_acm_capture() {
+    (
+        local reader_pid="" device="" deadline
+        stop_reader() {
+            if [ -n "$reader_pid" ]; then
+                kill "$reader_pid" 2>/dev/null || true
+                wait "$reader_pid" 2>/dev/null || true
+            fi
+            exit 0
+        }
+        trap stop_reader TERM INT
+        deadline=$((SECONDS + 680))
+        printf 'event=acm_wait_begin timestamp_utc=%s\n' "$(date -u +%Y%m%dT%H%M%SZ)"
+        while [ "$SECONDS" -lt "$deadline" ]; do
+            device="$(resolve_fresh_console)"
+            if [ -z "$device" ] || [ ! -e "$device" ]; then
+                sleep 1
+                continue
+            fi
+            printf '%s\n' "$device" >"$BUNDLE/acm-device.txt"
+            printf 'event=acm_open device=%s timestamp_utc=%s\n' \
+                "$device" "$(date -u +%Y%m%dT%H%M%SZ)"
+            /bin/stty -f "$device" 115200 raw -echo >"$BUNDLE/acm-stty.txt" 2>&1 || true
+            "$TIMEOUT" 650 "$STDBUF" -o0 /bin/cat "$device" 2>/dev/null &
+            reader_pid="$!"
+            wait "$reader_pid" 2>/dev/null || true
+            reader_pid=""
+            printf 'event=acm_closed device=%s timestamp_utc=%s\n' \
+                "$device" "$(date -u +%Y%m%dT%H%M%SZ)"
+            sleep 1
+        done
+    ) >"$BUNDLE/acm.log" 2>&1 &
+    ACM_PID="$!"
+}
+
+stop_acm_capture() {
+    [ -n "$ACM_PID" ] || return 0
+    kill "$ACM_PID" 2>/dev/null || true
+    for _ in 1 2 3; do
+        kill -0 "$ACM_PID" 2>/dev/null || break
+        sleep 1
+    done
+    if kill -0 "$ACM_PID" 2>/dev/null; then
+        kill -9 "$ACM_PID" 2>/dev/null || true
+    fi
+    wait "$ACM_PID" 2>/dev/null || true
+    ACM_PID=""
+}
+
+cleanup() {
+    stop_acm_capture
+}
+trap cleanup EXIT INT TERM
 
 wait_fastboot() {
     local seconds="${1:-90}"
@@ -201,11 +272,19 @@ verify_common() {
 }
 
 temporary_boot() {
-    local started_at ended_at elapsed_seconds
+    local started_at ended_at elapsed_seconds preexisting_acm
 
     capture_adb_baseline
     enter_fastboot
     capture_fastboot_baseline
+    require_file "$TIMEOUT"
+    require_file "$STDBUF"
+    preexisting_acm="$(capture_serial_nodes)"
+    if [ -n "$preexisting_acm" ]; then
+        printf '%s\n' "$preexisting_acm" >"$BUNDLE/preexisting-acm.txt"
+        die "preexisting usbmodem node makes stage0 ACM attribution ambiguous"
+    fi
+    start_acm_capture
     started_at="$(date +%s)"
     "$FASTBOOT" -s "$SERIAL" boot "$CANDIDATE_IMAGE" </dev/null >"$BUNDLE/fastboot-boot-candidate.txt" 2>&1 ||
         die "temporary fastboot boot failed"
@@ -227,8 +306,13 @@ temporary_boot() {
     done
     ended_at="$(date +%s)"
     elapsed_seconds=$((ended_at - started_at))
+    sleep 2
+    stop_acm_capture
+    grep -aE 'EXACTPHONE|payload_|execution=|touch=|scroll=|error=|result=failed' \
+        "$BUNDLE/acm.log" >"$BUNDLE/acm-diagnostic.txt" 2>/dev/null || true
     record "temporary_boot.return=$result"
     record "temporary_boot.elapsed_seconds=$elapsed_seconds"
+    record "temporary_boot.acm_log=$BUNDLE/acm.log"
     [ "$result" != none ] || die "temporary image did not return within 620 seconds"
     if [ "$result" = fastboot ]; then
         return_stock_from_fastboot
