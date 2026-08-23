@@ -231,6 +231,15 @@ jq \
 chmod 0644 "$NEW_ROOT/expose-noncredit-image.json"
 cp "$0" "$OUTPUT_DIR/integration-evidence/"
 
+# Optional: keep the kernel console alive across suspend/resume so ramoops
+# captures the device suspend/resume sequence past the normal
+# "Suspending console(s)" cutoff. Diagnostic only — it does not change PM
+# behaviour, only visibility. Candidates 328-330 all went dark at that cutoff.
+EXTRA_CMDLINE=""
+if [ "${NO_CONSOLE_SUSPEND:-0}" = 1 ]; then
+    EXTRA_CMDLINE=" no_console_suspend"
+fi
+
 PATH="$BUILD_ROOT/tools/bin:$PATH" \
 KERNEL_BASE_DIR="$KERNEL_BASE" \
 KERNEL_COMMIT="$BASE_KERNEL_COMMIT" \
@@ -239,7 +248,7 @@ ABI_SYMLIST="$BASE_KERNEL_OUT/abi_symbollist.raw" \
 CLANG_DIR="$CLANG_DIR" \
 SYSTEM_TRUSTED_KEYS="$TRUSTED_KEY" \
 BUILTIN_INITRAMFS_DIR="$NEW_ROOT" \
-BOOT_CMDLINE_APPEND="rdinit=/expose-init init=/expose-init expose.probe=$OUTPUT_LABEL panic=30 ramoops.mem_address=0xaffbff000 ramoops.mem_size=0x400000 ramoops.record_size=0 ramoops.console_size=0x200000 ramoops.pmsg_size=0x200000 ramoops.ftrace_size=0 ramoops.mem_type=2" \
+BOOT_CMDLINE_APPEND="rdinit=/expose-init init=/expose-init expose.probe=$OUTPUT_LABEL panic=30 ramoops.mem_address=0xaffbff000 ramoops.mem_size=0x400000 ramoops.record_size=0 ramoops.console_size=0x200000 ramoops.pmsg_size=0x200000 ramoops.ftrace_size=0 ramoops.mem_type=2${EXTRA_CMDLINE}" \
 DISABLE_MODULE_SIG_PROTECT=1 \
 KBUILD_BUILD_USER=kleaf \
 KBUILD_BUILD_HOST=expose-rung10-system-freeze \
