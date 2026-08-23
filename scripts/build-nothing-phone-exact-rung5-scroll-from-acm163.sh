@@ -90,7 +90,19 @@ require_sha256() {
         die "SHA-256 mismatch for $path: expected $expected, got $actual"
 }
 
+require_static_aarch64_elf() {
+    local path="$1"
+
+    require_file "$path"
+    readelf -h "$path" | grep -Eq 'Machine:[[:space:]]+AArch64$' ||
+        die "staged executable is not AArch64: $path"
+    if readelf -l "$path" | grep -q 'Requesting program interpreter'; then
+        die "staged executable is dynamically linked: $path"
+    fi
+}
+
 command -v jq >/dev/null 2>&1 || die "jq is required"
+command -v readelf >/dev/null 2>&1 || die "readelf is required"
 git -C "$REPO_ROOT" merge-base --is-ancestor \
     "$REAL_TOUCH_IMPLEMENTATION_COMMIT" HEAD ||
     die "Expose checkout predates the real evdev-to-Exact implementation"
@@ -111,6 +123,10 @@ require_sha256 "$PAYLOAD" "$PAYLOAD_SHA256"
 require_sha256 "$TOUCH_LIST" "$TOUCH_LIST_SHA256"
 require_sha256 "$INPUT_DIR/expose-exact-native-host-gate" "$EXACT_HOST_SHA256"
 require_sha256 "$INPUT_DIR/expose-tool" "$EXPOSE_TOOL_SHA256"
+# @ref LLP 0157#6-fling-physics — the attended phone path must be executable
+# by the target itself; a host-native gate cannot earn physical evidence.
+require_static_aarch64_elf "$INPUT_DIR/expose-exact-native-host-gate"
+require_static_aarch64_elf "$INPUT_DIR/expose-tool"
 require_sha256 "$INPUT_DIR/touchpanel_event_notify.ko" "$TOUCH_NOTIFY_SHA256"
 require_sha256 "$INPUT_DIR/spi-msm-geni.ko" "$TOUCH_SPI_SHA256"
 require_sha256 "$INPUT_DIR/ft3683g.ko" "$TOUCH_FT3683G_SHA256"

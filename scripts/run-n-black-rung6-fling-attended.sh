@@ -19,9 +19,9 @@ EXPECTED_ADB_USB="usb:2-1.2"
 EXPECTED_PRODUCT="FroggerPro"
 EXPECTED_BUILD="2603231635"
 EXPECTED_SLOT="_a"
-EXPECTED_IMAGE_SHA256="256c7fc6bdabfabdec8d6b9f0bbfaf9d5100c2abf369a04298bc8d4d8cc0fc32"
-RUN_ROOT="${RUN_ROOT:-/Users/ccheever/n-black-rung6-001}"
-ARTIFACT_NAME="bootimg-exactphone-n-black-rung6-fling-from-acm163-001"
+EXPECTED_IMAGE_SHA256="@PIN_BOOT_IMAGE_SHA256@"
+RUN_ROOT="${RUN_ROOT:-/Users/ccheever/n-black-rung6-002}"
+ARTIFACT_NAME="bootimg-exactphone-n-black-rung6-fling-from-acm163-002"
 BOOT_IMAGE="${BOOT_IMAGE:-$RUN_ROOT/$ARTIFACT_NAME/boot.img}"
 LOCK_PATH="${N_BLACK_LOCK_PATH:-/Users/ccheever/n-black-phone.lock}"
 PLATFORM_TOOLS="${PLATFORM_TOOLS:-/Users/ccheever/Library/Android/sdk/platform-tools}"
@@ -306,6 +306,8 @@ recover_stock_bounded
 } >"$EVIDENCE_ROOT/postflight.txt"
 grep -Fqx "build=$EXPECTED_BUILD" "$EVIDENCE_ROOT/postflight.txt" ||
     die "stock Android did not return on the installed build"
+grep -Fqx "boot_completed=1" "$EVIDENCE_ROOT/postflight.txt" ||
+    die "stock Android did not finish booting"
 grep -Fqx "slot=$EXPECTED_SLOT" "$EVIDENCE_ROOT/postflight.txt" ||
     die "stock Android returned on an unexpected slot"
 SESSION_ACTIVE=0
@@ -359,6 +361,24 @@ awk '
 
 {
     cat "$EVIDENCE_ROOT/physical-fling-summary.txt"
+    accepted_ups="$(sed -n 's/^accepted_ups=//p' "$EVIDENCE_ROOT/physical-fling-summary.txt")"
+    fling_begins="$(sed -n 's/^physical_fling_begins=//p' "$EVIDENCE_ROOT/physical-fling-summary.txt")"
+    fling_frames="$(sed -n 's/^physical_fling_frames=//p' "$EVIDENCE_ROOT/physical-fling-summary.txt")"
+    fling_settles="$(sed -n 's/^physical_fling_settles=//p' "$EVIDENCE_ROOT/physical-fling-summary.txt")"
+    nonzero_distances="$(sed -n 's/^physical_fling_nonzero_distances=//p' "$EVIDENCE_ROOT/physical-fling-summary.txt")"
+    overscroll_stretches="$(sed -n 's/^overscroll_stretches=//p' "$EVIDENCE_ROOT/physical-fling-summary.txt")"
+    spring_backs="$(sed -n 's/^overscroll_spring_backs=//p' "$EVIDENCE_ROOT/physical-fling-summary.txt")"
+    if [ "${accepted_ups:-0}" -ge 3 ] &&
+        [ "${fling_begins:-0}" -ge 2 ] &&
+        [ "${fling_frames:-0}" -ge 4 ] &&
+        [ "${fling_settles:-0}" -ge 2 ] &&
+        [ "${nonzero_distances:-0}" -ge 2 ] &&
+        [ "${overscroll_stretches:-0}" -ge 1 ] &&
+        [ "${spring_backs:-0}" -ge 1 ]; then
+        echo "physical_fling_machine_gate=yes"
+    else
+        echo "physical_fling_machine_gate=no"
+    fi
     summary_frames="$(sed -n 's/^.*scroll=fling-summary total_fling_frames=\([0-9][0-9]*\).*$/\1/p' "$EVIDENCE_ROOT/acm.log" | tail -1)"
     echo "reported_total_fling_frames=${summary_frames:-0}"
     if "$RG" -a -q 'execution=stage0-noncredit result=passed target=direct-scroll .*archive_installed_build_relation=match-declared' "$EVIDENCE_ROOT/acm.log"; then
@@ -374,6 +394,13 @@ awk '
     echo "visible_coast_deceleration_stable_stop=owner-required"
     echo "bounded_elastic_return=owner-required"
 } | tee "$EVIDENCE_ROOT/review.txt"
+
+grep -Fqx 'physical_fling_machine_gate=yes' "$EVIDENCE_ROOT/review.txt" ||
+    die "post-armed physical fling/settle and overscroll evidence is incomplete"
+grep -Fqx 'direct_scroll_transaction_passed=yes' "$EVIDENCE_ROOT/review.txt" ||
+    die "the authenticated direct-scroll transaction did not pass"
+grep -Fqx 'attended_completion=done-button' "$EVIDENCE_ROOT/review.txt" ||
+    die "the session did not end through authenticated DONE"
 
 cat >"$EVIDENCE_ROOT/owner-observation.txt" <<'EOF'
 visible_coast_deceleration_stable_stop=UNRECORDED
