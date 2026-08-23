@@ -29,6 +29,7 @@ RUN_ROOT="${RUN_ROOT:-/home/ccheever/n-clear-rung17b-dcm-discovery-call}"
 BOOT_IMAGE="${BOOT_IMAGE:-$RUN_ROOT/boot.img}"
 CONTROLLER="${CONTROLLER:-/home/ccheever/discovery_dial_controller.py}"
 LOCK_PATH="${N_CLEAR_LOCK_PATH:-/home/ccheever/n-clear-phone.lock}"
+N_CLEAR_LOCK_FD="${N_CLEAR_LOCK_FD:-}"
 CAPTURE_SECONDS="${CAPTURE_SECONDS:-660}"
 DISCOVERY_DIAL_ARMED="${DISCOVERY_DIAL_ARMED:-0}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -67,8 +68,17 @@ command -v python3 >/dev/null 2>&1 || die "python3 is unavailable"
 mkdir -p "$EVIDENCE_ROOT"
 chmod 0700 "$EVIDENCE_ROOT"
 : >"$EVIDENCE_ROOT/timeline.txt"
-exec 9>"$LOCK_PATH"
-flock -n 9 || die "another session owns N-CLEAR"
+if [ -n "$N_CLEAR_LOCK_FD" ]; then
+    [[ "$N_CLEAR_LOCK_FD" =~ ^[0-9]+$ ]] || die "N_CLEAR_LOCK_FD is not numeric"
+    [ -e "/proc/$$/fd/$N_CLEAR_LOCK_FD" ] || die "inherited N-CLEAR lock fd is closed"
+    [ "$(stat -Lc '%d:%i' "/proc/$$/fd/$N_CLEAR_LOCK_FD")" = \
+        "$(stat -Lc '%d:%i' "$LOCK_PATH")" ] ||
+        die "inherited N-CLEAR lock fd does not name the canonical lock"
+    flock -n "$N_CLEAR_LOCK_FD" || die "inherited N-CLEAR lock is not owned"
+else
+    exec 9>"$LOCK_PATH"
+    flock -n 9 || die "another session owns N-CLEAR"
+fi
 echo "$EVIDENCE_ROOT" >"$RUN_ROOT/LATEST"
 adb devices -l </dev/null >"$EVIDENCE_ROOT/adb-devices-preflight.txt"
 target_count="$(adb devices </dev/null | awk -v s="$SERIAL" '$1 == s && $2 == "device" {n++} END{print n+0}')"

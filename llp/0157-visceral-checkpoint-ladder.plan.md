@@ -6852,6 +6852,17 @@ fleet-listener is ready; retain the physical-device lock, serial pin, radio
 POWER_OFF plus 25-second isolation, receiver-only route, protection guard, and
 exact-stock restore.
 
+The held Step-2 wrapper makes that boundary executable without granting
+authority by artifact possession. It requires a fresh owner-go token and an
+explicit attended-listen or automated-tone readiness token, holds the peer and
+caller locks as one transaction, auto-answers only a live N-SILVER ringing
+state, and verifies peer speakerphone selection. Automated mode additionally
+locks N-PINK and reduces separate TX/RX recordings with a privacy-closed 100 ms
+Hann-window 1 kHz detector; attended mode records nonce-bound direction results.
+Both modes join the acoustic result to the reconstructed Image-210 RX/TX graph
+record and an independent exact-stock postflight. This offline preparation
+does not permit a call while the peer or acoustic setup is absent.
+
 ### 17c. SMS
 
 Send one SMS through the native telephony service and receive an independently

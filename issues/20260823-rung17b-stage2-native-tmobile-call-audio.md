@@ -262,3 +262,27 @@ and the owner confirms that the acoustic fleet-listener is ready. Preserve the
 same lock, serial pin, radio `POWER_OFF` plus 25-second isolation gate,
 receiver-only route, active protection guard, and exact-stock restore. The raw
 or protected loudspeaker remains outside authorization.
+
+Offline preparation for that handoff is staged but grants no execution
+authority. `scripts/run-n-clear-rung17b-stage2-step2.sh` refuses unless it is
+given the exact Image 210 hash, a fresh `GO_IMAGE_210_STEP2` owner token, and
+one of two explicit acoustic-readiness contracts. It acquires N-CLEAR and
+N-SILVER together (plus N-PINK for automated capture), verifies every serial,
+stock build/slot/SIM state, peer operator and idle state, passes the inherited
+N-CLEAR lock into the serial-pinned runner, auto-answers N-SILVER only after a
+real ringing state, verifies its stock UI's speakerphone selection, and runs
+the existing airplane `POWER_OFF` plus 25-second gate. Its wrapper postflight
+also recovers a returned fastboot device if needed and independently requires
+the exact stock kernel, airplane mode 0, and both N-CLEAR SIMs loaded.
+
+The automated option uses one bounded stock AAudio recorder on N-SILVER for
+the TX listening point and one on N-PINK near N-CLEAR's earpiece for RX. It
+defines separate five-second 1 kHz windows after peer connection and pipes
+each volatile WAV through `tools/rung17b/detect_pcm_wav_tone.py`; raw PCM is
+never retained in host evidence and the phone-side temporary files are
+deleted. The detector reuses rung 11's 100 ms Hann-window method, defaults to
+the same -30 dBFS threshold, checks stereo channels independently, and emits
+only bounded aggregates. The attended mode instead records independent,
+nonce-bound TX and RX heard/not-heard results. The automated N-SILVER recorder
+still needs its first in-call concurrency check, so the owner must choose and
+set up either method before the wrapper may run.
