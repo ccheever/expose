@@ -61,12 +61,28 @@ there is no RX/TX voice path. Source: Builder-2 branch `ims-dcm-call-tmobile-195
 - Peer for a live connected call: the consenting T-Mobile fleet phone N-SILVER,
   using its compiled literal (never write it to the console); arm with
   `DISCOVERY_DIAL_ARMED=1`. Keep every run exact-stock-restored.
+- Builder-2 is reached only as `ccheever@100.65.137.99`; the Minisforum is
+  `ccheever@100.126.225.7`. Do not use the stale `build-machine` or
+  `expo-build-1000` aliases. Every N-CLEAR `adb`/`fastboot` command runs on the
+  Minisforum and is pinned to serial `00339362A001843`.
+- Transfer each completed boot image directly from Builder-2 to the Minisforum
+  over Tailscale; never route it through the Mac with `scp -3`:
+
+  ```sh
+  ssh ccheever@100.65.137.99 "scp -o StrictHostKeyChecking=accept-new /home/ccheever/expose-build/probes/nothing-4a-pro/<label>/boot.img ccheever@100.126.225.7:/home/ccheever/n-clear-rung17b-dcm-discovery-call/boot-stage2-<N>.img"
+  ```
+
+- Serialize physical access with `/home/ccheever/n-clear-phone.lock`. If a
+  coordinated peer owns it, wait and retry after that peer restores stock and
+  releases the lock. A receiver two-way run additionally requires N-SILVER
+  (`00339362A000940`) to be visible on the Minisforum before arming.
 
 ## Progress 2026-08-23 (foundational build de-risked)
 
 Both open-source audio binaries now **build cleanly** on Builder-2 (the biggest
 unknown — that the fully-open AudioReach build works here — is resolved). Saved
-durably at `expo-build-1000:~/expose-build/stage2-audio-binaries/`:
+durably on Builder-2 (`ccheever@100.65.137.99`) under
+`~/expose-build/stage2-audio-binaries/`:
 
 - **`expose-agm-call-audio`** — AudioReach Graph Manager voice-call client, 1.46 MB
   static aarch64 ELF, sha256 `c8a0f37fc4adaef7ab96bf0eb1e52b74597bdf0099d6b4b3fe27eb7d24a5f4e4`.
