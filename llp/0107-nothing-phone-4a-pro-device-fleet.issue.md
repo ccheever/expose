@@ -5,7 +5,7 @@
 **Systems:** Hardware, Device Support, Operations
 **Author:** Charlie Cheever / Claude Opus 4.6
 **Date:** 2026-04-12
-**Revised:** 2026-08-22 (T-Mobile SIM allocation and N-PINK verification)
+**Revised:** 2026-08-23 (N-BLACK-CASE unlock and rung-7b staging)
 **Related:** LLP 0091, LLP 0103, LLP 0104, LLP 0105, LLP 0106, LLP 0109, LLP 0113, LLP 0122, LLP 0123
 
 ## Summary
@@ -121,7 +121,7 @@ recoverable; ambiguity is not.** Capture evidence first.
 | **Pink** | Pink | A069P | 12 GB / 256 GB | A10400316 | 2026-02-10 | **Experiment** | **Recovered from EDL to Android/ADB on 2026-04-27 per LLP 0113; persistent source-kernel stage0 `boot_a` flash/restore passed on 2026-04-29 UTC per LLP 0114** |
 | **Silver / Unit 2** | Silver | A069P | TBD | TBD | TBD | **Experiment** | **Linux-side baseline captured; non-persistent source-kernel built-in initramfs PID 1 probes succeeded, and a persistent source-kernel stage0 `boot_a` flash/restore drill passed on 2026-04-28 per LLP 0114** |
 | **Clear / Unit 3** | Silver | A069P | 12 GB / 256 GB | A10400339 | 2026-03-14 | **Experiment-capable reserve** | Silver phone in clear case; retail-box identifiers and first stock captures recorded on 2026-04-28; bootloader unlocked; non-persistent source-kernel and 30-second stage0 control-plane probes returned to Android |
-| **N-BLACK-CASE / Unit 4** | Black, clear case | A069P | 8 GB / 128 GB | A10400333 | 2026-07-07 | **Deep reserve** | Retail, stock Android, and locked-bootloader intake complete on Bones; EEA build `2604241447`, OEM unlock permitted, bootloader still locked |
+| **N-BLACK-CASE / Unit 4** | Black, clear case | A069P | 8 GB / 128 GB | A10400333 | 2026-07-07 | **Experiment (unlocked)** | EEA build `2604241447`; bootloader unlocked 2026-08-22 UTC; exact-build rung-7b candidate and stock `boot_a` restore staged on Bones, read-only preflight passed |
 | **N-BLACK / Unit 5** | Black, uncased | A069P | 12 GB / 256 GB | A10400338 | 2026-05-12 | **Experiment (unlocked)** | Retail, stock Android, and locked-bootloader intake complete on Bones; non-EEA build `2603231635`; **bootloader unlocked 2026-08-23 UTC by owner instruction for the rung-6/12 lane** — userdata wiped, stock `2603231635` retained, USB debugging re-enabled post-wipe |
 
 **Current fleet state (revised 2026-08-21):** the pink unit has been recovered from
@@ -148,8 +148,10 @@ then returned to stock Android, so it is now an experiment-capable reserve
 rather than a sealed or locked reserve. Units 4 and 5 have arrived and their
 retail and visual identities are recorded below. Their first ADB handshakes,
 stock captures, and locked bootloader captures completed on the Bones Mac mini
-on 2026-08-21 local time (2026-08-22 UTC). Both remain locked, stock deep
-reserves.
+on 2026-08-21 local time (2026-08-22 UTC). Both units were subsequently
+promoted to experiment roles and unlocked by explicit owner instruction:
+N-BLACK for rung 6/12, and N-BLACK-CASE for rung 7b. Both retained their named
+stock build after the unlock wipe.
 
 ### Pink unit (current primary)
 
@@ -324,6 +326,28 @@ UTC):
 Because it is the fleet's first 8 GB / 128 GB unit, do not reuse 12 GB / 256 GB
 partition-layout assumptions, factory images, or restore sets until its layout
 has been explicitly compared. Keep the clear case with this unit.
+
+Rung-7b preparation on 2026-08-23:
+
+- Bootloader unlock evidence:
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260822T082303Z-n-black-case-unlocked/`;
+  live fastboot reports serial `00333366J002730`, product `FroggerPro`,
+  `unlocked=yes`, current slot `a`, `is-userspace=no`, and `boot_a` size
+  `0x6000000`.
+- Live Android returned on the same EEA build and reports stock kernel fragment
+  `6.6.92-android15-8-g3637f4904cf5-ab13944661-4k`, slot `_a`, verified-boot
+  state `orange`, and battery `100`.
+- Exact published `2604241447` stock `boot.img` is staged on Bones as the
+  `boot_a` restore image, size `100663296`, SHA-256
+  `9fd6503e2e8fd464b76cb1ce890050be2d0f8dec725bca86fdf935dac484beb6`.
+- Exact-build Expose candidate `rung7b-cold-boot-002.img`, size `100663296`,
+  SHA-256
+  `18cbc566e8f9a834f7c8810bc41d56bff6ff052cac66b57717c5f1159b9c333c`,
+  and the serial-pinned attended runner are staged under
+  `/Users/ccheever/expose-build/firmware/nothing-4a-pro/n-black-case-7b/`.
+  Read-only preflight passed in bundle
+  `bundles/20260823T083251Z-attended-rung7b-002`; the persistent write and
+  human on-panel observation remain pending.
 
 ### N-BLACK / Unit 5 (new intake)
 

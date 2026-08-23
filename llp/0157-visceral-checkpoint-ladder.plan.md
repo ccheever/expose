@@ -170,7 +170,7 @@ person in the room sees.
 | 4 | Reproducible known-good build — **complete 2026-08-08** | A clean pinned build boots and repeats tap, text, and haptic proof | complete | routine + attended spot-check |
 | 5 | Direct-manipulation scroll — **complete 2026-08-12** | A list continuously follows a held finger | complete (prove-sampled present, image 201: ~16–25 ms/frame, owner felt it track smoothly) | routine + attended run |
 | 6 | Fling physics | Release coasts and decelerates to a stable stop | days–week | routine + attended run |
-| 7 | Cold boot and persistent rootfs — **stage 7a complete 2026-08-12** (a marker written from the Expose surface survived a physical power cycle); 7b (untethered `boot_a`) remains | Power on reaches Expose without the tether and state survives | 7a complete; 7b unauthorized | **LLP 0120 S1b; owner-authorized flash** |
+| 7 | Cold boot and persistent rootfs — **stage 7a complete 2026-08-12** (a marker written from the Expose surface survived a physical power cycle); N-BLACK-CASE 7b authorized and staged 2026-08-23 | Power on reaches Expose without the tether and state survives | 7a complete; 7b exact-build preflight passed, attended cold-boot observation pending | **LLP 0120 S1b; owner-authorized flash** |
 | 7c | Trustworthy update and recovery | A good A/B update commits; a deliberately bad one rolls back with user data intact; recovery and factory reset work | high-risk, unstarted | **LLP 0068/0066; destructive writes separately authorized** |
 | 8 | Measured 120 Hz interaction | The proven scroll path presents at measured 120 Hz | prove-sampled decoupling landed (image 201: ~16–25 ms ≈ 40–60 fps, ~7× over 193's ~157 ms); 120 Hz (8.3 ms) still needs the render/aarch64/dirty-rect follow-on | routine + attended run |
 | 9 | Power and thermal sanity | An extended session is stable without diagnostic rail forcing | weeks | routine + attended run |
@@ -655,14 +655,14 @@ write and readback passed for the rootfs seed. S1 remains incomplete until a
 marker is written and read back from a visible Expose shell after reboot and a
 physical power cycle.
 
-The concrete procedure is drafted in
+The concrete procedure is active in
 [LLP 0162](./0162-nothing-s1b-cold-boot-persistence-procedure.plan.md)
-(`Draft`, awaiting owner review). It splits this rung into stage 7a — the
-metadata-only S1b persistence proof from a `fastboot boot`-supplied image,
-which is what the existing authorizations cover — and stage 7b, the `boot_a`
-install that actually removes the tether, which it does not authorize. It
-recommends N-SILVER as the first unit and records the contradictions it found
-among the governing documents.
+(`Active`). It splits this rung into stage 7a — the metadata-only S1b
+persistence proof from a `fastboot boot`-supplied image — and stage 7b, the
+`boot_a` install that removes the tether. Stage 7a ran on N-SILVER; the owner's
+2026-08-23 directive authorizes stage 7b on N-BLACK-CASE only. LLP 0162 §6.5
+pins that unit, exact-build candidate, exact stock restore, sole-partition
+write scope, and attended observation sequence.
 
 **Stage 7a completed 2026-08-12 on N-SILVER.** A marker token
 (`NSILVER-S1B-20260812T033957Z-5139a777`) was written to the `metadata`
@@ -680,8 +680,19 @@ timing race and a shared-channel line-framing overflow, only observable by
 actually running `--execute`
 (`issues/20260811-s1b-mark-token-handshake-races-acm-enum.md`, now resolved);
 both fixed in `tools/exact-native-host/src/main.rs` (commits `2aea6ed`,
-`587cfb4`) and validated to the tap prompt before the write. Stage 7b (the
-`boot_a` install that removes the tether) remains separately unauthorized.
+`587cfb4`) and validated to the tap prompt before the write.
+
+**Stage 7b preparation, 2026-08-23.** The owner directed rung 7b on
+N-BLACK-CASE (`00333366J002730`). Its bootloader is unlocked, slot `a`, and the
+installed EEA build remains `2604241447`. Exact published stock `boot.img`
+restore SHA-256 `9fd6503e…beb6` and exact-build candidate SHA-256
+`18cbc566…c333c` are staged on Bones. The candidate uses the exact 260424 boot
+donor and a 174-row installed-release module closure, including replacement of
+the one changed inherited module rather than carrying it across builds. The
+serial-pinned runner's read-only preflight passed in
+`20260823T083251Z-attended-rung7b-002`. Temporary on-panel validation, the
+`boot_a` write, host-command-free physical power-on, and immediate stock
+restore remain to run with the owner observing the panel.
 
 #### 7c. Trustworthy update and recovery
 

@@ -5,7 +5,7 @@
 **Systems:** Operations, Hardware, Device Support
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-29
-**Revised:** 2026-08-22 (Nothing fleet cellular SIM routing)
+**Revised:** 2026-08-23 (N-BLACK-CASE rung-7b routing)
 **Related:** LLP 0107, LLP 0113, LLP 0114, LLP 0116, LLP 0120, LLP 0125, docs/build-infrastructure.md, docs/nothing-phone-4a-pro-pink-windows-bench.md
 
 ## Summary
@@ -402,7 +402,7 @@ Use `scripts/cloud-builders/` for install/provisioning work. Read LLP 0125 befor
 | Nothing Phone (4a) Pro Pink | `003163628001520` | Minisforum (`100.126.225.7`, USB `5-1`) | temporary-boot Wi-Fi/Exact validation; Windows remains the recovery host |
 | Nothing Phone (4a) Pro Silver | `00339362A000940` | Minisforum (`100.126.225.7`, USB `3-2`) | Linux-side reversible probes and display/storage work |
 | Nothing Phone (4a) Pro Clear | `00339362A001843` | Minisforum (`100.126.225.7`, USB `3-1`) | temporary-boot native camera/Exact validation; Clear/macOS remains a proven alternate control route |
-| Nothing Phone (4a) Pro Black 8/128 (`N-BLACK-CASE`) | `00333366J002730` | Bones Mac mini (`100.106.94.95`, USB location `0x02110000`, ADB `2-1.1`) | clear-cased deep reserve; EEA `2604241447`; stock and locked-bootloader intake complete |
+| Nothing Phone (4a) Pro Black 8/128 (`N-BLACK-CASE`) | `00333366J002730` | Bones Mac mini (`100.106.94.95`, USB location `0x02110000`, ADB `2-1.1`) | clear-cased experiment unit; EEA `2604241447`; unlocked; rung-7b candidate/restore staged |
 | Nothing Phone (4a) Pro Black 12/256 (`N-BLACK`) | `003383658003733` | Bones Mac mini (`100.106.94.95`, USB location `0x02120000`, ADB `2-1.2`) | uncased deep reserve; non-EEA `2603231635`; stock and locked-bootloader intake complete |
 | Pixel 10 Pro XL Porcelain | `58160DLCQ001ZL` | Linux build machine | D3-visible Pixel/Tensor co-lead candidate; D4 keyboard topology pending |
 | Pixel 10 Pro XL Green | `63180DLCQ000AN` | Linux build machine | admission, locked bootloader baseline, unlock, and official restore transcript complete; post-restore stock/unlocked recaptures pending |
@@ -480,17 +480,20 @@ fastboot -s "$FASTBOOT_SERIAL" getvar product
 
 - `N-BLACK-CASE`: clear-cased black A069P, 8 GB / 128 GB, serial
   `00333366J002730`, SKU `A10400333`; attached to Bones at USB location
-  `0x02110000` / ADB `usb:2-1.1`. Stock EEA build `2604241447`; locked intake
-  and OEM-unlock eligibility captured. Do not assume compatibility with the
-  12 GB / 256 GB restore sets.
+  `0x02110000` / ADB `usb:2-1.1`. Stock EEA build `2604241447`; bootloader
+  unlocked, current slot `a`. Its exact stock `boot_a` restore and exact-build
+  rung-7b candidate are staged under
+  `~/expose-build/firmware/nothing-4a-pro/n-black-case-7b/`. Do not assume
+  compatibility with the 12 GB / 256 GB restore sets.
 - `N-BLACK`: uncased black A069P, 12 GB / 256 GB, serial
   `003383658003733`, SKU `A10400338`; attached to Bones at USB location
   `0x02120000` / ADB `usb:2-1.2`. Stock non-EEA build `2603231635`; locked
   intake and OEM-unlock eligibility captured.
 - Keep the clear case with `N-BLACK-CASE`; if it is removed, apply another
   physical identifier before the two black phones share a bench.
-  2026-08-23: `N-BLACK`'s bootloader was unlocked by owner instruction
-  (rung-6/12 experiment lane); `N-BLACK-CASE` remains bootloader-locked.
+  2026-08-23: both black units are unlocked experiment units by owner
+  instruction. `N-BLACK` serves the rung-6/12 lane; `N-BLACK-CASE` is the
+  rung-7b unit. Always retain the distinct serial pins.
 
 ### Cellular SIM routing
 

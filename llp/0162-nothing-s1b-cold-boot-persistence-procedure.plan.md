@@ -1,8 +1,8 @@
 # LLP 0162: Nothing S1b Cold Boot And Persistence Procedure
 
 **Type:** Plan
-**Status:** Accepted (stage 7a only; stage 7b remains unauthorized)
-**Revised:** 2026-08-08 (owner answered Q1/Q2/Q3/Q6 in the retained project conversation; Q4 deferred until after 7a per §10; Q5 to be confirmed at pre-flight P7)
+**Status:** Active (stage 7a complete; N-BLACK-CASE stage 7b authorized and staged)
+**Revised:** 2026-08-23 (explicit owner goal authorizes stage 7b on N-BLACK-CASE; exact-build candidate, exact stock restore, and read-only preflight recorded)
 **Systems:** Storage, Boot, Stage0, Display, Recovery, Operations, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-08
@@ -18,8 +18,10 @@ explicit owner authorization, **not this Plan**", and because the owner's
 in-principle authorization was recorded with the explicit rider that "the
 concrete procedure should still be reviewed before it runs."
 
-It was written entirely on paper. No phone, `adb`, `fastboot`, bench host, or
-device tool was touched in producing it.
+The original 2026-08-08 revision was written entirely on paper. Stage 7a has
+since run to completion, and §6.5 now records the live N-BLACK-CASE baselines,
+exact artifacts, runner, and read-only preflight for the authorized stage-7b
+session.
 
 Its central recommendation is to **split rung 7 into two stages** and to run
 only the first one under the authority that already exists:
@@ -35,8 +37,11 @@ only the first one under the authority that already exists:
   decision record, which states the D6 boot is `fastboot boot`-supplied and
   that "no boot-chain partition write accompanies the rootfs write."
 
-Both stages are specified below. Only 7a is recommended for the first attended
-session.
+Both stages are specified below. Stage 7a completed on N-SILVER on 2026-08-12.
+On 2026-08-23 the owner explicitly directed the project to achieve rung 7b on
+N-BLACK-CASE. That instruction authorizes the device-specific `boot_a`
+flash/restore sequence in §6.5; it does not authorize any other partition or
+unit. The on-panel observation remains an attended human boundary.
 
 ## 1. Scope and claim
 
@@ -61,9 +66,10 @@ following hold on one unit:
 
 ### What this Plan claims
 
-Nothing yet. This Plan is `Draft`. Its status does not authorize a device
-action, and per LLP 0151 an agent does not move it to `Accepted` on the
-owner's behalf.
+Stage 7a is complete on N-SILVER. For stage 7b, the owner's 2026-08-23 request
+authorizes the concrete N-BLACK-CASE procedure in §6.5. Preparation and the
+read-only preflight have passed; the persistent write, untethered power-on,
+on-panel observation, and exact-stock restore have not yet run.
 
 Charlie's recorded authorization — "It's fine whenever you want to do it. I
 got these phones for this purpose." — is scoped by LLP 0157 to the *lane*:
@@ -76,8 +82,9 @@ any step runs.**
 
 ### What this Plan explicitly does not authorize
 
-- Stage 7b (`boot_a` write) — needs a separate, explicit owner decision,
-  because the approved target-decision record assumes no boot-chain write.
+- Stage 7b on any unit other than N-BLACK-CASE. The approved target-decision
+  record still assumes no boot-chain write, and the 2026-08-23 instruction is
+  device- and rung-specific.
 - Any write to `userdata`, `super`, `persist`, `modemst*`, `fsg`, `frp`,
   calibration or IMEI partitions, or any GPT modification.
 - Any `init_boot` write. LLP 0113 §Things To Avoid still treats persistent
@@ -385,28 +392,58 @@ See §6.5.
 8. **Leave metadata in place.** LLP 0120: "Do not erase metadata unless
    recovery requires it or the board explicitly schedules cleanup."
 
-### 6.5 Stage 7b — not authorized by this Plan
+### 6.5 Stage 7b — authorized for N-BLACK-CASE only
 
-Recorded so the owner can decide on a concrete thing rather than a vague one.
+The owner's 2026-08-23 directive to achieve rung 7b on N-BLACK-CASE is the
+separate decision Q4 required. The authorized device and immutable inputs are:
 
-Partitions touched: **`boot_a` only.** Preconditions beyond stage 7a:
+- serial `00333366J002730`, product `FroggerPro`, EEA installed build
+  `2604241447`, current slot `a`, bootloader `unlocked=yes`, bootloader-fastboot
+  `is-userspace=no`, `boot_a` size `0x6000000`;
+- candidate `rung7b-cold-boot-002.img`, size `100663296`, SHA-256
+  `18cbc566e8f9a834f7c8810bc41d56bff6ff052cac66b57717c5f1159b9c333c`;
+- exact published `2604241447` stock `boot.img` restore, size `100663296`,
+  SHA-256
+  `9fd6503e2e8fd464b76cb1ce890050be2d0f8dec725bca86fdf935dac484beb6`;
+- Bones runner `scripts/run-n-black-case-rung7b-attended.sh`, with evidence
+  rooted at
+  `~/expose-build/firmware/nothing-4a-pro/n-black-case-7b/bundles/`.
 
-- P5 satisfied: a fresh, hashed readback of N-SILVER's own installed
-  `2601281407` `boot_a`, staged on the phone-owning host as the restore image.
-  The runbook's `119191c2…` is a **2603231635** artifact and must not be used
-  as a restore image.
-- P6 satisfied: the completeness of the existing gitignored N-SILVER Firehose
-  readback is known, and the gap (`init_boot_a`, `super`) is either closed or
-  accepted in writing.
-- Slot handling: write `boot_a` explicitly, with the unit confirmed on
-  `current-slot: _a`. Do not use `fastboot flash boot` without a suffix. Do
-  not run `set_active`. Do not touch `boot_b`.
-- Steps: `fastboot -s "$FASTBOOT_SERIAL" flash boot_a <image-188>/boot.img`,
-  power off, power on, observe Expose reached **without a host command**, tap
-  `READMARK`, then immediately `fastboot -s "$FASTBOOT_SERIAL" flash boot_a
-  <fresh-stock-boot_a-readback>` and confirm Android returns with
-  `/proc/version` back to `kleaf@build-host`.
-- Blast radius: strictly larger. See §8.6.
+The candidate uses the `2604241447` boot donor and a 174-row exact stock
+module closure. Of the 171 inherited modules, 170 are unchanged from the
+prior build; `hapticdrv.ko` is replaced with the exact `2604241447` byte even
+though this payload leaves haptics off. All three touch modules match the
+installed archive. The candidate remains stage0/noncredit; exact release
+provenance does not promote it across LLP 0137 or LLP 0151 credit gates.
+
+Partitions touched: **`boot_a` only.** The ordered procedure is:
+
+1. Run `--preflight`; require exact image hashes, stock Android fingerprint,
+   slot `a`, unlocked bootloader state, battery at least 50%, and the named
+   stock `/proc/version` fragment. This passed in bundle
+   `20260823T083251Z-attended-rung7b-002`.
+2. Run `--temporary-boot`. The owner must see the Expose direct-scroll surface
+   on the phone. Recover to stock Android before the persistent phase.
+3. Run `--flash`. The runner enters bootloader fastboot, repeats the serial,
+   product, slot, lock-state, userspace, partition-size, and image-hash checks,
+   executes only `fastboot -s 00333366J002730 flash boot_a <candidate>`, and
+   deliberately leaves the device in fastboot. It does not issue `reboot`.
+4. The owner physically selects **Power off**, disconnects USB, and presses
+   Power. No host command may occur between power-off and the observation.
+   Rung 7b passes only if Expose reaches its direct-scroll surface on-panel.
+5. Reconnect USB. Let the bounded stage0 path return to fastboot, or use the
+   documented physical bootloader chord. Run `--restore`; it writes only the
+   exact stock image to `boot_a`, reboots, and requires the full EEA stock
+   fingerprint and stock `/proc/version` fragment to return.
+
+Do not use unsuffixed `fastboot flash boot`, run `set_active`, or touch
+`boot_b`, `init_boot`, `vendor_boot`, `dtbo`, `vbmeta`, `metadata`, `userdata`,
+or GPT. The exact stock artifact is a published build match rather than a live
+partition readback: this bootloader does not support `fastboot fetch`. That
+limitation is recorded in the read-only bundle
+`20260823T072803Z-live-boot-a-readback` and is accepted for this one-partition
+flash/restore drill. Blast radius remains strictly larger than stage 7a; see
+§8.6.
 
 ## 7. Persistence mechanics
 
@@ -720,10 +757,10 @@ demonstrated route off N-SILVER.
 
 **Q4 — Authorize stage 7b separately?**
 Stage 7a leaves the power-on path tethered, which is honest but is not what
-rung 7's one-line observable promises. Stage 7b removes the tether and adds a
-`boot_a` write whose worst case reaches the irreplaceable `2601281407` system
-(§8.6). Recommendation: decide 7b **after** 7a passes and after P5/P6 are
-satisfied, not in the same authorization.
+rung 7's one-line observable promises. **Answered 2026-08-23:** after stage 7a
+passed, the owner explicitly directed stage 7b on N-BLACK-CASE. §6.5 records
+the device-specific authority, exact-build inputs, sole `boot_a` write, and
+exact-stock restore. This answer does not authorize N-SILVER or another unit.
 
 **Q5 — Is `/expose-metadata/aconfig/` content live for any current workstream?**
 The target-decision record requires the first destructive run to be scheduled
@@ -1070,12 +1107,11 @@ re-pinned runner; a cooled-down dry pass still gates the attended `--execute`.
 
 ## 13. What this Plan does not do
 
-It does not authorize a device action. It does not change LLP 0104's bars, LLP
-0151's credited-pixel boundary, or LLP 0120's D6 definition. It does not
-answer LLP 0157 open question 8 (when N-SILVER diagnostics transfer to
-N-CLEAR). It does not resolve LLP 0113's slot / service-tool-label / UFS
-boot LUN ambiguity — it routes around it by choosing an unslotted target, and
-that ambiguity remains open for any future `userdata`, carved-partition, or
-boot-chain target. It does not claim LLP 0137 item 12, LLP 0147
-`DeveloperPixelProof`, or LLP 0151 on-device credit, and reproducing the image
-bit-for-bit does not raise that ceiling.
+It authorizes only the N-BLACK-CASE stage-7b `boot_a` flash/restore sequence in
+§6.5. It does not change LLP 0104's bars, LLP 0151's credited-pixel boundary,
+or LLP 0120's D6 definition. It does not answer LLP 0157 open question 8 (when
+N-SILVER diagnostics transfer to N-CLEAR). It does not resolve LLP 0113's slot
+/ service-tool-label / UFS boot LUN ambiguity; the explicit `boot_a` target and
+exact stock restore route around that ambiguity for this bounded drill only.
+It does not claim LLP 0137 item 12, LLP 0147 `DeveloperPixelProof`, or LLP 0151
+on-device credit, and exact-build provenance does not raise that ceiling.

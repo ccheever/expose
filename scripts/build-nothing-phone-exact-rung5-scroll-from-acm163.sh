@@ -48,7 +48,9 @@ MODULE_ARCHIVE_BUILD="${MODULE_ARCHIVE_BUILD:-2603231635-plus-exact-2601281407-t
 ARCHIVE_INSTALLED_BUILD_RELATION="${ARCHIVE_INSTALLED_BUILD_RELATION:-mismatch-acknowledged}"
 PAYLOAD_RELATIVE="${PAYLOAD_RELATIVE:-src/phase0/nothing-builtin-init/payload/expose-rung5-n-silver-scroll-target.rc}"
 STOCK_MODULE_DIR="${STOCK_MODULE_DIR:-}"
+REPLACE_CHANGED_STOCK_MODULES="${REPLACE_CHANGED_STOCK_MODULES:-0}"
 MODULE_SIGNING_CERTS_STATE_DIR="${MODULE_SIGNING_CERTS_STATE_DIR:-}"
+STOCK_BOOT_SHA256="${STOCK_BOOT_SHA256:-}"
 INPUT_DIR="${EXACT_RUNG5_INPUT_DIR:?set EXACT_RUNG5_INPUT_DIR to the staged input directory}"
 AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
 REPO_ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -58,7 +60,7 @@ BASE_KERNEL_OUT="$BUILD_ROOT/kernel/out/android-common-6.6-2025-07_r10-$BASE_LAB
 NEW_ROOT="$BUILD_ROOT/initramfs/nothing-$OUTPUT_LABEL/root"
 OUTPUT_DIR="$BUILD_ROOT/probes/nothing-4a-pro/$OUTPUT_LABEL"
 KERNEL_BASE="$BUILD_ROOT/kernel/android-common-6.6-2025-07_r10"
-STOCK_BOOT="$BUILD_ROOT/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635/image-boot/boot.img"
+STOCK_BOOT="${STOCK_BOOT:-$BUILD_ROOT/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635/image-boot/boot.img}"
 TRUSTED_KEY="$BUILD_ROOT/firmware/nothing-4a-pro/module-signing-certs/from-stock-kernel/cert-00-020a9b00.pem"
 CLANG_DIR="$BUILD_ROOT/prebuilts/clang/host/linux-x86/clang-prebuilts-11368308/clang-r510928"
 PAYLOAD="$REPO_ROOT/$PAYLOAD_RELATIVE"
@@ -101,6 +103,7 @@ require_sha256 "$BASE_KERNEL_OUT/arch/arm64/boot/Image" "$BASE_KERNEL_IMAGE_SHA2
 require_sha256 "$BASE_ROOT/expose-init" "$BASE_INIT_BINARY_SHA256"
 require_sha256 "$BASE_ROOT/expose-modules.load" "$BASE_MODULE_LIST_SHA256"
 require_sha256 "$BASE_ROOT/lib/modules/hapticdrv.ko" "$BASE_HAPTICDRV_SHA256"
+[ -z "$STOCK_BOOT_SHA256" ] || require_sha256 "$STOCK_BOOT" "$STOCK_BOOT_SHA256"
 require_sha256 "$PAYLOAD" "$PAYLOAD_SHA256"
 require_sha256 "$TOUCH_LIST" "$TOUCH_LIST_SHA256"
 require_sha256 "$INPUT_DIR/expose-exact-native-host-gate" "$EXACT_HOST_SHA256"
@@ -118,15 +121,20 @@ require_file "$INPUT_DIR/exact.commit"
 if [ -n "$STOCK_MODULE_DIR" ]; then
     [ -d "$STOCK_MODULE_DIR" ] || die "missing stock module directory: $STOCK_MODULE_DIR"
     stock_module_manifest="$INPUT_DIR/stock-module-provenance.sha256"
+    stock_module_replacements="$INPUT_DIR/stock-module-replacements.txt"
     : >"$stock_module_manifest"
+    : >"$stock_module_replacements"
     checked_modules=0
     while IFS= read -r module; do
         module_name="$(basename "$module")"
         stock_module="$STOCK_MODULE_DIR/$module_name"
         require_file "$stock_module"
-        cmp -s "$module" "$stock_module" ||
-            die "module differs from installed-build stock archive: $module_name"
-        printf '%s  inherited/%s\n' "$(sha256sum "$module" | awk '{ print $1 }')" \
+        if ! cmp -s "$module" "$stock_module"; then
+            [ "$REPLACE_CHANGED_STOCK_MODULES" = 1 ] ||
+                die "module differs from installed-build stock archive: $module_name"
+            printf '%s\n' "$module_name" >>"$stock_module_replacements"
+        fi
+        printf '%s  inherited/%s\n' "$(sha256sum "$stock_module" | awk '{ print $1 }')" \
             "$module_name" >>"$stock_module_manifest"
         checked_modules=$((checked_modules + 1))
     done < <(find "$BASE_ROOT/lib/modules" -type f -name '*.ko' | sort)
@@ -161,6 +169,19 @@ trap 'rm -f "$tmp_manifest" "$tmp_init_source"' EXIT
 [ ! -e "$OUTPUT_DIR" ] || die "refusing to reuse output directory: $OUTPUT_DIR"
 mkdir -p "$(dirname "$NEW_ROOT")" "$OUTPUT_DIR/integration-evidence"
 cp -a "$BASE_ROOT" "$NEW_ROOT"
+
+# Some installed releases change a small subset of the inherited vendor
+# ramdisk modules without changing the kernel ABI. A lane that opts in replaces
+# those bytes from its exact stock archive before packing the new initramfs.
+# @ref LLP 0137#stock-kmi-contract — module provenance is resolved against the
+# installed release rather than inherited mechanically from an adjacent build.
+if [ -n "$STOCK_MODULE_DIR" ] && [ "$REPLACE_CHANGED_STOCK_MODULES" = 1 ]; then
+    while IFS= read -r module_name; do
+        [ -n "$module_name" ] || continue
+        install -m 0644 "$STOCK_MODULE_DIR/$module_name" \
+            "$NEW_ROOT/lib/modules/$module_name"
+    done <"$stock_module_replacements"
+fi
 
 git -C "$REPO_ROOT" show \
     "$BASE_INIT_SOURCE_COMMIT:src/phase0/nothing-builtin-init/expose-init.c" \
@@ -209,6 +230,7 @@ module_list_sha256="$(sha256sum "$NEW_ROOT/expose-modules.load" | awk '{ print $
 {
     sha256sum \
         "$BASE_ARTIFACT/boot.img" \
+        "$STOCK_BOOT" \
         "$BASE_ROOT/expose-init" \
         "$BASE_ROOT/expose-modules.load" \
         "$BASE_ROOT/drm-probe" \
@@ -226,6 +248,8 @@ module_list_sha256="$(sha256sum "$NEW_ROOT/expose-modules.load" | awk '{ print $
 if [ -n "$STOCK_MODULE_DIR" ]; then
     sha256sum "$INPUT_DIR/stock-module-provenance.sha256" \
         >>"$OUTPUT_DIR/integration-evidence/integration-inputs.sha256"
+    sha256sum "$INPUT_DIR/stock-module-replacements.txt" \
+        >>"$OUTPUT_DIR/integration-evidence/integration-inputs.sha256"
 fi
 {
     echo "source_commit=$BASE_INIT_SOURCE_COMMIT"
@@ -240,10 +264,14 @@ fi
     echo "installed_build=$INSTALLED_BUILD"
     echo "module_archive_build=$MODULE_ARCHIVE_BUILD"
     echo "archive_installed_build_relation=$ARCHIVE_INSTALLED_BUILD_RELATION"
+    echo "stock_boot=$STOCK_BOOT"
+    echo "stock_boot_sha256=$(sha256sum "$STOCK_BOOT" | awk '{ print $1 }')"
     if [ -n "$STOCK_MODULE_DIR" ]; then
         echo "stock_module_dir=$STOCK_MODULE_DIR"
         echo "stock_module_provenance_count=174"
         echo "stock_module_provenance_sha256=$(sha256sum "$INPUT_DIR/stock-module-provenance.sha256" | awk '{ print $1 }')"
+        echo "stock_module_replacement_count=$(wc -l <"$INPUT_DIR/stock-module-replacements.txt")"
+        echo "stock_module_replacements_sha256=$(sha256sum "$INPUT_DIR/stock-module-replacements.txt" | awk '{ print $1 }')"
     fi
 } >"$OUTPUT_DIR/integration-evidence/expose-init-timing-delta.txt"
 integration_manifest_sha256="$(
@@ -284,6 +312,8 @@ cp "$BASE_ARTIFACT/boot.img.sha256" \
 if [ -n "$STOCK_MODULE_DIR" ]; then
     cp "$INPUT_DIR/stock-module-provenance.sha256" \
         "$OUTPUT_DIR/integration-evidence/stock-module-provenance.sha256"
+    cp "$INPUT_DIR/stock-module-replacements.txt" \
+        "$OUTPUT_DIR/integration-evidence/stock-module-replacements.txt"
 fi
 
 PATH="$BUILD_ROOT/tools/bin:$PATH" \
