@@ -13493,54 +13493,72 @@ static int run_wds_ims(struct qmi_client *client,
             "ims_wds_ipv6") != 0)
         goto failed;
 
-    request_length = 0;
     {
-        uint8_t family = 6;
-        uint8_t profile_3gpp = 2;
-        uint8_t profile_3gpp2 = 0xff;
-        uint8_t call_type = 1;
+        int ims_start_attempt;
+        /* T-Mobile: the IMS PDN Start Network returns qmi_error 14
+         * (CALL_FAILED) transiently after repeated cold boots. A production
+         * data stack reissues Start Network; retry a few times (resetting the
+         * connected observation) before treating it as a hard failure. */
+        for (ims_start_attempt = 0; ; ims_start_attempt++) {
+            request_length = 0;
+            {
+                uint8_t family = 6;
+                uint8_t profile_3gpp = 2;
+                uint8_t profile_3gpp2 = 0xff;
+                uint8_t call_type = 1;
 
-        append_tlv(request, sizeof(request), &request_length, 0x19,
-            &family, sizeof(family));
-        append_tlv(request, sizeof(request), &request_length, 0x31,
-            &profile_3gpp, sizeof(profile_3gpp));
-        append_tlv(request, sizeof(request), &request_length, 0x32,
-            &profile_3gpp2, sizeof(profile_3gpp2));
-        append_tlv(request, sizeof(request), &request_length, 0x35,
-            &call_type, sizeof(call_type));
-    }
-    // Stock's subscription-2 IMS context is an IPv6 WDS call on mux 2. Its
-    // exact start request selects the installed 3GPP profile and deliberately
-    // carries no APN or credential TLV; the modem-owned profile resolves to
-    // the carrier's VZWIMS bearer.
-    // @ref LLP 0157#17b-phone-call — reproduce the dedicated native IMS PDN
-    // that causally precedes IMSA registration, separate from Internet data.
+                append_tlv(request, sizeof(request), &request_length, 0x19,
+                    &family, sizeof(family));
+                append_tlv(request, sizeof(request), &request_length, 0x31,
+                    &profile_3gpp, sizeof(profile_3gpp));
+                append_tlv(request, sizeof(request), &request_length, 0x32,
+                    &profile_3gpp2, sizeof(profile_3gpp2));
+                append_tlv(request, sizeof(request), &request_length, 0x35,
+                    &call_type, sizeof(call_type));
+            }
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
-    result = qmi_request_observed(client, 0x0020, request, request_length,
-        response, sizeof(response), &response_length, 30000,
-        observe_ims_wds_connected_indication, connected_observation);
+            if (connected_observation != NULL)
+                memset(connected_observation, 0,
+                    sizeof(*connected_observation));
+            result = qmi_request_observed(client, 0x0020, request,
+                request_length, response, sizeof(response), &response_length,
+                30000, observe_ims_wds_connected_indication,
+                connected_observation);
 #else
-    result = qmi_request(client, 0x0020, request, request_length, response,
-        sizeof(response), &response_length);
+            result = qmi_request(client, 0x0020, request, request_length,
+                response, sizeof(response), &response_length);
 #endif
-    if (result != 0) {
+            if (result != 0) {
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
-        passive_connect_result = EXPOSE_QMI_WDS_PASSIVE_CONNECT_START_TRANSPORT;
-        passive_connect_boundary = EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_START_RESPONSE;
+                passive_connect_result =
+                    EXPOSE_QMI_WDS_PASSIVE_CONNECT_START_TRANSPORT;
+                passive_connect_boundary =
+                    EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_START_RESPONSE;
 #endif
-        printf("ims_wds phase=start transport_failed errno=%d\n", errno);
-        goto failed;
-    }
-    result = response_result(response, response_length, &error);
-    printf("ims_wds phase=start status=%d qmi_error=%u bytes=%zu\n", result,
-        error, response_length);
-    print_hex("ims_wds_start_response", response, response_length);
-    if (result != 0) {
+                printf("ims_wds phase=start transport_failed errno=%d\n",
+                    errno);
+                goto failed;
+            }
+            result = response_result(response, response_length, &error);
+            printf("ims_wds phase=start attempt=%d status=%d qmi_error=%u bytes=%zu\n",
+                ims_start_attempt, result, error, response_length);
+            print_hex("ims_wds_start_response", response, response_length);
+            if (result == 0)
+                break;
+            if (error == 14u && ims_start_attempt < 7) {
+                printf("ims_wds phase=start attempt=%d result=call-failed-retrying\n",
+                    ims_start_attempt);
+                sleep(4);
+                continue;
+            }
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
-        passive_connect_result = EXPOSE_QMI_WDS_PASSIVE_CONNECT_START_RESULT;
-        passive_connect_boundary = EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_START_RESPONSE;
+            passive_connect_result =
+                EXPOSE_QMI_WDS_PASSIVE_CONNECT_START_RESULT;
+            passive_connect_boundary =
+                EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_START_RESPONSE;
 #endif
-        goto failed;
+            goto failed;
+        }
     }
 
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
