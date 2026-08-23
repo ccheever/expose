@@ -1,0 +1,152 @@
+diff --git a/src/phase0/nothing-builtin-init/expose-init.c b/src/phase0/nothing-builtin-init/expose-init.c
+--- a/src/phase0/nothing-builtin-init/expose-init.c
++++ b/src/phase0/nothing-builtin-init/expose-init.c
+@@ -5679,7 +5679,140 @@
+         records, match_count, truncated, read_errno);
+     kmsgf("event=stage0_rung10_kmsg_replay_done records=%d matches=%d truncated=%d read_errno=%d",
+         records, match_count, truncated, read_errno);
++}
++
++static int stage0_rung10_output_line_selected(const char *line) {
++    return strstr(line, "EXACTPHONE suspend=haptic-quiesced") != 0 ||
++        strstr(line, "EXACTPHONE suspend=touch-quiesced") != 0 ||
++        strstr(line, "EXACTPHONE suspend=display-quiesce-requested") != 0 ||
++        strstr(line, "EXACTPHONE suspend=physical-usb-disconnect-required") != 0 ||
++        strstr(line, "EXACTPHONE suspend=physical-usb-disconnected") != 0 ||
++        strstr(line, "EXACTPHONE suspend=physical-usb-disconnect-confirmed") != 0 ||
++        strstr(line, "EXACTPHONE suspend=physical-usb-disconnect-confirmation-miss") != 0 ||
++        strstr(line, "EXACTPHONE suspend=usb-link-quiesced") != 0 ||
++        strstr(line, "EXACTPHONE suspend=usb-link-quiesce-admitted") != 0 ||
++        strstr(line, "EXACTPHONE suspend=usb-link-quiesce-ready") != 0 ||
++        strstr(line, "EXACTPHONE suspend=system-freeze-enter") != 0 ||
++        strstr(line, "EXACTPHONE suspend=system-freeze-retry") != 0 ||
++        strstr(line, "EXACTPHONE wake=system-freeze-returned") != 0 ||
++        strstr(line, "EXACTPHONE wake=display-resume-begin") != 0 ||
++        strstr(line, "EXACTPHONE wake=frame-preparation-begin") != 0 ||
++        strstr(line, "EXACTPHONE wake=display-restored") != 0 ||
++        strstr(line, "EXACTPHONE wake=touch-restored") != 0 ||
++        strstr(line, "EXACTPHONE wake=state-restored") != 0 ||
++        strstr(line, "EXACTPHONE wake=physical-usb-reconnect-required") != 0 ||
++        strstr(line, "EXACTPHONE wake=physical-usb-reconnected") != 0 ||
++        strstr(line, "EXACTPHONE suspend=usb-link-self-") != 0 ||
++        strstr(line, "EXACTPHONE wake=usb-link-self-") != 0 ||
++        strstr(line, "EXACTPHONE frame=wake-count-0") != 0 ||
++        strstr(line, "EXACTPHONE frame=count-1") != 0 ||
++        strstr(line, "EXACTPHONE touch=accepted") != 0 ||
++        strstr(line, "EXACTPHONE haptic=pulse-complete") != 0 ||
++        strstr(line, "EXACTPHONE session=done-button") != 0 ||
++        strstr(line, "EXACTPHONE session=interactive-ready") != 0 ||
++        strstr(line, "EXACTPHONE failure=post-disconnect-") != 0 ||
++        strstr(line, "EXACTPHONE execution=stage0-noncredit result=passed") != 0 ||
++        strstr(line, "EXACTPHONE execution=stage0-noncredit image_class=noncredit-diagnostic result=failed") != 0;
++}
++
++static void stage0_replay_rung10_output_line(
++        int trigger_tick,
++        char *line,
++        size_t line_length,
++        int *match_count,
++        int *truncated) {
++    if (!stage0_rung10_output_line_selected(line)) {
++        return;
++    }
++    if (*match_count >= 32) {
++        *truncated = 1;
++        return;
++    }
++    sanitize_text(line, (ssize_t)line_length);
++    (*match_count)++;
++    stage0_usb_console_markerf(trigger_tick,
++        "event=stage0_rung10_output record=%d data=%s", *match_count, line);
+ }
++
++/*
++ * The payload interpreter is itself the process governed by the 600-second
++ * lifecycle watchdog. If it must be killed, its later read-file commands do
++ * not run. The Exact host has already appended every post-DPMS marker to this
++ * regular file with direct writes, so PID 1 scans a fixed byte ceiling and
++ * returns only the small suspend/wake namespace before reboot.
++ *
++ * @ref LLP 0157#10-suspend-and-wake — retain the resident state owner's last
++ * bounded checkpoint independently of its scheduling and ACM progress.
++ */
++static void stage0_replay_rung10_output(int trigger_tick) {
++    static const char path[] = "/tmp/expose-control/exact-touch-output.txt";
++    char buffer[1024];
++    char line[256];
++    size_t line_length = 0;
++    size_t total_bytes = 0;
++    int fd;
++    int line_count = 0;
++    int match_count = 0;
++    int read_errno = 0;
++    int truncated = 0;
++
++    stage0_usb_console_markerf(trigger_tick,
++        "event=stage0_rung10_output_replay result=begin max_bytes=131072 max_matches=32");
++    fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
++    if (fd < 0) {
++        stage0_usb_console_markerf(trigger_tick,
++            "event=stage0_rung10_output_replay result=open-failed errno=%d", errno);
++        return;
++    }
++
++    while (total_bytes < 131072) {
++        size_t remaining = 131072 - total_bytes;
++        size_t requested = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
++        ssize_t read_len = read(fd, buffer, requested);
++        ssize_t i;
++
++        if (read_len < 0) {
++            if (errno == EINTR) {
++                continue;
++            }
++            read_errno = errno;
++            break;
++        }
++        if (read_len == 0) {
++            break;
++        }
++        total_bytes += (size_t)read_len;
++        for (i = 0; i < read_len; i++) {
++            if (buffer[i] == '\n') {
++                line[line_length] = '\0';
++                line_count++;
++                stage0_replay_rung10_output_line(
++                    trigger_tick, line, line_length, &match_count, &truncated);
++                line_length = 0;
++            } else if (line_length + 1 < sizeof(line)) {
++                line[line_length++] = buffer[i];
++            } else {
++                truncated = 1;
++            }
++        }
++    }
++    if (line_length > 0) {
++        line[line_length] = '\0';
++        line_count++;
++        stage0_replay_rung10_output_line(
++            trigger_tick, line, line_length, &match_count, &truncated);
++    }
++    if (total_bytes >= 131072) {
++        truncated = 1;
++    }
++    (void)close(fd);
++
++    stage0_usb_console_markerf(trigger_tick,
++        "event=stage0_rung10_output_replay result=done bytes=%zu lines=%d matches=%d truncated=%d read_errno=%d",
++        total_bytes, line_count, match_count, truncated, read_errno);
++    kmsgf("event=stage0_rung10_output_replay_done bytes=%zu lines=%d matches=%d truncated=%d read_errno=%d",
++        total_bytes, line_count, match_count, truncated, read_errno);
++}
+ #endif
+ 
+ static int stage0_usb_console_prepare_payload_fd(int tick) {
+@@ -6902,6 +7033,7 @@
+ #endif
+     }
+ #if EXPOSE_ENABLE_STAGE0_RUNG10_KMSG_REPLAY
++    stage0_replay_rung10_output(trigger_tick);
+     stage0_replay_rung10_kmsg(trigger_tick);
+ #endif
+ }

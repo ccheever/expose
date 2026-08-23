@@ -746,8 +746,14 @@ same Exact state and accept the next real input. Power management is a classic
 reason alternative phone systems become unusable, so this stays ahead of the
 app capstone even though the flexible track permits earlier work elsewhere.
 
-**Kernel-timed retained-route software wake passed; physical acceptance
-pending 2026-08-19.** The Exact host treats screen-off as
+**Real suspend-to-idle is the active path; attended acceptance still pending
+2026-08-23.** The attended physical-unplug coordination (candidates 318–327)
+kept failing to synchronize; candidate 328 moved the link teardown onto the
+phone itself (`dwc3_msm` `mode=none` → LPM → `freeze` → `mode=peripheral`), but
+its unattended run left N-SILVER electrically absent with no evidence across
+the link, so a recovery `last_kmsg` read is required to localize the freeze/wake
+boundary before the next attended run. See the candidate history below. The
+Exact host treats screen-off as
 one explicit transaction: confirm RT6010 `play=0`, close the FocalTech evdev
 descriptor and discard queued contacts, then preserve the connector, mode,
 plane, framebuffer, and resident Exact Count: 0 state while setting connector
@@ -1293,6 +1299,42 @@ runner (`380506ff...`) are staged at
 `/home/ccheever/n-silver-rung10-system-freeze-physical-usb-327`. Three fresh
 stock samples through `20260821T235231Z` reconfirmed the exact serial, product,
 build, slot, completed boot, and pinned `usb:3-2` path.
+
+Candidate 328 attacks the coordination limit rather than the freeze. The
+`-EBUSY` isolated by candidates 293/294 is the vendor `dwc3_msm` PM `prepare`
+hook rejecting suspend-to-idle while the controller is out of LPM; only a
+physical VBUS removal reached LPM (candidates 324/325). Candidate 328 makes the
+phone drop its own USB session with no operator: the resident host writes
+`none` to `a600000.ssusb/mode`, clearing the same `vbus_active`/ID inputs a
+cable pull clears, polls the controller into runtime-suspended LPM, then runs
+the unchanged quiesce/rtc0/`freeze` sequence and restores with
+`mode=peripheral`, after which the pinned Minisforum re-enumerates the same ACM
+function and sends its serial-bound token. The image selects the behaviour
+through `/expose-rung10-usb-link-policy` (`phone-self-disconnect`, or the
+default attended `attended-physical`); every failure after the drop reattaches
+before rendezvous. The host keeps candidate 327's kernel, PID 1, and payload
+byte-for-byte and adds only the policy read, the self-disconnect/reattach
+transactions, and policy-parametrized markers. Native integration passes 29/29.
+Its host, PID-1, kernel-Image, `boot.img`, and policy SHA-256 values are
+`3d2cb114...` (static host), `a40747ec...`, `da36125d...`, `5ce68e74...`, and
+`64f84a1c...`; the kernel source diff is empty, `Module.symvers` remains
+`5139c877...`, and stock `msm_drm.ko` remains `b40f4f88...`. Its software-only
+run at
+`/home/ccheever/n-silver-rung10-system-freeze-self-disconnect-328/runs/20260823T080330Z`
+reached Count: 0 and performed the self-disconnect — the Minisforum registered
+ACM close on pinned `usb:3-2` at `20260823T080407Z` right after `mode=none` —
+but N-SILVER then never returned on `usb:3-2`, fastboot, or ADB. With direct
+ACM disabled across the absent-link window by design, no self-disconnected,
+freeze, wake, or reattach marker crossed, and the 600-second watchdog restored
+no enumerable device (`stock_adb_not_seen` at `20260823T082008Z`). This is a
+classified failure with no rung credit: the unattended self-disconnect step
+works, but the freeze/wake or the `mode=peripheral` reattach did not return a
+usable link, and the phone stopped enumerating. Because every checkpoint is
+best-effort mirrored to `/dev/kmsg`, a warm-reboot-preserved recovery
+`last_kmsg` is the decisive next evidence — whether `system-freeze-enter`
+appears without `system-freeze-returned` (stuck s2idle, wake not honored once
+the controller is in LPM) or whether the self-disconnect never reached LPM.
+N-SILVER requires the owner's physical recovery before the next run.
 
 #### 10b. Event wake from idle
 

@@ -98,6 +98,30 @@ const N_SILVER_GADGET_UDC_PATH: &str = "/config/usb_gadget/expose/UDC";
 const N_SILVER_UDC_NAME: &str = "a600000.dwc3";
 #[cfg(target_os = "linux")]
 const N_SILVER_UDC_STATE_PATH: &str = "/sys/class/udc/a600000.dwc3/state";
+// @ref LLP 0157#10-suspend-and-wake — the image selects how the USB link is
+// taken down around freeze: an attended physical unplug, or the phone's own
+// dwc3-msm session drop (`mode=none`), which is what a VBUS removal does to
+// that driver and what lets its PM `prepare` hook admit suspend-to-idle.
+#[cfg(target_os = "linux")]
+const N_SILVER_USB_LINK_POLICY_PATH: &str = "/expose-rung10-usb-link-policy";
+#[cfg(target_os = "linux")]
+const N_SILVER_USB_LINK_POLICY_ATTENDED_PHYSICAL: &str = "attended-physical";
+#[cfg(target_os = "linux")]
+const N_SILVER_USB_LINK_POLICY_SELF_DISCONNECT: &str = "phone-self-disconnect";
+#[cfg(target_os = "linux")]
+const N_SILVER_SSUSB_MODE_PATH: &str = "/sys/devices/platform/soc/a600000.ssusb/mode";
+#[cfg(target_os = "linux")]
+const N_SILVER_SSUSB_RUNTIME_STATUS_PATH: &str =
+    "/sys/devices/platform/soc/a600000.ssusb/power/runtime_status";
+#[cfg(target_os = "linux")]
+const N_SILVER_DWC3_RUNTIME_STATUS_PATH: &str =
+    "/sys/devices/platform/soc/a600000.ssusb/a600000.dwc3/power/runtime_status";
+#[cfg(target_os = "linux")]
+const N_SILVER_SELF_DISCONNECT_LPM_TIMEOUT_SECONDS: u64 = 15;
+#[cfg(target_os = "linux")]
+const N_SILVER_SELF_REATTACH_TIMEOUT_SECONDS: u64 = 20;
+#[cfg(target_os = "linux")]
+const N_SILVER_SELF_DISCONNECT_POST_WAKE_TOUCH_SECONDS: u64 = 20;
 #[cfg(target_os = "linux")]
 const WAKEUP_SOURCES_PATH: &str = "/sys/kernel/debug/wakeup_sources";
 #[cfg(target_os = "linux")]
@@ -169,6 +193,56 @@ impl Stage0SuspendMode {
 
     const fn uses_system_freeze(self) -> bool {
         matches!(self, Self::SystemFreeze5)
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum NSilverUsbLinkPolicy {
+    AttendedPhysical,
+    PhoneSelfDisconnect,
+}
+
+#[cfg(target_os = "linux")]
+impl NSilverUsbLinkPolicy {
+    fn from_image(mode: Stage0SuspendMode) -> Result<Self> {
+        if !mode.uses_system_freeze() {
+            return Ok(Self::AttendedPhysical);
+        }
+        match fs::read_to_string(N_SILVER_USB_LINK_POLICY_PATH) {
+            Ok(text) => Self::parse(text.trim()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Ok(Self::AttendedPhysical)
+            }
+            Err(error) => Err(format!(
+                "cannot read {N_SILVER_USB_LINK_POLICY_PATH}: {error}"
+            )),
+        }
+    }
+
+    fn parse(value: &str) -> Result<Self> {
+        match value {
+            N_SILVER_USB_LINK_POLICY_ATTENDED_PHYSICAL => Ok(Self::AttendedPhysical),
+            N_SILVER_USB_LINK_POLICY_SELF_DISCONNECT => Ok(Self::PhoneSelfDisconnect),
+            other => Err(format!(
+                "{N_SILVER_USB_LINK_POLICY_PATH} must be {N_SILVER_USB_LINK_POLICY_ATTENDED_PHYSICAL} or {N_SILVER_USB_LINK_POLICY_SELF_DISCONNECT}, not {}",
+                compact_marker_text(other)
+            )),
+        }
+    }
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::AttendedPhysical => N_SILVER_USB_LINK_POLICY_ATTENDED_PHYSICAL,
+            Self::PhoneSelfDisconnect => N_SILVER_USB_LINK_POLICY_SELF_DISCONNECT,
+        }
+    }
+
+    const fn link_confirmation(self) -> &'static str {
+        match self {
+            Self::AttendedPhysical => "real-touch-done-button",
+            Self::PhoneSelfDisconnect => "phone-self-disconnect",
+        }
     }
 }
 
@@ -1460,12 +1534,135 @@ fn wait_for_n_silver_reconnect_token() -> Result<()> {
     }
 }
 
+#[cfg(target_os = "linux")]
+fn read_sysfs_word(path: &str) -> String {
+    match fs::read_to_string(path) {
+        Ok(text) => compact_marker_text(text.trim()),
+        Err(error) => format!("unreadable({})", compact_marker_text(&error.to_string())),
+    }
+}
+
+// @ref LLP 0157#10-suspend-and-wake — the phone drops its own USB session.
+// Candidates 293/294 proved the vendor dwc3-msm PM `prepare` hook rejects
+// suspend-to-idle (`-EBUSY`, "peripheral mode still active") unless its
+// controller is already in LPM; candidates 324/325 proved a physical VBUS
+// removal gets there. Writing `none` to the driver's `mode` attribute clears
+// the same session inputs (vbus_active/ID) its state machine consumes, so the
+// controller stops peripheral mode, idles, and runtime-suspends into LPM
+// without anyone touching the cable. The serial/port-pinned Minisforum still
+// observes an independent ACM close, so host-side link evidence is unchanged.
+#[cfg(target_os = "linux")]
+fn n_silver_self_disconnect_usb_link() -> Result<()> {
+    // The initial-frame-ready line is the final live cue, exactly as in the
+    // attended policy: nothing after this boundary may depend on a tty write.
+    disable_stage0_direct_marker_transport();
+    let udc_before = read_sysfs_word(N_SILVER_UDC_STATE_PATH);
+    let mode_before = read_sysfs_word(N_SILVER_SSUSB_MODE_PATH);
+    emit_stage0_marker(&format!(
+        "suspend=usb-link-self-disconnect-begin controller=a600000.ssusb action=mode-none mode_before={mode_before} phone_udc_state={udc_before} ssusb_runtime_status={} dwc3_runtime_status={} host_acm_close=required lpm_timeout_seconds={N_SILVER_SELF_DISCONNECT_LPM_TIMEOUT_SECONDS}",
+        read_sysfs_word(N_SILVER_SSUSB_RUNTIME_STATUS_PATH),
+        read_sysfs_word(N_SILVER_DWC3_RUNTIME_STATUS_PATH),
+    ));
+    fs::write(N_SILVER_SSUSB_MODE_PATH, b"none\n")
+        .map_err(|error| format!("cannot write none to {N_SILVER_SSUSB_MODE_PATH}: {error}"))?;
+    // From here the host's ACM endpoint is gone until the explicit reattach,
+    // so every later failure must reattach before it can rendezvous.
+    N_SILVER_SELF_DISCONNECTED.store(true, std::sync::atomic::Ordering::Release);
+    N_SILVER_PHYSICAL_DISCONNECT_CONFIRMED.store(true, std::sync::atomic::Ordering::Release);
+
+    let started = Instant::now();
+    let deadline = started
+        .checked_add(Duration::from_secs(
+            N_SILVER_SELF_DISCONNECT_LPM_TIMEOUT_SECONDS,
+        ))
+        .ok_or_else(|| "N-SILVER self-disconnect deadline overflowed".to_owned())?;
+    let mut polls = 0u32;
+    loop {
+        polls += 1;
+        let mode_readback = read_sysfs_word(N_SILVER_SSUSB_MODE_PATH);
+        let ssusb_status = read_sysfs_word(N_SILVER_SSUSB_RUNTIME_STATUS_PATH);
+        let dwc3_status = read_sysfs_word(N_SILVER_DWC3_RUNTIME_STATUS_PATH);
+        let udc_state = read_sysfs_word(N_SILVER_UDC_STATE_PATH);
+        if ssusb_status == "suspended" {
+            emit_stage0_marker(&format!(
+                "suspend=usb-link-self-disconnected controller=a600000.ssusb mode_readback={mode_readback} ssusb_runtime_status={ssusb_status} dwc3_runtime_status={dwc3_status} phone_udc_state={udc_state} elapsed_ms={} polls={polls} host_acm_close=required",
+                started.elapsed().as_millis()
+            ));
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            emit_stage0_marker(&format!(
+                "suspend=usb-link-self-disconnect-lpm-timeout controller=a600000.ssusb mode_readback={mode_readback} ssusb_runtime_status={ssusb_status} dwc3_runtime_status={dwc3_status} phone_udc_state={udc_state} elapsed_ms={} polls={polls}",
+                started.elapsed().as_millis()
+            ));
+            emit_active_wakeup_sources("after-self-disconnect-lpm-timeout");
+            return Err(format!(
+                "N-SILVER USB controller did not reach LPM within {N_SILVER_SELF_DISCONNECT_LPM_TIMEOUT_SECONDS}s after mode=none: ssusb_runtime_status={ssusb_status} dwc3_runtime_status={dwc3_status} phone_udc_state={udc_state}"
+            ));
+        }
+        thread::sleep(Duration::from_millis(250));
+    }
+}
+
+// @ref LLP 0157#10-suspend-and-wake — the reverse transition. `peripheral`
+// restores vbus_active so dwc3-msm resumes from LPM and restarts the gadget;
+// the pinned Minisforum then re-enumerates the same ACM function and sends
+// its serial-bound token, which remains the only admission of a live link.
+#[cfg(target_os = "linux")]
+fn n_silver_self_reattach_usb_link(phase: &str) -> Result<()> {
+    if N_SILVER_SELF_REATTACHED.swap(true, std::sync::atomic::Ordering::AcqRel) {
+        return Ok(());
+    }
+    let started = Instant::now();
+    emit_stage0_marker(&format!(
+        "wake=usb-link-self-reattach-begin phase={phase} controller=a600000.ssusb action=mode-peripheral mode_before={} ssusb_runtime_status={} phone_udc_state={} reattach_timeout_seconds={N_SILVER_SELF_REATTACH_TIMEOUT_SECONDS}",
+        read_sysfs_word(N_SILVER_SSUSB_MODE_PATH),
+        read_sysfs_word(N_SILVER_SSUSB_RUNTIME_STATUS_PATH),
+        read_sysfs_word(N_SILVER_UDC_STATE_PATH),
+    ));
+    fs::write(N_SILVER_SSUSB_MODE_PATH, b"peripheral\n").map_err(|error| {
+        format!("cannot write peripheral to {N_SILVER_SSUSB_MODE_PATH}: {error}")
+    })?;
+    let deadline = started
+        .checked_add(Duration::from_secs(N_SILVER_SELF_REATTACH_TIMEOUT_SECONDS))
+        .ok_or_else(|| "N-SILVER self-reattach deadline overflowed".to_owned())?;
+    let mut polls = 0u32;
+    loop {
+        polls += 1;
+        let udc_state = read_sysfs_word(N_SILVER_UDC_STATE_PATH);
+        let ssusb_status = read_sysfs_word(N_SILVER_SSUSB_RUNTIME_STATUS_PATH);
+        if udc_state == "configured" {
+            emit_stage0_marker(&format!(
+                "wake=usb-link-self-reattached phase={phase} controller=a600000.ssusb mode_readback={} ssusb_runtime_status={ssusb_status} phone_udc_state={udc_state} elapsed_ms={} polls={polls} proof=pending-pinned-host-token",
+                read_sysfs_word(N_SILVER_SSUSB_MODE_PATH),
+                started.elapsed().as_millis()
+            ));
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            emit_stage0_marker(&format!(
+                "wake=usb-link-self-reattach-timeout phase={phase} controller=a600000.ssusb mode_readback={} ssusb_runtime_status={ssusb_status} phone_udc_state={udc_state} elapsed_ms={} polls={polls}",
+                read_sysfs_word(N_SILVER_SSUSB_MODE_PATH),
+                started.elapsed().as_millis()
+            ));
+            return Err(format!(
+                "N-SILVER gadget did not report configured within {N_SILVER_SELF_REATTACH_TIMEOUT_SECONDS}s after mode=peripheral: ssusb_runtime_status={ssusb_status} phone_udc_state={udc_state}"
+            ));
+        }
+        thread::sleep(Duration::from_millis(250));
+    }
+}
+
 // @ref LLP 0157#10-suspend-and-wake — the system-freeze rung delegates
 // display/device quiesce to Linux PM while Exact's process and DRM state remain
 // resident. rtc0 is the sole bounded unattended wake source; a too-early wake
 // is rejected instead of being mislabeled as the five-second off interval.
 #[cfg(target_os = "linux")]
-fn timed_system_freeze(off_seconds: u64) -> Result<SystemFreezeReceipt> {
+fn timed_system_freeze(
+    off_seconds: u64,
+    link_policy: NSilverUsbLinkPolicy,
+) -> Result<SystemFreezeReceipt> {
+    let link_confirmation = link_policy.link_confirmation();
     if off_seconds == 0 || off_seconds > 30 {
         return Err("system-freeze interval must be between 1 and 30 seconds".into());
     }
@@ -1517,7 +1714,7 @@ fn timed_system_freeze(off_seconds: u64) -> Result<SystemFreezeReceipt> {
         )
     })?;
     emit_stage0_marker(&format!(
-        "suspend=usb-link-quiesce-admitted controller=a600000.dwc3 phone_udc_state={} phone_udc_authority=diagnostic-only confirmation=real-touch-done-button host_acm_close=required count_state=count-0",
+        "suspend=usb-link-quiesce-admitted controller=a600000.dwc3 phone_udc_state={} phone_udc_authority=diagnostic-only confirmation={link_confirmation} host_acm_close=required count_state=count-0",
         compact_marker_text(&disconnected_state)
     ));
 
@@ -1579,7 +1776,7 @@ fn timed_system_freeze(off_seconds: u64) -> Result<SystemFreezeReceipt> {
                 }
 
                 emit_stage0_marker(&format!(
-                    "suspend=system-freeze-enter state=freeze wake_source=rtc0 rtc_alarm_epoch={} requested_off_seconds={off_seconds} suspend_attempt={suspend_attempt} usb_link=local-touch-confirmed host_acm_close=required usb_wakeup=enabled gadget=bound",
+                    "suspend=system-freeze-enter state=freeze wake_source=rtc0 rtc_alarm_epoch={} requested_off_seconds={off_seconds} suspend_attempt={suspend_attempt} usb_link={link_confirmation} host_acm_close=required usb_wakeup=enabled gadget=bound",
                     compact_marker_text(&rtc_alarm_epoch),
                 ));
                 thread::sleep(Duration::from_millis(750));
@@ -1634,7 +1831,7 @@ fn timed_system_freeze(off_seconds: u64) -> Result<SystemFreezeReceipt> {
         ));
     }
     emit_stage0_marker(&format!(
-        "wake=system-freeze-returned state=freeze wake_source=rtc0 requested_off_seconds={off_seconds} elapsed_wall_ms={elapsed_wall_ms} rtc_alarm_cleared=true suspend_attempts={suspend_attempts} usb_link=local-touch-confirmed host_acm_close=required usb_wakeup_policy=retained-enabled usb_gadget_binding=retained"
+        "wake=system-freeze-returned state=freeze wake_source=rtc0 requested_off_seconds={off_seconds} elapsed_wall_ms={elapsed_wall_ms} rtc_alarm_cleared=true suspend_attempts={suspend_attempts} usb_link={link_confirmation} host_acm_close=required usb_wakeup_policy=retained-enabled usb_gadget_binding=retained"
     ));
     Ok(SystemFreezeReceipt {
         elapsed_wall_ms,
@@ -2480,6 +2677,9 @@ fn n_silver_checkpoint_line_selected(line: &str) -> bool {
         "EXACTPHONE wake=state-restored",
         "EXACTPHONE wake=physical-usb-reconnect-required",
         "EXACTPHONE wake=physical-usb-reconnected",
+        "EXACTPHONE suspend=usb-link-self-",
+        "EXACTPHONE wake=usb-link-self-",
+        "EXACTPHONE suspend=wakeup-source-",
         "EXACTPHONE frame=wake-count-0",
         "EXACTPHONE frame=count-1",
         "EXACTPHONE touch=accepted",
@@ -2573,6 +2773,14 @@ static N_SILVER_PHYSICAL_DISCONNECT_CONFIRMED: std::sync::atomic::AtomicBool =
 static N_SILVER_RECONNECT_TOKEN_CONFIRMED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+#[cfg(target_os = "linux")]
+static N_SILVER_SELF_DISCONNECTED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(target_os = "linux")]
+static N_SILVER_SELF_REATTACHED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 fn needs_n_silver_failure_reconnect(
     physical_disconnect_confirmed: bool,
     reconnect_token_confirmed: bool,
@@ -2602,6 +2810,18 @@ fn rendezvous_after_n_silver_post_disconnect_failure(error: &str) {
         "failure=post-disconnect-reconnect-required action=replug-n-silver-usb timeout_seconds={N_SILVER_PHYSICAL_RECONNECT_TIMEOUT_SECONDS} proof=pinned-host-token original_error={}",
         compact_marker_text(error)
     ));
+    // Under the phone-self-disconnect policy nobody is holding a cable: the
+    // pinned host can only reopen ACM and send its token after the phone has
+    // restored its own session, so reattach first and record that boundary.
+    if N_SILVER_SELF_DISCONNECTED.load(std::sync::atomic::Ordering::Acquire) {
+        if let Err(reattach_error) = n_silver_self_reattach_usb_link("failure") {
+            emit_stage0_marker(&format!(
+                "failure=post-disconnect-self-reattach-failed original_error={} reattach_error={}",
+                compact_marker_text(error),
+                compact_marker_text(&reattach_error)
+            ));
+        }
+    }
     match wait_for_n_silver_reconnect_token() {
         Ok(()) => {
             enable_stage0_direct_marker_transport_after_reconnect();
@@ -9091,6 +9311,8 @@ fn run_automated_transaction(
     let mut marker = Stage0Marker::prepare(stage0_noncredit)?;
     #[cfg(target_os = "linux")]
     let suspend_mode = Stage0SuspendMode::from_environment(stage0_noncredit)?;
+    #[cfg(target_os = "linux")]
+    let usb_link_policy = NSilverUsbLinkPolicy::from_image(suspend_mode)?;
     let mut suspend_report: Option<Value> = None;
     let initial_history = Vec::new();
     let initial_candidate = normalize_projection(SESSION_A_OWNER, &initial_history, &initial)?;
@@ -9162,7 +9384,8 @@ fn run_automated_transaction(
     };
     #[cfg(not(target_os = "linux"))]
     let wait_seconds = STAGE0_ATTENDED_SECONDS;
-    let deadline = Instant::now()
+    #[allow(unused_mut)]
+    let mut deadline = Instant::now()
         .checked_add(Duration::from_secs(wait_seconds))
         .ok_or_else(|| "attended session deadline overflowed".to_owned())?;
     if stage0_noncredit {
@@ -9183,11 +9406,18 @@ fn run_automated_transaction(
     #[cfg(target_os = "linux")]
     if let Some(off_seconds) = suspend_mode.off_seconds() {
         if suspend_mode.uses_system_freeze() {
-            wait_for_n_silver_disconnect_confirmation(
-                touch_stream.as_mut().ok_or_else(|| {
-                    "suspend/wake requires an opened real-touch reader".to_owned()
-                })?,
-            )?;
+            match usb_link_policy {
+                NSilverUsbLinkPolicy::AttendedPhysical => {
+                    wait_for_n_silver_disconnect_confirmation(
+                        touch_stream.as_mut().ok_or_else(|| {
+                            "suspend/wake requires an opened real-touch reader".to_owned()
+                        })?,
+                    )?;
+                }
+                NSilverUsbLinkPolicy::PhoneSelfDisconnect => {
+                    n_silver_self_disconnect_usb_link()?;
+                }
+            }
         }
         let haptic_idle = haptic.require_idle_for_suspend()?;
         if touch_stream.take().is_none() {
@@ -9203,7 +9433,7 @@ fn run_automated_transaction(
             emit_stage0_marker(&format!(
                 "suspend=display-quiesce-requested frame=count-0 authority=linux-device-pm state=freeze source_rgba_sha256={initial_hash}"
             ));
-            let receipt = timed_system_freeze(off_seconds)?;
+            let receipt = timed_system_freeze(off_seconds, usb_link_policy)?;
             emit_stage0_marker(&format!(
                 "wake=display-resume-begin frame=count-0 authority=linux-device-pm state=freeze source_rgba_sha256={initial_hash}"
             ));
@@ -9246,6 +9476,19 @@ fn run_automated_transaction(
         emit_stage0_marker(&format!(
             "wake=state-restored exact_state=count-0 frame_sha256={initial_hash} semantics_equal=true next_required_input=real-touch"
         ));
+        if usb_link_policy == NSilverUsbLinkPolicy::PhoneSelfDisconnect {
+            // Unattended software-only cycle: a real tap is welcome but not
+            // awaited for the full attended window. Bound the post-wake input
+            // wait so the reattach/replay boundary is reached promptly.
+            let bounded = Instant::now()
+                .checked_add(Duration::from_secs(
+                    N_SILVER_SELF_DISCONNECT_POST_WAKE_TOUCH_SECONDS,
+                ))
+                .ok_or_else(|| "post-wake touch deadline overflowed".to_owned())?;
+            if bounded < deadline {
+                deadline = bounded;
+            }
+        }
         suspend_report = Some(match system_freeze_receipt {
             Some(receipt) => json!({
                 "display_quiesce_authority": "linux-device-pm",
@@ -9265,7 +9508,8 @@ fn run_automated_transaction(
                 "touch_consumer_quiesced": true,
                 "touch_consumer_reopened": true,
                 "wake_source": "rtc0",
-                "physical_usb_disconnect_device_confirmation": "real-touch-done-button",
+                "usb_link_policy": usb_link_policy.name(),
+                "physical_usb_disconnect_device_confirmation": usb_link_policy.link_confirmation(),
                 "physical_usb_disconnect_host_evidence_required": true,
                 "usb_gadget_binding_retained": true,
                 "usb_wakeup_policy_retained": true,
@@ -9502,9 +9746,17 @@ fn run_automated_transaction(
 
     #[cfg(target_os = "linux")]
     if suspend_mode.uses_system_freeze() {
-        emit_stage0_marker(&format!(
-            "wake=physical-usb-reconnect-required action=replug-n-silver-usb timeout_seconds={N_SILVER_PHYSICAL_RECONNECT_TIMEOUT_SECONDS} after=done proof=pinned-host-token"
-        ));
+        match usb_link_policy {
+            NSilverUsbLinkPolicy::AttendedPhysical => emit_stage0_marker(&format!(
+                "wake=physical-usb-reconnect-required action=replug-n-silver-usb timeout_seconds={N_SILVER_PHYSICAL_RECONNECT_TIMEOUT_SECONDS} after=done proof=pinned-host-token"
+            )),
+            NSilverUsbLinkPolicy::PhoneSelfDisconnect => {
+                n_silver_self_reattach_usb_link("wake")?;
+                emit_stage0_marker(&format!(
+                    "wake=usb-link-self-reattach-token-required action=wait-for-pinned-host-token timeout_seconds={N_SILVER_PHYSICAL_RECONNECT_TIMEOUT_SECONDS} completion={completion} proof=pinned-host-token"
+                ));
+            }
+        }
         wait_for_n_silver_reconnect_token()?;
         enable_stage0_direct_marker_transport_after_reconnect();
         replay_n_silver_checkpoints_after_reconnect()?;
@@ -9512,8 +9764,9 @@ fn run_automated_transaction(
             format!("cannot read {N_SILVER_UDC_STATE_PATH} after reconnect token: {error}")
         })?;
         emit_stage0_marker(&format!(
-            "wake=physical-usb-reconnected controller=a600000.dwc3 phone_udc_state={} proof=pinned-minisforum-acm-reopen-token accepted_taps={accepted_taps} completion={completion}",
-            compact_marker_text(&reconnected_state)
+            "wake=physical-usb-reconnected controller=a600000.dwc3 phone_udc_state={} proof=pinned-minisforum-acm-reopen-token accepted_taps={accepted_taps} completion={completion} usb_link_policy={}",
+            compact_marker_text(&reconnected_state),
+            usb_link_policy.name()
         ));
     }
 
@@ -11868,6 +12121,54 @@ mod proof_cadence_tests {
         assert_eq!(
             n_silver_checkpoint_replay_text("EXACTPHONE wake=state-restored\nignored"),
             "EXACTPHONE wake=state-restored_ignored"
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn n_silver_reconnect_replay_selects_self_disconnect_checkpoints() {
+        assert!(n_silver_checkpoint_line_selected(
+            "EXACTPHONE suspend=usb-link-self-disconnected controller=a600000.ssusb"
+        ));
+        assert!(n_silver_checkpoint_line_selected(
+            "EXACTPHONE suspend=usb-link-self-disconnect-lpm-timeout controller=a600000.ssusb"
+        ));
+        assert!(n_silver_checkpoint_line_selected(
+            "EXACTPHONE wake=usb-link-self-reattached phase=wake"
+        ));
+        assert!(n_silver_checkpoint_line_selected(
+            "EXACTPHONE suspend=wakeup-source-active phase=before-system-freeze name=x"
+        ));
+        assert!(!n_silver_checkpoint_line_selected(
+            "EXACTPHONE wake=usb-link-unrelated"
+        ));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn n_silver_usb_link_policy_parses_only_known_values() {
+        assert_eq!(
+            NSilverUsbLinkPolicy::parse("attended-physical").unwrap(),
+            NSilverUsbLinkPolicy::AttendedPhysical
+        );
+        assert_eq!(
+            NSilverUsbLinkPolicy::parse("phone-self-disconnect").unwrap(),
+            NSilverUsbLinkPolicy::PhoneSelfDisconnect
+        );
+        assert!(NSilverUsbLinkPolicy::parse("").is_err());
+        assert!(NSilverUsbLinkPolicy::parse("unplug").is_err());
+        assert_eq!(
+            NSilverUsbLinkPolicy::PhoneSelfDisconnect.link_confirmation(),
+            "phone-self-disconnect"
+        );
+        assert_eq!(
+            NSilverUsbLinkPolicy::AttendedPhysical.link_confirmation(),
+            "real-touch-done-button"
+        );
+        // A non-freeze suspend mode never consults the image policy file.
+        assert_eq!(
+            NSilverUsbLinkPolicy::from_image(Stage0SuspendMode::Off).unwrap(),
+            NSilverUsbLinkPolicy::AttendedPhysical
         );
     }
 
