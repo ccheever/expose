@@ -188,6 +188,7 @@ person in the room sees.
 | 17b | Native VoLTE phone call | IMS registers; outgoing and incoming calls connect with working two-way audio while data remains usable | high-risk discovery now; polished moment later | **Bar B native-only**; see LLP 0019 |
 | 17c | SMS | A native path sends and receives SMS, including receipt from idle | high-risk discovery | **Bar B native-only**; see LLP 0019 |
 | 17d | Emergency-call readiness | The emergency route, UI, location inputs, failure behavior, and controlled validation plan are reviewable without an unauthorized live call | high-risk safety boundary | separate safety/carrier review; no casual live emergency call |
+| 17e | Fleet-to-fleet native SMS | Two Expose phones (native stack, no Android) text each other back and forth — each sends to the other's number and natively receives and renders the reply | in progress (native send solved 2026-08-23; native receive is the new work) | **Bar B native-only**; two T-Mobile fleet phones; see LLP 0019 |
 | 18 | Bluetooth headset | Pairing survives reboot and a headset carries media plus bidirectional call audio | high-risk device probe | routine + attended run |
 | 19 | GNSS location | A cold-start native session obtains and visibly maps a real fix with recorded accuracy | high-risk device probe | routine + attended outdoor run |
 | 20 | Core phone sensors | Proximity, ambient light, accelerometer, and gyro each stream real samples and recover after suspend | high-risk device probe | routine + attended run |
@@ -6692,6 +6693,31 @@ human authorization, and coordination with a carrier, emergency-call test
 facility, or other competent authority. This rung completes on an accepted,
 exercised readiness case and controlled validation result—not on an
 unauthorized call to a public-safety answering point.
+
+### 17e. Fleet-to-fleet native SMS
+
+Two Expose phones text each other back and forth over the real network, each
+running the native stack with no Android userspace. Phone A natively sends an
+SMS to phone B's number and B natively receives and renders it on the Expose
+surface; then B natively sends a reply that A natively receives. This is a
+concrete, self-contained demonstration of rung 17c's send-and-receive contract
+using two fleet units rather than an external counterpart, and it forces the
+receive path — MT message routing, new-message indication handling, PDU read,
+and acknowledgement — that a send-only result does not.
+
+Native SMS send is already proven (Image 194, 2026-08-23: the native WMS client
+replays stock's pre-send WMS init — Set Routes `0x0032`, Set Event Report
+`0x0001`, subscription binds — then Raw Send `0x0020`, and the modem delivered a
+real SMS to an external phone; see
+`docs/exact-drm-pixel-runs/20260823T021312Z-n-clear-rung17c-native-sms-delivered.md`).
+The new work is native receive on both ends and the round trip. Use two
+T-Mobile fleet phones (their SIMs are voice+SMS+data provisioned, unlike the
+earlier Verizon SMS-only line); the natural pair is N-PINK (`+1 650-468-1718`)
+and N-SILVER (`+1 650-444-6497`), leaving N-CLEAR for concurrent voice work.
+Minimize retained counterpart content and subscriber identifiers. A message
+observed only in stock Android, a bare QMI send response, or delivery in one
+direction only does not complete this rung; both phones must send and receive
+natively.
 
 ### 18. Bluetooth headset
 
