@@ -19,7 +19,9 @@ use expose_semantics::{
 };
 
 mod scroll;
+mod text_input;
 pub use scroll::*;
+pub use text_input::*;
 
 /// The accepted replay ceiling is part of the integration input identity.
 pub const MAX_REPLAY_FRAMES: usize = 64;
@@ -395,6 +397,7 @@ pub enum SemanticRole {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SemanticAction {
     Activate,
+    Focus,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

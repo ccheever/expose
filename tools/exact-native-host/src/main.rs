@@ -34,24 +34,27 @@ use exact_native_worker::{
     build_descriptor_set, run_worker_from_inherited_descriptors, ExternalProjectionStage,
     ExternalProtocolFrameKind, ExternalRootAction, ExternalRootDeadlines, ExternalRootProjection,
     ExternalRootSession, ExternalRootSessionConfig, ExternalRootViewport, RootKind,
-    RUST_DIRECT_SCROLL_FIXTURE_ID, RUST_FIXTURE_ID,
+    RUST_DIRECT_SCROLL_FIXTURE_ID, RUST_FIXTURE_ID, RUST_TEXT_INPUT_FIXTURE_ID,
 };
 use expose_backend_headless::{HeadlessBackend, TextRasterizer, EXPOSURE_SANS_EMBEDDED_BYTES};
 #[cfg(not(target_env = "musl"))]
 use expose_backend_window::{HostWindow, WindowBackend};
-use expose_exact_adapter::ScrollAdapter;
 use expose_exact_adapter::{
     ActionReceipt, ActivationSource, AdapterError, AdapterReadback, AppOwnerId, CounterState,
     ExactAdapter, Generation, HandlerId, Lifecycle, NodeKind, NormalizedActionDispatch,
     NormalizedDimension, NormalizedDirection, NormalizedEdges, NormalizedFlexDirection,
     NormalizedNode, NormalizedProjection, NormalizedScrollProjection, NormalizedSemanticNode,
-    NormalizedStyle, NormalizedWritingMode, Ownership, ProjectionStage, ProtocolFrameKind,
-    ReplayFrame, RootId, ScrollItemProjection, SemanticAction, SemanticRole, ViewId, Viewport,
-    EXACT_COUNTER_COUNT_TEST_ID, EXACT_COUNTER_HANDLER_TEST_ID, EXACT_COUNTER_ROOT_ID,
-    EXACT_COUNTER_ROOT_TEST_ID, EXACT_SCROLL_HANDLER_TEST_ID, EXACT_SCROLL_ROOT_ID,
-    EXACT_SCROLL_ROOT_TEST_ID, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES, MAX_SCROLL_REPLAY_FRAMES,
-    SCROLL_INITIAL_OFFSET, SCROLL_ITEM_COUNT, SCROLL_MAX_OFFSET, SCROLL_MIN_OFFSET,
+    NormalizedStyle, NormalizedTextInputProjection, NormalizedWritingMode, Ownership,
+    ProjectionStage, ProtocolFrameKind, ReplayFrame, RootId, ScrollItemProjection, SemanticAction,
+    SemanticRole, TextInputEdit, ViewId, Viewport, EXACT_COUNTER_COUNT_TEST_ID,
+    EXACT_COUNTER_HANDLER_TEST_ID, EXACT_COUNTER_ROOT_ID, EXACT_COUNTER_ROOT_TEST_ID,
+    EXACT_SCROLL_HANDLER_TEST_ID, EXACT_SCROLL_ROOT_ID, EXACT_SCROLL_ROOT_TEST_ID,
+    EXACT_TEXT_INPUT_CHANGE_HANDLER_KEY, EXACT_TEXT_INPUT_FIELD_TEST_ID,
+    EXACT_TEXT_INPUT_FOCUS_HANDLER_KEY, EXACT_TEXT_INPUT_ROOT_ID, EXACT_TEXT_INPUT_ROOT_TEST_ID,
+    MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES, MAX_SCROLL_REPLAY_FRAMES, SCROLL_INITIAL_OFFSET,
+    SCROLL_ITEM_COUNT, SCROLL_MAX_OFFSET, SCROLL_MIN_OFFSET, TEXT_INPUT_MAX_CHARACTERS,
 };
+use expose_exact_adapter::{ScrollAdapter, TextInputAdapter};
 use expose_input::{InputEvent, PointerEvent, PointerEventQueue, PointerPhase};
 #[cfg(target_os = "linux")]
 use expose_input_evdev::{
@@ -146,6 +149,7 @@ const N_SILVER_CHECKPOINT_REPLAY_MAX_RECORDS: usize = 64;
 #[cfg(target_os = "linux")]
 const KERNEL_CRTC_REACTIVATE_PATH: &str = "/sys/kernel/debug/dri/0/exact_reactivate";
 const DIRECT_SCROLL_RUN_TARGET: &str = "direct-scroll";
+const TEXT_INPUT_RUN_TARGET: &str = "text-input";
 const SCROLL_PROOF_EVERY_N_ENV: &str = "EXPOSE_SCROLL_PROOF_EVERY_N";
 const DEFAULT_SCROLL_PROOF_EVERY_N: usize = 30;
 #[cfg(target_os = "linux")]
@@ -167,6 +171,7 @@ const RUNG20_SENSOR_TRANSCRIPT: &str = "/tmp/expose-control/rung20-sensor-ui-tra
 enum RunTarget {
     Counter,
     DirectScroll,
+    TextInput,
 }
 
 #[cfg(target_os = "linux")]
@@ -278,21 +283,32 @@ fn select_run_target(
         None => RunTarget::Counter,
         Some(value) if value == "counter" => RunTarget::Counter,
         Some(value) if value == DIRECT_SCROLL_RUN_TARGET => RunTarget::DirectScroll,
+        Some(value) if value == TEXT_INPUT_RUN_TARGET => RunTarget::TextInput,
         Some(value) => {
             return Err(format!(
-                "{RUN_TARGET_ENV} must be counter or {DIRECT_SCROLL_RUN_TARGET}, got {value:?}"
+                "{RUN_TARGET_ENV} must be counter, {DIRECT_SCROLL_RUN_TARGET}, or {TEXT_INPUT_RUN_TARGET}, got {value:?}"
             ));
         }
     };
-    if target == RunTarget::DirectScroll {
+    if matches!(target, RunTarget::DirectScroll | RunTarget::TextInput) {
         if !stage0_noncredit {
             return Err(format!(
-                "{RUN_TARGET_ENV}={DIRECT_SCROLL_RUN_TARGET} is restricted to stage0 noncredit runs"
+                "{RUN_TARGET_ENV}={} is restricted to stage0 noncredit runs",
+                if target == RunTarget::DirectScroll {
+                    DIRECT_SCROLL_RUN_TARGET
+                } else {
+                    TEXT_INPUT_RUN_TARGET
+                }
             ));
         }
         if haptic_selected || glyph_selected {
             return Err(format!(
-                "{RUN_TARGET_ENV}={DIRECT_SCROLL_RUN_TARGET} cannot be combined with EXPOSE_HAPTIC_MODE or EXPOSE_GLYPH_MODE"
+                "{RUN_TARGET_ENV}={} cannot be combined with EXPOSE_HAPTIC_MODE or EXPOSE_GLYPH_MODE",
+                if target == RunTarget::DirectScroll {
+                    DIRECT_SCROLL_RUN_TARGET
+                } else {
+                    TEXT_INPUT_RUN_TARGET
+                }
             ));
         }
     }
@@ -496,6 +512,13 @@ struct Candidate {
 #[derive(Debug)]
 struct ScrollCandidate {
     projection: NormalizedScrollProjection,
+    frames: Vec<ReplayFrame>,
+    exact_semantics: String,
+}
+
+#[derive(Debug)]
+struct TextInputCandidate {
+    projection: NormalizedTextInputProjection,
     frames: Vec<ReplayFrame>,
     exact_semantics: String,
 }
@@ -6124,6 +6147,7 @@ fn run_self_checks() -> Result<()> {
     run_real_direct_scroll_ready_parity(&mut checks)?;
     run_real_direct_scroll_drag_parity(&mut checks)?;
     run_direct_scroll_fling_physics_check(&mut checks)?;
+    run_real_text_input_parity(&mut checks)?;
     run_real_rust_producer_ready_parity(&mut checks)?;
 
     // @ref LLP 0150#required-producer-parity-and-adversarial-fixtures — the
@@ -6554,6 +6578,163 @@ fn run_real_direct_scroll_drag_parity(checks: &mut Vec<&'static str>) -> Result<
         .map_or(Ok(()), |error| {
             Err(format!("drag parity post-shutdown cancel failed: {error}"))
         })
+}
+
+fn run_real_text_input_parity(checks: &mut Vec<&'static str>) -> Result<()> {
+    let descriptors = build_descriptor_set().map_err(|error| error.to_string())?;
+    let worker_program = env::current_exe()
+        .map_err(|error| format!("cannot identify integration binary: {error}"))?;
+    let deadlines = ExternalRootDeadlines::new(
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+    );
+    let (mut exact, initial) = ExternalRootSession::start(ExternalRootSessionConfig {
+        worker_program: &worker_program,
+        descriptor_bundle: &descriptors.external,
+        root: RootKind::RustNativeTextInput,
+        generation: SELF_CHECK_OWNER.generation.0,
+        viewport: ExternalRootViewport::new(WIDTH as f32, HEIGHT as f32),
+        deadlines,
+    })
+    .map_err(|error| format!("real text-input parity startup failed: {error}"))?;
+    let worker_pid = exact.worker_process_id();
+    let mut adapter =
+        TextInputAdapter::new(SELF_CHECK_OWNER, Viewport::new(WIDTH as f32, HEIGHT as f32))
+            .map_err(|error| format!("text-input parity adapter creation failed: {error}"))?;
+    let initial_candidate = normalize_text_input_projection(SELF_CHECK_OWNER, &[], &initial)?;
+    if initial_candidate.exact_semantics.is_empty() {
+        return Err("real text-input Ready semantics were empty".into());
+    }
+    let initial_token = adapter
+        .stage_initial(initial_candidate.projection, initial_candidate.frames)
+        .map_err(|error| format!("text-input parity initial stage failed: {error}"))?;
+    adapter
+        .publish(initial_token)
+        .map_err(|error| format!("text-input parity initial publish failed: {error}"))?;
+    exact
+        .accept_projection(initial.acceptance_token())
+        .map_err(|error| format!("text-input parity initial acceptance failed: {error}"))?;
+    let mut current_external = initial;
+    let script = [
+        ((32.0, 60.0), TextInputEdit::Focus, ""),
+        ((25.0, 164.0), TextInputEdit::Insert('a'), "a"),
+        ((96.0, 164.0), TextInputEdit::Insert('d'), "ad"),
+        ((25.0, 164.0), TextInputEdit::Insert('a'), "ada"),
+        ((270.0, 204.0), TextInputEdit::Delete, "ad"),
+        ((25.0, 164.0), TextInputEdit::Insert('a'), "ada"),
+    ];
+    for ((x, y), expected_edit, expected_value) in script {
+        let down = adapter.begin_pointer_event(InputEvent::Pointer(PointerEvent {
+            x,
+            y,
+            phase: PointerPhase::Down,
+        }));
+        if !matches!(down, Err(AdapterError::NoActionTarget)) {
+            return Err("text-input parity Down unexpectedly produced an action".into());
+        }
+        let intent = adapter
+            .begin_pointer_event(InputEvent::Pointer(PointerEvent {
+                x,
+                y,
+                phase: PointerPhase::Up,
+            }))
+            .map_err(|error| format!("text-input parity routing failed: {error}"))?;
+        if intent.edit() != expected_edit || intent.next_value() != expected_value {
+            return Err(format!(
+                "text-input parity intent drifted: {:?} value {:?}",
+                intent.edit(),
+                intent.next_value()
+            ));
+        }
+        let handler_key = match intent.edit() {
+            TextInputEdit::Focus => EXACT_TEXT_INPUT_FOCUS_HANDLER_KEY,
+            TextInputEdit::Insert(_) | TextInputEdit::Delete => EXACT_TEXT_INPUT_CHANGE_HANDLER_KEY,
+        };
+        let issued_handler = current_external
+            .handler(handler_key)
+            .cloned()
+            .ok_or_else(|| format!("text-input parity omitted {handler_key}"))?;
+        if issued_handler.handler_id() != intent.handler().0 {
+            return Err("text-input parity handler differs from Exact-issued handler".into());
+        }
+        let action = match intent.edit() {
+            TextInputEdit::Focus => ExternalRootAction::new(
+                EXACT_TEXT_INPUT_ROOT_ID,
+                intent.ownership().generation.0,
+                issued_handler,
+                intent.correlation_id(),
+                Instant::now() + Duration::from_secs(10),
+            ),
+            TextInputEdit::Insert(_) | TextInputEdit::Delete => {
+                ExternalRootAction::new_with_payload(
+                    EXACT_TEXT_INPUT_ROOT_ID,
+                    intent.ownership().generation.0,
+                    issued_handler,
+                    intent.correlation_id(),
+                    json!({"value": intent.next_value()}),
+                    Instant::now() + Duration::from_secs(10),
+                )
+            }
+        };
+        let exact_dispatch = exact
+            .dispatch_action(action)
+            .map_err(|error| format!("text-input parity dispatch failed: {error}"))?;
+        adapter
+            .mark_dispatched(
+                &intent,
+                NormalizedActionDispatch {
+                    root_id: exact_dispatch.root_id,
+                    generation: exact_dispatch.generation,
+                    test_id: exact_dispatch.test_id,
+                    handler_id: exact_dispatch.handler_id,
+                    handler_projection_ordinal: exact_dispatch.handler_projection_ordinal,
+                    correlation_id: exact_dispatch.correlation_id,
+                    host_sequence: exact_dispatch.host_sequence,
+                },
+            )
+            .map_err(|error| format!("text-input parity dispatch binding failed: {error}"))?;
+        let update = exact
+            .receive_projection()
+            .map_err(|error| format!("text-input parity update failed: {error}"))?;
+        let candidate =
+            normalize_text_input_projection(SELF_CHECK_OWNER, adapter.replay_frames(), &update)?;
+        let staged = adapter
+            .stage_update(candidate.projection, candidate.frames)
+            .map_err(|error| format!("text-input parity update stage failed: {error}"))?;
+        adapter
+            .publish(staged.into_token())
+            .map_err(|error| format!("text-input parity publish failed: {error}"))?;
+        exact
+            .accept_projection(update.acceptance_token())
+            .map_err(|error| format!("text-input parity acceptance failed: {error}"))?;
+        current_external = update;
+    }
+    let readback = adapter.readback();
+    if readback.value.as_deref() != Some("ada")
+        || !readback.focused
+        || !readback.keyboard_visible
+        || readback.surface_count != 2
+        || readback.action_pending
+        || readback.projection_pending
+    {
+        return Err(format!(
+            "real text-input parity readback drifted: {readback:?}"
+        ));
+    }
+    adapter
+        .teardown()
+        .map_err(|error| format!("text-input parity teardown failed: {error}"))?;
+    let shutdown = exact
+        .shutdown()
+        .map_err(|error| format!("text-input parity shutdown failed: {error}"))?;
+    if shutdown.worker_process_id != worker_pid
+        || shutdown.acknowledged_host_sequence < shutdown.shutdown_host_sequence
+    {
+        return Err("real text-input parity shutdown did not bind the worker".into());
+    }
+    checks.push("positive-real-text-input-focus-insert-delete-parity");
+    Ok(())
 }
 
 // @ref LLP 0034 / LLP 0157#6 — exercises the compositor-driven fling +
@@ -8262,8 +8443,10 @@ fn run_automated_with_proof(
     if stage0_noncredit != noncredit_marker.is_some() {
         return Err("stage0 mode and positive noncredit image marker disagree".into());
     }
-    if selected_run_target(stage0_noncredit)? == RunTarget::DirectScroll {
-        return run_direct_scroll_with_proof(drm, noncredit_marker);
+    match selected_run_target(stage0_noncredit)? {
+        RunTarget::DirectScroll => return run_direct_scroll_with_proof(drm, noncredit_marker),
+        RunTarget::TextInput => return run_text_input_with_proof(drm, noncredit_marker),
+        RunTarget::Counter => {}
     }
     let descriptors = build_descriptor_set().map_err(|error| error.to_string())?;
     let worker_program = env::current_exe()
@@ -8915,6 +9098,358 @@ fn run_direct_scroll_with_proof(
         marker.telemetry(),
     ));
     Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn run_text_input_with_proof(
+    drm: Option<&mut dyn DrmFrameProof>,
+    noncredit_marker: Option<&NoncreditImageMarker>,
+) -> Result<()> {
+    let marker = noncredit_marker
+        .ok_or_else(|| "text-input requires a positive stage0 noncredit marker".to_owned())?;
+    let proof =
+        drm.ok_or_else(|| "text-input requires the strict DRM presentation path".to_owned())?;
+    let text_rasterizer = selected_text_rasterizer()?;
+    emit_stage0_marker(&format!(
+        "text=rasterizer-selected mode={} embedded_font_bytes={}",
+        match text_rasterizer {
+            TextRasterizer::Fixture5x7 => "fixture-5x7",
+            TextRasterizer::ExposureSans => "exposure-sans",
+        },
+        if text_rasterizer == TextRasterizer::ExposureSans {
+            EXPOSURE_SANS_EMBEDDED_BYTES
+        } else {
+            0
+        }
+    ));
+
+    let descriptors = build_descriptor_set().map_err(|error| error.to_string())?;
+    let worker_program = env::current_exe()
+        .map_err(|error| format!("cannot identify integration binary: {error}"))?;
+    let deadlines = ExternalRootDeadlines::new(
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+    );
+    let (mut exact, initial) = ExternalRootSession::start(ExternalRootSessionConfig {
+        worker_program: &worker_program,
+        descriptor_bundle: &descriptors.external,
+        root: RootKind::RustNativeTextInput,
+        generation: SESSION_A_OWNER.generation.0,
+        viewport: ExternalRootViewport::new(WIDTH as f32, HEIGHT as f32),
+        deadlines,
+    })
+    .map_err(|error| format!("Exact text-input startup failed: {error}"))?;
+    let worker_pid = exact.worker_process_id();
+    if worker_pid == std::process::id() {
+        return Err(fail_started_exact(
+            &mut exact,
+            "Exact worker and integration host must be distinct processes".into(),
+        ));
+    }
+    let host_identity = stage0_process_identity(std::process::id())
+        .map_err(|error| fail_started_exact(&mut exact, error))?;
+    let worker_identity = stage0_process_identity(worker_pid)
+        .map_err(|error| fail_started_exact(&mut exact, error))?;
+    require_same_executable(&host_identity, &worker_identity)
+        .map_err(|error| fail_started_exact(&mut exact, error))?;
+
+    let mut adapter =
+        TextInputAdapter::new(SESSION_A_OWNER, Viewport::new(WIDTH as f32, HEIGHT as f32))
+            .map_err(|error| format!("text-input adapter creation failed: {error}"))?;
+    let initial_candidate = normalize_text_input_projection(SESSION_A_OWNER, &[], &initial)?;
+    let initial_exact_semantics = initial_candidate.exact_semantics.clone();
+    let initial_token = adapter
+        .stage_initial(initial_candidate.projection, initial_candidate.frames)
+        .map_err(|error| format!("text-input initial stage failed: {error}"))?;
+    let initial_exact_frame = render_scene_parity(
+        adapter
+            .staged_scene(&initial_token)
+            .ok_or_else(|| "text-input initial staged scene disappeared".to_owned())?,
+    )?;
+    let initial_frame = stage0_frame_with_done(&initial_exact_frame, true);
+    proof.present_and_prove("text-input-ready", &initial_frame)?;
+    adapter
+        .publish(initial_token)
+        .map_err(|error| format!("text-input initial publish failed: {error}"))?;
+    exact
+        .accept_projection(initial.acceptance_token())
+        .map_err(|error| format!("text-input initial Exact acceptance failed: {error}"))?;
+    emit_stage0_marker(&format!(
+        "text-input=armed field_rect=16,48,288,48 value_length=0 focused=0 keyboard=hidden caret=hidden frame_sha256={}",
+        initial_frame.sha256_hex(),
+    ));
+    emit_stage0_marker(&format!(
+        "session=interactive-ready target=text-input wait_seconds={} scale={} done_rect={},{},{},{} required=focus,3-inserts,1-delete,nonempty-final",
+        STAGE0_ATTENDED_SECONDS,
+        STAGE0_PHONE_SCALE,
+        STAGE0_DONE_X,
+        STAGE0_DONE_Y,
+        STAGE0_DONE_WIDTH,
+        STAGE0_DONE_HEIGHT,
+    ));
+
+    let mut touch_path = env::var_os(TOUCH_EVDEV_ENV).map(PathBuf::from);
+    if touch_path.is_none() {
+        if let Some(expected_name) = env::var_os(TOUCH_EVDEV_NAME_ENV) {
+            let expected_name = expected_name
+                .to_str()
+                .ok_or_else(|| format!("{TOUCH_EVDEV_NAME_ENV} is not valid UTF-8"))?;
+            let discovered = discover_evdev_by_name(
+                Path::new("/sys/class/input"),
+                Path::new("/dev/input"),
+                expected_name,
+            )
+            .map_err(|error| {
+                format!("cannot resolve {TOUCH_EVDEV_NAME_ENV}={expected_name:?}: {error}")
+            })?;
+            emit_stage0_marker(&format!(
+                "touch=discovered device_name={} evdev={}",
+                compact_marker_text(&discovered.device_name),
+                compact_marker_text(&discovered.path.display().to_string()),
+            ));
+            touch_path = Some(discovered.path);
+        }
+    }
+    let touch_path = touch_path.ok_or_else(|| {
+        "text-input requires EXPOSE_TOUCH_EVDEV or EXPOSE_TOUCH_EVDEV_NAME".to_owned()
+    })?;
+    let mut touch = RealTouchStream::open(touch_path, Some(proof), &initial_frame)?;
+    let deadline = Instant::now()
+        .checked_add(Duration::from_secs(STAGE0_ATTENDED_SECONDS))
+        .ok_or_else(|| "text-input attended deadline overflowed".to_owned())?;
+    let mut current_external = initial;
+    let mut focused = false;
+    let mut insertions = 0u64;
+    let mut deletions = 0u64;
+    let mut accepted_actions = 0u64;
+    let mut ignored_events = 0u64;
+    let completion;
+
+    loop {
+        if adapter.replay_frames().len() >= MAX_REPLAY_FRAMES {
+            return Err("text-input reached its replay bound before attended completion".into());
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(format!(
+                "text-input attended session timed out: focused={focused} insertions={insertions} deletions={deletions} value={:?}",
+                adapter.value()
+            ));
+        }
+        let Some(InputEvent::Pointer(pointer)) = touch.read_pointer(remaining)? else {
+            return Err(format!(
+                "text-input attended session timed out: focused={focused} insertions={insertions} deletions={deletions} value={:?}",
+                adapter.value()
+            ));
+        };
+        if pointer.phase == PointerPhase::Down && stage0_done_rect().contains(pointer.x, pointer.y)
+        {
+            let final_value = adapter.value().unwrap_or_default();
+            if !focused || insertions < 3 || deletions == 0 || final_value.is_empty() {
+                return Err(format!(
+                    "text-input DONE was tapped before the rung was complete: focused={focused} insertions={insertions} deletions={deletions} value={final_value:?}"
+                ));
+            }
+            completion = "done-button";
+            emit_stage0_marker(&format!(
+                "session=done-button target=text-input focused=1 insertions={insertions} deletions={deletions} final_value={} accepted_actions={accepted_actions}",
+                compact_marker_text(final_value),
+            ));
+            break;
+        }
+        let intent = match adapter.begin_pointer_event(InputEvent::Pointer(pointer)) {
+            Ok(intent) => intent,
+            Err(AdapterError::NoActionTarget | AdapterError::UnsupportedInput) => {
+                ignored_events = ignored_events
+                    .checked_add(1)
+                    .ok_or_else(|| "text-input ignored-event count overflowed".to_owned())?;
+                continue;
+            }
+            Err(error) => return Err(format!("text-input routing failed: {error}")),
+        };
+        let (handler_key, edit_name) = match intent.edit() {
+            TextInputEdit::Focus => (EXACT_TEXT_INPUT_FOCUS_HANDLER_KEY, "focus"),
+            TextInputEdit::Insert(character) => {
+                emit_stage0_marker(&format!(
+                    "text-input=key-intent edit=insert character={character} next_length={} correlation_id={}",
+                    intent.next_value().len(),
+                    intent.correlation_id(),
+                ));
+                (EXACT_TEXT_INPUT_CHANGE_HANDLER_KEY, "insert")
+            }
+            TextInputEdit::Delete => {
+                emit_stage0_marker(&format!(
+                    "text-input=key-intent edit=delete next_length={} correlation_id={}",
+                    intent.next_value().len(),
+                    intent.correlation_id(),
+                ));
+                (EXACT_TEXT_INPUT_CHANGE_HANDLER_KEY, "delete")
+            }
+        };
+        if intent.edit() == TextInputEdit::Focus {
+            emit_stage0_marker(&format!(
+                "text-input=focus-intent correlation_id={}",
+                intent.correlation_id(),
+            ));
+        }
+        let issued_handler = current_external
+            .handler(handler_key)
+            .cloned()
+            .ok_or_else(|| format!("Exact text-input projection omitted {handler_key}"))?;
+        if issued_handler.handler_id() != intent.handler().0 {
+            return Err("Expose text-input handler differs from Exact-issued handler".into());
+        }
+        let action = match intent.edit() {
+            TextInputEdit::Focus => ExternalRootAction::new(
+                EXACT_TEXT_INPUT_ROOT_ID,
+                intent.ownership().generation.0,
+                issued_handler,
+                intent.correlation_id(),
+                Instant::now() + Duration::from_secs(10),
+            ),
+            TextInputEdit::Insert(_) | TextInputEdit::Delete => {
+                ExternalRootAction::new_with_payload(
+                    EXACT_TEXT_INPUT_ROOT_ID,
+                    intent.ownership().generation.0,
+                    issued_handler,
+                    intent.correlation_id(),
+                    json!({"value": intent.next_value()}),
+                    Instant::now() + Duration::from_secs(10),
+                )
+            }
+        };
+        let exact_dispatch = exact
+            .dispatch_action(action)
+            .map_err(|error| format!("Exact text-input dispatch failed: {error}"))?;
+        let dispatch = NormalizedActionDispatch {
+            root_id: exact_dispatch.root_id,
+            generation: exact_dispatch.generation,
+            test_id: exact_dispatch.test_id,
+            handler_id: exact_dispatch.handler_id,
+            handler_projection_ordinal: exact_dispatch.handler_projection_ordinal,
+            correlation_id: exact_dispatch.correlation_id,
+            host_sequence: exact_dispatch.host_sequence,
+        };
+        adapter
+            .mark_dispatched(&intent, dispatch.clone())
+            .map_err(|error| format!("text-input dispatch binding failed: {error}"))?;
+        let update = exact
+            .receive_projection()
+            .map_err(|error| format!("Exact text-input update failed: {error}"))?;
+        let candidate =
+            normalize_text_input_projection(SESSION_A_OWNER, adapter.replay_frames(), &update)?;
+        let staged = adapter
+            .stage_update(candidate.projection, candidate.frames)
+            .map_err(|error| format!("text-input update stage failed: {error}"))?;
+        if staged.receipt().host_sequence != dispatch.host_sequence
+            || staged.receipt().acknowledged_host_sequence < dispatch.host_sequence
+        {
+            return Err("text-input receipt did not acknowledge its host sequence".into());
+        }
+        let acknowledged_host_sequence = staged.receipt().acknowledged_host_sequence;
+        let stage_token = staged.into_token();
+        let exact_frame = render_scene_parity(
+            adapter
+                .staged_scene(&stage_token)
+                .ok_or_else(|| "text-input staged update scene disappeared".to_owned())?,
+        )?;
+        let frame = stage0_frame_with_done(&exact_frame, true);
+        proof.present_and_prove(&format!("text-input-{}", dispatch.host_sequence), &frame)?;
+        adapter
+            .publish(stage_token)
+            .map_err(|error| format!("text-input atomic publish failed: {error}"))?;
+        exact
+            .accept_projection(update.acceptance_token())
+            .map_err(|error| format!("text-input Exact acceptance failed: {error}"))?;
+        accepted_actions = accepted_actions
+            .checked_add(1)
+            .ok_or_else(|| "text-input accepted-action count overflowed".to_owned())?;
+        match intent.edit() {
+            TextInputEdit::Focus => focused = true,
+            TextInputEdit::Insert(_) => {
+                insertions = insertions
+                    .checked_add(1)
+                    .ok_or_else(|| "text-input insertion count overflowed".to_owned())?;
+            }
+            TextInputEdit::Delete => {
+                deletions = deletions
+                    .checked_add(1)
+                    .ok_or_else(|| "text-input deletion count overflowed".to_owned())?;
+            }
+        }
+        emit_stage0_marker(&format!(
+            "text-input=accepted edit={edit_name} host_sequence={} acknowledged_host_sequence={} value={} value_length={} focused={} keyboard={} caret=visible caret_index={} frame_sha256={}",
+            dispatch.host_sequence,
+            acknowledged_host_sequence,
+            compact_marker_text(adapter.value().unwrap_or_default()),
+            adapter.value().unwrap_or_default().len(),
+            u8::from(adapter.focused()),
+            if adapter.readback().keyboard_visible { "shown" } else { "hidden" },
+            adapter.value().unwrap_or_default().len(),
+            frame.sha256_hex(),
+        ));
+        current_external = update;
+    }
+
+    let final_value = adapter.value().unwrap_or_default().to_owned();
+    let shutdown = exact
+        .shutdown()
+        .map_err(|error| format!("Exact text-input shutdown failed: {error}"))?;
+    if shutdown.worker_process_id != worker_pid
+        || shutdown.acknowledged_host_sequence < shutdown.shutdown_host_sequence
+    {
+        return Err("text-input shutdown receipt did not acknowledge the worker".into());
+    }
+    adapter
+        .teardown()
+        .map_err(|error| format!("text-input teardown failed: {error}"))?;
+    let readback = adapter.readback();
+    if readback.lifecycle != Lifecycle::TornDown
+        || readback.surface_count != 0
+        || readback.semantic_node_count != 0
+        || readback.projection_pending
+        || readback.action_pending
+    {
+        return Err("text-input teardown left owner-scoped state behind".into());
+    }
+    println!(
+        "{}",
+        canonical_json(&json!({
+            "execution": "stage0-noncredit",
+            "format": "exact-text-input-phone-run-v1",
+            "identity": "procfs-same-binary",
+            "image_class": marker.image_class,
+            "status": "passed",
+            "session": {
+                "accepted_actions": accepted_actions,
+                "attended_completion": completion,
+                "deletions": deletions,
+                "final_value": final_value,
+                "focused": focused,
+                "ignored_pointer_events": ignored_events,
+                "initial_exact_semantics": initial_exact_semantics,
+                "insertions": insertions,
+                "keyboard_surface": "stage0-host-privileged",
+                "worker_process": process_identity_json(&worker_identity),
+                "host_process": process_identity_json(&host_identity),
+            }
+        }))?
+    );
+    emit_stage0_marker(&format!(
+        "execution=stage0-noncredit result=passed target=text-input accepted_actions={accepted_actions} insertions={insertions} deletions={deletions} final_value={} {}",
+        compact_marker_text(&final_value),
+        marker.telemetry(),
+    ));
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn run_text_input_with_proof(
+    _drm: Option<&mut dyn DrmFrameProof>,
+    _noncredit_marker: Option<&NoncreditImageMarker>,
+) -> Result<()> {
+    Err("text-input stage0 target is available only on Linux".into())
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -10046,6 +10581,275 @@ fn selected_text_rasterizer() -> Result<TextRasterizer> {
     }
 }
 
+// @ref LLP 0173#5.1-focus — Exact owns the controlled value and authenticated
+// focus/change bindings; Expose derives pixels only after replaying the full
+// accepted producer history into a fresh kernel.
+// @ref LLP 0157#12-text-input-ime — admit only the bounded Latin rung-12 root,
+// not a general IME, selection, prediction, or internationalization surface.
+fn normalize_text_input_projection(
+    ownership: Ownership,
+    accepted_history: &[ReplayFrame],
+    external: &ExternalRootProjection,
+) -> Result<TextInputCandidate> {
+    if external.fixture_id != RUST_TEXT_INPUT_FIXTURE_ID
+        || external.root_id != EXACT_TEXT_INPUT_ROOT_ID
+        || external.producer != "rust-native"
+        || external.generation != ownership.generation.0
+        || !external.diagnostics.is_empty()
+    {
+        return Err("Exact projection identity or diagnostics differ from text-input".into());
+    }
+    let expected_stage = if accepted_history.is_empty() {
+        ExternalProjectionStage::Ready
+    } else {
+        ExternalProjectionStage::Interactive
+    };
+    if external.stage != expected_stage {
+        return Err("Exact text-input projection stage is out of order".into());
+    }
+    let focus = external
+        .handler(EXACT_TEXT_INPUT_FOCUS_HANDLER_KEY)
+        .ok_or_else(|| "Exact text-input projection omitted its focus handler".to_owned())?;
+    let change = external
+        .handler(EXACT_TEXT_INPUT_CHANGE_HANDLER_KEY)
+        .ok_or_else(|| "Exact text-input projection omitted its change handler".to_owned())?;
+    if external.handlers.len() != 2
+        || focus.root_id() != EXACT_TEXT_INPUT_ROOT_ID
+        || change.root_id() != EXACT_TEXT_INPUT_ROOT_ID
+        || focus.generation() != ownership.generation.0
+        || change.generation() != ownership.generation.0
+        || focus.handler_id() == 0
+        || change.handler_id() == 0
+        || focus.handler_id() == change.handler_id()
+    {
+        return Err("Exact text-input handler union differs from its manifest".into());
+    }
+
+    let candidate_frames = external
+        .protocol_frames
+        .iter()
+        .map(|frame| {
+            if frame.payload_schema != COUNTER_PROTOCOL_SCHEMA {
+                return Err("Exact text-input frame used an unreviewed schema".into());
+            }
+            if frame.generation != ownership.generation.0 {
+                return Err("Exact text-input frame crossed the admitted generation".into());
+            }
+            Ok(ReplayFrame {
+                kind: match frame.kind {
+                    ExternalProtocolFrameKind::FullSnapshot => ProtocolFrameKind::FullSnapshot,
+                    ExternalProtocolFrameKind::Incremental => ProtocolFrameKind::Incremental,
+                },
+                generation: Generation(frame.generation),
+                producer_sequence: frame.producer_sequence,
+                acknowledged_host_sequence: frame.acknowledged_host_sequence,
+                payload_schema: frame.payload_schema.clone(),
+                payload: frame.payload.clone(),
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let frame_shape_ok = if accepted_history.is_empty() {
+        candidate_frames.len() == 1 && candidate_frames[0].kind == ProtocolFrameKind::FullSnapshot
+    } else {
+        accepted_history.first().map(|frame| frame.kind) == Some(ProtocolFrameKind::FullSnapshot)
+            && accepted_history
+                .iter()
+                .skip(1)
+                .all(|frame| frame.kind == ProtocolFrameKind::Incremental)
+            && !candidate_frames.is_empty()
+            && candidate_frames
+                .iter()
+                .all(|frame| frame.kind == ProtocolFrameKind::Incremental)
+    };
+    if !frame_shape_ok {
+        return Err("Exact text-input frame union differs from snapshot-then-deltas".into());
+    }
+    let mut replay = accepted_history.to_vec();
+    replay.extend(candidate_frames.iter().cloned());
+    let replay_bytes = replay
+        .iter()
+        .try_fold(0usize, |total, frame| {
+            total.checked_add(frame.payload.len())
+        })
+        .ok_or_else(|| "text-input replay byte count overflowed".to_owned())?;
+    if replay.len() > MAX_REPLAY_FRAMES || replay_bytes > MAX_REPLAY_BYTES {
+        return Err("Exact text-input replay history exceeds its reviewed bound".into());
+    }
+
+    let mut kernel = Kernel::new();
+    for frame in &replay {
+        let decoded = HostInterpositionFrame::decode(&frame.payload)
+            .map_err(|error| format!("Exact text-input protocol decode failed: {error}"))?;
+        require_protocol_header(
+            decoded.declared_op_count(),
+            decoded.decoded_op_count(),
+            decoded.operations().len(),
+            decoded.root_id(),
+        )?;
+        let applied = decoded
+            .apply(&mut kernel)
+            .map_err(|error| format!("Exact text-input replay failed: {error}"))?;
+        if !applied.sidecars.is_empty() {
+            return Err("text-input protocol carried an unsupported sidecar".into());
+        }
+    }
+    validate_kernel_root(&kernel)?;
+    let (rows, value, focused, status) = parse_text_input_semantics(&external.semantics)?;
+    if kernel.node_count() != 7 {
+        return Err("text-input must contain one synthetic and six material kernel nodes".into());
+    }
+    for (index, row) in rows.iter().enumerate() {
+        let node = kernel
+            .get_node(row.id)
+            .ok_or_else(|| format!("text-input semantics view {} is absent", row.id))?;
+        let expected_parent = row.parent.or(Some(0));
+        let expected_type = match index {
+            0 => NodeType::View,
+            1 | 2 | 4 | 5 => NodeType::Text,
+            3 => NodeType::TextInput,
+            _ => unreachable!(),
+        };
+        if node.id != row.id
+            || node.parent != expected_parent
+            || node.node_type != expected_type
+            || node.children != row.children
+            || !node.transitions.is_empty()
+        {
+            return Err(format!(
+                "text-input kernel topology drifted at view {}",
+                row.id
+            ));
+        }
+        let expected_props = match index {
+            2 | 5 => Map::from_iter([(
+                "text".into(),
+                Value::String(
+                    row.text
+                        .clone()
+                        .ok_or_else(|| format!("text-input raw view {} omitted text", row.id))?,
+                ),
+            )]),
+            3 => {
+                let mut props = row.props.clone();
+                let value = props
+                    .remove("value")
+                    .ok_or_else(|| "text-input public value disappeared".to_owned())?;
+                props.insert("text".into(), value);
+                props
+            }
+            _ => row.props.clone(),
+        };
+        let mut actual_props = Map::new();
+        for (key, prop) in &node.props {
+            if !matches!(
+                key.as_str(),
+                "text" | "value" | "placeholder" | "testId" | "accessibilityLabel"
+            ) {
+                return Err(format!(
+                    "text-input kernel view {} has unsupported prop {key}",
+                    row.id
+                ));
+            }
+            actual_props.insert(key.clone(), prop_value_json(prop)?);
+        }
+        if actual_props != expected_props {
+            return Err(format!(
+                "text-input kernel/semantics props mismatch at view {}: actual={actual_props:?} expected={expected_props:?}",
+                row.id,
+            ));
+        }
+        if index == 3 {
+            if node.event_handlers.len() != 2
+                || node.event_handlers.get(&EventType::Focus) != Some(&focus.handler_id())
+                || node.event_handlers.get(&EventType::Change) != Some(&change.handler_id())
+            {
+                return Err("text-input kernel handlers differ from issued bindings".into());
+            }
+        } else if !node.event_handlers.is_empty() {
+            return Err("non-field text-input node carried an event handler".into());
+        }
+    }
+
+    let layout_rect = |id: u32| -> Result<Rect> {
+        let layout = kernel
+            .get_absolute_layout(id)
+            .map_err(|error| format!("Exact text-input layout failed at {id}: {error}"))?;
+        Ok(Rect::new(
+            layout.location.x,
+            layout.location.y,
+            layout.size.width,
+            layout.size.height,
+        ))
+    };
+    let root_view = ViewId(1);
+    let title_view = ViewId(2);
+    let field_view = ViewId(4);
+    let status_view = ViewId(5);
+    let focus_handler = HandlerId(focus.handler_id());
+    let change_handler = HandlerId(change.handler_id());
+    Ok(TextInputCandidate {
+        projection: NormalizedTextInputProjection {
+            ownership,
+            stage: match external.stage {
+                ExternalProjectionStage::Ready => ProjectionStage::Ready,
+                ExternalProjectionStage::Interactive => ProjectionStage::Interactive,
+            },
+            value,
+            focused,
+            observation_producer_sequence: external.observation_producer_sequence,
+            terminal_producer_sequence: external.terminal_producer_sequence,
+            acknowledged_host_sequence: external.acknowledged_host_sequence,
+            root_view,
+            title_view,
+            field_view,
+            status_view,
+            title_rect: layout_rect(2)?,
+            field_rect: layout_rect(4)?,
+            status_rect: layout_rect(5)?,
+            placeholder: "Type a name".into(),
+            status: status.clone(),
+            focus_handler,
+            change_handler,
+            semantics: vec![
+                NormalizedSemanticNode {
+                    view_id: root_view,
+                    parent: None,
+                    role: SemanticRole::Group,
+                    label: None,
+                    actions: Vec::new(),
+                    handler: None,
+                },
+                NormalizedSemanticNode {
+                    view_id: title_view,
+                    parent: Some(root_view),
+                    role: SemanticRole::Text,
+                    label: Some("Name".into()),
+                    actions: Vec::new(),
+                    handler: None,
+                },
+                NormalizedSemanticNode {
+                    view_id: field_view,
+                    parent: Some(root_view),
+                    role: SemanticRole::Group,
+                    label: Some("Short Latin name".into()),
+                    actions: vec![SemanticAction::Focus],
+                    handler: Some(focus_handler),
+                },
+                NormalizedSemanticNode {
+                    view_id: status_view,
+                    parent: Some(root_view),
+                    role: SemanticRole::Text,
+                    label: Some(status),
+                    actions: Vec::new(),
+                    handler: None,
+                },
+            ],
+        },
+        frames: candidate_frames,
+        exact_semantics: canonical_json(&external.semantics)?,
+    })
+}
+
 fn normalize_scroll_projection(
     ownership: Ownership,
     accepted_history: &[ReplayFrame],
@@ -11068,6 +11872,259 @@ fn json_values_equal(actual: &Value, expected: &Value) -> bool {
     }
 }
 
+fn parse_text_input_semantics(value: &Value) -> Result<(Vec<SemanticRow>, String, bool, String)> {
+    let root = value
+        .as_object()
+        .ok_or_else(|| "Exact text-input semantics root is not an object".to_owned())?;
+    require_object_keys(root, &["children", "props", "style", "type", "viewId"], &[])?;
+    if root.get("viewId").and_then(Value::as_u64) != Some(0)
+        || root.get("type").and_then(Value::as_str) != Some("View")
+        || root.get("props") != Some(&json!({"rootId": 0}))
+        || !root
+            .get("style")
+            .and_then(Value::as_object)
+            .is_some_and(Map::is_empty)
+    {
+        return Err("Exact text-input synthetic root identity drifted".into());
+    }
+    let root_children = root
+        .get("children")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "Exact text-input synthetic-root children are absent".to_owned())?;
+    if root_children.len() != 1 {
+        return Err("text-input semantics must have one synthetic-root child".into());
+    }
+    let mut rows = Vec::new();
+    flatten_text_input_semantic_node(&root_children[0], None, 0, &mut rows)?;
+    if rows.len() != 6 || rows.iter().map(|row| row.id).collect::<Vec<_>>() != [1, 2, 3, 4, 5, 6] {
+        return Err("text-input material view IDs must be exactly 1 through 6".into());
+    }
+    let expected_parents = [None, Some(1), Some(2), Some(1), Some(1), Some(5)];
+    let expected_tags = ["View", "Text", "Text", "TextInput", "Text", "Text"];
+    let expected_tests = [
+        Some(EXACT_TEXT_INPUT_ROOT_TEST_ID),
+        None,
+        None,
+        Some(EXACT_TEXT_INPUT_FIELD_TEST_ID),
+        Some("rust-text-input-status"),
+        None,
+    ];
+    for index in 0..6 {
+        if rows[index].parent != expected_parents[index]
+            || rows[index].tag != expected_tags[index]
+            || rows[index].test_id.as_deref() != expected_tests[index]
+        {
+            return Err("Exact text-input semantic topology/test identity drifted".into());
+        }
+    }
+    if rows[0].children != [2, 4, 5]
+        || rows[1].children != [3]
+        || !rows[2].children.is_empty()
+        || !rows[3].children.is_empty()
+        || rows[4].children != [6]
+        || !rows[5].children.is_empty()
+    {
+        return Err("Exact text-input semantic child order drifted".into());
+    }
+    let value = rows[3]
+        .props
+        .get("value")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "Exact text-input value is not a string".to_owned())?
+        .to_owned();
+    if value.len() > TEXT_INPUT_MAX_CHARACTERS
+        || !value.bytes().all(|byte| byte.is_ascii_alphabetic())
+    {
+        return Err("Exact text-input value exceeds the bounded Latin contract".into());
+    }
+    let status = rows[4]
+        .text
+        .clone()
+        .ok_or_else(|| "Exact text-input status text is absent".to_owned())?;
+    let focused = match status.as_str() {
+        "Tap the field to edit" => false,
+        "Editing: keyboard ready" => true,
+        _ => return Err("Exact text-input status is outside the admitted focus states".into()),
+    };
+    let expected_props = [
+        json!({"testId": EXACT_TEXT_INPUT_ROOT_TEST_ID}),
+        json!({"accessibilityLabel": "Name"}),
+        json!({}),
+        json!({
+            "value": value,
+            "placeholder": "Type a name",
+            "testId": EXACT_TEXT_INPUT_FIELD_TEST_ID,
+            "accessibilityLabel": "Short Latin name"
+        }),
+        json!({"testId": "rust-text-input-status"}),
+        json!({}),
+    ];
+    let accent = if focused {
+        json!({"r": 245, "g": 158, "b": 11, "a": 255})
+    } else {
+        json!({"r": 100, "g": 116, "b": 139, "a": 255})
+    };
+    let expected_styles = [
+        json!({
+            "flexDirection": "column", "flexShrink": 0, "direction": "ltr",
+            "writingMode": "horizontal-tb", "width": {"type": "percent", "value": 100},
+            "height": {"type": "percent", "value": 100},
+            "paddingTop": {"type": "points", "value": 16},
+            "paddingRight": {"type": "points", "value": 16},
+            "paddingBottom": {"type": "points", "value": 16},
+            "paddingLeft": {"type": "points", "value": 16},
+            "rowGap": 8, "columnGap": 8,
+            "backgroundColor": {"r": 15, "g": 23, "b": 42, "a": 255}
+        }),
+        json!({
+            "flexDirection": "column", "flexShrink": 0, "direction": "ltr",
+            "writingMode": "horizontal-tb", "height": {"type": "points", "value": 24},
+            "fontSize": 20, "textColor": {"r": 248, "g": 250, "b": 252, "a": 255},
+            "fontWeight": 700
+        }),
+        json!({}),
+        json!({
+            "flexDirection": "column", "flexShrink": 0, "direction": "ltr",
+            "writingMode": "horizontal-tb", "width": {"type": "percent", "value": 100},
+            "height": {"type": "points", "value": 48},
+            "paddingTop": {"type": "points", "value": 10},
+            "paddingRight": {"type": "points", "value": 10},
+            "paddingBottom": {"type": "points", "value": 10},
+            "paddingLeft": {"type": "points", "value": 10},
+            "backgroundColor": {"r": 30, "g": 41, "b": 59, "a": 255},
+            "borderRadius": 8, "borderWidth": 2, "borderColor": accent,
+            "fontSize": 20, "textColor": {"r": 248, "g": 250, "b": 252, "a": 255}
+        }),
+        json!({
+            "flexDirection": "column", "flexShrink": 0, "direction": "ltr",
+            "writingMode": "horizontal-tb", "height": {"type": "points", "value": 20},
+            "fontSize": 14, "textColor": accent
+        }),
+        json!({}),
+    ];
+    for index in 0..6 {
+        if !json_values_equal(
+            &Value::Object(rows[index].props.clone()),
+            &expected_props[index],
+        ) || !json_values_equal(
+            &Value::Object(rows[index].style.clone()),
+            &expected_styles[index],
+        ) || rows[index].behaviors.is_some()
+        {
+            return Err(format!(
+                "Exact text-input public props/style drifted at material view {}",
+                rows[index].id
+            ));
+        }
+    }
+    let aggregate = format!("Name{status}");
+    if rows[0].text.as_deref() != Some(aggregate.as_str())
+        || rows[1].text.as_deref() != Some("Name")
+        || rows[2].text.as_deref() != Some("Name")
+        || rows[3].text.is_some()
+        || rows[5].text.as_deref() != Some(status.as_str())
+    {
+        return Err("Exact text-input semantic text join drifted".into());
+    }
+    Ok((rows, value, focused, status.clone()))
+}
+
+fn flatten_text_input_semantic_node(
+    value: &Value,
+    parent: Option<u32>,
+    depth: usize,
+    rows: &mut Vec<SemanticRow>,
+) -> Result<()> {
+    if depth >= 5 || rows.len() >= 6 {
+        return Err("Exact text-input semantics exceeds its six-node bound".into());
+    }
+    let object = value
+        .as_object()
+        .ok_or_else(|| "Exact text-input semantic node is not an object".to_owned())?;
+    require_object_keys(
+        object,
+        &["children", "props", "style", "type", "viewId"],
+        &["behaviors", "text"],
+    )?;
+    let id = u32::try_from(
+        object
+            .get("viewId")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| "text-input semantic viewId is invalid".to_owned())?,
+    )
+    .map_err(|_| "text-input semantic viewId exceeds u32".to_owned())?;
+    if id == 0 || rows.iter().any(|row| row.id == id) {
+        return Err("text-input semantic viewId is zero or duplicated".into());
+    }
+    let props = object
+        .get("props")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "text-input semantic props are not an object".to_owned())?;
+    for key in props.keys() {
+        if !matches!(
+            key.as_str(),
+            "value" | "placeholder" | "testId" | "accessibilityLabel"
+        ) {
+            return Err(format!("unsupported text-input semantic prop {key}"));
+        }
+    }
+    if object.get("behaviors").is_some() {
+        return Err("text-input semantic behaviors are not admitted".into());
+    }
+    let children = object
+        .get("children")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "text-input semantic children are not an array".to_owned())?;
+    if children.len() > 3 {
+        return Err("text-input semantic child cardinality exceeds three".into());
+    }
+    let child_ids = children
+        .iter()
+        .map(|child| {
+            u32::try_from(
+                child
+                    .get("viewId")
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| "text-input child viewId is invalid".to_owned())?,
+            )
+            .map_err(|_| "text-input child viewId exceeds u32".to_owned())
+        })
+        .collect::<Result<Vec<_>>>()?;
+    rows.push(SemanticRow {
+        id,
+        parent,
+        tag: object
+            .get("type")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "text-input semantic type is absent".to_owned())?
+            .to_owned(),
+        test_id: json_string(props, "testId")?,
+        accessibility_role: None,
+        accessibility_label: json_string(props, "accessibilityLabel")?,
+        text: object
+            .get("text")
+            .map(|value| {
+                value
+                    .as_str()
+                    .map(str::to_owned)
+                    .ok_or_else(|| "text-input semantic text is not a string".to_owned())
+            })
+            .transpose()?,
+        children: child_ids,
+        props: props.clone(),
+        style: object
+            .get("style")
+            .and_then(Value::as_object)
+            .ok_or_else(|| "text-input semantic style is not an object".to_owned())?
+            .clone(),
+        behaviors: None,
+    });
+    for child in children {
+        flatten_text_input_semantic_node(child, Some(id), depth + 1, rows)?;
+    }
+    Ok(())
+}
+
 fn parse_direct_scroll_semantics(value: &Value) -> Result<(Vec<SemanticRow>, f64)> {
     let root = value
         .as_object()
@@ -11114,7 +12171,10 @@ fn parse_direct_scroll_semantics(value: &Value) -> Result<(Vec<SemanticRow>, f64
         || rows[1].test_id.as_deref() != Some(EXACT_SCROLL_HANDLER_TEST_ID)
         || rows[1].accessibility_label.as_deref() != Some("Direct manipulation list")
         || rows[1].accessibility_role.is_some()
-        || rows[1].children != (0..SCROLL_ITEM_COUNT as u32).map(|i| 3 + i * 3).collect::<Vec<_>>()[..]
+        || rows[1].children
+            != (0..SCROLL_ITEM_COUNT as u32)
+                .map(|i| 3 + i * 3)
+                .collect::<Vec<_>>()[..]
         || rows[1].text.as_deref() != Some(aggregate.as_str())
     {
         return Err("direct-scroll root/region semantics drifted".into());
@@ -12533,9 +13593,16 @@ mod namespace_tests {
             select_run_target(Some(OsStr::new("direct-scroll")), true, false, false),
             Ok(RunTarget::DirectScroll)
         );
+        assert_eq!(
+            select_run_target(Some(OsStr::new("text-input")), true, false, false),
+            Ok(RunTarget::TextInput)
+        );
         assert!(select_run_target(Some(OsStr::new("direct-scroll")), false, false, false).is_err());
         assert!(select_run_target(Some(OsStr::new("direct-scroll")), true, true, false).is_err());
         assert!(select_run_target(Some(OsStr::new("direct-scroll")), true, false, true).is_err());
+        assert!(select_run_target(Some(OsStr::new("text-input")), false, false, false).is_err());
+        assert!(select_run_target(Some(OsStr::new("text-input")), true, true, false).is_err());
+        assert!(select_run_target(Some(OsStr::new("text-input")), true, false, true).is_err());
         assert!(select_run_target(Some(OsStr::new("scroll")), true, false, false).is_err());
     }
 
