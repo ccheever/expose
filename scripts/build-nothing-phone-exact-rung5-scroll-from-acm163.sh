@@ -20,10 +20,10 @@ BASE_HAPTICDRV_SHA256="1b7acb4263e94801f61ee55e77b0565bc65e5056235a81aca78c158b1
 BASE_INIT_SOURCE_COMMIT="c2b5bcecdefbbb0b215599554605aefeca97a93d"
 BASE_INIT_SOURCE_SHA256="12edc66f693204c854ae46133544c3a83a6553c8808eed4aa6cfae234b3be871"
 BASE_INIT_BINARY_SHA256="f8311a6e9005f18534cbf2f76a5eb6de2cae8f4ffb49834890bc90c4172d762a"
-EXPOSE_INIT_TAG="exactphone-n-silver-scroll-from-acm163-193" # Intentionally keep init at 193 so EXPOSE_INIT_SHA256 178554bc still reproduces; image 201 changes only gate/OUTPUT_LABEL.
+EXPOSE_INIT_TAG="${EXPOSE_INIT_TAG:-exactphone-n-silver-scroll-from-acm163-193}" # The default preserves image 201; lane wrappers must pin their rebuilt identity.
 # expose-init compiled from the acm-163 source with the image-188 tag
 # (aarch64-linux-gnu-gcc 13.3.0 on expose-builder-nothing).
-EXPOSE_INIT_SHA256="178554bc4f356dbfedea9ea553648a91eef3ca0fece1c9cd5ed887e84801dc84"
+EXPOSE_INIT_SHA256="${EXPOSE_INIT_SHA256:-178554bc4f356dbfedea9ea553648a91eef3ca0fece1c9cd5ed887e84801dc84}"
 # re-pinned 2026-08-11 to the rung-8 prove-sampled DRM present path (LLP 0163 /
 # commit baca2dd; interior scroll frames flip-only, skipping the ~130ms
 # writeback), reusing gate c438b484 (the exact-native-host built from 587cfb4
@@ -32,17 +32,23 @@ EXPOSE_INIT_SHA256="178554bc4f356dbfedea9ea553648a91eef3ca0fece1c9cd5ed887e84801
 # 193.
 EXACT_COMMIT="24c65ab5b6775602ecf82e17f579dc6d31ba0be5"
 EXACT_SOURCE_WORKTREE="${EXACT_SOURCE_WORKTREE:-/Users/ccheever/projects/exact-wt-rung5}"
-EXACT_HOST_SHA256="c438b4848a5f5dde77ac889c6aba2f7d8fed25976d8d189608c58af177fb6931"
+EXACT_HOST_SHA256="${EXACT_HOST_SHA256:-c438b4848a5f5dde77ac889c6aba2f7d8fed25976d8d189608c58af177fb6931}"
 EXPOSE_TOOL_SHA256="85329d6913394c82f726322b13febe30716e94e9470721b20812157198d12db7"
 TOUCH_NOTIFY_SHA256="ac515744a3034c3798dc3afede00b98d04cc73caedfa419a1534cfff04e116fe"
 TOUCH_SPI_SHA256="d72822dd8102cad2b9a0a98e9d8e4154898835f7e27a5d24332fa4178b4ce0fd"
 TOUCH_FT3683G_SHA256="182cda93a804fa774818de776f602c9105641cdc71c134b82a4fac201b60f600"
-PAYLOAD_SHA256="c03b541c2e17be0882ac35ca260e6b418127bf71f7e51fa3e0502d716cd141f5"
+PAYLOAD_SHA256="${PAYLOAD_SHA256:-c03b541c2e17be0882ac35ca260e6b418127bf71f7e51fa3e0502d716cd141f5}"
 TOUCH_LIST_SHA256="090457d4cb5b411ed5b266250dba7e010fb023cbe239b215308d10744c846af5"
 BASE_MODULE_LIST_SHA256="98cd850a5932744319db1f4faf4444a1eaf7be235aba3c2319fdaceb03c10495"
 
 BUILD_ROOT="${EXPOSE_BUILD_ROOT:-/home/ccheever/expose-build}"
 OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-scroll-from-acm163-201}"
+INSTALLED_BUILD="${INSTALLED_BUILD:-2601281407}"
+MODULE_ARCHIVE_BUILD="${MODULE_ARCHIVE_BUILD:-2603231635-plus-exact-2601281407-touch}"
+ARCHIVE_INSTALLED_BUILD_RELATION="${ARCHIVE_INSTALLED_BUILD_RELATION:-mismatch-acknowledged}"
+PAYLOAD_RELATIVE="${PAYLOAD_RELATIVE:-src/phase0/nothing-builtin-init/payload/expose-rung5-n-silver-scroll-target.rc}"
+STOCK_MODULE_DIR="${STOCK_MODULE_DIR:-}"
+MODULE_SIGNING_CERTS_STATE_DIR="${MODULE_SIGNING_CERTS_STATE_DIR:-}"
 INPUT_DIR="${EXACT_RUNG5_INPUT_DIR:?set EXACT_RUNG5_INPUT_DIR to the staged input directory}"
 AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
 REPO_ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -55,7 +61,7 @@ KERNEL_BASE="$BUILD_ROOT/kernel/android-common-6.6-2025-07_r10"
 STOCK_BOOT="$BUILD_ROOT/firmware/nothing-4a-pro/archive/FroggerPro_B4.1-260323-1635/image-boot/boot.img"
 TRUSTED_KEY="$BUILD_ROOT/firmware/nothing-4a-pro/module-signing-certs/from-stock-kernel/cert-00-020a9b00.pem"
 CLANG_DIR="$BUILD_ROOT/prebuilts/clang/host/linux-x86/clang-prebuilts-11368308/clang-r510928"
-PAYLOAD="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-rung5-n-silver-scroll-target.rc"
+PAYLOAD="$REPO_ROOT/$PAYLOAD_RELATIVE"
 TOUCH_LIST="$REPO_ROOT/src/phase0/nothing-builtin-init/modules/expose-focaltech-touch-modules.load"
 
 die() {
@@ -105,6 +111,36 @@ require_sha256 "$INPUT_DIR/ft3683g.ko" "$TOUCH_FT3683G_SHA256"
 require_file "$INPUT_DIR/exact.commit"
 [ "$(tr -d '\r\n' <"$INPUT_DIR/exact.commit")" = "$EXACT_COMMIT" ] ||
     die "staged Exact host is not the expose-rung5-scroll-fc8775a9 build"
+
+# A lane may raise the old adjacent-build claim ceiling only by proving every
+# inherited and touch module byte-identical to its installed stock archive.
+# @ref LLP 0157#6-fling-physics — N-BLACK requires per-module 2603231635 provenance.
+if [ -n "$STOCK_MODULE_DIR" ]; then
+    [ -d "$STOCK_MODULE_DIR" ] || die "missing stock module directory: $STOCK_MODULE_DIR"
+    stock_module_manifest="$INPUT_DIR/stock-module-provenance.sha256"
+    : >"$stock_module_manifest"
+    checked_modules=0
+    while IFS= read -r module; do
+        module_name="$(basename "$module")"
+        stock_module="$STOCK_MODULE_DIR/$module_name"
+        require_file "$stock_module"
+        cmp -s "$module" "$stock_module" ||
+            die "module differs from installed-build stock archive: $module_name"
+        printf '%s  inherited/%s\n' "$(sha256sum "$module" | awk '{ print $1 }')" \
+            "$module_name" >>"$stock_module_manifest"
+        checked_modules=$((checked_modules + 1))
+    done < <(find "$BASE_ROOT/lib/modules" -type f -name '*.ko' | sort)
+    [ "$checked_modules" -eq 171 ] ||
+        die "expected 171 inherited stock modules, checked $checked_modules"
+    for module_name in touchpanel_event_notify.ko spi-msm-geni.ko ft3683g.ko; do
+        cmp -s "$INPUT_DIR/$module_name" "$STOCK_MODULE_DIR/$module_name" ||
+            die "touch module differs from installed-build stock archive: $module_name"
+        printf '%s  touch/%s\n' "$(sha256sum "$INPUT_DIR/$module_name" | awk '{ print $1 }')" \
+            "$module_name" >>"$stock_module_manifest"
+    done
+    [ "$(wc -l <"$stock_module_manifest")" -eq 174 ] ||
+        die "stock provenance manifest must contain 174 module identities"
+fi
 
 tmp_manifest="$(mktemp)"
 tmp_init_source="$(mktemp --suffix=.c)"
@@ -187,6 +223,10 @@ module_list_sha256="$(sha256sum "$NEW_ROOT/expose-modules.load" | awk '{ print $
         "$INPUT_DIR/exact.commit" \
         "$NEW_ROOT/expose-modules.load"
 } >"$OUTPUT_DIR/integration-evidence/integration-inputs.sha256"
+if [ -n "$STOCK_MODULE_DIR" ]; then
+    sha256sum "$INPUT_DIR/stock-module-provenance.sha256" \
+        >>"$OUTPUT_DIR/integration-evidence/integration-inputs.sha256"
+fi
 {
     echo "source_commit=$BASE_INIT_SOURCE_COMMIT"
     echo "source_sha256=$BASE_INIT_SOURCE_SHA256"
@@ -197,6 +237,14 @@ module_list_sha256="$(sha256sum "$NEW_ROOT/expose-modules.load" | awk '{ print $
     echo "exact_source_worktree=$EXACT_SOURCE_WORKTREE"
     echo "exact_lineage=fc8775a9a5+7cabccac5f+4c9752cd67+6a9c56ac13"
     echo "delta=artifact-tag,run-target:direct-scroll,stage0-control-seconds:180-to-420,stage0-dwell-seconds:180-to-10"
+    echo "installed_build=$INSTALLED_BUILD"
+    echo "module_archive_build=$MODULE_ARCHIVE_BUILD"
+    echo "archive_installed_build_relation=$ARCHIVE_INSTALLED_BUILD_RELATION"
+    if [ -n "$STOCK_MODULE_DIR" ]; then
+        echo "stock_module_dir=$STOCK_MODULE_DIR"
+        echo "stock_module_provenance_count=174"
+        echo "stock_module_provenance_sha256=$(sha256sum "$INPUT_DIR/stock-module-provenance.sha256" | awk '{ print $1 }')"
+    fi
 } >"$OUTPUT_DIR/integration-evidence/expose-init-timing-delta.txt"
 integration_manifest_sha256="$(
     sha256sum "$OUTPUT_DIR/integration-evidence/integration-inputs.sha256" |
@@ -205,18 +253,21 @@ integration_manifest_sha256="$(
 
 jq -cn \
     --arg artifact_name "${OUTPUT_LABEL}-noncredit-diagnostic" \
+    --arg installed_build "$INSTALLED_BUILD" \
+    --arg module_archive_build "$MODULE_ARCHIVE_BUILD" \
+    --arg archive_relation "$ARCHIVE_INSTALLED_BUILD_RELATION" \
     --arg manifest_sha256 "$integration_manifest_sha256" \
     --arg module_manifest_sha256 "$module_list_sha256" \
     '{
-        archive_installed_build_relation: "mismatch-acknowledged",
+        archive_installed_build_relation: $archive_relation,
         artifact_name: $artifact_name,
         image_class: "noncredit-diagnostic",
-        installed_build: "2601281407",
+        installed_build: $installed_build,
         llp_0137_item_12_qualified: false,
         llp_0147_developer_pixel_proof: false,
         llp_0151_credit: false,
         manifest_sha256: $manifest_sha256,
-        module_archive_build: "2603231635-plus-exact-2601281407-touch",
+        module_archive_build: $module_archive_build,
         module_load_force: false,
         module_load_manifest_sha256: $module_manifest_sha256,
         module_load_ordered_count: 171,
@@ -230,6 +281,10 @@ cp "$BASE_ARTIFACT/integration-evidence/build-exactphone-163.sh" \
     "$OUTPUT_DIR/integration-evidence/known-good-build-exactphone-163.sh"
 cp "$BASE_ARTIFACT/boot.img.sha256" \
     "$OUTPUT_DIR/integration-evidence/known-good-boot.img.sha256"
+if [ -n "$STOCK_MODULE_DIR" ]; then
+    cp "$INPUT_DIR/stock-module-provenance.sha256" \
+        "$OUTPUT_DIR/integration-evidence/stock-module-provenance.sha256"
+fi
 
 PATH="$BUILD_ROOT/tools/bin:$PATH" \
 KERNEL_BASE_DIR="$KERNEL_BASE" \
@@ -238,6 +293,7 @@ KERNEL_CONFIG="$BASE_KERNEL_OUT/.config" \
 ABI_SYMLIST="$BASE_KERNEL_OUT/abi_symbollist.raw" \
 CLANG_DIR="$CLANG_DIR" \
 SYSTEM_TRUSTED_KEYS="$TRUSTED_KEY" \
+MODULE_SIGNING_CERTS_STATE_DIR="$MODULE_SIGNING_CERTS_STATE_DIR" \
 BUILTIN_INITRAMFS_DIR="$NEW_ROOT" \
 BOOT_CMDLINE_APPEND="rdinit=/expose-init init=/expose-init expose.probe=$OUTPUT_LABEL panic=30 ramoops.mem_address=0xaffbff000 ramoops.mem_size=0x400000 ramoops.record_size=0 ramoops.console_size=0x200000 ramoops.pmsg_size=0x200000 ramoops.ftrace_size=0 ramoops.mem_type=2" \
 DISABLE_MODULE_SIG_PROTECT=1 \
