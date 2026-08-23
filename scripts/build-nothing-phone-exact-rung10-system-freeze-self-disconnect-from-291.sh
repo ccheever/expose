@@ -34,9 +34,10 @@ INTEGRATED_INIT_SHA256="${INTEGRATED_INIT_SHA256:-PENDING}"
 HOST_INPUT_SHA256="${HOST_INPUT_SHA256:-PENDING}"
 PAYLOAD_INPUT_SHA256="04673e5b28cbac14f0d0215e22aa63921b13ce289b76448274b0cee1d13ab12c"
 INIT_PATCH_SHA256="1737b83823f9fb92bd29746c9450b7b429a2a81c52eb770987ec0df40502503c"
-INIT_OUTPUT_PATCH_SHA256="1fbde53a167427d94942908f52ce697aee4bb5ad888cf7b8b71718aa2666312e"
+INIT_OUTPUT_PATCH_SHA256="a10d19e73da542ecdc1714a32c537960b6847978438402dbdadca1f0fc432bed"
 USB_LINK_POLICY="phone-self-disconnect"
 SUSPEND_STATE="${SUSPEND_STATE:-freeze}"
+PM_TEST="${PM_TEST:-none}"
 BASE_KERNEL_COMMIT="3637f4904cf55eb3e7eccb9d747d754a4e199740"
 
 IMAGE_NUMBER="${IMAGE_NUMBER:-328}"
@@ -177,6 +178,8 @@ strings "$NEW_ROOT/expose-exact-native-host-gate" | grep -F '/expose-rung10-usb-
     die "Exact host does not read the image USB link policy"
 strings "$NEW_ROOT/expose-exact-native-host-gate" | grep -F '/expose-rung10-suspend-state' >/dev/null ||
     die "Exact host does not read the image suspend state"
+strings "$NEW_ROOT/expose-exact-native-host-gate" | grep -F '/expose-rung10-pm-test' >/dev/null ||
+    die "Exact host does not read the image pm_test level"
 install -m 0644 "$PAYLOAD" "$NEW_ROOT/expose-rc"
 # The image, not the payload interpreter, selects the USB link policy. The
 # host reads this fixed root path only under system-freeze stage0 runs.
@@ -187,6 +190,11 @@ chmod 0644 "$NEW_ROOT/expose-rung10-usb-link-policy"
 # uses the Qualcomm PDC wake path.
 printf '%s\n' "$SUSPEND_STATE" >"$NEW_ROOT/expose-rung10-suspend-state"
 chmod 0644 "$NEW_ROOT/expose-rung10-suspend-state"
+# Optional non-wedging suspend-depth probe. When set to a pm_test level
+# (freezer|devices|platform|processors|core) the suspend auto-resumes after
+# ~5s with no wake source; "none" performs a real suspend that needs a wake.
+printf '%s\n' "$PM_TEST" >"$NEW_ROOT/expose-rung10-pm-test"
+chmod 0644 "$NEW_ROOT/expose-rung10-pm-test"
 
 {
     sha256sum \
@@ -206,7 +214,8 @@ chmod 0644 "$NEW_ROOT/expose-rung10-suspend-state"
         "$NEW_ROOT/expose-exact-native-host-gate" \
         "$NEW_ROOT/expose-rc" \
         "$NEW_ROOT/expose-rung10-usb-link-policy" \
-        "$NEW_ROOT/expose-rung10-suspend-state"
+        "$NEW_ROOT/expose-rung10-suspend-state" \
+        "$NEW_ROOT/expose-rung10-pm-test"
 } >"$OUTPUT_DIR/integration-evidence/integration-inputs.sha256"
 integration_manifest_sha256="$(
     sha256sum "$OUTPUT_DIR/integration-evidence/integration-inputs.sha256" |

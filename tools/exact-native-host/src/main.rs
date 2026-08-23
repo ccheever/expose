@@ -138,6 +138,19 @@ const N_SILVER_SUSPEND_STATE_FREEZE: &str = "freeze";
 const N_SILVER_SUSPEND_STATE_MEM: &str = "mem";
 #[cfg(target_os = "linux")]
 const SYSTEM_MEM_SLEEP_PATH: &str = "/sys/power/mem_sleep";
+// @ref LLP 0157#10-suspend-and-wake — candidates 328/329 proved the phone
+// enters s2idle and deep S3 but rtc0 wakes neither. `/sys/power/pm_test`
+// (CONFIG_PM_DEBUG) runs the suspend path to a chosen depth and auto-resumes
+// after ~5 s with NO wake source, so it cannot wedge the phone. It proves the
+// full device/display/state quiesce+restore chain, isolating the remaining
+// problem to the real hardware wake. Absent file or "none" → a real suspend.
+#[cfg(target_os = "linux")]
+const N_SILVER_PM_TEST_IMAGE_PATH: &str = "/expose-rung10-pm-test";
+#[cfg(target_os = "linux")]
+const SYSTEM_PM_TEST_PATH: &str = "/sys/power/pm_test";
+#[cfg(target_os = "linux")]
+const N_SILVER_PM_TEST_LEVELS: &[&str] =
+    &["freezer", "devices", "platform", "processors", "core"];
 #[cfg(target_os = "linux")]
 const WAKEUP_SOURCES_PATH: &str = "/sys/kernel/debug/wakeup_sources";
 #[cfg(target_os = "linux")]
@@ -1713,6 +1726,43 @@ fn selected_suspend_state() -> Result<&'static str> {
     }
 }
 
+// @ref LLP 0157#10-suspend-and-wake — a safe, non-wedging suspend depth probe.
+// Returns the requested pm_test level if the image selects a non-"none" one
+// and the running kernel advertises it. When set, the suspend auto-resumes
+// after ~5 s with no wake source.
+#[cfg(target_os = "linux")]
+fn selected_pm_test_level() -> Result<Option<String>> {
+    let requested = match fs::read_to_string(N_SILVER_PM_TEST_IMAGE_PATH) {
+        Ok(text) => text.trim().to_owned(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => {
+            return Err(format!("cannot read {N_SILVER_PM_TEST_IMAGE_PATH}: {error}"))
+        }
+    };
+    if requested.is_empty() || requested == "none" {
+        return Ok(None);
+    }
+    if !N_SILVER_PM_TEST_LEVELS.contains(&requested.as_str()) {
+        return Err(format!(
+            "{N_SILVER_PM_TEST_IMAGE_PATH} must be none or one of {N_SILVER_PM_TEST_LEVELS:?}, not {}",
+            compact_marker_text(&requested)
+        ));
+    }
+    let advertised = fs::read_to_string(SYSTEM_PM_TEST_PATH)
+        .map_err(|error| format!("cannot read {SYSTEM_PM_TEST_PATH}: {error}"))?;
+    // pm_test lists levels space-separated with the active one in [brackets].
+    let offered = advertised
+        .split_ascii_whitespace()
+        .any(|token| token.trim_matches(['[', ']']) == requested);
+    if !offered {
+        return Err(format!(
+            "{SYSTEM_PM_TEST_PATH} does not advertise level {requested}: {}",
+            compact_marker_text(advertised.trim())
+        ));
+    }
+    Ok(Some(requested))
+}
+
 // @ref LLP 0157#10-suspend-and-wake — the system-freeze rung delegates
 // display/device quiesce to Linux PM while Exact's process and DRM state remain
 // resident. rtc0 is the sole bounded unattended wake source; a too-early wake
@@ -1723,6 +1773,7 @@ fn timed_system_freeze(
     link_policy: NSilverUsbLinkPolicy,
     suspend_state: &str,
 ) -> Result<SystemFreezeReceipt> {
+    let pm_test_level = selected_pm_test_level()?;
     let link_confirmation = link_policy.link_confirmation();
     if off_seconds == 0 || off_seconds > 30 {
         return Err("system-freeze interval must be between 1 and 30 seconds".into());
@@ -1824,6 +1875,19 @@ fn timed_system_freeze(
         "suspend=usb-link-quiesce-ready controller=a600000.dwc3 phone_udc_state={} gadget=bound usb_wakeup=enabled host_acm_close=required restore=not-required",
         compact_marker_text(&disconnected_state)
     ));
+    // Safe suspend-depth probe: when the image selects a pm_test level, the
+    // suspend path unwinds and auto-resumes after ~5 s with no wake source, so
+    // it cannot wedge the phone. This proves the device/display/state
+    // quiesce+restore chain while the real hardware wake is still unsolved.
+    if let Some(level) = pm_test_level.as_deref() {
+        fs::write(SYSTEM_PM_TEST_PATH, format!("{level}\n"))
+            .map_err(|error| format!("cannot arm {SYSTEM_PM_TEST_PATH}={level}: {error}"))?;
+        let readback = fs::read_to_string(SYSTEM_PM_TEST_PATH).unwrap_or_default();
+        emit_stage0_marker(&format!(
+            "suspend=pm-test-armed level={level} pm_test={} note=auto-resume-no-wake-source",
+            compact_marker_text(readback.trim())
+        ));
+    }
     emit_active_wakeup_sources("before-system-freeze");
 
     let suspend_result = (|| -> Result<(u128, String, u32)> {
@@ -1909,6 +1973,11 @@ fn timed_system_freeze(
         }
     })();
 
+    // Best-effort restore of the pm_test knob so a later real run is unaffected.
+    if pm_test_level.is_some() {
+        let _ = fs::write(SYSTEM_PM_TEST_PATH, b"none\n");
+    }
+
     let (elapsed_wall_ms, rtc_alarm_epoch, suspend_attempts) = suspend_result?;
 
     let minimum_elapsed_ms = u128::from(off_seconds.saturating_sub(1)) * 1_000;
@@ -1917,8 +1986,13 @@ fn timed_system_freeze(
             "system freeze woke too early: requested_seconds={off_seconds} elapsed_wall_ms={elapsed_wall_ms}"
         ));
     }
+    let wake_source = if pm_test_level.is_some() {
+        "pm-test-auto-resume"
+    } else {
+        "rtc0"
+    };
     emit_stage0_marker(&format!(
-        "wake=system-freeze-returned state={suspend_state} wake_source=rtc0 requested_off_seconds={off_seconds} elapsed_wall_ms={elapsed_wall_ms} rtc_alarm_cleared=true suspend_attempts={suspend_attempts} usb_link={link_confirmation} host_acm_close=required usb_wakeup_policy=retained-enabled usb_gadget_binding=retained"
+        "wake=system-freeze-returned state={suspend_state} wake_source={wake_source} requested_off_seconds={off_seconds} elapsed_wall_ms={elapsed_wall_ms} rtc_alarm_cleared=true suspend_attempts={suspend_attempts} usb_link={link_confirmation} host_acm_close=required usb_wakeup_policy=retained-enabled usb_gadget_binding=retained"
     ));
     Ok(SystemFreezeReceipt {
         elapsed_wall_ms,
@@ -2407,70 +2481,68 @@ impl DrmProof {
     // @ref LLP 0168#current-implementation-evidence — image 026 avoids the
     // legacy DPMS-off ioctl that can retain the modeset transaction ahead of
     // a reported-but-not-physical wake, while preserving the exact scanout.
+    // @ref LLP 0168#current-implementation-evidence — image 027's diagnostic
+    // proved the minimal retained-route `ACTIVE=1` wake re-enables the DSI
+    // controller, clocks, Cesta votes, and mode but leaves the DSI
+    // VIDEO_ENGINE off, so a video-mode panel never scans out and stays black.
+    // Image 028 turns the video engine back on by making the wake a real full
+    // atomic modeset (`ACTIVE` transitions 0->1 with mode+plane+fb and a real
+    // out-fence), which re-runs the SDE encoder's video-mode enable. The submit
+    // is a nonblocking atomic and the out-fence wait is bounded by the profile
+    // completion timeout, so a wake that cannot complete fails closed instead of
+    // wedging until the stage0 watchdog.
     fn suspend_and_resume_with_nonblocking_crtc_cycle(
         &mut self,
         label: &str,
         source: &Frame,
         off_seconds: u64,
     ) -> Result<()> {
-        const HELPER_TIMEOUT_MS: u32 = 3_000;
-        const REACTIVATION_SETTLE_MS: u64 = 750;
         let source_sha256 = source.sha256_hex();
-        let off_millis = u32::try_from(off_seconds)
-            .ok()
-            .and_then(|seconds| seconds.checked_mul(1_000))
-            .ok_or_else(|| "retained CRTC cycle delay overflowed".to_owned())?;
-        let helper_executable = env::current_exe().map_err(|error| {
-            format!("cannot resolve retained CRTC wake helper executable: {error}")
-        })?;
-        let presenter = self
-            .presenter
-            .as_mut()
-            .ok_or_else(|| "DRM presenter is already shut down".to_owned())?;
-        let route = presenter.transport_mut().profile().route();
-        let connector_id = route.connector_id();
-        let crtc_id = route.crtc_id();
-        let mut reactivation = presenter
-            .transport_mut()
-            .kernel_mut()
-            .prepare_crtc_reactivation(&helper_executable, crtc_id, off_millis, HELPER_TIMEOUT_MS)
-            .map_err(|error| format!("cannot prepare retained CRTC wake helper: {error}"))?;
-        emit_stage0_marker(&format!(
-            "wake=crtc-reactivation-helper-ready frame={label} connector={connector_id} crtc={crtc_id} off_millis={off_millis} process=fresh-exec-pre-deactivate active=1"
-        ));
-        emit_stage0_marker(&format!(
-            "suspend=display-crtc-deactivate-begin frame={label} source_rgba_sha256={source_sha256} connector={connector_id} crtc={crtc_id} active=0 flags=nonblock,allow-modeset fence=none preserved=connector,mode,plane,framebuffer"
-        ));
-        reactivation
-            .trigger()
-            .map_err(|error| format!("cannot trigger retained CRTC wake helper: {error}"))?;
-        emit_stage0_marker(&format!(
-            "wake=crtc-reactivation-helper-triggered frame={label} crtc={crtc_id} off_millis={off_millis} deadline=absolute-monotonic"
-        ));
-        disable_stage0_direct_marker_transport();
-        presenter
-            .transport_mut()
-            .kernel_mut()
-            .deactivate_crtc_nonblocking(crtc_id)
-            .map_err(|error| format!("cannot submit nonblocking CRTC deactivation: {error}"))?;
-        emit_stage0_marker(&format!(
-            "suspend=display-crtc-deactivate-accepted frame={label} crtc={crtc_id} completion=nonblocking-atomic-submit-no-fence active=0 route_preserved=true"
-        ));
-        reactivation
-            .wait()
-            .map_err(|error| format!("retained CRTC wake helper failed: {error}"))?;
+        let (connector_id, crtc_id) = {
+            let presenter = self
+                .presenter
+                .as_mut()
+                .ok_or_else(|| "DRM presenter is already shut down".to_owned())?;
+            let route = presenter.transport_mut().profile().route();
+            let connector_id = route.connector_id();
+            let crtc_id = route.crtc_id();
+            emit_stage0_marker(&format!(
+                "suspend=display-crtc-deactivate-begin frame={label} source_rgba_sha256={source_sha256} connector={connector_id} crtc={crtc_id} active=0 flags=nonblock,allow-modeset fence=none preserved=connector,mode,plane,framebuffer"
+            ));
+            disable_stage0_direct_marker_transport();
+            presenter
+                .transport_mut()
+                .kernel_mut()
+                .deactivate_crtc_nonblocking(crtc_id)
+                .map_err(|error| format!("cannot submit nonblocking CRTC deactivation: {error}"))?;
+            emit_stage0_marker(&format!(
+                "suspend=display-crtc-deactivate-accepted frame={label} crtc={crtc_id} completion=nonblocking-atomic-submit-no-fence active=0 route_preserved=true"
+            ));
+            (connector_id, crtc_id)
+        };
+        // Owner-visible panel-off interval. The CRTC is inactive; nothing
+        // scans out until the wake modeset re-enables the encoder below.
+        thread::sleep(Duration::from_secs(off_seconds));
         emit_stage0_marker(&format!(
             "suspend=display-quiesced frame={label} completion=bounded-active-zero-interval owner_visual_observation_required=true requested_off_seconds={off_seconds} route_preserved=true"
         ));
         emit_stage0_marker(&format!(
-            "suspend=display-off-interval-complete frame={label} off_seconds={off_seconds} wait=prearmed-crtc-reactivation-helper route_preserved=true"
+            "suspend=display-off-interval-complete frame={label} off_seconds={off_seconds} wait=inline-active-zero-interval route_preserved=true"
         ));
         emit_stage0_marker(&format!(
-            "wake=display-reactivate-accepted frame={label} completion=fresh-helper-nonblocking-atomic-submit active=1 route_preserved=true legacy_dpms_off_inflight=false"
+            "wake=video-engine-restart-begin frame={label} connector={connector_id} crtc={crtc_id} method=full-atomic-modeset-real-out-fence active=0-to-1"
         ));
-        thread::sleep(Duration::from_millis(REACTIVATION_SETTLE_MS));
+        // Real full atomic modeset present: transitions ACTIVE 0->1 with mode,
+        // plane, framebuffer, and a real out-fence, re-running the SDE encoder
+        // video-mode enable so VIDEO_ENGINE turns back on. Bounded by the
+        // profile out-fence timeout inside present_with_cadence.
+        self.present_with_cadence(label, source, ProofCadence::Full)
+            .map_err(|error| format!("wake full-modeset present failed: {error}"))?;
         emit_stage0_marker(&format!(
-            "wake=display-reactivation-released frame={label} completion=submit-returned settle_ms={REACTIVATION_SETTLE_MS} retained_frame=true owner_visual_required=true"
+            "wake=display-reactivate-accepted frame={label} completion=full-atomic-modeset-out-fence active=1 route_preserved=true legacy_dpms_off_inflight=false video_engine=expected-on"
+        ));
+        emit_stage0_marker(&format!(
+            "wake=display-reactivation-released frame={label} completion=full-atomic-modeset-committed retained_frame=true owner_visual_required=true"
         ));
         Ok(())
     }
@@ -2755,6 +2827,7 @@ fn n_silver_checkpoint_line_selected(line: &str) -> bool {
         "EXACTPHONE suspend=usb-link-quiesce-admitted",
         "EXACTPHONE suspend=usb-link-quiesce-ready",
         "EXACTPHONE suspend=mem-sleep-selected",
+        "EXACTPHONE suspend=pm-test-armed",
         "EXACTPHONE suspend=system-freeze-enter",
         "EXACTPHONE suspend=system-freeze-retry",
         "EXACTPHONE wake=system-freeze-returned",

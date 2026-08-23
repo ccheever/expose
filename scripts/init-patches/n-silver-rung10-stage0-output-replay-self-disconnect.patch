@@ -1,7 +1,7 @@
 diff --git a/src/phase0/nothing-builtin-init/expose-init.c b/src/phase0/nothing-builtin-init/expose-init.c
 --- a/src/phase0/nothing-builtin-init/expose-init.c
 +++ b/src/phase0/nothing-builtin-init/expose-init.c
-@@ -5679,7 +5679,141 @@
+@@ -5679,7 +5679,142 @@
          records, match_count, truncated, read_errno);
      kmsgf("event=stage0_rung10_kmsg_replay_done records=%d matches=%d truncated=%d read_errno=%d",
          records, match_count, truncated, read_errno);
@@ -30,6 +30,7 @@ diff --git a/src/phase0/nothing-builtin-init/expose-init.c b/src/phase0/nothing-
 +        strstr(line, "EXACTPHONE wake=physical-usb-reconnected") != 0 ||
 +        strstr(line, "EXACTPHONE suspend=usb-link-self-") != 0 ||
 +        strstr(line, "EXACTPHONE suspend=mem-sleep-selected") != 0 ||
++        strstr(line, "EXACTPHONE suspend=pm-test-armed") != 0 ||
 +        strstr(line, "EXACTPHONE wake=usb-link-self-") != 0 ||
 +        strstr(line, "EXACTPHONE frame=wake-count-0") != 0 ||
 +        strstr(line, "EXACTPHONE frame=count-1") != 0 ||

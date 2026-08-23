@@ -19,8 +19,8 @@ EXPECTED_BUILD="2601281407"
 EXPECTED_FINGERPRINT="Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys"
 EXPECTED_SLOT="_a"
 EXPECTED_USB_DEVPATH="usb:3-2"
-EXPECTED_IMAGE_SHA256="4ad96ec0e93c7e6142ac516c28bd8d9d32a8232237a4f2d65ae8b88be0e31e89"
-RUN_ROOT="${RUN_ROOT:-/home/ccheever/n-silver-rung10-system-freeze-self-disconnect-329}"
+EXPECTED_IMAGE_SHA256="fc625ea48b764946fe2e6fe8dff954251da50a6fc7bdc9e2d470fbb1dfc49c4d"
+RUN_ROOT="${RUN_ROOT:-/home/ccheever/n-silver-rung10-system-freeze-self-disconnect-330}"
 BOOT_IMAGE="${BOOT_IMAGE:-$RUN_ROOT/boot.img}"
 LOCK_PATH="${N_SILVER_LOCK_PATH:-/home/ccheever/n-silver-phone.lock}"
 STAMP=""
@@ -112,7 +112,7 @@ grep -Fqx "usb_devpath=$EXPECTED_USB_DEVPATH" "$EVIDENCE_ROOT/preflight.txt" ||
 if [ "$RUN_MODE" = attended ]; then
 cat <<'INSTRUCTIONS'
 
-Attended Rung 10 observations (candidate 329, phone-self-disconnect):
+Attended Rung 10 observations (candidate 330, phone-self-disconnect):
   1. Confirm the phone first shows Count: 0. Do NOT touch the USB cable at any
      point; the phone drops and restores its own USB session.
   2. Shortly after Count: 0 appears the phone disconnects from this host,
@@ -127,7 +127,7 @@ INSTRUCTIONS
 else
 cat <<'INSTRUCTIONS'
 
-Software-only Rung 10 cycle (candidate 329, phone-self-disconnect): no
+Software-only Rung 10 cycle (candidate 330, phone-self-disconnect): no
 operator action is required. The phone drops its own USB session, freezes for
 five seconds on an rtc0 alarm, restores Count: 0, restores its USB session,
 and replays its retained checkpoints over the reopened pinned ACM endpoint.
@@ -199,7 +199,7 @@ grep -Fq "unlocked: yes" "$EVIDENCE_ROOT/fastboot-vars.txt" ||
                     echo "event=acm_reconnect_token_failed device=$device usb_port=$usb_port timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)"
                 fi
             fi
-            # Reopen only the same pinned physical port. Candidate 329's phone
+            # Reopen only the same pinned physical port. Candidate 330's phone
             # drops and restores its own session on that port around freeze.
             wait "$acm_reader_pid" 2>/dev/null || true
             exec {acm_fd}>&-
@@ -396,10 +396,11 @@ fi
 {
     echo "run_mode=$RUN_MODE"
     echo "stock_postflight=yes"
-    if has_marker "artifact_name=bootimg-exactphone-n-silver-rung10-system-freeze-self-disconnect-329-noncredit-diagnostic" &&
+    if has_marker "artifact_name=bootimg-exactphone-n-silver-rung10-system-freeze-self-disconnect-330-noncredit-diagnostic" &&
         has_marker "frame=count-0 atomic_submit=accepted completion=out-fence hold_seconds=0" &&
         has_marker "suspend=display-quiesce-requested frame=count-0 authority=linux-device-pm state=mem" &&
         has_marker "suspend=mem-sleep-selected requested=deep" &&
+        has_marker "suspend=pm-test-armed level=devices" &&
         has_marker "suspend=usb-link-self-disconnect-begin controller=a600000.ssusb action=mode-none" &&
         has_self_disconnect_marker &&
         has_marker "suspend=usb-link-quiesce-admitted controller=a600000.dwc3 phone_udc_state=" &&
@@ -413,7 +414,7 @@ fi
         has_marker "suspend=system-freeze-enter state=mem wake_source=rtc0" &&
         has_marker "usb_link=phone-self-disconnect host_acm_close=required usb_wakeup=enabled gadget=bound" &&
         has_marker "requested_off_seconds=5" &&
-        grep -Eq "wake=system-freeze-returned state=mem wake_source=rtc0 requested_off_seconds=5 elapsed_wall_ms=([4-9][0-9]{3}|[1-9][0-9]{4,}) " \
+        grep -Eq "wake=system-freeze-returned state=mem wake_source=pm-test-auto-resume requested_off_seconds=5 elapsed_wall_ms=([4-9][0-9]{3}|[1-9][0-9]{4,}) " \
             "$EVIDENCE_ROOT/acm.log" &&
         has_marker "usb_wakeup_policy=retained-enabled usb_gadget_binding=retained" &&
         has_marker "wake=display-resume-begin frame=count-0 authority=linux-device-pm state=mem" &&
