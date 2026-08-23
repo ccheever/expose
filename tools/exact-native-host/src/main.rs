@@ -5769,6 +5769,17 @@ fn stage0_done_rect() -> Rect {
     )
 }
 
+// A direct-scroll session cannot be completed before it has demonstrated the
+// continuous interaction the rung exists to prove. In particular, some touch
+// controllers can surface the previous contact's coordinates on the first Down
+// after open; treating that sample as the host-owned DONE control would make a
+// real drag impossible to observe.
+// @ref LLP 0157#5-direct-manipulation-scroll — completion follows an
+// authenticated move, never a pre-gesture coordinate sample.
+fn direct_scroll_done_is_armed(accepted_scroll_moves: u64) -> bool {
+    accepted_scroll_moves > 0
+}
+
 // This is an explicitly host-owned attended-run control, not an Exact node.
 // It terminates the stage0 session and never manufactures a product action.
 // @ref LLP 0157#1-tappable-counter-with-haptic-feedback — the genuine Exact
@@ -8798,6 +8809,7 @@ fn run_direct_scroll_with_proof(
     let mut pointer_queue = PointerEventQueue::new();
     let mut coalesced_dropped = 0u64;
     let mut accepted_scroll_events = 0u64;
+    let mut accepted_scroll_moves = 0u64;
     let mut missed_scroll_downs = 0u64;
     let mut completion = if touch_stream.is_some() {
         "timeout"
@@ -8848,11 +8860,18 @@ fn run_direct_scroll_with_proof(
         };
         if pointer.phase == PointerPhase::Down && stage0_done_rect().contains(pointer.x, pointer.y)
         {
-            completion = "done-button";
+            if direct_scroll_done_is_armed(accepted_scroll_moves) {
+                completion = "done-button";
+                emit_stage0_marker(&format!(
+                    "session=done-button accepted_scroll_events={accepted_scroll_events} accepted_scroll_moves={accepted_scroll_moves} missed_scroll_downs={missed_scroll_downs}"
+                ));
+                break;
+            }
             emit_stage0_marker(&format!(
-                "session=done-button accepted_scroll_events={accepted_scroll_events} missed_scroll_downs={missed_scroll_downs}"
+                "session=done-button-ignored reason=no-accepted-scroll-move logical_x={:.3} logical_y={:.3} accepted_scroll_events={accepted_scroll_events} accepted_scroll_moves={accepted_scroll_moves} action=wait-for-authenticated-scroll",
+                pointer.x, pointer.y,
             ));
-            break;
+            continue;
         }
         let intent = match adapter.begin_pointer_event(InputEvent::Pointer(pointer)) {
             Ok(intent) => intent,
@@ -9009,6 +9028,11 @@ fn run_direct_scroll_with_proof(
         accepted_scroll_events = accepted_scroll_events
             .checked_add(1)
             .ok_or_else(|| "accepted direct-scroll event count overflowed".to_owned())?;
+        if intent.phase() == PointerPhase::Moved {
+            accepted_scroll_moves = accepted_scroll_moves
+                .checked_add(1)
+                .ok_or_else(|| "accepted direct-scroll move count overflowed".to_owned())?;
+        }
         emit_stage0_marker(&format!(
             "scroll=accepted phase={} host_sequence={} offset={:.3} coalesced_dropped={}",
             pointer_phase_name(intent.phase()),
@@ -9182,6 +9206,7 @@ fn run_direct_scroll_with_proof(
             "status": "passed",
             "session": {
                 "accepted_scroll_events": accepted_scroll_events,
+                "accepted_scroll_moves": accepted_scroll_moves,
                 "attended_completion": completion,
                 "coalesced_dropped_pending": coalesced_dropped,
                 "done_control": {"label": "DONE", "ownership": "stage0-host-control"},
@@ -13290,6 +13315,13 @@ mod proof_cadence_tests {
     use std::ffi::OsStr;
 
     use super::*;
+
+    #[test]
+    fn direct_scroll_done_requires_an_authenticated_move() {
+        assert!(!direct_scroll_done_is_armed(0));
+        assert!(direct_scroll_done_is_armed(1));
+        assert!(direct_scroll_done_is_armed(u64::MAX));
+    }
 
     #[test]
     fn viewport_pointer_capture_keeps_outside_move_and_release() {
