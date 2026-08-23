@@ -1002,6 +1002,38 @@ the owner: free/allocate builder disk (the box is shared and actively cleaned),
 accept the re-baseline, or move rung-10 builds to a dedicated Hetzner lane
 (`expo-build-450a/b`).
 
+### Builder disk recovered + boot.img repack path (2026-08-23)
+
+Per owner direction, cleared safe build artifacts on `expo-build-1000`: removed
+618 stale `kernel/worktrees/*` + 48 `kernel/out/*` (older than 2 days, keeping
+the `acm-163` base config seed and all 08-22/23 active other-session builds).
+Disk went 79 GB → 262 GB free (96% → 85%). `kernel/` was the hog (1.2 TB).
+
+Rather than fully re-baseline the deleted initramfs template (needed only for
+host/PID-1 changes), candidate 331 — which changes **only the cmdline**
+(`no_console_suspend`) — was produced by **repacking candidate 330's boot.img**:
+`unpack_bootimg` (header v4, ramdisk size 0 — the initramfs is builtin to the
+kernel Image), `tools/bin/mkbootimg --header_version 4 --kernel <extracted> --cmdline "<330 cmdline> no_console_suspend"`, then `avbtool add_hash_footer`
+with the exact stock params (`--algorithm NONE --partition_size 100663296
+--rollback_index 1757030400 --salt 11bf8868... --prop ...`). Result:
+`boot-331.img` SHA-256
+`23018bb0521a4d0e04b7cf7e202f8a9e440e6bea5c8480e156ce3d65a99f06ce`, size
+100663296, AVB footer valid, `no_console_suspend` present. This is the general
+recipe for any cmdline-only rung-10 candidate; it needs no initramfs template
+and no kernel rebuild. (A host/PID-1 change still needs the template, i.e. a
+re-baseline; deferred until the diagnostic shows a host change is required.)
+
+Candidate 331 (= 330's pm_test=devices + `no_console_suspend`; baked-in tag
+remains 330) is staged at
+`/home/ccheever/n-silver-rung10-system-freeze-self-disconnect-331` on the
+Minisforum. It is expected to wedge like 330, but with the console alive its
+ramoops will finally show which device suspend/resume callback hangs. **Blocked
+before launch:** the Minisforum `n-silver-phone.lock` is held by another
+session's live process (PID 369544, `run-n-clear-rung17b-stage2-step2.sh`), so
+the runner correctly refuses. Coordinating with that session; the 331 run is
+queued for when the lock frees and the owner is available to recover the
+expected wedge.
+
 The inline N-SILVER Cynthion is still present on the Minisforum as USB
 Analyzer `1d50:615b`, flash UID `2a3a4adf30c460de`, on `usb:7-1`. Its gateware
 currently exposes analyzer protocol 0, however, and `/dev/bus/usb/007/003` is
