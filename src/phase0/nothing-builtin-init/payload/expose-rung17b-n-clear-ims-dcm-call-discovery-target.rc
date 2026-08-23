@@ -76,11 +76,16 @@ optional:start-adsp-remoteproc adsp
 # @ref LLP 0157#11-sound — FastRPC is part of the proven native sound closure.
 optional:stat-optional fastrpc_module_before /sys/module/frpc_adsprpc
 load-ko-optional fastrpc_module_stage2 /lib/modules/frpc-adsprpc.ko
-optional:stat-optional fastrpc_module_after /sys/module/frpc_adsprpc
-wait-path-required fastrpc_adsp_sysfs /sys/class/misc/fastrpc-adsp/dev 30
+wait-path-required fastrpc_device_module /sys/module/frpc_adsprpc 5
+wait-path-required fastrpc_rpmsg_driver /sys/bus/rpmsg/drivers/qcom,fastrpc 5
+optional:kmsg-grep-optional fastrpc_kernel frpc 16384 80 /tmp/expose-control/rung17b-fastrpc-kmsg.log
+# N-CLEAR's DT, like the working rung-20 N-PINK lane, publishes only secure
+# ADSP FastRPC. The retained open listener selects the secure device first;
+# AGM reaches ACDB through that listener and has no direct FastRPC device path.
+# @ref LLP 0168#B-start-the-sensor-protection-domain-if-required — use the
+# working secure-only ADSP FastRPC transport sequence.
 wait-path-required fastrpc_adsp_secure_sysfs /sys/class/misc/fastrpc-adsp-secure/dev 30
 create-fastrpc-nodes-optional rung17b_fastrpc_nodes
-wait-path-required fastrpc_adsp_node /dev/fastrpc-adsp 5
 wait-path-required fastrpc_adsp_secure_node /dev/fastrpc-adsp-secure 5
 start-open-fastrpc-audio rung17b_fastrpc /tmp/expose-control/rung17b-fastrpc-root.log /tmp/expose-control/rung17b-fastrpc-audio.log
 
