@@ -134,9 +134,15 @@ stop_acm_capture() {
 }
 
 recover_stock_bounded() {
+    local build
+    local boot_completed
     for _ in $(seq 1 30); do
         if [ "$("$TIMEOUT" 5 "$ADB" -s "$SERIAL" get-state 2>/dev/null || true)" = "device" ]; then
-            return 0
+            build="$("$TIMEOUT" 5 "$ADB" -s "$SERIAL" shell getprop ro.build.version.incremental 2>/dev/null | tr -d '\r' || true)"
+            boot_completed="$("$TIMEOUT" 5 "$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if [ "$build" = "$EXPECTED_BUILD" ] && [ "$boot_completed" = "1" ]; then
+                return 0
+            fi
         fi
         if fastboot_present; then
             "$TIMEOUT" 15 "$FASTBOOT" -s "$SERIAL" reboot >/dev/null 2>&1 || true
