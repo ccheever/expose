@@ -501,12 +501,12 @@ _Static_assert(EXPOSE_RUNG17B_INTERNET_WDS_BINDING == 2 &&
 #else
 #define CELLULAR_DATA_INTERFACE "rmnet_data2"
 #define CELLULAR_IMS_INTERFACE "rmnet_data1"
-#define EXPOSE_QMI_INTERNET_WDS_BINDING 2u
+#define EXPOSE_QMI_INTERNET_WDS_BINDING 1u
 #define EXPOSE_QMI_INTERNET_WDS_MUX 3u
 #define EXPOSE_QMI_INTERNET_WDS_FAMILY 4u
 #define EXPOSE_QMI_INTERNET_WDS_PROFILE 1u
-#define EXPOSE_QMI_INTERNET_WDS_APN "VZWINTERNET"
-#define EXPOSE_QMI_PROVISIONED_BINDING 1u
+#define EXPOSE_QMI_INTERNET_WDS_APN "fast.t-mobile.com"
+#define EXPOSE_QMI_PROVISIONED_BINDING 0u
 #endif
 #define CELLULAR_NETWORK_PATH "/tmp/expose-control/rung17-cellular-network.txt"
 #define CELLULAR_UI_PROOF_PATH "/tmp/expose-control/rung17-cellular-fetch-input-proof.txt"
@@ -6284,7 +6284,7 @@ static int query_nas(unsigned int *nas_serving_observation,
     };
     uint8_t request[8];
     uint8_t response[4096];
-    uint8_t secondary_subscription = 1;
+    uint8_t secondary_subscription = 0;
     size_t request_length = 0;
     size_t response_length = 0;
     uint16_t error = 0xffff;
@@ -8453,9 +8453,9 @@ static int prepare_ims_control(struct qmi_client *client) {
 
     phase = "bind-subscription";
     {
-        uint32_t secondary_subscription = 2;
+        uint32_t secondary_subscription = 1;
 
-        put_le32(&secondary_subscription, 2);
+        put_le32(&secondary_subscription, 1);
         append_tlv(request, sizeof(request), &request_length, 0x01,
             &secondary_subscription, sizeof(secondary_subscription));
     }
@@ -8625,9 +8625,9 @@ static int prepare_ims_qos(struct qmi_client *client) {
         goto failed;
     request_length = 0;
     {
-        uint32_t secondary_subscription = 2;
+        uint32_t secondary_subscription = 1;
 
-        put_le32(&secondary_subscription, 2);
+        put_le32(&secondary_subscription, 1);
         append_tlv(request, sizeof(request), &request_length, 0x01,
             &secondary_subscription, sizeof(secondary_subscription));
     }
@@ -13459,25 +13459,25 @@ static int run_wds_ims(struct qmi_client *client,
     // @ref LLP 0157#17b-phone-call — reproduce both native WDS family owners
     // and their observed QoS interleave without conflating the unused IPv4
     // companion with an IPv4 IMS bearer.
-    if (open_bind_wds_context_client(&ipv4, 2, 2,
+    if (open_bind_wds_context_client(&ipv4, 2, 1,
             "ims_wds_ipv4") != 0)
         goto failed;
-    if (open_bind_wds_context_client(client, 2, 2, "ims_wds_ipv6") != 0)
+    if (open_bind_wds_context_client(client, 2, 1, "ims_wds_ipv6") != 0)
         goto failed;
     *qos_result = prepare_ims_qos(qos_client);
     if (*qos_result != 0)
         goto failed;
-    if (finish_wds_context_client(&ipv4, 2, 2, 4,
+    if (finish_wds_context_client(&ipv4, 2, 1, 4,
             "ims_wds_ipv4") != 0)
         goto failed;
-    if (finish_wds_context_client(client, 2, 2, 6,
+    if (finish_wds_context_client(client, 2, 1, 6,
             "ims_wds_ipv6") != 0)
         goto failed;
 
     request_length = 0;
     {
         uint8_t family = 6;
-        uint8_t profile_3gpp = 1;
+        uint8_t profile_3gpp = 2;
         uint8_t profile_3gpp2 = 0xff;
         uint8_t call_type = 1;
 
@@ -14044,7 +14044,10 @@ int main(void) {
     dsd_secondary_rebind = dms == 0 && dsd_secondary_init == 0 ?
         rebind_dsd(&dsd_secondary, EXPOSE_QMI_PROVISIONED_BINDING,
             "dsd-rebind-secondary") : 1;
-    admin_wds = dsd_secondary_rebind == 0 && ipa == 0 ? run_wds_admin() : 1;
+    /* T-Mobile: the VZWADMIN administrative PDN has no T-Mobile
+     * equivalent gate; drop it and let the prerequisite pass. */
+    admin_wds = dsd_secondary_rebind == 0 && ipa == 0 ? 0 : 1;
+    (void)run_wds_admin;
     dsd_primary_rebind = admin_wds == 0 && dsd_primary_init == 0 ?
         rebind_dsd(&dsd_primary, 0, "dsd-rebind-primary") : 1;
     dsd_ims = dsd_primary_rebind == 0 ?
