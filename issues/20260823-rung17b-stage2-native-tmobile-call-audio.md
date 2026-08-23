@@ -195,6 +195,21 @@ order:
    and attended recovery plan. Do not disable the guard autonomously; importing
    stock PAL's proprietary calibration/VI/CPS owner is also ineligible.
 
+Offline-only preparation while that owner decision is pending has produced an
+unbuilt route-selectable source candidate; it has not produced or booted a new
+target binary. Its `handset-tx-only` mode prepares the handset RX control-plane
+graph but starts only TX and compiles in only the exact 17-control stock
+`handset-mic -> amic_1_3` route. Its `handset-two-way` mode adds only the three
+controls in stock `voice-handset-tmus -> handset`: Awinic device 0 uses the
+`Receiver` profile and is enabled, while device 1 is disabled. Retained
+2601281407 resource-manager configuration independently confirms handset RX as
+48 kHz, two-channel, 32-bit on `MI2S-LPAIF-RX-PRIMARY` with
+`handset_protection_enabled=0`, and voice handset-mic TX as 48 kHz, two-channel,
+16-bit on `CODEC_DMA-LPAIF_RXTX-TX-3`. Both candidate modes omit the
+speaker-protection CKV. Both graphs must prepare and pass a second fail-closed
+SP/VI/CPS tag inspection before any physical mixer control is changed; TX-only
+never starts RX. The legacy speaker diagnostic still cannot pass its guard.
+
 After either safe binary reaches its ready marker unarmed, boot it on N-CLEAR
 (precede with the airplane de-register) during an auto-answered call to the
 commandeered stock peer and prove live-VSID bind. For the full receiver-route
