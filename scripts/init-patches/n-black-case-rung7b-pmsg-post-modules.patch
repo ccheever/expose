@@ -1,0 +1,17 @@
+--- expose-init.c
++++ expose-init.c
+@@ -7155,6 +7155,14 @@ static void run_stage0_poll(void) {
+ #if EXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES
+     load_stage0_vendor_modules();
+ #endif
++#if EXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE
++    /*
++     * @ref LLP 0120#evidence-channel — ramoops registers after the initial
++     * explicit /dev scan on the exact N-BLACK-CASE release. Retry after the
++     * bounded vendor-module pass so subsequent payload evidence reaches pmsg.
++     */
++    create_pmsg_node_from_sysfs();
++#endif
+     run_stage0_inventory();
+ #if EXPOSE_ENABLE_STAGE0_UFS_DRIVER_DIAG
+     run_stage0_ufs_driver_diag("post_modules", -1);

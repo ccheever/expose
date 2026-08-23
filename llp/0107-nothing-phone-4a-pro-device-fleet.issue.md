@@ -5,7 +5,7 @@
 **Systems:** Hardware, Device Support, Operations
 **Author:** Charlie Cheever / Claude Opus 4.6
 **Date:** 2026-04-12
-**Revised:** 2026-08-23 (N-BLACK-CASE unlock and rung-7b staging)
+**Revised:** 2026-08-23 (N-BLACK-CASE rung-7b ARM64 candidate and temporary boot)
 **Related:** LLP 0091, LLP 0103, LLP 0104, LLP 0105, LLP 0106, LLP 0109, LLP 0113, LLP 0122, LLP 0123
 
 ## Summary
@@ -340,14 +340,21 @@ Rung-7b preparation on 2026-08-23:
 - Exact published `2604241447` stock `boot.img` is staged on Bones as the
   `boot_a` restore image, size `100663296`, SHA-256
   `9fd6503e2e8fd464b76cb1ce890050be2d0f8dec725bca86fdf935dac484beb6`.
-- Exact-build Expose candidate `rung7b-cold-boot-002.img`, size `100663296`,
+- Exact-build Expose candidate `rung7b-cold-boot-011.img`, size `100663296`,
   SHA-256
-  `18cbc566e8f9a834f7c8810bc41d56bff6ff052cac66b57717c5f1159b9c333c`,
+  `2809ccae88c7b87b0480dca0c50eb504fe9ee613392246c3eaabd670ad1410f4`,
   and the serial-pinned attended runner are staged under
   `/Users/ccheever/expose-build/firmware/nothing-4a-pro/n-black-case-7b/`.
-  Read-only preflight passed in bundle
-  `bundles/20260823T083251Z-attended-rung7b-002`; the persistent write and
-  human on-panel observation remain pending.
+  Read-only preflight passed in `bundles/20260823T104935Z-preflight`.
+  Nonpersistent `fastboot boot` then ran the complete 300-second Exact window,
+  returned to fastboot after 340 seconds, and recovered the exact stock build
+  in `bundles/20260823T104945Z-temporary-boot`. The persistent write and human
+  on-panel cold-boot observation remain pending.
+- Candidates through 010 embedded an x86-64 Exact host and could not launch it
+  on the phone. Candidate 011 instead pins the known-good N-BLACK rung-6
+  static AArch64 host (`a601f3c4…a161925`) and static AArch64 payload tool
+  (`a19562f8…216dd7a03`). It also omits the explicit ramoops command-line
+  tuple that caused this exact release to reboot before replacement PID 1.
 
 ### N-BLACK / Unit 5 (new intake)
 

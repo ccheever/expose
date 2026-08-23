@@ -1,8 +1,8 @@
 # LLP 0162: Nothing S1b Cold Boot And Persistence Procedure
 
 **Type:** Plan
-**Status:** Active (stage 7a complete; N-BLACK-CASE stage 7b authorized and staged)
-**Revised:** 2026-08-23 (explicit owner goal authorizes stage 7b on N-BLACK-CASE; exact-build candidate, exact stock restore, and read-only preflight recorded)
+**Status:** Active (stage 7a complete; N-BLACK-CASE stage 7b authorized and temporary-boot validated)
+**Revised:** 2026-08-23 (candidate 011 completed the full nonpersistent Exact session and restored stock; attended cold boot remains)
 **Systems:** Storage, Boot, Stage0, Display, Recovery, Operations, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-08
@@ -400,8 +400,8 @@ separate decision Q4 required. The authorized device and immutable inputs are:
 - serial `00333366J002730`, product `FroggerPro`, EEA installed build
   `2604241447`, current slot `a`, bootloader `unlocked=yes`, bootloader-fastboot
   `is-userspace=no`, `boot_a` size `0x6000000`;
-- candidate `rung7b-cold-boot-002.img`, size `100663296`, SHA-256
-  `18cbc566e8f9a834f7c8810bc41d56bff6ff052cac66b57717c5f1159b9c333c`;
+- candidate `rung7b-cold-boot-011.img`, size `100663296`, SHA-256
+  `2809ccae88c7b87b0480dca0c50eb504fe9ee613392246c3eaabd670ad1410f4`;
 - exact published `2604241447` stock `boot.img` restore, size `100663296`,
   SHA-256
   `9fd6503e2e8fd464b76cb1ce890050be2d0f8dec725bca86fdf935dac484beb6`;
@@ -416,14 +416,29 @@ though this payload leaves haptics off. All three touch modules match the
 installed archive. The candidate remains stage0/noncredit; exact release
 provenance does not promote it across LLP 0137 or LLP 0151 credit gates.
 
+Candidates through 010 embedded a host-native x86-64
+`expose-exact-native-host-gate`, so the AArch64 phone returned an exec-format
+failure at the UI boundary. Candidate 011 pins the known-good N-BLACK rung-6
+static AArch64 host SHA-256 `a601f3c4…a161925` and static AArch64 tool SHA-256
+`a19562f8…216dd7a03`. It omits the explicit ramoops command-line tuple: on the
+exact 260424 release that tuple rebooted before replacement PID 1, while the
+release's DT-supplied ramoops region remains present. The SHA-pinned init delta
+retries pmsg node creation after vendor-module loading; stock shell permissions
+still prevent reading `/sys/fs/pstore`, so timing and artifact provenance are
+the machine-readable temporary-boot evidence.
+
 Partitions touched: **`boot_a` only.** The ordered procedure is:
 
 1. Run `--preflight`; require exact image hashes, stock Android fingerprint,
    slot `a`, unlocked bootloader state, battery at least 50%, and the named
-   stock `/proc/version` fragment. This passed in bundle
-   `20260823T083251Z-attended-rung7b-002`.
+   stock `/proc/version` fragment. Candidate 011 passed in bundle
+   `20260823T104935Z-preflight`.
 2. Run `--temporary-boot`. The owner must see the Expose direct-scroll surface
-   on the phone. Recover to stock Android before the persistent phase.
+   on the phone. Recover to stock Android before the persistent phase. The
+   machine half passed in `20260823T104945Z-temporary-boot`: the candidate ran
+   the complete 300-second Exact attended window, returned to fastboot after
+   340 seconds, and the runner verified exact stock Android. Owner visual/touch
+   confirmation remains a prerequisite for step 3.
 3. Run `--flash`. The runner enters bootloader fastboot, repeats the serial,
    product, slot, lock-state, userspace, partition-size, and image-hash checks,
    executes only `fastboot -s 00333366J002730 flash boot_a <candidate>`, and

@@ -170,7 +170,7 @@ person in the room sees.
 | 4 | Reproducible known-good build — **complete 2026-08-08** | A clean pinned build boots and repeats tap, text, and haptic proof | complete | routine + attended spot-check |
 | 5 | Direct-manipulation scroll — **complete 2026-08-12** | A list continuously follows a held finger | complete (prove-sampled present, image 201: ~16–25 ms/frame, owner felt it track smoothly) | routine + attended run |
 | 6 | Fling physics | Release coasts and decelerates to a stable stop | days–week | routine + attended run |
-| 7 | Cold boot and persistent rootfs — **stage 7a complete 2026-08-12** (a marker written from the Expose surface survived a physical power cycle); N-BLACK-CASE 7b authorized and staged 2026-08-23 | Power on reaches Expose without the tether and state survives | 7a complete; 7b exact-build preflight passed, attended cold-boot observation pending | **LLP 0120 S1b; owner-authorized flash** |
+| 7 | Cold boot and persistent rootfs — **stage 7a complete 2026-08-12** (a marker written from the Expose surface survived a physical power cycle); N-BLACK-CASE 7b authorized and staged 2026-08-23 | Power on reaches Expose without the tether and state survives | 7a complete; 7b exact-build preflight and full nonpersistent 300-second Exact session passed, owner-observed cold boot pending | **LLP 0120 S1b; owner-authorized flash** |
 | 7c | Trustworthy update and recovery | A good A/B update commits; a deliberately bad one rolls back with user data intact; recovery and factory reset work | high-risk, unstarted | **LLP 0068/0066; destructive writes separately authorized** |
 | 8 | Measured 120 Hz interaction | The proven scroll path presents at measured 120 Hz | prove-sampled decoupling landed (image 201: ~16–25 ms ≈ 40–60 fps, ~7× over 193's ~157 ms); 120 Hz (8.3 ms) still needs the render/aarch64/dirty-rect follow-on | routine + attended run |
 | 9 | Power and thermal sanity | An extended session is stable without diagnostic rail forcing | weeks | routine + attended run |
@@ -685,14 +685,18 @@ both fixed in `tools/exact-native-host/src/main.rs` (commits `2aea6ed`,
 **Stage 7b preparation, 2026-08-23.** The owner directed rung 7b on
 N-BLACK-CASE (`00333366J002730`). Its bootloader is unlocked, slot `a`, and the
 installed EEA build remains `2604241447`. Exact published stock `boot.img`
-restore SHA-256 `9fd6503e…beb6` and exact-build candidate SHA-256
-`18cbc566…c333c` are staged on Bones. The candidate uses the exact 260424 boot
-donor and a 174-row installed-release module closure, including replacement of
-the one changed inherited module rather than carrying it across builds. The
-serial-pinned runner's read-only preflight passed in
-`20260823T083251Z-attended-rung7b-002`. Temporary on-panel validation, the
-`boot_a` write, host-command-free physical power-on, and immediate stock
-restore remain to run with the owner observing the panel.
+restore SHA-256 `9fd6503e…beb6` and exact-build candidate 011 SHA-256
+`2809ccae…1410f4` are staged on Bones. Candidate 011 uses the exact 260424
+boot donor and a 174-row installed-release module closure, including
+replacement of the one changed inherited module rather than carrying it across
+builds. It embeds the known-good static AArch64 N-BLACK rung-6 Exact host and
+payload tool; candidates through 010 accidentally embedded an x86-64 host and
+were ineligible. The serial-pinned runner's read-only preflight passed in
+`20260823T104935Z-preflight`. Its nonpersistent run completed the full
+300-second Exact attended window, returned to fastboot after 340 seconds, and
+restored exact stock in `20260823T104945Z-temporary-boot`. Owner on-panel
+confirmation, the `boot_a` write, host-command-free physical power-on, and
+immediate stock restore remain to run.
 
 #### 7c. Trustworthy update and recovery
 

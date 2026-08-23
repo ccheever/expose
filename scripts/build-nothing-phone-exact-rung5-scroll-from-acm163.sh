@@ -54,6 +54,11 @@ STOCK_MODULE_DIR="${STOCK_MODULE_DIR:-}"
 REPLACE_CHANGED_STOCK_MODULES="${REPLACE_CHANGED_STOCK_MODULES:-0}"
 MODULE_SIGNING_CERTS_STATE_DIR="${MODULE_SIGNING_CERTS_STATE_DIR:-}"
 STOCK_BOOT_SHA256="${STOCK_BOOT_SHA256:-}"
+EXPOSE_INIT_MODE="${EXPOSE_INIT_MODE:-poll}"
+EXPOSE_STAGE0_DWELL_SECONDS_VALUE="${EXPOSE_STAGE0_DWELL_SECONDS_VALUE:-10}"
+EXPOSE_RAMOOPS_CMDLINE="${EXPOSE_RAMOOPS_CMDLINE:-1}"
+EXPOSE_INIT_SOURCE_PATCH="${EXPOSE_INIT_SOURCE_PATCH:-}"
+EXPOSE_INIT_SOURCE_PATCH_SHA256="${EXPOSE_INIT_SOURCE_PATCH_SHA256:-}"
 INPUT_DIR="${EXACT_RUNG5_INPUT_DIR:?set EXACT_RUNG5_INPUT_DIR to the staged input directory}"
 AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
 REPO_ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -103,6 +108,26 @@ require_static_aarch64_elf() {
 
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v readelf >/dev/null 2>&1 || die "readelf is required"
+case "$EXPOSE_INIT_MODE" in
+    poll|entry-dwell) ;;
+    *) die "EXPOSE_INIT_MODE must be poll or entry-dwell" ;;
+esac
+case "$EXPOSE_RAMOOPS_CMDLINE" in
+    0|1) ;;
+    *) die "EXPOSE_RAMOOPS_CMDLINE must be 0 or 1" ;;
+esac
+case "$EXPOSE_STAGE0_DWELL_SECONDS_VALUE" in
+    ''|*[!0-9]*) die "EXPOSE_STAGE0_DWELL_SECONDS_VALUE must be an integer" ;;
+esac
+[ "$EXPOSE_STAGE0_DWELL_SECONDS_VALUE" -ge 1 ] &&
+    [ "$EXPOSE_STAGE0_DWELL_SECONDS_VALUE" -le 900 ] ||
+    die "EXPOSE_STAGE0_DWELL_SECONDS_VALUE must be from 1 through 900"
+if [ -n "$EXPOSE_INIT_SOURCE_PATCH" ] || [ -n "$EXPOSE_INIT_SOURCE_PATCH_SHA256" ]; then
+    [ -n "$EXPOSE_INIT_SOURCE_PATCH" ] && [ -n "$EXPOSE_INIT_SOURCE_PATCH_SHA256" ] ||
+        die "EXPOSE_INIT_SOURCE_PATCH and its SHA-256 pin must be set together"
+    command -v patch >/dev/null 2>&1 || die "patch is required for the selected init-source delta"
+    require_sha256 "$EXPOSE_INIT_SOURCE_PATCH" "$EXPOSE_INIT_SOURCE_PATCH_SHA256"
+fi
 git -C "$REPO_ROOT" merge-base --is-ancestor \
     "$REAL_TOUCH_IMPLEMENTATION_COMMIT" HEAD ||
     die "Expose checkout predates the real evdev-to-Exact implementation"
@@ -205,28 +230,48 @@ fi
 git -C "$REPO_ROOT" show \
     "$BASE_INIT_SOURCE_COMMIT:src/phase0/nothing-builtin-init/expose-init.c" \
     >"$tmp_init_source"
+if [ -n "$EXPOSE_INIT_SOURCE_PATCH" ]; then
+    patch --silent "$tmp_init_source" <"$EXPOSE_INIT_SOURCE_PATCH"
+fi
+init_cflags=(
+    "-DEXPOSE_INIT_TAG=\"$EXPOSE_INIT_TAG\""
+)
+if [ "$EXPOSE_INIT_MODE" = entry-dwell ]; then
+    # @ref LLP 0114#clear-persistent-no-handoff-autonomous-run — this bounded
+    # mode proves replacement PID 1 entry without depending on vendor modules.
+    init_cflags+=(
+        -DEXPOSE_ENABLE_STAGE0_DWELL=1
+        "-DEXPOSE_STAGE0_DWELL_SECONDS=$EXPOSE_STAGE0_DWELL_SECONDS_VALUE"
+        -DEXPOSE_ENABLE_STAGE0_EXIT_BOOTLOADER=1
+        -DEXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE=1
+        -DEXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE=1
+    )
+else
+    init_cflags+=(
+        -DEXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF=1
+        "-DEXPOSE_STAGE0_DWELL_SECONDS=$EXPOSE_STAGE0_DWELL_SECONDS_VALUE"
+        -DEXPOSE_ENABLE_STAGE0_EXIT_BOOTLOADER=1
+        -DEXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE=1
+        -DEXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE=1
+        -DEXPOSE_ENABLE_STAGE0_EXPLICIT_DEV=1
+        -DEXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES=1
+        -DEXPOSE_MODULE_LOAD_PASSES=1
+        '-DEXPOSE_EXTRA_MODULE_BASE_DIR="/expose-extra-modules"'
+        -DEXPOSE_ENABLE_STAGE0_STORAGE_PROBE=1
+        -DEXPOSE_ENABLE_STAGE0_CONTROL_PLANE=1
+        -DEXPOSE_STAGE0_CONTROL_SECONDS=420
+        -DEXPOSE_STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS=0
+        -DEXPOSE_ENABLE_STAGE0_USB_CONTROL=1
+        -DEXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND=1
+        -DEXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE=1
+        -DEXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS=5
+        -DEXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG=1
+        -DEXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS=1
+        -DEXPOSE_ENABLE_STAGE0_PAYLOAD=1
+    )
+fi
 "$AARCH64_CC" -x c -static -Os -s -Wall -Wextra \
-    "-DEXPOSE_INIT_TAG=\"$EXPOSE_INIT_TAG\"" \
-    -DEXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF=1 \
-    -DEXPOSE_STAGE0_DWELL_SECONDS=10 \
-    -DEXPOSE_ENABLE_STAGE0_EXIT_BOOTLOADER=1 \
-    -DEXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE=1 \
-    -DEXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE=1 \
-    -DEXPOSE_ENABLE_STAGE0_EXPLICIT_DEV=1 \
-    -DEXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES=1 \
-    -DEXPOSE_MODULE_LOAD_PASSES=1 \
-    '-DEXPOSE_EXTRA_MODULE_BASE_DIR="/expose-extra-modules"' \
-    -DEXPOSE_ENABLE_STAGE0_STORAGE_PROBE=1 \
-    -DEXPOSE_ENABLE_STAGE0_CONTROL_PLANE=1 \
-    -DEXPOSE_STAGE0_CONTROL_SECONDS=420 \
-    -DEXPOSE_STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS=0 \
-    -DEXPOSE_ENABLE_STAGE0_USB_CONTROL=1 \
-    -DEXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND=1 \
-    -DEXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE=1 \
-    -DEXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS=5 \
-    -DEXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG=1 \
-    -DEXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS=1 \
-    -DEXPOSE_ENABLE_STAGE0_PAYLOAD=1 \
+    "${init_cflags[@]}" \
     -o "$NEW_ROOT/expose-init" \
     "$tmp_init_source"
 require_sha256 "$NEW_ROOT/expose-init" "$EXPOSE_INIT_SHA256"
@@ -270,6 +315,10 @@ if [ -n "$STOCK_MODULE_DIR" ]; then
     sha256sum "$INPUT_DIR/stock-module-replacements.txt" \
         >>"$OUTPUT_DIR/integration-evidence/integration-inputs.sha256"
 fi
+if [ -n "$EXPOSE_INIT_SOURCE_PATCH" ]; then
+    sha256sum "$EXPOSE_INIT_SOURCE_PATCH" \
+        >>"$OUTPUT_DIR/integration-evidence/integration-inputs.sha256"
+fi
 {
     echo "source_commit=$BASE_INIT_SOURCE_COMMIT"
     echo "source_sha256=$BASE_INIT_SOURCE_SHA256"
@@ -285,6 +334,13 @@ fi
     echo "archive_installed_build_relation=$ARCHIVE_INSTALLED_BUILD_RELATION"
     echo "stock_boot=$STOCK_BOOT"
     echo "stock_boot_sha256=$(sha256sum "$STOCK_BOOT" | awk '{ print $1 }')"
+    echo "init_mode=$EXPOSE_INIT_MODE"
+    echo "stage0_dwell_seconds=$EXPOSE_STAGE0_DWELL_SECONDS_VALUE"
+    echo "explicit_ramoops_cmdline=$EXPOSE_RAMOOPS_CMDLINE"
+    if [ -n "$EXPOSE_INIT_SOURCE_PATCH" ]; then
+        echo "init_source_patch=$EXPOSE_INIT_SOURCE_PATCH"
+        echo "init_source_patch_sha256=$EXPOSE_INIT_SOURCE_PATCH_SHA256"
+    fi
     if [ -n "$STOCK_MODULE_DIR" ]; then
         echo "stock_module_dir=$STOCK_MODULE_DIR"
         echo "stock_module_provenance_count=174"
@@ -334,6 +390,14 @@ if [ -n "$STOCK_MODULE_DIR" ]; then
     cp "$INPUT_DIR/stock-module-replacements.txt" \
         "$OUTPUT_DIR/integration-evidence/stock-module-replacements.txt"
 fi
+if [ -n "$EXPOSE_INIT_SOURCE_PATCH" ]; then
+    cp "$EXPOSE_INIT_SOURCE_PATCH" "$OUTPUT_DIR/integration-evidence/"
+fi
+
+boot_cmdline_append="rdinit=/expose-init init=/expose-init expose.probe=$OUTPUT_LABEL panic=30"
+if [ "$EXPOSE_RAMOOPS_CMDLINE" = 1 ]; then
+    boot_cmdline_append="$boot_cmdline_append ramoops.mem_address=0xaffbff000 ramoops.mem_size=0x400000 ramoops.record_size=0 ramoops.console_size=0x200000 ramoops.pmsg_size=0x200000 ramoops.ftrace_size=0 ramoops.mem_type=2"
+fi
 
 PATH="$BUILD_ROOT/tools/bin:$PATH" \
 KERNEL_BASE_DIR="$KERNEL_BASE" \
@@ -344,7 +408,7 @@ CLANG_DIR="$CLANG_DIR" \
 SYSTEM_TRUSTED_KEYS="$TRUSTED_KEY" \
 MODULE_SIGNING_CERTS_STATE_DIR="$MODULE_SIGNING_CERTS_STATE_DIR" \
 BUILTIN_INITRAMFS_DIR="$NEW_ROOT" \
-BOOT_CMDLINE_APPEND="rdinit=/expose-init init=/expose-init expose.probe=$OUTPUT_LABEL panic=30 ramoops.mem_address=0xaffbff000 ramoops.mem_size=0x400000 ramoops.record_size=0 ramoops.console_size=0x200000 ramoops.pmsg_size=0x200000 ramoops.ftrace_size=0 ramoops.mem_type=2" \
+BOOT_CMDLINE_APPEND="$boot_cmdline_append" \
 DISABLE_MODULE_SIG_PROTECT=1 \
 KBUILD_BUILD_USER=kleaf \
 KBUILD_BUILD_HOST=expose-d3-sgm-vblank \

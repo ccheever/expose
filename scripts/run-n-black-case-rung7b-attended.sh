@@ -23,14 +23,14 @@ EXPECTED_SLOT="a"
 EXPECTED_FINGERPRINT="Nothing/FroggerProEEA/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2604241447:user/release-keys"
 EXPECTED_PROC_VERSION_FRAGMENT="6.6.92-android15-8-g3637f4904cf5-ab13944661-4k"
 EXPECTED_BOOT_SIZE="0x6000000"
-CANDIDATE_SHA256="18cbc566e8f9a834f7c8810bc41d56bff6ff052cac66b57717c5f1159b9c333c"
+CANDIDATE_SHA256="2809ccae88c7b87b0480dca0c50eb504fe9ee613392246c3eaabd670ad1410f4"
 STOCK_SHA256="9fd6503e2e8fd464b76cb1ce890050be2d0f8dec725bca86fdf935dac484beb6"
 EXPECTED_IMAGE_SIZE="100663296"
 
 ADB="${ADB:-$HOME/Library/Android/sdk/platform-tools/adb}"
 FASTBOOT="${FASTBOOT:-$HOME/Library/Android/sdk/platform-tools/fastboot}"
 RUN_ROOT="${RUN_ROOT:-$HOME/expose-build/firmware/nothing-4a-pro/n-black-case-7b}"
-CANDIDATE_IMAGE="${CANDIDATE_IMAGE:-$RUN_ROOT/images/rung7b-cold-boot-002.img}"
+CANDIDATE_IMAGE="${CANDIDATE_IMAGE:-$RUN_ROOT/images/rung7b-cold-boot-011.img}"
 STOCK_IMAGE="${STOCK_IMAGE:-$RUN_ROOT/images/restore-stock-boot_a.img}"
 MODE="${1:-}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -132,6 +132,16 @@ capture_adb_baseline() {
     record "adb.proc_version=$proc_version"
 }
 
+capture_previous_boot_evidence() {
+    "$ADB" -s "$SERIAL" logcat -L -b all -d </dev/null \
+        >"$BUNDLE/previous-boot-logcat.txt" 2>&1 || true
+    "$ADB" -s "$SERIAL" shell ls -la /sys/fs/pstore </dev/null \
+        >"$BUNDLE/previous-boot-pstore-list.txt" 2>&1 || true
+    "$ADB" -s "$SERIAL" shell \
+        'for file in /sys/fs/pstore/*; do [ -f "$file" ] || continue; echo "===== $file"; cat "$file"; done' \
+        </dev/null >"$BUNDLE/previous-boot-pstore.txt" 2>&1 || true
+}
+
 enter_fastboot() {
     "$ADB" -s "$SERIAL" reboot bootloader </dev/null >"$BUNDLE/adb-reboot-bootloader.txt" 2>&1
     wait_fastboot 90 || die "$SERIAL did not enter bootloader fastboot"
@@ -191,9 +201,12 @@ verify_common() {
 }
 
 temporary_boot() {
+    local started_at ended_at elapsed_seconds
+
     capture_adb_baseline
     enter_fastboot
     capture_fastboot_baseline
+    started_at="$(date +%s)"
     "$FASTBOOT" -s "$SERIAL" boot "$CANDIDATE_IMAGE" </dev/null >"$BUNDLE/fastboot-boot-candidate.txt" 2>&1 ||
         die "temporary fastboot boot failed"
     record "temporary_boot.sent=yes"
@@ -212,7 +225,10 @@ temporary_boot() {
         fi
         sleep 1
     done
+    ended_at="$(date +%s)"
+    elapsed_seconds=$((ended_at - started_at))
     record "temporary_boot.return=$result"
+    record "temporary_boot.elapsed_seconds=$elapsed_seconds"
     [ "$result" != none ] || die "temporary image did not return within 620 seconds"
     if [ "$result" = fastboot ]; then
         return_stock_from_fastboot
@@ -220,6 +236,7 @@ temporary_boot() {
         wait_adb_boot_completed 300 || die "Android returned but did not complete boot"
         capture_adb_baseline
     fi
+    capture_previous_boot_evidence
     record "temporary_boot.recovered_stock=yes"
 }
 

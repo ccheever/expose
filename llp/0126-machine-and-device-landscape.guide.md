@@ -5,7 +5,7 @@
 **Systems:** Operations, Hardware, Device Support
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-29
-**Revised:** 2026-08-23 (N-BLACK-CASE rung-7b routing)
+**Revised:** 2026-08-23 (N-BLACK-CASE rung-7b candidate 011 temporary boot)
 **Related:** LLP 0107, LLP 0113, LLP 0114, LLP 0116, LLP 0120, LLP 0125, docs/build-infrastructure.md, docs/nothing-phone-4a-pro-pink-windows-bench.md
 
 ## Summary
@@ -402,7 +402,7 @@ Use `scripts/cloud-builders/` for install/provisioning work. Read LLP 0125 befor
 | Nothing Phone (4a) Pro Pink | `003163628001520` | Minisforum (`100.126.225.7`, USB `5-1`) | temporary-boot Wi-Fi/Exact validation; Windows remains the recovery host |
 | Nothing Phone (4a) Pro Silver | `00339362A000940` | Minisforum (`100.126.225.7`, USB `3-2`) | Linux-side reversible probes and display/storage work |
 | Nothing Phone (4a) Pro Clear | `00339362A001843` | Minisforum (`100.126.225.7`, USB `3-1`) | temporary-boot native camera/Exact validation; Clear/macOS remains a proven alternate control route |
-| Nothing Phone (4a) Pro Black 8/128 (`N-BLACK-CASE`) | `00333366J002730` | Bones Mac mini (`100.106.94.95`, USB location `0x02110000`, ADB `2-1.1`) | clear-cased experiment unit; EEA `2604241447`; unlocked; rung-7b candidate/restore staged |
+| Nothing Phone (4a) Pro Black 8/128 (`N-BLACK-CASE`) | `00333366J002730` | Bones Mac mini (`100.106.94.95`, USB location `0x02110000`, ADB `2-1.1`) | clear-cased experiment unit; EEA `2604241447`; unlocked; rung-7b candidate 011/restore staged; full temporary Exact window passed |
 | Nothing Phone (4a) Pro Black 12/256 (`N-BLACK`) | `003383658003733` | Bones Mac mini (`100.106.94.95`, USB location `0x02120000`, ADB `2-1.2`) | uncased deep reserve; non-EEA `2603231635`; stock and locked-bootloader intake complete |
 | Pixel 10 Pro XL Porcelain | `58160DLCQ001ZL` | Linux build machine | D3-visible Pixel/Tensor co-lead candidate; D4 keyboard topology pending |
 | Pixel 10 Pro XL Green | `63180DLCQ000AN` | Linux build machine | admission, locked bootloader baseline, unlock, and official restore transcript complete; post-restore stock/unlocked recaptures pending |
