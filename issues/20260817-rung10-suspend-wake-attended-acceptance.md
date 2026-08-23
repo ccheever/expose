@@ -1007,7 +1007,7 @@ accept the re-baseline, or move rung-10 builds to a dedicated Hetzner lane
 Per owner direction, cleared safe build artifacts on `expo-build-1000`: removed
 618 stale `kernel/worktrees/*` + 48 `kernel/out/*` (older than 2 days, keeping
 the `acm-163` base config seed and all 08-22/23 active other-session builds).
-Disk went 79 GB → 262 GB free (96% → 85%). `kernel/` was the hog (1.2 TB).
+Disk went 79 GB → 1.1 TB free (96% → 33%) after the deletion and `git worktree prune` completed. `kernel/` was the hog (1.2 TB).
 
 Rather than fully re-baseline the deleted initramfs template (needed only for
 host/PID-1 changes), candidate 331 — which changes **only the cmdline**
