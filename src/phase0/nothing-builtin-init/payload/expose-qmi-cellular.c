@@ -508,6 +508,14 @@ _Static_assert(EXPOSE_RUNG17B_INTERNET_WDS_BINDING == 2 &&
 #define EXPOSE_QMI_INTERNET_WDS_APN "fast.t-mobile.com"
 #define EXPOSE_QMI_PROVISIONED_BINDING 0u
 #endif
+/* Stage-1 T-Mobile discovery checkpoint: decouple the native VoLTE call from
+ * the general internet-data proof. The call rides the IMS bearer (mux 2, IPv6);
+ * T-Mobile's general IPv4 data needs 464XLAT/CLAT (a separate rung-17
+ * subsystem), so proving throughput is deferred. Active only in the discovery-
+ * dial arm; the credited build (no DISCOVERY_DIAL) still requires general data. */
+#ifdef EXPOSE_RUNG17B_DISCOVERY_DIAL
+#define EXPOSE_RUNG17B_TMOBILE_STAGE1_SKIP_GENERAL_DATA 1
+#endif
 #define CELLULAR_NETWORK_PATH "/tmp/expose-control/rung17-cellular-network.txt"
 #define CELLULAR_UI_PROOF_PATH "/tmp/expose-control/rung17-cellular-fetch-input-proof.txt"
 
@@ -8164,6 +8172,13 @@ static int prove_general_data_phase(const char *phase, int call_id_present,
     int result = 0;
     unsigned int current_ifindex;
 
+#ifdef EXPOSE_RUNG17B_TMOBILE_STAGE1_SKIP_GENERAL_DATA
+    (void)call_id_present;
+    (void)call_id;
+    printf("rung17b_general_data phase=%s result=skipped-tmobile-stage1 reason=ipv4-clat-deferred\n",
+        phase != NULL ? phase : "invalid");
+    return 0;
+#endif
     if (phase == NULL || retained_wds_client.fd < 0) {
         printf("rung17b_general_data phase=%s result=owner_absent\n",
             phase != NULL ? phase : "invalid");
@@ -14360,7 +14375,11 @@ int main(void) {
 #endif
         uim_primary_init == 0 && uim == 0 && provisioning == 0 &&
         dms == 0 && dpm == 0 && wda == 0 && ipa == 0 &&
+#ifdef EXPOSE_RUNG17B_TMOBILE_STAGE1_SKIP_GENERAL_DATA
+        ipa_filter == 0;  /* general data (wds) decoupled for Stage-1 T-Mobile */
+#else
         ipa_filter == 0 && wds == 0;
+#endif
     printf("voice_dial_gate prerequisites_ok=%d\n",
         voice_prerequisites_ok);
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
