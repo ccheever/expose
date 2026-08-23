@@ -14,13 +14,14 @@
 # @ref LLP 0157#17b-phone-call — stock call is an oracle; Android telephony
 # never enters the credited native path.
 set -euo pipefail
-SERIAL="00339362A001843"
+SERIAL="${SERIAL:-00339362A001843}"
 EXPECTED_PRODUCT="FroggerPro"
 EXPECTED_MODEL="A069P"
 EXPECTED_BUILD="2601281407"
 EXPECTED_SLOT="_a"
 EXPECTED_IMAGE_SHA256="${EXPECTED_IMAGE_SHA256:?set EXPECTED_IMAGE_SHA256 to the reviewed trace image hash}"
 RUN_ROOT="${RUN_ROOT:-/home/ccheever/n-clear-stock-call-fullbody-oracle}"
+EXPECTED_SERIAL_LABEL="${EXPECTED_SERIAL_LABEL:-$SERIAL}"
 BOOT_IMAGE="${BOOT_IMAGE:-$RUN_ROOT/boot.img}"
 LOCK_PATH="${N_CLEAR_LOCK_PATH:-/home/ccheever/n-clear-phone.lock}"
 DIAL_URI="${DIAL_URI:-tel:%23832}"
