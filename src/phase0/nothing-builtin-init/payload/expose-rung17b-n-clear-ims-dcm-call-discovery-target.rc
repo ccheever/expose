@@ -70,6 +70,15 @@ optional:load-ko-optional qti_qmi_cdev_exact /lib/modules/exact-vendor-dlkm/lib/
 optional:start-cdsp-remoteproc cdsp
 optional:start-adsp-remoteproc adsp
 
+# The installed DSP filesystem is a separate slot-pinned ext4 partition, not
+# part of vendor. AudioReach's AMDB boot-module load asks audioadsprpcd for
+# spv5_module.so.1 through the stock /vendor/dsp search path; expose only that
+# exact partition read-only before either listener can service the request.
+# @ref LLP 0157#11-sound — reuse the installed, phone-exact DSP module closure.
+mount-block-ro rung17b_dsp_a /dev/block/by-name/dsp_a /vendor/dsp ext4 noload
+optional:stat-optional rung17b_spv5_adsp /vendor/dsp/adsp/spv5_module.so.1
+optional:stat-optional rung17b_spv5_root /vendor/dsp/spv5_module.so.1
+
 # The init-wide multi-pass loader is intentionally best-effort and only logs
 # to kmsg. Re-issue the retained exact module here after its dependencies and
 # ADSP are live so the ACM evidence records loaded/present or the exact errno.

@@ -1954,7 +1954,7 @@ if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
     install -m 0755 "$STAGE2_AUDIO_BINARIES/expose-open-adsprpcd" \
         "$NEW_ROOT/expose-open-adsprpcd"
     mkdir -p "$NEW_ROOT/expose-acdbdata" "$NEW_ROOT/lib/firmware" \
-        "$NEW_ROOT/expose-extra-modules"
+        "$NEW_ROOT/expose-extra-modules" "$NEW_ROOT/vendor"
     install -m 0444 "$ACDB_SOURCE_DIR/QRD_kera_acdb_cal.acdb" \
         "$NEW_ROOT/expose-acdbdata/QRD_kera_acdb_cal.acdb"
     install -m 0444 "$ACDB_SOURCE_DIR/QRD_kera_workspaceFileXml.qwsp" \
