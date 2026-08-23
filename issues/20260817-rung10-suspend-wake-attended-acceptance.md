@@ -884,6 +884,44 @@ dwc3 `prepare` hook. Note the safety asymmetry: a suspend that *aborts* (a
 device fails to suspend) returns and leaves the phone alive, but a suspend that
 *enters and is never woken* hangs the phone and requires physical recovery.
 
+### Candidate 329 — deep suspend (`mem`/S3), same self-disconnect (no rung credit)
+
+Candidate 329 keeps candidate 328's proven `mode=none` self-disconnect and
+changes only the `/sys/power/state` string to `mem` (deep/S3), selected by a new
+image file `/expose-rung10-suspend-state` (`freeze` default | `mem`); the host
+forces `/sys/power/mem_sleep=deep` and emits `suspend=mem-sleep-selected`. The
+hypothesis was that deep suspend's Qualcomm PDC wake path would honor the PMIC
+RTC alarm where s2idle did not. Host source `8b33cc2d...` (builder
+reconstruction) / repo `main.rs` at commit `0faaa139`; static host
+`173d5bd13cd7aa9734aa8d28390fbe9c1915195f82b2480edeab5249e2836922`; PID-1
+`2c6fd8bacd32ea971331218b9ad379db04c9e39c1be0f52902c7eee47377a88f`; PID-1
+output-replay patch `1fbde53a...`; `boot.img`
+`4ad96ec0e93c7e6142ac516c28bd8d9d32a8232237a4f2d65ae8b88be0e31e89`; empty
+kernel diff, `Module.symvers` `5139c877...`, stock `msm_drm.ko` `b40f4f88...`,
+AVB verified. Native tests 29/29.
+
+Candidate 329's software-only run
+(`.../runs/20260823T085600Z`) reached Count: 0 and `session=initial-frame-ready`
+and performed the self-disconnect — ACM closed on pinned `usb:3-2` at
+`20260823T085635Z` — then N-SILVER never returned; `stage0_control_done_not_seen`
+at `20260823T091109Z`. **Same wedge as 328.** This is a decisive negative
+result: **rtc0 wakes neither s2idle (`freeze`, 328) nor deep suspend (`mem`,
+329) on this platform** — the blocker is the wake source itself, not the
+suspend depth. Whether `mem` truly reached deep/S3 (vs. degrading to s2idle or
+aborting) is to be confirmed from candidate 329's post-recovery `last_kmsg`.
+N-SILVER requires another physical recovery.
+
+**Next (candidate 330) must fix the wake source, not the suspend depth.** Before
+another wedge-risk run, use candidate 329's deep-suspend `last_kmsg` (which
+logs far more than s2idle: `Disabling non-boot CPUs`, syscore ops, and any wake
+IRQ/RTC arming) to determine why the `pm8xxx_rtc_alarm` IRQ does not break
+suspend — likely candidates: the alarm IRQ is not `enable_irq_wake`-armed for
+suspend, the sysfs `wakealarm` path does not arm the hardware alarm the way the
+`/dev/rtc RTC_WKALM_SET` ioctl does, or the bogus 1970 RTC time base makes the
+`+5` alarm invalid. Do not fire another blind suspend run until the wake path
+is understood; each entered-but-unwoken suspend wedges the phone and needs the
+owner.
+
 The inline N-SILVER Cynthion is still present on the Minisforum as USB
 Analyzer `1d50:615b`, flash UID `2a3a4adf30c460de`, on `usb:7-1`. Its gateware
 currently exposes analyzer protocol 0, however, and `/dev/bus/usb/007/003` is

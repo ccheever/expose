@@ -1362,6 +1362,17 @@ phone alive; a suspend that enters and is never woken hangs the phone. The LAN
 router (not a USB-host cascade) caused the concurrent Minisforum drop; the
 owner recovered both and N-SILVER returned to exact stock.
 
+Candidate 329 tested that hypothesis: same `mode=none` self-disconnect, but
+`/sys/power/state=mem` (deep/S3, `mem_sleep=deep`) selected by a new image file
+`/expose-rung10-suspend-state`. It wedged identically — self-disconnect closed
+ACM on `usb:3-2` at `20260823T085635Z`, then N-SILVER never returned. So **rtc0
+wakes neither s2idle (`freeze`, 328) nor deep suspend (`mem`, 329) here; the
+wake source, not the suspend depth, is the remaining blocker.** The next
+candidate must establish a verified suspend wake — inspect the
+`pm8xxx_rtc_alarm` IRQ's `enable_irq_wake`/PDC arming in candidate 329's
+deep-suspend `last_kmsg`, and consider the `/dev/rtc RTC_WKALM_SET` ioctl path
+or the bogus 1970 RTC time base — before any further wedge-risk run.
+
 #### 10b. Event wake from idle
 
 Screen-off/on by a local timer is necessary but not sufficient. From the
