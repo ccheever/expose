@@ -41,6 +41,7 @@ OPEN_FASTRPC_AUDIO_SHA256="9508510da0b026576bee90d00fdc0c41dc1afb3b15ceb3ceee68d
 ACDB_CAL_SHA256="22b69cc9d077bbadba84aa26b0d830dc9bceec7efce63dc0665c062acf848b6b"
 ACDB_QWSP_SHA256="151c662e72708c6849e74e526bd915c04fc252d42354affa2fae699b6297516d"
 AW882XX_ACF_SHA256="5253997bb34c47d457e69e3d2f8e1766b46af25365c0a26b99532917cafcdc4b"
+FASTRPC_KERNEL_MODULE_SHA256="c5a0f2b086831f4dafb820e9d35067251ba448485d03f26985912ccc88ac12a4"
 INITRAMFS_MTIME_EPOCH="1755302689"
 INITRAMFS_ENTRY_COUNT="207"
 INITRAMFS_REGULAR_FILE_COUNT="197"
@@ -166,6 +167,7 @@ STAGE2_AUDIO_BINARIES="${STAGE2_AUDIO_BINARIES:-$BUILD_ROOT/stage2-audio-binarie
 VENDOR_OTA_ROOT="${VENDOR_OTA_ROOT:-$BUILD_ROOT/firmware/nothing-4a-pro/ota-extract/FroggerPro_B4.1-260323-1635/vendor-erofs-mount}"
 ACDB_SOURCE_DIR="$VENDOR_OTA_ROOT/etc/acdbdata/kera_qrd"
 AW882XX_ACF_SOURCE="$VENDOR_OTA_ROOT/firmware/aw882xx_acf.bin"
+FASTRPC_KERNEL_MODULE_SOURCE="${FASTRPC_KERNEL_MODULE_SOURCE:-$BUILD_ROOT/inputs/npink-260323-vendor-dlkm/frpc-adsprpc.ko}"
 AUDIO_DLKM_APPEND=(
     qrtr-smd.ko
     pdr_interface.ko q6_notifier_dlkm.ko spf_core_dlkm.ko audpkt_ion_dlkm.ko
@@ -1309,6 +1311,13 @@ if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
     require_sha256 "$ACDB_SOURCE_DIR/QRD_kera_workspaceFileXml.qwsp" \
         "$ACDB_QWSP_SHA256"
     require_sha256 "$AW882XX_ACF_SOURCE" "$AW882XX_ACF_SHA256"
+    require_sha256 "$FASTRPC_KERNEL_MODULE_SOURCE" \
+        "$FASTRPC_KERNEL_MODULE_SHA256"
+    [ "$(modinfo -F name "$FASTRPC_KERNEL_MODULE_SOURCE")" = \
+        "frpc_adsprpc" ] || die "the retained FastRPC module name changed"
+    [ "$(modinfo -F depends "$FASTRPC_KERNEL_MODULE_SOURCE")" = \
+        "qcom-scm,mem_buf_dev,pdr_interface" ] ||
+        die "the retained FastRPC module dependency closure changed"
 fi
 grep -Fqx "$SMP2P_SHA256 smp2p.ko" "$EXACT_MODULE_MANIFEST" ||
     die "smp2p.ko is not pinned by the exact 2601281407 manifest"
@@ -1978,6 +1987,8 @@ if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
         install -m 0644 "$AUDIO_STAGE/modules/$audio_module" \
             "$NEW_ROOT/lib/modules/$audio_module"
     done
+    install -m 0644 "$FASTRPC_KERNEL_MODULE_SOURCE" \
+        "$NEW_ROOT/lib/modules/frpc-adsprpc.ko"
 fi
 grep -Fqx 'qcom_q6v5.ko' "$NEW_ROOT/expose-modules.load" ||
     die "the inherited closure no longer contains qcom_q6v5.ko"
@@ -1996,8 +2007,9 @@ if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
     # Preserve the acoustically proven rung-11 vendor order. Repeated entries
     # are intentional: the multi-pass loader treats already-loaded modules as
     # resolved while preserving the vendor AudioReach dependency sequence.
-    printf '%s\n' "${AUDIO_DLKM_APPEND[@]}" >>"$NEW_ROOT/expose-modules.load"
-    expected_module_rows=$((expected_module_rows + ${#AUDIO_DLKM_APPEND[@]}))
+    printf '%s\n' frpc-adsprpc.ko "${AUDIO_DLKM_APPEND[@]}" \
+        >>"$NEW_ROOT/expose-modules.load"
+    expected_module_rows=$((expected_module_rows + 1 + ${#AUDIO_DLKM_APPEND[@]}))
 fi
 
 stage0_executables=(
@@ -2058,6 +2070,7 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
                 echo "acdb_cal_sha256=$ACDB_CAL_SHA256"
                 echo "acdb_qwsp_sha256=$ACDB_QWSP_SHA256"
                 echo "aw882xx_acf_sha256=$AW882XX_ACF_SHA256"
+                echo "fastrpc_kernel_module_sha256=$FASTRPC_KERNEL_MODULE_SHA256"
             else
                 echo "discovery_dial_audio_graph=absent"
             fi
@@ -2202,6 +2215,7 @@ if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
         "$ACDB_SOURCE_DIR/QRD_kera_acdb_cal.acdb" \
         "$ACDB_SOURCE_DIR/QRD_kera_workspaceFileXml.qwsp" \
         "$AW882XX_ACF_SOURCE" \
+        "$FASTRPC_KERNEL_MODULE_SOURCE" \
         "$NEW_ROOT/expose-modules.load" \
         >>"$OUTPUT_DIR/integration-evidence/integration-inputs.sha256"
 fi
