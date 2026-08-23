@@ -830,6 +830,21 @@ and the phone stopped enumerating entirely — the same electrical-absence
 symptom this ticket documents after prior watchdog reboots, here likely a
 stuck s2idle with no honored wake or a controller that did not re-init.
 
+**Host-side escalation (2026-08-23 ~08:25Z):** shortly after this run wedged
+N-SILVER, the Minisforum build host itself went offline on Tailscale
+(`ccheever-minisforum-ai-series`, last seen ~08:25Z; unreachable over both
+Tailscale `100.126.225.7` and LAN `192.168.1.24`, ICMP included). The three
+Hetzner builders stayed reachable from the control Mac, so this is the
+Minisforum, not the control network. The likely cause is that N-SILVER's
+`mode=none` teardown left its USB device in a state that hung the Minisforum's
+xHCI host controller and cascaded to a host hang (a coincidental host crash is
+also possible). This is a strong reason **not** to retry the
+`phone-self-disconnect` policy until the mechanism is proven safe for the host:
+a future candidate must bound or avoid the raw `mode=none` teardown, or run it
+behind a hardware USB switch that isolates the host. The owner must physically
+recover the Minisforum (and confirm it re-enumerates all three pinned Nothing
+units) in addition to power-recovering N-SILVER.
+
 Because `emit_stage0_marker` best-effort mirrors every checkpoint to
 `/dev/kmsg`, a warm-reboot-preserved recovery `last_kmsg` is the decisive
 next evidence: it will show whether `freeze` entered and whether
