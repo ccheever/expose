@@ -87,19 +87,21 @@ optional:kmsg-grep-optional fastrpc_kernel frpc 16384 80 /tmp/expose-control/run
 wait-path-required fastrpc_adsp_secure_sysfs /sys/class/misc/fastrpc-adsp-secure/dev 30
 create-fastrpc-nodes-optional rung17b_fastrpc_nodes
 wait-path-required fastrpc_adsp_secure_node /dev/fastrpc-adsp-secure 5
+# The listener allocates its first RPC page during startup; create the working
+# rung-20 DMA-heap node before either root-PD or audio-PD enters FastRPC.
+wait-path-required dma_system_heap_sysfs /sys/class/dma_heap/system/dev 30
+create-dma-heap-nodes-optional rung17b_dma_heap_nodes
+wait-path-required dma_system_heap_node /dev/dma_heap/system 5
 start-open-fastrpc-audio rung17b_fastrpc /tmp/expose-control/rung17b-fastrpc-root.log /tmp/expose-control/rung17b-fastrpc-audio.log
 
-wait-path-required dma_system_heap_sysfs /sys/class/dma_heap/system/dev 30
 wait-path-required msm_audio_ion_sysfs /sys/class/msm_audio_ion/msm_audio_ion/dev 30
 wait-path-required aud_pasthru_adsp_sysfs /sys/class/aud_pasthru_adsp/aud_pasthru_adsp/dev 30
 wait-path-required sound_control_sysfs /sys/class/sound/controlC0/dev 30
-create-dma-heap-nodes-optional rung17b_dma_heap_nodes
 create-audio-misc-nodes-optional rung17b_audio_misc_nodes
 create-snd-nodes-optional rung17b_sound_nodes
 wait-path-required asound_cards /proc/asound/cards 30
 wait-path-required asound_pcm /proc/asound/pcm 30
 wait-path-required sound_control_node /dev/snd/controlC0 30
-wait-path-required dma_system_heap_node /dev/dma_heap/system 5
 wait-path-required msm_audio_ion_node /dev/msm_audio_ion 5
 wait-path-required aud_pasthru_adsp_node /dev/aud_pasthru_adsp 5
 
