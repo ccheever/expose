@@ -1,4 +1,4 @@
-# N-CLEAR rung 17b: native T-Mobile IMS registration (no Android); Stage-1 dial blocked by IMS re-registration throttle
+# N-CLEAR rung 17b: native T-Mobile VoLTE call connects and rings (no Android) — Stage-1 checkpoint met
 
 **Date:** 2026-08-23
 **Device:** N-CLEAR (`00339362A001843`, Nothing Phone (4a) Pro, dual-SIM: T-Mobile
@@ -32,6 +32,52 @@ boot.img SHA-256 `83c661976ce2047350e02e9133732d18963a3cd49a145ce9ca2dd059ac1b32
 This is the native T-Mobile analogue of the Verizon registration (Image 180) and
 the Stage-1 registration prerequisite.
 
+## Stage-1 checkpoint MET: native VoLTE call rang and connected (run 20260823T055145Z)
+
+The native Expose stack (no Android on N-CLEAR) placed a **VoLTE call from
+N-CLEAR's T-Mobile line to a consenting fleet phone (N-SILVER, `+16504446497`,
+compiled literal, never on the console)** and it **rang the far end and
+connected**:
+
+```
+imsa_ready registration=registered service=available technology=wwan
+voice_preflight phase=after-data clean=1
+EXPOSE_RUNG17B_DIAL_READY_V1 dial=546e319e...        (nonce-bound challenge)
+controller event=dial_go_sent nonce=546e319e24f3     (attended permit)
+voice_dial target=automated-test-peer digits=12 status=0 call_id_present=1
+  MO voice states: state=1 ORIGINATION -> state=5 ALERTING (~30 s) -> state=3 CONVERSATION
+voice_conversation_verified tuple=mo-lte-voice uninterrupted=true
+voice_end status=0 qmi_error=0 response_id_verified=1 call_id_match=1   (clean native hangup)
+```
+
+Independently on **N-SILVER**: `mCallState=1 mRingingCallState=5` (RINGING) from
+05:52:45 to 05:53:14 (~29 s), coincident with N-CLEAR's ALERTING, then the call
+connected (N-SILVER's T-Mobile voicemail answered after ~30 s of ringing) and
+N-SILVER returned to idle when native ended the call. The call is **silent** —
+Stage-2 call audio (native AudioReach/AGM graph) is not built yet — but the VoLTE
+**signaling is complete end to end**: origination, far-end alerting, connect, and
+clean teardown. (The Verizon attempt, Image 185, never reached ALERTING.)
+
+### What unblocked it: a clean IMS de-register before the native boot
+
+After N-CLEAR's *first* native T-Mobile IMS registration, every later boot's IMS
+WDS Start failed qmi_error 14 (CALL_FAILED, call-end-reason type 3 INTERNAL)
+across 8 in-code retries and full stock reboots — the abrupt temp-boot teardown
+does no clean SIP de-REGISTER, so the T-Mobile IMS core kept a stale IMPU binding
+and rejected re-registration. Forcing a clean de-register first — toggle stock
+into **airplane mode** (`mVoiceRegState=3 POWER_OFF`), which sends the SIP
+de-REGISTER and releases the binding — then temp-booting native into the clean
+IMS-core state made the IMS WDS Start succeed on attempt 0. **Operational
+recipe:** before an armed native run, `settings put global airplane_mode_on 1` +
+broadcast `AIRPLANE_MODE state=true`, wait ~25 s for de-register, launch the
+runner (native ignores the Android setting and brings the radio up itself); after
+stock restore, clear airplane mode (`airplane_mode_on 0`). N-CLEAR was returned
+exactly to stock (build 2601281407, airplane off, both SIMs IN_SERVICE, idle).
+
+Image 199 boot.img SHA-256 `c10703bc90a9508e309c87fde66981ce3c64c0a1e42906f2ae665c775b56f273`.
+Armed run: `~/n-clear-rung17b-dcm-discovery-call/runs/20260823T055145Z`
+(DISCOVERY_DIAL_ARMED=1).
+
 ## The T-Mobile retarget (vs the Verizon native image)
 
 Provisioned subscription flips from Verizon slot-1/secondary to T-Mobile
@@ -53,7 +99,7 @@ slot-0/primary:
   private-ipv4 (T-Mobile result 0 vs Verizon error 43) and `ims_link_observer`
   settings-ipv4 (vs error 15).
 
-## Stage-1 dial: blocked by IMS re-registration throttle (not a code defect)
+## Stage-1 dial: the IMS re-registration behaviour (now handled)
 
 The dial gate was assembled (general internet-data proof decoupled for Stage-1,
 because T-Mobile IPv4 data needs 464XLAT/CLAT — a separate rung-17 subsystem —
@@ -70,10 +116,9 @@ N-SILVER stayed idle throughout.
 
 ## Next
 
-- Land the Stage-1 dial in a fresh IMS-registration window (after the binding
-  expires, or via a clean native IMS teardown / registration reuse). Peer is a
-  consenting T-Mobile fleet phone (N-SILVER `+16504446497`); the number is a
-  compiled literal and never crosses the console; arm with `DISCOVERY_DIAL_ARMED=1`.
+- Stage-1 is met (call rings + connects). To reproduce reliably, precede each
+  armed native run with the airplane-mode de-register above, or implement a clean
+  native IMS teardown / registration reuse so no external de-register is needed.
 - Stage-2 call audio (native AudioReach/AGM graph, `expose-agm-call-audio.c`)
   remains the largest unbuilt subsystem and the true rung-17b credit gate.
 - General cellular *data* on T-Mobile needs 464XLAT/CLAT for IPv4.
