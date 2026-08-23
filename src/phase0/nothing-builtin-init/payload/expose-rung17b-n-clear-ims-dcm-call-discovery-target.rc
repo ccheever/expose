@@ -70,6 +70,13 @@ optional:load-ko-optional qti_qmi_cdev_exact /lib/modules/exact-vendor-dlkm/lib/
 optional:start-cdsp-remoteproc cdsp
 optional:start-adsp-remoteproc adsp
 
+# The init-wide multi-pass loader is intentionally best-effort and only logs
+# to kmsg. Re-issue the retained exact module here after its dependencies and
+# ADSP are live so the ACM evidence records loaded/present or the exact errno.
+# @ref LLP 0157#11-sound — FastRPC is part of the proven native sound closure.
+optional:stat-optional fastrpc_module_before /sys/module/frpc_adsprpc
+load-ko-optional fastrpc_module_stage2 /lib/modules/frpc-adsprpc.ko
+optional:stat-optional fastrpc_module_after /sys/module/frpc_adsprpc
 wait-path-required fastrpc_adsp_sysfs /sys/class/misc/fastrpc-adsp/dev 30
 wait-path-required fastrpc_adsp_secure_sysfs /sys/class/misc/fastrpc-adsp-secure/dev 30
 create-fastrpc-nodes-optional rung17b_fastrpc_nodes
