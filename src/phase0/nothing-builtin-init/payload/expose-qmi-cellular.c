@@ -4798,6 +4798,50 @@ static int run_discovery_sms(void) {
         printf("sms phase=open result=lookup_failed errno=%d\n", errno);
         return 1;
     }
+    /* Replay stock's exact pre-send WMS init on this client before Raw Send.
+     * The modem rejects Raw Send with UNKNOWN_ERROR (47) on a fresh client
+     * that skips this setup; the bytes are captured verbatim from the stock
+     * SMS oracle (20260823T020329Z). Best-effort: log each result, continue. */
+    {
+        static const struct { uint16_t msg; const char *tlv; }
+                expose_wms_init_seq[] = {
+            { 0x0032u, "011a0006000000ff020001ff02000200010003ff020004ff020005ff0210010001" },
+            { 0x0001u, "100100011101000112010001" },
+            { 0x0047u, "10010001110100011301000115010001" },
+            { 0x004du, "" },
+            { 0x005cu, "" },
+            { 0x0048u, "" },
+            { 0x004au, "" },
+            { 0x004cu, "01010001" },
+            { 0x0045u, "01010001" },
+            { 0x003du, "010100011034000a0000110211010311031100041104110112111b11011c111e11001f1128110129112b11002c112d11012e112f11003011301101" },
+            { 0x003cu, "0102000101" },
+        };
+        size_t step;
+        for (step = 0; step < sizeof(expose_wms_init_seq) /
+                sizeof(expose_wms_init_seq[0]); step++) {
+            uint8_t initbuf[128];
+            uint8_t initresp[1024];
+            size_t initlen = 0;
+            size_t initresp_len = 0;
+            uint16_t initerr = 0xffff;
+            int initrc;
+            if (expose_wms_init_seq[step].tlv[0] != '\0' &&
+                    decode_hex(expose_wms_init_seq[step].tlv, initbuf,
+                        sizeof(initbuf), &initlen) != 0) {
+                printf("sms_init step=%zu msg=0x%04x result=bad-tlv\n",
+                    step, expose_wms_init_seq[step].msg);
+                continue;
+            }
+            initrc = qmi_request(&wms, expose_wms_init_seq[step].msg,
+                initlen ? initbuf : NULL, initlen, initresp,
+                sizeof(initresp), &initresp_len);
+            if (initrc == 0)
+                initrc = response_result(initresp, initresp_len, &initerr);
+            printf("sms_init step=%zu msg=0x%04x status=%d qmi_error=%u\n",
+                step, expose_wms_init_seq[step].msg, initrc, initerr);
+        }
+    }
     /* Fresh attended permit immediately before the state-changing send. */
     if (voice_dial_authorization_receive(&authz, 12u) != 0 ||
             !authz.ready || !authz.accepted || qmi_stop_requested) {
