@@ -76,6 +76,15 @@ resolve_fresh_console() {
 start_acm_capture() {
     local evdir="$1"
     (
+        reader_pid=""
+        stop_reader() {
+            if [ -n "$reader_pid" ]; then
+                kill "$reader_pid" 2>/dev/null || true
+                wait "$reader_pid" 2>/dev/null || true
+            fi
+            exit 0
+        }
+        trap stop_reader TERM INT
         exec 9>&-
         deadline=$((SECONDS + SESSION_WATCH_SECONDS + 45))
         consecutive_failures=0
@@ -98,7 +107,10 @@ start_acm_capture() {
             echo "event=acm_open device=$device timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)"
             /usr/sbin/ioreg -p IOUSBHost -l -w0 >"$evdir/ioreg-acm-open.txt" 2>&1 || true
             /bin/stty -f "$device" 115200 raw -echo >"$evdir/stty.txt" 2>&1 || true
-            "$TIMEOUT" 420 "$STDBUF" -o0 /bin/cat "$device" 2>/dev/null || true
+            "$TIMEOUT" 420 "$STDBUF" -o0 /bin/cat "$device" 2>/dev/null &
+            reader_pid="$!"
+            wait "$reader_pid" 2>/dev/null || true
+            reader_pid=""
             echo "event=acm_closed device=$active timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)"
             active=""
             sleep 1
@@ -109,14 +121,14 @@ start_acm_capture() {
 
 stop_acm_capture() {
     [ -n "$ACM_PID" ] || return 0
-    /usr/bin/pkill -TERM -P "$ACM_PID" 2>/dev/null || true
     kill "$ACM_PID" 2>/dev/null || true
     for _ in 1 2 3; do
         kill -0 "$ACM_PID" 2>/dev/null || break
         sleep 1
     done
-    /usr/bin/pkill -KILL -P "$ACM_PID" 2>/dev/null || true
-    kill -9 "$ACM_PID" 2>/dev/null || true
+    if kill -0 "$ACM_PID" 2>/dev/null; then
+        kill -9 "$ACM_PID" 2>/dev/null || true
+    fi
     wait "$ACM_PID" 2>/dev/null || true
     ACM_PID=""
 }
