@@ -7844,6 +7844,7 @@ struct rung17b_target_log_claim {
     char manifest_sha256[65];
     unsigned int runtime_lines;
     unsigned int identity_lines;
+    unsigned int diagnostic_lines;
 };
 
 static int rung17b_target_token_valid(const char *value, size_t length,
@@ -7885,6 +7886,7 @@ static int rung17b_target_claim_from_log(const char *path,
     char identity_prefix[96];
     char component_prefix[96];
     char topology_expected[192];
+    char diagnostic_expected[192];
     char *line = NULL;
     size_t capacity = 0;
     ssize_t count;
@@ -7906,7 +7908,10 @@ static int rung17b_target_claim_from_log(const char *path,
             (int)sizeof(component_prefix) ||
             snprintf(topology_expected, sizeof(topology_expected),
                 "rung17b_target component=%s topology_supported=1 identity_runtime_check=pending",
-                component) >= (int)sizeof(topology_expected)) {
+                component) >= (int)sizeof(topology_expected) ||
+            snprintf(diagnostic_expected, sizeof(diagnostic_expected),
+                "rung17b_target component=%s status=diagnostic-default noncredit=1",
+                component) >= (int)sizeof(diagnostic_expected)) {
         errno = EOVERFLOW;
         return -1;
     }
@@ -7962,6 +7967,10 @@ static int rung17b_target_claim_from_log(const char *path,
             memcpy(claim->manifest_sha256, digest, 65U);
             continue;
         }
+        if (strcmp(line, diagnostic_expected) == 0) {
+            claim->diagnostic_lines++;
+            continue;
+        }
         if (strncmp(line, component_prefix, strlen(component_prefix)) == 0 &&
                 !(strcmp(component, "qmi") == 0 &&
                   strcmp(line, topology_expected) == 0)) {
@@ -7973,9 +7982,27 @@ static int rung17b_target_claim_from_log(const char *path,
         result = -1;
         goto out;
     }
-    if (claim->runtime_lines == 1U && claim->identity_lines == 1U)
+    if (claim->runtime_lines == 1U && claim->identity_lines == 1U &&
+            claim->diagnostic_lines == 0U)
         result = 1;
-    else if (claim->runtime_lines > 1U || claim->identity_lines > 1U)
+    else if (claim->runtime_lines == 0U && claim->identity_lines == 0U &&
+            claim->diagnostic_lines == 1U) {
+        /* The Stage-2 N-CLEAR integration artifact deliberately uses the
+         * prebuilt diagnostic-unbound AGM client. Keep that noncredit mode
+         * distinguishable from a provisioned target while still requiring
+         * QMI and AGM to agree on the exact same claim class.
+         *
+         * @ref LLP 0157#17b-phone-call — diagnostic call/audio supervision
+         * remains joint even before a target-bound release artifact exists. */
+        memcpy(claim->id, "diagnostic-default-noncredit", 29U);
+        memcpy(claim->manifest_sha256,
+            "0000000000000000000000000000000000000000000000000000000000000000",
+            65U);
+        result = 1;
+    } else if (claim->runtime_lines > 1U || claim->identity_lines > 1U ||
+            claim->diagnostic_lines > 1U ||
+            (claim->diagnostic_lines != 0U &&
+             (claim->runtime_lines != 0U || claim->identity_lines != 0U)))
         result = -1;
 
 out:

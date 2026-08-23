@@ -36,6 +36,11 @@ TQFTPSERV_SOURCE_COMMIT="b6bb92d40cfffe28621abcf7bfaa6d99beea46cb"
 SMP2P_SHA256="cec577c80157a19db07a361ef0a3e852737c4a1bddeadf16d8e2049e4b002aa4"
 SMP2P_SLEEPSTATE_SHA256="3ec699c4d0ea515c5c3078af735eb70ab0364114ba549d7e72bb3f17eb69b843"
 QRTR_SMD_SHA256="e82ee26171eb44dcf5ca70456fedb9d1ad929510e3c63eeedbce4dc28c83a605"
+AGM_CALL_AUDIO_SHA256="c8a0f37fc4adaef7ab96bf0eb1e52b74597bdf0099d6b4b3fe27eb7d24a5f4e4"
+OPEN_FASTRPC_AUDIO_SHA256="9508510da0b026576bee90d00fdc0c41dc1afb3b15ceb3ceee68d50f763c94ea"
+ACDB_CAL_SHA256="22b69cc9d077bbadba84aa26b0d830dc9bceec7efce63dc0665c062acf848b6b"
+ACDB_QWSP_SHA256="151c662e72708c6849e74e526bd915c04fc252d42354affa2fae699b6297516d"
+AW882XX_ACF_SHA256="5253997bb34c47d457e69e3d2f8e1766b46af25365c0a26b99532917cafcdc4b"
 INITRAMFS_MTIME_EPOCH="1755302689"
 INITRAMFS_ENTRY_COUNT="207"
 INITRAMFS_REGULAR_FILE_COUNT="197"
@@ -75,6 +80,9 @@ RUNG17B_IMS_DCM_DISCOVERY="${RUNG17B_IMS_DCM_DISCOVERY:-}"
 # non-emergency E.164 number; it is never a public/emergency/service code.
 RUNG17B_IMS_DCM_DISCOVERY_CALL="${RUNG17B_IMS_DCM_DISCOVERY_CALL:-}"
 RUNG17B_DISCOVERY_DIAL_NUMBER="${RUNG17B_DISCOVERY_DIAL_NUMBER:-}"
+# Stage 2 adds the already-built open AGM/FastRPC audio closure to the proven
+# T-Mobile discovery-call image. It is an explicit noncredit diagnostic arm.
+RUNG17B_STAGE2_CALL_AUDIO="${RUNG17B_STAGE2_CALL_AUDIO:-}"
 # Discovery SMS: native MO SMS to a reviewed consenting peer. The full
 # GSM SMS-SUBMIT PDU (which contains the destination) is compiled in.
 RUNG17B_DISCOVERY_SMS="${RUNG17B_DISCOVERY_SMS:-}"
@@ -153,6 +161,29 @@ QMI_IMSS_WIRE_TEST="$REPO_ROOT/tools/rung17b/test_qmi_imss_wire.c"
 QMI_WDS_WIRE_TEST="$REPO_ROOT/tools/rung17b/test_qmi_wds_wire.c"
 FETCH_SOURCE="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-rung13-fetch-input.c"
 EXACT_MODULE_MANIFEST="$REPO_ROOT/docs/d6-fleet/manifests/20260806-n-silver-2601281407-vendor_dlkm-modules-sha256.txt"
+AUDIO_STAGE="${AUDIO_STAGE:-$HOME/expose-audio-stage}"
+STAGE2_AUDIO_BINARIES="${STAGE2_AUDIO_BINARIES:-$BUILD_ROOT/stage2-audio-binaries}"
+VENDOR_OTA_ROOT="${VENDOR_OTA_ROOT:-$BUILD_ROOT/firmware/nothing-4a-pro/ota-extract/FroggerPro_B4.1-260323-1635/vendor-erofs-mount}"
+ACDB_SOURCE_DIR="$VENDOR_OTA_ROOT/etc/acdbdata/kera_qrd"
+AW882XX_ACF_SOURCE="$VENDOR_OTA_ROOT/firmware/aw882xx_acf.bin"
+AUDIO_DLKM_APPEND=(
+    qrtr-smd.ko
+    pdr_interface.ko q6_notifier_dlkm.ko spf_core_dlkm.ko audpkt_ion_dlkm.ko
+    gpr_dlkm.ko audio_pkt_dlkm.ko q6_dlkm.ko adsp_loader_dlkm.ko
+    audio_prm_dlkm.ko q6_pdr_dlkm.ko pinctrl_lpi_dlkm.ko swr_dlkm.ko
+    swr_ctrl_dlkm.ko snd_event_dlkm.ko wcd_core_dlkm.ko mbhc_dlkm.ko
+    wcd9xxx_dlkm.ko stub_dlkm.ko
+    smem-mailbox.ko cnss_utils.ko rfkill.ko slimbus.ko slim-qcom-ngd-ctrl.ko
+    btpower.ko btfmcodec.ko btfm_slim_codec.ko bt_fm_swr.ko
+    machine_dlkm.ko swr_dmic_dlkm.ko swr_haptics_dlkm.ko hdmi_dlkm.ko
+    lpass_cdc_wsa2_macro_dlkm.ko lpass_cdc_wsa_macro_dlkm.ko
+    lpass_cdc_va_macro_dlkm.ko lpass_cdc_rx_macro_dlkm.ko
+    lpass_cdc_tx_macro_dlkm.ko lpass_cdc_dlkm.ko wsa884x_dlkm.ko
+    wsa883x_dlkm.ko wcd938x_dlkm.ko wcd938x_slave_dlkm.ko
+    wcd939x_dlkm.ko wcd939x_slave_dlkm.ko wcd9378_dlkm.ko
+    wcd9378_slave_dlkm.ko lpass_bt_swr_dlkm.ko qmp_dlkm.ko
+    tfa98xx_dlkm.ko aw882xx_dlkm.ko
+)
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 require_file() { [ -f "$1" ] || die "missing file: $1"; }
@@ -185,6 +216,7 @@ diagnostic_imss_registration_enable_arm_argument_count=0
 diagnostic_imss_registration_enable_control_policy_argument=""
 diagnostic_imss_registration_enable_control_policy_argument_count=0
 diagnostic_ims_dcm_discovery_argument_count=0
+diagnostic_stage2_call_audio_argument_count=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --ims-dcm-discovery)
@@ -223,6 +255,15 @@ while [ "$#" -gt 0 ]; do
             export RUNG17B_IMS_DCM_DISCOVERY_CALL
             RUNG17B_DISCOVERY_DIAL_NUMBER="$2"
             shift 2
+            ;;
+        --stage2-call-audio)
+            diagnostic_stage2_call_audio_argument_count=$((
+                diagnostic_stage2_call_audio_argument_count + 1
+            ))
+            [ "$diagnostic_stage2_call_audio_argument_count" -eq 1 ] ||
+                die "--stage2-call-audio must be passed at most once"
+            RUNG17B_STAGE2_CALL_AUDIO=1
+            shift
             ;;
         --ims-wds-second-start-strategy)
             [ "$#" -ge 2 ] ||
@@ -311,6 +352,13 @@ if [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ] && [ "$RUNG17B_DISCOVERY_SMS" != 
     # the selector parser has run.
     PAYLOAD="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-rung17b-n-clear-ims-dcm-call-discovery-target.rc"
     require_file "$PAYLOAD"
+fi
+if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
+    [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ] &&
+        [ "$RUNG17B_DISCOVERY_SMS" != "1" ] ||
+        die "--stage2-call-audio requires --ims-dcm-discovery-call"
+elif [ -n "$RUNG17B_STAGE2_CALL_AUDIO" ]; then
+    die "RUNG17B_STAGE2_CALL_AUDIO must be empty or 1"
 fi
 if [ -n "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_LEGACY" ]; then
     die "RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY is a rejected v23-v25 selector"
@@ -553,8 +601,13 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
             expected_diagnostic_image_number="${RUNG17B_DISCOVERY_CALL_IMAGE_NUMBER:-190}"
             expected_diagnostic_output_label="bootimg-nclear-rung17b-ims-dcm-discovery-sms-from-acm163-$expected_diagnostic_image_number"
         elif [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ]; then
-            expected_diagnostic_image_number="${RUNG17B_DISCOVERY_CALL_IMAGE_NUMBER:-181}"
-            expected_diagnostic_output_label="bootimg-nclear-rung17b-ims-dcm-discovery-call-from-acm163-$expected_diagnostic_image_number"
+            if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
+                expected_diagnostic_image_number="${RUNG17B_DISCOVERY_CALL_IMAGE_NUMBER:-200}"
+                expected_diagnostic_output_label="bootimg-nclear-rung17b-ims-dcm-discovery-call-audio-from-acm163-$expected_diagnostic_image_number"
+            else
+                expected_diagnostic_image_number="${RUNG17B_DISCOVERY_CALL_IMAGE_NUMBER:-181}"
+                expected_diagnostic_output_label="bootimg-nclear-rung17b-ims-dcm-discovery-call-from-acm163-$expected_diagnostic_image_number"
+            fi
         else
             expected_diagnostic_image_number=180
             expected_diagnostic_output_label="bootimg-nclear-rung17b-ims-dcm-discovery-no-dial-from-acm163-180"
@@ -1236,6 +1289,27 @@ fi
 require_sha256 "$SMP2P_STAGE/smp2p.ko" "$SMP2P_SHA256"
 require_sha256 "$SMP2P_STAGE/smp2p_sleepstate.ko" "$SMP2P_SLEEPSTATE_SHA256"
 require_sha256 "$SMP2P_STAGE/qrtr-smd.ko" "$QRTR_SMD_SHA256"
+if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
+    require_file "$AUDIO_STAGE/stage.sha256"
+    (cd "$AUDIO_STAGE" && sha256sum -c --quiet stage.sha256) ||
+        die "the retained audio module/ADSP stage failed its full SHA-256 manifest"
+    for audio_module in smp2p.ko smp2p_sleepstate.ko \
+            qti-fixed-regulator.ko "${AUDIO_DLKM_APPEND[@]}"; do
+        require_file "$AUDIO_STAGE/modules/$audio_module"
+    done
+    require_file "$AUDIO_STAGE/adsp-fw/adsp.mdt"
+    require_sha256 "$AUDIO_STAGE/adsp-fw/adspua.jsn" \
+        "982a99853495e34726b8e44697fdfad303334de0a67cbf6cde306c8f1731000b"
+    require_sha256 "$STAGE2_AUDIO_BINARIES/expose-agm-call-audio" \
+        "$AGM_CALL_AUDIO_SHA256"
+    require_sha256 "$STAGE2_AUDIO_BINARIES/expose-open-adsprpcd" \
+        "$OPEN_FASTRPC_AUDIO_SHA256"
+    require_sha256 "$ACDB_SOURCE_DIR/QRD_kera_acdb_cal.acdb" \
+        "$ACDB_CAL_SHA256"
+    require_sha256 "$ACDB_SOURCE_DIR/QRD_kera_workspaceFileXml.qwsp" \
+        "$ACDB_QWSP_SHA256"
+    require_sha256 "$AW882XX_ACF_SOURCE" "$AW882XX_ACF_SHA256"
+fi
 grep -Fqx "$SMP2P_SHA256 smp2p.ko" "$EXACT_MODULE_MANIFEST" ||
     die "smp2p.ko is not pinned by the exact 2601281407 manifest"
 grep -Fqx "$SMP2P_SLEEPSTATE_SHA256 smp2p_sleepstate.ko" "$EXACT_MODULE_MANIFEST" ||
@@ -1279,6 +1353,10 @@ tmp_init_source=""
 tmp_rmtfs_source=""
 tmp_pd_mapper_source=""
 target_include_dir=""
+module_load_passes=2
+if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
+    module_load_passes=6
+fi
 cleanup() {
     rm -rf -- "$tmp_lifecycle_dir"
     [ -z "$tmp_init_source" ] || rm -f -- "$tmp_init_source"
@@ -1387,7 +1465,7 @@ git -C "$REPO_ROOT" show \
     -DEXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE=1 \
     -DEXPOSE_ENABLE_STAGE0_EXPLICIT_DEV=1 \
     -DEXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES=1 \
-    -DEXPOSE_MODULE_LOAD_PASSES=2 \
+    "-DEXPOSE_MODULE_LOAD_PASSES=$module_load_passes" \
     '-DEXPOSE_EXTRA_MODULE_BASE_DIR="/expose-extra-modules"' \
     -DEXPOSE_ENABLE_STAGE0_STORAGE_PROBE=1 \
     -DEXPOSE_ENABLE_STAGE0_CONTROL_PLANE=1 \
@@ -1861,6 +1939,28 @@ install -m 0644 "$PD_MAPPER_SOURCE/LICENSE" "$NEW_ROOT/expose-pd-mapper.LICENSE"
 install -m 0644 "$TQFTPSERV_SOURCE/LICENSE" "$NEW_ROOT/expose-tqftpserv.LICENSE"
 mkdir -p "$NEW_ROOT/var/lib"
 install -m 0644 "$PAYLOAD" "$NEW_ROOT/expose-rc"
+if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
+    install -m 0755 "$STAGE2_AUDIO_BINARIES/expose-agm-call-audio" \
+        "$NEW_ROOT/expose-agm-call-audio"
+    install -m 0755 "$STAGE2_AUDIO_BINARIES/expose-open-adsprpcd" \
+        "$NEW_ROOT/expose-open-adsprpcd"
+    mkdir -p "$NEW_ROOT/expose-acdbdata" "$NEW_ROOT/lib/firmware" \
+        "$NEW_ROOT/expose-extra-modules"
+    install -m 0444 "$ACDB_SOURCE_DIR/QRD_kera_acdb_cal.acdb" \
+        "$NEW_ROOT/expose-acdbdata/QRD_kera_acdb_cal.acdb"
+    install -m 0444 "$ACDB_SOURCE_DIR/QRD_kera_workspaceFileXml.qwsp" \
+        "$NEW_ROOT/expose-acdbdata/QRD_kera_workspaceFileXml.qwsp"
+    cp -a "$AUDIO_STAGE/adsp-fw/." "$NEW_ROOT/lib/firmware/"
+    install -m 0444 "$AW882XX_ACF_SOURCE" \
+        "$NEW_ROOT/lib/firmware/aw882xx_acf.bin"
+    install -m 0644 "$AUDIO_STAGE/modules/qti-fixed-regulator.ko" \
+        "$NEW_ROOT/expose-extra-modules/qti-fixed-regulator.ko"
+    # The retained diagnostic AGM binary makes card-parser support fail closed
+    # by requiring both configured card-definition paths to remain absent.
+    [ ! -e "$NEW_ROOT/expose-card-defs.xml" ] &&
+        [ ! -e "$NEW_ROOT/expose-card-defs-native.xml" ] ||
+        die "the prebuilt Stage-2 AGM binary requires card definitions absent"
+fi
 
 # qcom_q6v5_pas has a device-link supplier on soc:qcom,smp2p-modem. These two
 # bytes are identical to N-CLEAR's installed 2601281407 vendor_dlkm manifest,
@@ -1869,6 +1969,16 @@ install -m 0644 "$SMP2P_STAGE/smp2p.ko" "$NEW_ROOT/lib/modules/smp2p.ko"
 install -m 0644 "$SMP2P_STAGE/smp2p_sleepstate.ko" \
     "$NEW_ROOT/lib/modules/smp2p_sleepstate.ko"
 install -m 0644 "$SMP2P_STAGE/qrtr-smd.ko" "$NEW_ROOT/lib/modules/qrtr-smd.ko"
+if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
+    install -m 0644 "$AUDIO_STAGE/modules/smp2p.ko" \
+        "$NEW_ROOT/lib/modules/smp2p.ko"
+    install -m 0644 "$AUDIO_STAGE/modules/smp2p_sleepstate.ko" \
+        "$NEW_ROOT/lib/modules/smp2p_sleepstate.ko"
+    for audio_module in "${AUDIO_DLKM_APPEND[@]}"; do
+        install -m 0644 "$AUDIO_STAGE/modules/$audio_module" \
+            "$NEW_ROOT/lib/modules/$audio_module"
+    done
+fi
 grep -Fqx 'qcom_q6v5.ko' "$NEW_ROOT/expose-modules.load" ||
     die "the inherited closure no longer contains qcom_q6v5.ko"
 awk '
@@ -1881,17 +1991,35 @@ awk '
     { print }
 ' "$NEW_ROOT/expose-modules.load" >"$NEW_ROOT/expose-modules.load.new"
 mv "$NEW_ROOT/expose-modules.load.new" "$NEW_ROOT/expose-modules.load"
+expected_module_rows=174
+if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
+    # Preserve the acoustically proven rung-11 vendor order. Repeated entries
+    # are intentional: the multi-pass loader treats already-loaded modules as
+    # resolved while preserving the vendor AudioReach dependency sequence.
+    printf '%s\n' "${AUDIO_DLKM_APPEND[@]}" >>"$NEW_ROOT/expose-modules.load"
+    expected_module_rows=$((expected_module_rows + ${#AUDIO_DLKM_APPEND[@]}))
+fi
 
-file "$NEW_ROOT/expose-init" "$NEW_ROOT/expose-tool" \
-    "$NEW_ROOT/expose-qrtr-lookup" "$NEW_ROOT/expose-qmi-cellular" \
-    "$NEW_ROOT/expose-rung17-cellular-fetch-input" \
-    "$NEW_ROOT/expose-exact-native-host-gate" \
-    "$NEW_ROOT/expose-pd-mapper" "$NEW_ROOT/expose-tqftpserv" \
-    "$NEW_ROOT/expose-rmtfs" |
-    grep -c 'ARM aarch64.*statically linked' | grep -qx '9' ||
+stage0_executables=(
+    "$NEW_ROOT/expose-init" "$NEW_ROOT/expose-tool"
+    "$NEW_ROOT/expose-qrtr-lookup" "$NEW_ROOT/expose-qmi-cellular"
+    "$NEW_ROOT/expose-rung17-cellular-fetch-input"
+    "$NEW_ROOT/expose-exact-native-host-gate"
+    "$NEW_ROOT/expose-pd-mapper" "$NEW_ROOT/expose-tqftpserv"
+    "$NEW_ROOT/expose-rmtfs"
+)
+if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
+    stage0_executables+=(
+        "$NEW_ROOT/expose-open-adsprpcd"
+        "$NEW_ROOT/expose-agm-call-audio"
+    )
+fi
+file "${stage0_executables[@]}" |
+    grep -c 'ARM aarch64.*statically linked' |
+    grep -qx "${#stage0_executables[@]}" ||
     die "one or more stage0 executables are not static aarch64"
-[ "$(wc -l <"$NEW_ROOT/expose-modules.load")" -eq 174 ] ||
-    die "extended module closure is not exactly 174 rows"
+[ "$(wc -l <"$NEW_ROOT/expose-modules.load")" -eq "$expected_module_rows" ] ||
+    die "extended module closure is not exactly $expected_module_rows rows"
 smp2p_line="$(grep -nFx smp2p.ko "$NEW_ROOT/expose-modules.load" | cut -d: -f1)"
 q6v5_line="$(grep -nFx qcom_q6v5.ko "$NEW_ROOT/expose-modules.load" | cut -d: -f1)"
 [ "$smp2p_line" -lt "$q6v5_line" ] || die "smp2p.ko must precede qcom_q6v5.ko"
@@ -1913,11 +2041,26 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
             echo "discovery_sms_pdu_bytes=$(( ${#RUNG17B_SMS_PDU_HEX} / 2 ))"
             echo "discovery_sms_authorization=$RUNG17B_DISCOVERY_SMS_AUTHORIZATION"
         elif [ "$RUNG17B_IMS_DCM_DISCOVERY_CALL" = "1" ]; then
-            echo "variant=nclear-rung17b-ims-dcm-discovery-call-diagnostic"
+            if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
+                echo "variant=nclear-rung17b-ims-dcm-discovery-call-audio-stage2-diagnostic"
+            else
+                echo "variant=nclear-rung17b-ims-dcm-discovery-call-diagnostic"
+            fi
             echo "discovery_dial=compiled-e164-attended-peer"
             echo "discovery_dial_digits=$(( ${#RUNG17B_DISCOVERY_DIAL_NUMBER} - 1 ))"
             echo "discovery_dial_authorization=$RUNG17B_DISCOVERY_DIAL_AUTHORIZATION"
-            echo "discovery_dial_audio_graph=absent"
+            if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
+                echo "discovery_dial_audio_graph=open-audioreach-agm-mmode1-diagnostic"
+                echo "discovery_dial_audio_supervision=joint-qmi-agm"
+                echo "discovery_dial_audio_card_defs=absent-by-prebuilt-binary-contract"
+                echo "agm_call_audio_sha256=$AGM_CALL_AUDIO_SHA256"
+                echo "open_fastrpc_audio_sha256=$OPEN_FASTRPC_AUDIO_SHA256"
+                echo "acdb_cal_sha256=$ACDB_CAL_SHA256"
+                echo "acdb_qwsp_sha256=$ACDB_QWSP_SHA256"
+                echo "aw882xx_acf_sha256=$AW882XX_ACF_SHA256"
+            else
+                echo "discovery_dial_audio_graph=absent"
+            fi
             echo "discovery_dial_incoming_leg=skipped"
         elif [ "$RUNG17B_IMS_DCM_DISCOVERY" = "1" ]; then
             echo "variant=nclear-rung17b-ims-dcm-discovery-no-dial-diagnostic"
@@ -1932,9 +2075,13 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
         fi
         emit_diagnostic_contract
         echo "builtin_initramfs_mtime_epoch=$INITRAMFS_MTIME_EPOCH"
-        echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
-        echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
-        echo "builtin_initramfs_topology_sha256=$INITRAMFS_TOPOLOGY_SHA256"
+        if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
+            echo "builtin_initramfs_contract=stage2-diagnostic-derived-and-recorded-by-kernel-builder"
+        else
+            echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
+            echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
+            echo "builtin_initramfs_topology_sha256=$INITRAMFS_TOPOLOGY_SHA256"
+        fi
     else
         echo "variant=nclear-rung17-cellular-visible-data"
     fi
@@ -1970,7 +2117,14 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
     echo "pd_mapper_binary_sha256=$pd_mapper_binary_sha256"
     echo "tqftpserv_source_commit=$TQFTPSERV_SOURCE_COMMIT"
     echo "tqftpserv_binary_sha256=$tqftpserv_binary_sha256"
-    echo "module_delta_from_base=qrtr-smd.ko+smp2p.ko+smp2p_sleepstate.ko"
+    if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
+        echo "module_delta_from_base=modem-transport-plus-proven-rung11-audio-union"
+        echo "module_load_ordered_count=$expected_module_rows"
+        echo "module_load_passes=$module_load_passes"
+        echo "audio_stage_manifest_sha256=$(sha256sum "$AUDIO_STAGE/stage.sha256" | awk '{ print $1 }')"
+    else
+        echo "module_delta_from_base=qrtr-smd.ko+smp2p.ko+smp2p_sleepstate.ko"
+    fi
     echo "runtime_installed_module=msm_sharedmem.ko"
     echo "runtime_vendor_dlkm_offset=7610564608"
     echo "runtime_vendor_dlkm_size=57991168"
@@ -2040,6 +2194,17 @@ sha256sum \
     "$RUNG17B_TARGET_GENERATOR" \
     "$PAYLOAD" \
     >"$OUTPUT_DIR/integration-evidence/integration-inputs.sha256"
+if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
+    sha256sum \
+        "$AUDIO_STAGE/stage.sha256" \
+        "$STAGE2_AUDIO_BINARIES/expose-agm-call-audio" \
+        "$STAGE2_AUDIO_BINARIES/expose-open-adsprpcd" \
+        "$ACDB_SOURCE_DIR/QRD_kera_acdb_cal.acdb" \
+        "$ACDB_SOURCE_DIR/QRD_kera_workspaceFileXml.qwsp" \
+        "$AW882XX_ACF_SOURCE" \
+        "$NEW_ROOT/expose-modules.load" \
+        >>"$OUTPUT_DIR/integration-evidence/integration-inputs.sha256"
+fi
 if [ -n "$RUNG17B_PUBLIC_TEST_DIAL" ]; then
     sha256sum \
         "$NEW_ROOT/expose-rung17b-target.json" \
@@ -2058,10 +2223,17 @@ integration_manifest_sha256="$(
         awk '{ print $1 }'
 )"
 
+module_archive_build="acm-163-base-plus-exact-2601281407-modem-transport"
+if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
+    module_archive_build="acm-163-base-plus-exact-2601281407-modem-transport-and-rung11-audio-union"
+fi
+
 jq -cn \
     --arg artifact_name "${OUTPUT_LABEL}-noncredit-diagnostic" \
     --arg manifest_sha256 "$integration_manifest_sha256" \
     --arg module_manifest_sha256 "$module_list_sha256" \
+    --arg module_archive_build "$module_archive_build" \
+    --argjson module_load_ordered_count "$expected_module_rows" \
     '{
         archive_installed_build_relation: "mismatch-acknowledged",
         artifact_name: $artifact_name,
@@ -2071,10 +2243,10 @@ jq -cn \
         llp_0147_developer_pixel_proof: false,
         llp_0151_credit: false,
         manifest_sha256: $manifest_sha256,
-        module_archive_build: "acm-163-base-plus-exact-2601281407-modem-transport",
+        module_archive_build: $module_archive_build,
         module_load_force: false,
         module_load_manifest_sha256: $module_manifest_sha256,
-        module_load_ordered_count: 174,
+        module_load_ordered_count: $module_load_ordered_count,
         module_sig_protect: false,
         schema_version: 1
     }' >"$NEW_ROOT/expose-noncredit-image.json"
@@ -2101,6 +2273,24 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         "$NEW_ROOT/expose-noncredit-image.json"
 fi
 chmod 0644 "$NEW_ROOT/expose-noncredit-image.json"
+
+if [ "$RUNG17B_STAGE2_CALL_AUDIO" = "1" ]; then
+    # This first hardware-integration generation is intentionally diagnostic:
+    # derive its larger archive counts after the final staged path exists, and
+    # let the shared kernel builder record the closed topology digest in its
+    # own reproducibility manifest. Stage-1's pinned archive contract remains
+    # unchanged when this explicit arm is absent.
+    INITRAMFS_ENTRY_COUNT="$(find "$NEW_ROOT" -printf x | wc -c | tr -d '[:space:]')"
+    INITRAMFS_REGULAR_FILE_COUNT="$(
+        find "$NEW_ROOT" -type f -printf x | wc -c | tr -d '[:space:]'
+    )"
+    INITRAMFS_TOPOLOGY_SHA256=""
+    {
+        echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
+        echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
+        echo "builtin_initramfs_topology_sha256=recorded-by-kernel-builder"
+    } >>"$OUTPUT_DIR/integration-evidence/rung17-build-identity.txt"
+fi
 
 # CONFIG_INITRAMFS_PRESERVE_MTIME=y makes filesystem timestamps part of the
 # embedded archive. Canonicalize every entry after the final payload mutation

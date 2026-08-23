@@ -4,8 +4,9 @@
 # live-ACM variant: it hosts the AP-side IMS DCM service (770), registers IMS,
 # and after this host answers its nonce challenge over the Stage0 console it
 # places one outgoing VoLTE call to the compiled, reviewed, consenting
-# non-emergency peer, holds it, and ends it natively. No AP audio graph is
-# started, so the call carries no audio; this is discovery evidence only.
+# non-emergency peer, holds it, and ends it natively. The explicit Stage-2
+# builder arm adds the open FastRPC listeners and a direct AudioReach/AGM
+# MMode1 RX/TX graph; the image remains noncredit diagnostic evidence.
 #
 # @ref LLP 0157#17b-phone-call — attended human permit immediately before the
 # sole Voice Dial; the peer number never crosses the console.
@@ -63,17 +64,39 @@ optional:load-ko-optional ipanetm_exact /lib/modules/exact-vendor-dlkm/lib/modul
 optional:load-ko-optional qti_qmi_sensor_v2_exact /lib/modules/exact-vendor-dlkm/lib/modules/qti_qmi_sensor_v2.ko
 optional:load-ko-optional qti_qmi_cdev_exact /lib/modules/exact-vendor-dlkm/lib/modules/qti_qmi_cdev.ko
 
-# Preserve N-CLEAR's proven dependency order: CDSP -> ADSP -> WPSS, arm the
-# native QMI client, then start MSS. It has no ACM descriptor; the matching
-# wait joins every writer and losslessly emits one bounded tmpfs snapshot.
+# Preserve N-CLEAR's proven dependency order: CDSP -> ADSP -> WPSS. Once ADSP
+# is live, reproduce the rung-11-proven FastRPC and sound-card gates before
+# arming either the QMI call controller or the direct AGM voice graph.
 optional:start-cdsp-remoteproc cdsp
 optional:start-adsp-remoteproc adsp
+
+wait-path-required fastrpc_adsp_sysfs /sys/class/misc/fastrpc-adsp/dev 30
+wait-path-required fastrpc_adsp_secure_sysfs /sys/class/misc/fastrpc-adsp-secure/dev 30
+create-fastrpc-nodes-optional rung17b_fastrpc_nodes
+wait-path-required fastrpc_adsp_node /dev/fastrpc-adsp 5
+wait-path-required fastrpc_adsp_secure_node /dev/fastrpc-adsp-secure 5
+start-open-fastrpc-audio rung17b_fastrpc /tmp/expose-control/rung17b-fastrpc-root.log /tmp/expose-control/rung17b-fastrpc-audio.log
+
+wait-path-required dma_system_heap_sysfs /sys/class/dma_heap/system/dev 30
+wait-path-required msm_audio_ion_sysfs /sys/class/msm_audio_ion/msm_audio_ion/dev 30
+wait-path-required aud_pasthru_adsp_sysfs /sys/class/aud_pasthru_adsp/aud_pasthru_adsp/dev 30
+wait-path-required sound_control_sysfs /sys/class/sound/controlC0/dev 30
+create-dma-heap-nodes-optional rung17b_dma_heap_nodes
+create-audio-misc-nodes-optional rung17b_audio_misc_nodes
+create-snd-nodes-optional rung17b_sound_nodes
+wait-path-required asound_cards /proc/asound/cards 30
+wait-path-required asound_pcm /proc/asound/pcm 30
+wait-path-required sound_control_node /dev/snd/controlC0 30
+wait-path-required dma_system_heap_node /dev/dma_heap/system 5
+wait-path-required msm_audio_ion_node /dev/msm_audio_ion 5
+wait-path-required aud_pasthru_adsp_node /dev/aud_pasthru_adsp 5
+
 optional:start-wpss-remoteproc wpss
 optional:sleep 1
 optional:stat-optional wlan0_absent_before_mss /sys/class/net/wlan0
-optional:start-qmi-cellular qmi_cellular /tmp/expose-control/qmi-cellular.txt
-optional:sleep 1
-optional:start-mss-remoteproc mss
-optional:wait-qmi-cellular qmi_cellular /tmp/expose-control/qmi-cellular.txt
+start-qmi-cellular qmi_cellular /tmp/expose-control/qmi-cellular.txt
+start-agm-call-audio rung17b_agm /tmp/expose-control/rung17b-agm.log
+start-mss-remoteproc mss
+wait-rung17b-native-call rung17b_native_call
 optional:stat-optional wlan0_absent_after_qmi /sys/class/net/wlan0
 optional:log done rung17b n-clear ims dcm discovery call
