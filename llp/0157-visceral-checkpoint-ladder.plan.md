@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-23 (rung 17b connected an outgoing native T-Mobile VoLTE call; Stage-2 Image 205 reached configured native AGM RX/TX graphs but correctly stopped at the protected Awinic speaker boundary; safe TX-only and receiver-route discriminators recorded)
+**Revised:** 2026-08-23 (rung 17b connected an outgoing native T-Mobile VoLTE call; Stage-2 Image 210 passed the unarmed guarded receiver-earpiece and handset-mic graph gate with independent RX/TX readiness; attended acoustic call proof remains)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -6798,6 +6798,59 @@ native path had not implemented, not a prohibited Android policy stack.
 Next: an attended native outgoing call to the same nonpersonal Verizon test
 service the stock oracle used, then incoming delivery and audio per this
 section's acceptance.
+
+##### 2026-08-23: safe native call-audio graph gate (Image 210)
+
+Stage 1 subsequently placed and completed a native T-Mobile VoLTE call, but it
+had no audio graph. The first Stage-2 speaker graph reached AGM and then failed
+closed because its ACDB graph contained the protected-speaker tag `0xc0000029`
+and Awinic modules `0x10013d01`/`0x10013d02`. Stock PAL owns the associated
+VI/CPS calibration; bypassing that guard or driving the loudspeaker without
+that owner is unsafe and ineligible. A read-only ACDB query instead identified
+the unprotected handset graph and the stock Awinic `Receiver` profile with
+device 1 disabled. The owner authorized only this receiver-earpiece path and a
+TX-only fallback; raw or protected loudspeaker output remains excluded.
+
+Image 210 is the safe `handset-two-way` implementation. Its boot-image SHA-256
+is `fbb335715feda30733369a8d6888432b93e5e2f744f5c759c648fdbd9a50d6be`;
+its open AGM executable SHA-256 is
+`6c45e0521c24dfc10efc886a150f1a04de89b829f0f41f34ee076c674072c4da`;
+and its integration commit is `e8657b315f935c37d6abfc410a21710daca68604`.
+The unarmed run is retained at:
+
+```text
+/home/ccheever/n-clear-rung17b-dcm-discovery-call/runs/20260823T112448Z
+```
+
+Before temporary boot, the runner used
+`cmd connectivity airplane-mode enable`, observed both current voice registry
+records at `mVoiceRegState=3` (`POWER_OFF`), and retained 25 seconds of radio
+isolation. No call was placed. Both ACDB graphs passed the fail-closed
+SP/VI/CPS inspection. The runtime prime-started the RX control-plane graph
+without changing the output route, applied only the 17-control handset-mic
+route, read a live TX channel map of two channels (`0x00000006`), and prepared
+TX successfully. Only after a fresh RX guard did it select
+`aw_dev_0_prof=Receiver`, enable device 0, and disable device 1. Post-start RX
+and TX guards also passed.
+
+The independent direction records report ready RX route `receiver-earpiece`
+on session 106 with three physical controls and ready TX route `handset-mic`
+on session 108 with 17 controls. The terminal record is
+`rx_ready=1 tx_ready=1 two_way_ready=1`, with setup verified and zero cleanup
+failures. No protected-speaker tag, protection module, `Music` profile, or
+speaker-diagnostic marker appeared. The run restored exact stock build
+2601281407, slot `_a`, airplane mode 0, both SIMs loaded, and stock-kernel
+SHA-256 `5cb318637c95ee126e37a6ea34a8cee68fd9c64845f1ee83985ec45f233ddec9`.
+
+This closes only the unarmed graph gate. Rung 17b still requires one attended,
+auto-answered call to the consenting N-SILVER peer with independent acoustic
+evidence in both directions: tone near N-CLEAR's mic detected on the peer for
+TX, and tone injected through the call detected near N-CLEAR's earpiece for
+RX. The exact Image 210 per-direction records permit a TX-only result if RX
+fails. Do not arm until N-SILVER is USB-visible and the owner confirms the
+fleet-listener is ready; retain the physical-device lock, serial pin, radio
+POWER_OFF plus 25-second isolation, receiver-only route, protection guard, and
+exact-stock restore.
 
 ### 17c. SMS
 

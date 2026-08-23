@@ -1,7 +1,7 @@
 # Rung 17b Stage 2 — native T-Mobile call audio (AudioReach/AGM two-way voice)
 
 **Opened:** 2026-08-23
-**Status:** open (multi-cycle build; needs attended acoustic verification)
+**Status:** open (Image 210 Step 1 graph verified; Step 2 acoustic proof pending)
 **Depends on:** Stage 1 (native T-Mobile VoLTE call rings + connects) — DONE, see
 `docs/exact-drm-pixel-runs/20260823T0545Z-n-clear-rung17b-native-tmobile-ims-registered.md`
 and memory [[rung17b-ims-dcm-discovery]].
@@ -51,10 +51,14 @@ there is no RX/TX voice path. Source: Builder-2 branch `ims-dcm-call-tmobile-195
 
 ## Operational notes (from Stage 1)
 
-- Precede every armed native run with a stock **airplane-mode de-register**
-  (`settings put global airplane_mode_on 1` + broadcast, wait ~25 s) so the IMS
-  WDS Start does not get qmi_error 14 (stale IMPU binding); clear airplane mode
-  after stock restore. Or implement clean native IMS teardown to remove the need.
+- Precede every native run with a stock **airplane-mode de-register** using
+  `cmd connectivity airplane-mode enable`; the protected
+  `android.intent.action.AIRPLANE_MODE` broadcast is not a valid shell path.
+  Require the first two current `telephony.registry` voice records to report
+  `mVoiceRegState=3` (`POWER_OFF`), then retain at least 25 seconds of isolation
+  before entering the bootloader. After exact-stock restore, use
+  `cmd connectivity airplane-mode disable` and wait for both SIMs to return to
+  `LOADED,LOADED`.
 - General cellular *data* on T-Mobile needs 464XLAT/CLAT for IPv4 (separate);
   Stage-1 decoupled the dial from the general-data proof via
   `EXPOSE_RUNG17B_TMOBILE_STAGE1_SKIP_GENERAL_DATA` (discovery-dial arm only).
@@ -155,6 +159,13 @@ Physical runs so far:
   normally owns this protected path's calibration, VI, and CPS mode; the native
   client deliberately has no such validated owner and provides no runtime
   override. Evidence: `20260823T090413Z`.
+- Images 207 through 209 retained the guard and failed closed before touching
+  the receiver route. Image 208's GraphServices diagnostics localized
+  `tx_prepare=-22` to a zero-channel `CODEC_DMA-LPAIF_RXTX-TX-3` hardware
+  endpoint; Image 209 proved that a static mono request did not correct it.
+  Together these runs showed that the safe handset input route must establish
+  the live TX channel map before TX prepare. Evidence: `20260823T105032Z`,
+  `20260823T110914Z`, and `20260823T111729Z`.
 
 A read-only stock N-PINK oracle resolved that gate: this device family
 publishes `/sys/class/misc/fastrpc-adsp-secure` and
@@ -183,53 +194,71 @@ sets `handset_protection_enabled=0`. Both handset and speaker RX use
 `MI2S-LPAIF-RX-PRIMARY`; safety follows from the handset ACDB graph and
 `Receiver` physical profile, not merely from the backend name.
 
-### Remaining integration (the multi-cycle build)
+### Step 1 result: safe receiver graph verified unarmed (Image 210)
 
-The Image-205 speaker-protection boundary must not be weakened by assumption.
-The retained AGM hash has a compiled-in rejection and no runtime override, so
-every safe next experiment requires explicit authorization for a new bounded
-binary from the already pinned open AudioReach source closure. In preferred
-order:
+The owner authorized the safe receiver-earpiece path as primary and TX-only as
+fallback; the raw or protected loudspeaker remains excluded. Image 210 built
+the `handset-two-way` route from the pinned open AudioReach closure and passed
+the unarmed hardware graph gate on N-CLEAR. Immutable identities are:
 
-1. **TX-only proof (recommended first):** keep the handset RX graph as the
-   unstarted control-plane half, because open AudioReach PAL commit
-   `88ad5461a87735124c2daa321a114c5806445e4b` sets the VCPM VSID on the RX
-   hostless session before TX channel info and prepare.
-   Configure and start the handset-mic TX graph, but do not apply the physical
-   receiver controls or start RX. Independently record the result on the peer.
-   This does not energize either receiver or protected speaker and proves native
-   uplink call audio, but cannot complete the two-way rung.
-2. **Receiver RX plus TX:** use the now statically validated handset
-   earpiece/receiver graph and the Awinic device-0 `Receiver` profile for a
-   bounded native two-way proof. Retain the pre/post runtime tag rejection; any
-   SP/VI/CPS tag is still a hard pre-dial failure. This is the preferred path to
-   full Stage-2 credit.
-3. **Raw Awinic speaker only with explicit owner sign-off:** rung-11 Image 287
-   drove the same amp for an approximately six-second bounded tone, but sustained
-   unprotected call-level output is a different risk. No such run may occur
-   without owner approval of the exact image, duration, level, stop condition,
-   and attended recovery plan. Do not disable the guard autonomously; importing
-   stock PAL's proprietary calibration/VI/CPS owner is also ineligible.
+- output label
+  `bootimg-nclear-rung17b-ims-dcm-discovery-call-audio-from-acm163-210`;
+- boot image SHA-256
+  `fbb335715feda30733369a8d6888432b93e5e2f744f5c759c648fdbd9a50d6be`;
+- AGM executable SHA-256
+  `6c45e0521c24dfc10efc886a150f1a04de89b829f0f41f34ee076c674072c4da`;
+- byte-identical retained FastRPC executable SHA-256
+  `9508510da0b026576bee90d00fdc0c41dc1afb3b15ceb3ceee68d50f763c94ea`;
+- integration commit `e8657b315f935c37d6abfc410a21710daca68604`;
+- runner SHA-256
+  `6759bc9efd846e51603b73fa83de5dbd964edaa6e6cea2f0ac7edd0fd5f0f610`;
+  and
+- evidence directory
+  `/home/ccheever/n-clear-rung17b-dcm-discovery-call/runs/20260823T112448Z`.
 
-Offline-only preparation while that owner decision is pending has produced an
-unbuilt route-selectable source candidate; it has not produced or booted a new
-target binary. Its `handset-tx-only` mode prepares the handset RX control-plane
-graph but starts only TX and compiles in only the exact 17-control stock
-`handset-mic -> amic_1_3` route. Its `handset-two-way` mode adds only the three
-controls in stock `voice-handset-tmus -> handset`: Awinic device 0 uses the
-`Receiver` profile and is enabled, while device 1 is disabled. Retained
-2601281407 resource-manager configuration independently confirms handset RX as
-48 kHz, two-channel, 32-bit on `MI2S-LPAIF-RX-PRIMARY` with
-`handset_protection_enabled=0`, and voice handset-mic TX as 48 kHz, two-channel,
-16-bit on `CODEC_DMA-LPAIF_RXTX-TX-3`. Both candidate modes omit the
-speaker-protection CKV. Both graphs must prepare and pass a second fail-closed
-SP/VI/CPS tag inspection before any physical mixer control is changed; TX-only
-never starts RX. The legacy speaker diagnostic still cannot pass its guard.
+The runner enabled airplane mode through the connectivity service, observed
+exactly two current voice records in `POWER_OFF`, and held 25 seconds of radio
+isolation. The image placed no call (`dial_ready=0`, `dial_go_sent=0`,
+`voice_connected=0`). Its graph sequence then:
 
-After either safe binary reaches its ready marker unarmed, boot it on N-CLEAR
-(precede with the airplane de-register) during an auto-answered call to the
-commandeered stock peer and prove live-VSID bind. For the full receiver-route
-case, perform the **acoustic two-way test** (per owner's fleet-listener idea):
-peer on speakerphone; RX = peer plays a tone into the call, record near N-CLEAR's
-earpiece; TX = play a tone near N-CLEAR's mic, record on the peer. Detect the
-tone in both directions with the rung-11 1 kHz Hann-window detector.
+1. fetched and rejected protected tags in both pre-graphs;
+2. prepared and prime-started the RX control-plane graph without changing an
+   output route;
+3. applied only the exact 17-control handset microphone route;
+4. read the live TX map as two channels, mask `0x00000006`, updated the TX AIF
+   media configuration, and prepared TX successfully;
+5. rechecked RX protection, then applied only `aw_dev_0_prof=Receiver`,
+   `aw_dev_0_switch=Enable`, and `aw_dev_1_switch=Disable`; and
+6. started TX and passed both post-start protection guards.
+
+The independent direction records report RX route `receiver-earpiece`, session
+106, three physical controls, and every readiness field true; TX route
+`handset-mic`, session 108, 17 physical controls, and every readiness field
+true. The terminal records are:
+
+```text
+agm_call_audio_ready ... rx_ready=1 tx_ready=1 two_way_ready=1
+agm_call_audio_result setup=verified route=handset-two-way rx_ready=1 tx_ready=1 two_way_ready=1 cleanup_failures=0
+```
+
+No `Music`, speaker-diagnostic/protected-speaker marker, protection tag
+`0xc0000029`, or Awinic protection module `0x10013d01`/`0x10013d02` appeared.
+This proves that the intended unprotected receiver graph and native uplink
+graph can be established together; it is not yet an acoustic or live-call
+proof. The run restored build 2601281407, slot `_a`, airplane mode 0, both SIMs
+`LOADED,LOADED`, and exact stock-kernel SHA-256
+`5cb318637c95ee126e37a6ea34a8cee68fd9c64845f1ee83985ec45f233ddec9`.
+
+### Remaining attended Step 2
+
+Reuse Image 210 during an auto-answered call to N-SILVER and independently
+verify both directions acoustically: play a known tone near N-CLEAR's mic and
+detect it on the peer for TX; inject a known tone through the call and detect
+it near N-CLEAR's earpiece for RX. The per-direction records make a clean TX
+result usable even if RX fails, without a separate TX-only boot.
+
+Do not arm until N-SILVER (`00339362A000940`) is USB-visible on the Minisforum
+and the owner confirms that the acoustic fleet-listener is ready. Preserve the
+same lock, serial pin, radio `POWER_OFF` plus 25-second isolation gate,
+receiver-only route, active protection guard, and exact-stock restore. The raw
+or protected loudspeaker remains outside authorization.
