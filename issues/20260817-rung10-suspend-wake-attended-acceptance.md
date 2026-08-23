@@ -951,8 +951,17 @@ right after suspend — implicates a device **`.resume`** hang (most likely the
 `msm_drm` display resume, echoing the old candidate-317 "Count: 0 for ~50 ms
 then black"). Correction to the earlier framing: `pm_test` removes the
 no-wake-source wedge but is **not** wedge-proof — a blocking device suspend/resume
-callback still hangs the phone. Candidate 330's post-recovery `last_kmsg` will
-show whether it hung entering suspend or during the auto-resume.
+callback still hangs the phone. Candidate 330's post-recovery `last_kmsg` (bugreport SHA-256
+`7956a5f850f1a206b979b40dba49def9fb1bfd52519185c52a0117ad807ccec7`) turned out
+to be a **blind spot, not a localization**: like 328/329 it ends at
+`printk: Suspending console(s)` with nothing after. The console suspends before
+the device suspend/resume detail and before `pm_test`'s auto-resume
+`suspend debug: Waiting ...` marker, so ramoops cannot distinguish a
+suspend-hang from a resume-hang. Seeing past that point requires booting with
+`no_console_suspend` on the kernel cmdline — but that is itself another
+wedge-risk run. All three suspend candidates (328/329/330) therefore hang
+somewhere after console-suspend with no ramoops visibility, and further
+localization costs another owner recovery.
 
 **Decision point (2026-08-23):** three consecutive suspend candidates (328/329/330)
 have each wedged N-SILVER and required an owner physical recovery. The real-
