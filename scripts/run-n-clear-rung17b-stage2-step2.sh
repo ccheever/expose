@@ -103,6 +103,20 @@ require_file_hash() {
     [ "$(sha "$path")" = "$expected" ] || die "$label hash changed"
 }
 
+require_text_sha256() {
+    local value="$1" expected="$2" label="$3" actual=""
+    actual="$(printf '%s\n' "$value" | sha256sum | awk '{print $1}')"
+    [ "$actual" = "$expected" ] || die "$label hash changed"
+}
+
+offline_self_test() {
+    local fixture="rung17b-stage2-offline-self-test"
+    local expected=""
+    expected="$(printf '%s\n' "$fixture" | sha256sum | awk '{print $1}')"
+    require_text_sha256 "$fixture" "$expected" "offline text fixture"
+    echo "offline_self_test=pass"
+}
+
 require_adb_device() {
     local serial="$1" listing="$2" label="$3"
     [ "$(awk -v s="$serial" '$1 == s && $2 == "device" {n++} END{print n+0}' "$listing")" -eq 1 ] ||
@@ -384,6 +398,10 @@ record_attended_result() {
     } >"$EVIDENCE_ROOT/attended-acoustic.txt"
 }
 
+if [ "${1:-}" = "--offline-self-test" ]; then
+    offline_self_test
+    exit 0
+fi
 [ "${1:-}" = "--execute-step2" ] || die "pass --execute-step2 for the armed call"
 [ "$OWNER_GO" = "GO_IMAGE_210_STEP2" ] || die "fresh STEP 2 owner go is absent"
 case "$MODE" in
@@ -445,8 +463,8 @@ clear_airplane="$(timeout 10 adb -s "$CLEAR_SERIAL" shell settings get \
 [ "$clear_airplane" = "0" ] || die "N-CLEAR did not begin with airplane mode disabled"
 clear_kernel="$(timeout 10 adb -s "$CLEAR_SERIAL" shell cat /proc/version \
     </dev/null 2>/dev/null | tr -d '\r')"
-[ "$(printf '%s\n' "$clear_kernel" | sha256sum | awk '{print $1}')" =
-    "$EXPECTED_CLEAR_STOCK_KERNEL_SHA256" ] || die "N-CLEAR is not on the exact stock kernel"
+require_text_sha256 "$clear_kernel" "$EXPECTED_CLEAR_STOCK_KERNEL_SHA256" \
+    "N-CLEAR stock kernel"
 
 {
     echo "schema=rung17b-stage2-step2-transaction-v1"

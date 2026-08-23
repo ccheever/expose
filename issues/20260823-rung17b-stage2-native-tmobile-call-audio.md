@@ -290,3 +290,10 @@ as `inconclusive` with the recorder status and continues to require the native
 TX graph, independent N-PINK RX capture, all safety gates, and exact-stock
 restore. It never interprets a missing TX recording as a negative acoustic
 result.
+
+N-PINK is shared with the independent rung-20 suspend/wake lane, which may
+temp-boot it repeatedly. USB enumeration therefore proves only transport
+presence: it is never evidence that the acoustic recorder is positioned or
+available. A Step-2 arm requires a new explicit owner relay naming either
+`attended-listen` or a coordinated `tone-detect` window; while held, even a
+visible N-PINK permits read-only checks only.

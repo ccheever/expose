@@ -6865,7 +6865,11 @@ still evaluates N-PINK's independent receiver capture, both native graph
 directions, every receiver/protection gate, and exact-stock restoration.
 Both modes join the acoustic result to the reconstructed Image-210 RX/TX graph
 record and an independent exact-stock postflight. This offline preparation
-does not permit a call while the peer or acoustic setup is absent.
+does not permit a call while the peer or acoustic setup is absent. N-PINK USB
+enumeration is not an acoustic-readiness signal: the independent rung-20 lane
+may enumerate or drop that shared phone during temporary boots. Only an
+explicit owner relay naming attended mode or a serialized tone-detect window
+may arm this step.
 
 ### 17c. SMS
 
