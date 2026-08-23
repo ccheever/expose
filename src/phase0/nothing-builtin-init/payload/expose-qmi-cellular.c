@@ -8515,9 +8515,11 @@ static int prepare_ims_control(struct qmi_client *client) {
             sizeof(response), &response_length) != 0)
         goto failed;
     result = response_result(response, response_length, &error);
-    if (result != 1 || error != 43) goto failed;
-    printf("ims_control phase=private-ipv4 status=expected-failure qmi_error=%u bytes=%zu\n",
-        error, response_length);
+    /* T-Mobile accepts the IPv4 IMS context (result 0); Verizon rejects it
+     * (qmi_error 43). Tolerate both -- the IPv4 companion bearer is unused. */
+    if (!(result == 0 || (result == 1 && error == 43))) goto failed;
+    printf("ims_control phase=private-ipv4 status=%s qmi_error=%u bytes=%zu\n",
+        result == 0 ? "accepted" : "expected-failure", error, response_length);
 
     phase = "private-route";
     request_length = 0;
@@ -8709,9 +8711,11 @@ static int prepare_ims_link_observer(struct qmi_client *client) {
             sizeof(response), &response_length) != 0)
         goto failed;
     result = response_result(response, response_length, &error);
-    if (result != 1 || error != 15) goto failed;
-    printf("ims_link_observer phase=settings-ipv4 status=expected-failure qmi_error=%u bytes=%zu\n",
-        error, response_length);
+    /* T-Mobile may accept the IPv4 link-settings query (result 0); Verizon
+     * rejects it (qmi_error 15). Tolerate both -- this is a read-only probe. */
+    if (!(result == 0 || (result == 1 && error == 15))) goto failed;
+    printf("ims_link_observer phase=settings-ipv4 status=%s qmi_error=%u bytes=%zu\n",
+        result == 0 ? "accepted" : "expected-failure", error, response_length);
 
     phase = "family-ipv6";
     request_length = 0;
