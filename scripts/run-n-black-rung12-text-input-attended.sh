@@ -215,8 +215,10 @@ cat <<'INSTRUCTIONS'
 
 N-BLACK rung-12 attended interaction (the image writes no partition):
   1. Tap the empty Exact text field. Confirm the touch keyboard and caret appear.
-  2. Tap A, then D, then A. Confirm the field reads "ada" and the caret advances.
-  3. Tap DEL once. Confirm the last "a" disappears and the field reads "ad".
+  2. Tap A, then D, then A. A is the leftmost key on the second row;
+     D is the third key on that same row. Confirm the field reads "ada".
+  3. Tap DEL once. DEL is the wide key at the far right of the bottom row.
+     Confirm the last "a" disappears and the field reads "ad".
   4. Tap A once more. Confirm the final field value is "ada" with a visible caret.
   5. Tap the orange DONE control only after the final state is visibly stable.
 
@@ -259,7 +261,8 @@ for _ in $(seq 1 100); do
 done
 if [ "$armed" -eq 1 ]; then
     echo
-    echo "READY: focus the field, enter ada, DEL, A, verify the final ada, then tap DONE."
+    echo "READY: focus the field; tap second-row A, second-row D, second-row A;"
+    echo "then bottom-row far-right DEL, second-row A, verify final ada, and tap DONE."
 else
     echo "WARNING: text-input=armed was not captured within 100 seconds; continue watching the phone." >&2
 fi
@@ -313,7 +316,7 @@ awk '
     /text-input=key-intent edit=insert / { insert_intents++ }
     /text-input=key-intent edit=delete / { delete_intents++ }
     END {
-        printf "ordered_text_workflow=%s\n", step == 6 ? "yes" : "no"
+        printf "ordered_text_workflow=%s\n", (step == 6 ? "yes" : "no")
         printf "ordered_text_step=%d\n", step
         printf "focus_intents=%d\n", focus_intents
         printf "insert_intents=%d\n", insert_intents
