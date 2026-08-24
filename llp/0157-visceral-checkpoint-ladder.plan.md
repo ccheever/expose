@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-24 (rung 17b connected an outgoing native T-Mobile VoLTE call; the runtime read-only WDS resolver now shares the Image-199 call and Image-210 audio lineages; a controlled stock warm-up expanded N-CLEAR's table from one internet profile to six and restored `ims` at index 2, but `linkloca` remained absent and the resolver failed closed; hold for the admin-profile contract decision before any armed acoustic attempt; N-BLACK-CASE stage 7b completed and exact stock was restored)
+**Revised:** 2026-08-24 (rungs 6 and 12 completed on N-BLACK; rung 17b connected an outgoing native T-Mobile VoLTE call; the runtime read-only WDS resolver now shares the Image-199 call and Image-210 audio lineages; a controlled stock warm-up expanded N-CLEAR's table from one internet profile to six and restored `ims` at index 2, but `linkloca` remained absent and the resolver failed closed; hold for the admin-profile contract decision before any armed acoustic attempt; N-BLACK-CASE stage 7b completed and exact stock was restored)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -620,14 +620,27 @@ Exact-side delta recorded as
 (SHA-256 `953ae88caf6e0de79ab4b67a9a0186245da7ff9f3d9c0499ff72fdc7faab5e14`)
 against pin `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f`; rebuilt gate binary
 SHA-256 `7455988092c33fe9226223b88f8dbf01dfc03bfb1181640de56f08270dbf7236`.
-Remaining for the rung: assemble an N-BLACK boot image through the ACM-163
-runbook (module-archive provenance against stock `2603231635` must be verified
-per module), bootloader unlock (owner authorization pending — N-BLACK is a
-deep-reserve unit), then attended fling iteration on the target range. Bones
-Mac mini is provisioned as the alternate bench (bash 5.3, flock, coreutils,
-platform-tools); the bench runner template needs a macOS port (ioreg-based
-ACM pinning replacing sysfs) and macOS CDC-ACM binding of the stage0 gadget is
-verified only at first boot.
+That was the remaining path as of 2026-08-22. N-BLACK was subsequently
+owner-authorized for unlock, the runner was ported to Bones with immutable
+serial and USB-port pinning, and the exact installed-build module archive was
+used.
+
+**Complete 2026-08-24.** N-BLACK image 007 (`boot.img` SHA-256
+`4833ace5dae448ff1aee739ac25ef110ff91e09e7de92520fc90a1d639f9ce52`)
+fixed release-velocity capture and kept the viewport, background, and DONE
+control fixed while compositing the clipped list at its persistent scroll
+offset. The attended run recorded 13 physical fling starts, 632 post-release
+frames, 13 stable settles, five nonzero coast distances, 29 overscroll
+stretches, eight spring-backs, an authenticated direct-scroll transaction, and
+DONE completion. The owner confirmed visible coast/deceleration/stable stops,
+distinct short-versus-long flicks, and elastic return: “yes yes yes. will still
+need to tweak it but the basics are there.” Exact stock build `2603231635`,
+slot `_a`, returned fully booted. Evidence:
+`/Users/ccheever/n-black-rung6-007/runs/20260824T050029Z` on Bones and
+`docs/exact-drm-pixel-runs/20260824T050029Z-n-black-rung6-fling-attended.md`.
+The image remains an explicit `noncredit-diagnostic`; this rung result does
+not claim LLP 0137 item 12, LLP 0147 `DeveloperPixelProof`, or LLP 0151
+on-device credit.
 
 ### 7. Cold boot and persistent rootfs
 
@@ -1447,6 +1460,26 @@ show a touch keyboard, and type a short Latin name into the field. It requires
 focus, key intent, insertion, deletion, and visible caret/state updates. It
 does not require international IME policy, predictive text, autocorrection,
 selection handles, or a production keyboard layout.
+
+**Complete 2026-08-24.** N-BLACK image 001 (`boot.img` SHA-256
+`815d308232597082b5ddef64df43805aaaf42f1decbbd58702e38f3cb7bd6c3e`)
+accepted the physical sequence focus, A, D, A, DEL, A, and DONE through the
+Exact-issued focus/change handlers. The retained proof records one focus,
+four insertions, one deletion, final value `ada`, caret indices
+`0 → 1 → 2 → 3 → 2 → 3`, a DRM-proven frame for every accepted state, and
+authenticated DONE completion. The owner saw the touch keyboard, successfully
+typed `ada`, visibly removed the final `a`, typed it again, and saw final `ada`
+stable before DONE. The owner thought the caret was visible but could not
+recall it with complete certainty; the strict frame evidence independently
+proves the caret layer at every index. Exact stock build `2603231635`, slot
+`_a`, returned fully booted. Evidence:
+`/Users/ccheever/n-black-rung12-001/runs/20260824T052613Z` on Bones and
+`docs/exact-drm-pixel-runs/20260824T052613Z-n-black-rung12-text-input-attended.md`.
+The image remains an explicit `noncredit-diagnostic`; this rung result does
+not claim LLP 0137 item 12, LLP 0147 `DeveloperPixelProof`, or LLP 0151
+on-device credit. The owner also found that the host-owned DONE control
+obscures part of the compact keyboard; that layout defect is tracked
+separately and does not erase the completed text-input transaction.
 
 ### 13. Wi-Fi with visible data
 
