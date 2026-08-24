@@ -1165,6 +1165,28 @@ Because re-baselining only adds value once the host fix exists (a re-baselined
 image without the fix just reproduces 330), the logical order is: design the
 Exact-driven post-resume re-init host change first, then re-baseline + build it.
 
+### Candidate 332 (fix attempt 1: Exact-driven full-modeset re-init) — wedged
+
+First fix attempt: image flag `resume-reinit=full-modeset` makes the post-resume
+wake drive ACTIVE=0 (`deactivate_crtc_nonblocking`) then a full ACTIVE 0->1
+atomic modeset (`present_with_cadence(Full)`) to force `dsi_display_disable`->
+`enable`. Built on the recovered template (host `6147e71a`, PID-1 `d21e44ce`,
+boot.img `2cd75822`, pm_test=devices + mem + resume-reinit=full-modeset), native
+tests 29/29. Run `20260824T232040Z` reached Count: 0 and self-disconnected
+(ACM close 23:21:17Z) then wedged — no reattach, `stage0_control_done_not_seen`
+23:35:52Z. So the full-modeset re-init did NOT cleanly recover the display,
+consistent with the clock/regulator/power-domain hypothesis (a modeset alone
+doesn't fix a DSI whose clocks/power weren't re-established by pm_resume).
+MISTAKE: 332 was built WITHOUT `no_console_suspend`, so its ramoops may be blind
+past console-suspend again; the post-resume reinit markers go to `/dev/kmsg`
+(console resumes after the pm_test auto-resume) so they MAY still be captured.
+Next: read 332's recovery `last_kmsg` (did `wake=display-reinit-modeset-accepted`
+appear, or did the modeset hang?); if blind, cheaply REPACK 332 with
+`no_console_suspend` (cmdline-only, no rebuild) for a fully-visible re-run. If
+the modeset confirms it hangs on the DSI, the fix must address the DSI
+clock/power state (not just a modeset) — the harder direction. N-SILVER needs
+physical recovery.
+
 ### Deeper resume analysis (331) — likely a clock/regulator/power-domain issue
 
 Reading the 331 resume window between the pm_test `Waiting for 5 second(s)` and
