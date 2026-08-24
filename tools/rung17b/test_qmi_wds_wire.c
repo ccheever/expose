@@ -96,12 +96,22 @@ static int test_profile_resolution_wire(void) {
         0u, 11u, 4u, 'd', 'a', 't', 'a',
     };
     static const uint8_t ims_apn[] = { 'I', 'M', 'S' };
+    static const uint8_t admin_start_expected[] = {
+        0x14u, 0x08u, 0x00u,
+        'l', 'i', 'n', 'k', 'l', 'o', 'c', 'a',
+        0x19u, 0x01u, 0x00u, 0x06u,
+        0x34u, 0x02u, 0x00u, 0x88u, 0x88u,
+        0x35u, 0x01u, 0x00u, 0x01u,
+    };
     uint8_t packet[256];
     uint8_t request[16];
+    uint8_t admin_request[32];
+    uint8_t changed_admin_request[sizeof(admin_start_expected)];
     uint8_t changed_list[sizeof(profile_list)];
     uint8_t long_apn[EXPOSE_QMI_WDS_PROFILE_APN_MAX + 1u];
     size_t packet_length;
     size_t request_length = 99u;
+    size_t mutation;
     struct expose_qmi_wds_profile_list profiles;
     struct expose_qmi_wds_profile_apn apn;
 
@@ -124,6 +134,33 @@ static int test_profile_resolution_wire(void) {
     CHECK(memcmp(request, "\x01\x02\x00\x00\x0b", 5u) == 0);
     CHECK(expose_qmi_wds_build_get_profile_settings_request(11u, request,
         4u, &request_length) != 0);
+    CHECK(EXPOSE_QMI_WDS_ADMIN_START_REQUEST_SIZE ==
+        sizeof(admin_start_expected));
+    CHECK(expose_qmi_wds_build_admin_start_request(admin_request,
+        sizeof(admin_request), &request_length) == 0);
+    CHECK(request_length == sizeof(admin_start_expected));
+    CHECK(memcmp(admin_request, admin_start_expected,
+        sizeof(admin_start_expected)) == 0);
+    CHECK(expose_qmi_wds_admin_start_request_is_exact(admin_request,
+        request_length));
+    CHECK(!expose_qmi_wds_admin_start_request_is_exact(NULL,
+        request_length));
+    CHECK(!expose_qmi_wds_admin_start_request_is_exact(admin_request,
+        request_length - 1u));
+    CHECK(expose_qmi_wds_build_admin_start_request(admin_request,
+        EXPOSE_QMI_WDS_ADMIN_START_REQUEST_SIZE - 1u,
+        &request_length) != 0);
+    CHECK(expose_qmi_wds_build_admin_start_request(NULL,
+        sizeof(admin_request), &request_length) != 0);
+    CHECK(expose_qmi_wds_build_admin_start_request(admin_request,
+        sizeof(admin_request), NULL) != 0);
+    for (mutation = 0u; mutation < sizeof(admin_start_expected); mutation++) {
+        memcpy(changed_admin_request, admin_start_expected,
+            sizeof(changed_admin_request));
+        changed_admin_request[mutation] ^= 0x01u;
+        CHECK(!expose_qmi_wds_admin_start_request_is_exact(
+            changed_admin_request, sizeof(changed_admin_request)));
+    }
 
     CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
         1u, EXPOSE_QMI_WDS_GET_PROFILE_LIST) == 0);
