@@ -36,10 +36,11 @@ INTEGRATED_INIT_SHA256="${INTEGRATED_INIT_SHA256:-PENDING}"
 HOST_INPUT_SHA256="${HOST_INPUT_SHA256:-PENDING}"
 PAYLOAD_INPUT_SHA256="04673e5b28cbac14f0d0215e22aa63921b13ce289b76448274b0cee1d13ab12c"
 INIT_PATCH_SHA256="1737b83823f9fb92bd29746c9450b7b429a2a81c52eb770987ec0df40502503c"
-INIT_OUTPUT_PATCH_SHA256="a10d19e73da542ecdc1714a32c537960b6847978438402dbdadca1f0fc432bed"
+INIT_OUTPUT_PATCH_SHA256="507cd9786e79c1720ebe726da3d173be457f9841f843ebba96d7f1d21c8ad9a2"
 USB_LINK_POLICY="phone-self-disconnect"
 SUSPEND_STATE="${SUSPEND_STATE:-freeze}"
 PM_TEST="${PM_TEST:-none}"
+RESUME_REINIT="${RESUME_REINIT:-off}"
 BASE_KERNEL_COMMIT="3637f4904cf55eb3e7eccb9d747d754a4e199740"
 
 IMAGE_NUMBER="${IMAGE_NUMBER:-328}"
@@ -182,6 +183,8 @@ strings "$NEW_ROOT/expose-exact-native-host-gate" | grep -F '/expose-rung10-susp
     die "Exact host does not read the image suspend state"
 strings "$NEW_ROOT/expose-exact-native-host-gate" | grep -F '/expose-rung10-pm-test' >/dev/null ||
     die "Exact host does not read the image pm_test level"
+strings "$NEW_ROOT/expose-exact-native-host-gate" | grep -F '/expose-rung10-resume-reinit' >/dev/null ||
+    die "Exact host does not read the image resume-reinit flag"
 install -m 0644 "$PAYLOAD" "$NEW_ROOT/expose-rc"
 # The image, not the payload interpreter, selects the USB link policy. The
 # host reads this fixed root path only under system-freeze stage0 runs.
@@ -197,6 +200,10 @@ chmod 0644 "$NEW_ROOT/expose-rung10-suspend-state"
 # ~5s with no wake source; "none" performs a real suspend that needs a wake.
 printf '%s\n' "$PM_TEST" >"$NEW_ROOT/expose-rung10-pm-test"
 chmod 0644 "$NEW_ROOT/expose-rung10-pm-test"
+# Candidate 332+: force a full CRTC disable->re-enable modeset after resume to
+# re-init the DSI panel (fixes the 331 resume hang). off = plain flip (331).
+printf '%s\n' "$RESUME_REINIT" >"$NEW_ROOT/expose-rung10-resume-reinit"
+chmod 0644 "$NEW_ROOT/expose-rung10-resume-reinit"
 
 {
     sha256sum \
@@ -217,7 +224,8 @@ chmod 0644 "$NEW_ROOT/expose-rung10-pm-test"
         "$NEW_ROOT/expose-rc" \
         "$NEW_ROOT/expose-rung10-usb-link-policy" \
         "$NEW_ROOT/expose-rung10-suspend-state" \
-        "$NEW_ROOT/expose-rung10-pm-test"
+        "$NEW_ROOT/expose-rung10-pm-test" \
+        "$NEW_ROOT/expose-rung10-resume-reinit"
 } >"$OUTPUT_DIR/integration-evidence/integration-inputs.sha256"
 integration_manifest_sha256="$(
     sha256sum "$OUTPUT_DIR/integration-evidence/integration-inputs.sha256" |

@@ -148,6 +148,17 @@ const SYSTEM_MEM_SLEEP_PATH: &str = "/sys/power/mem_sleep";
 const N_SILVER_PM_TEST_IMAGE_PATH: &str = "/expose-rung10-pm-test";
 #[cfg(target_os = "linux")]
 const SYSTEM_PM_TEST_PATH: &str = "/sys/power/pm_test";
+// @ref LLP 0157#10-suspend-and-wake — candidate 331 proved the DSI panel
+// resume hangs (`dsi_ctrl_dma_cmd_wait_for_done`) because the resident CRTC
+// stays ACTIVE=1 across suspend, so the post-resume present is a flip that
+// never re-runs `dsi_display_disable`→`enable`. When this image file selects
+// `full-modeset`, the post-resume wake first drives ACTIVE=0 then a full
+// ACTIVE 0→1 atomic modeset (reusing the 297-317 backend path) to force a
+// clean panel re-init. Absent/`off` → the plain flip (328-331 behaviour).
+#[cfg(target_os = "linux")]
+const N_SILVER_RESUME_REINIT_IMAGE_PATH: &str = "/expose-rung10-resume-reinit";
+#[cfg(target_os = "linux")]
+const N_SILVER_RESUME_REINIT_FULL_MODESET: &str = "full-modeset";
 #[cfg(target_os = "linux")]
 const N_SILVER_PM_TEST_LEVELS: &[&str] =
     &["freezer", "devices", "platform", "processors", "core"];
@@ -838,6 +849,15 @@ trait DrmFrameProof {
         _off_seconds: u64,
     ) -> Result<()> {
         Err("DRM proof backend does not implement suspend/wake".into())
+    }
+
+    #[cfg(target_os = "linux")]
+    fn reinit_display_full_modeset_after_resume(
+        &mut self,
+        _label: &str,
+        _source: &Frame,
+    ) -> Result<()> {
+        Err("DRM proof backend does not implement post-resume re-init".into())
     }
 
     #[cfg(target_os = "linux")]
@@ -1763,6 +1783,28 @@ fn selected_pm_test_level() -> Result<Option<String>> {
     Ok(Some(requested))
 }
 
+// @ref LLP 0157#10-suspend-and-wake — image flag: force a full CRTC
+// disable→re-enable modeset after system resume (candidate 332+) to re-init the
+// DSI panel, instead of the plain flip that leaves it dead (331). Absent/"off"
+// → false.
+#[cfg(target_os = "linux")]
+fn resume_reinit_full_modeset_selected() -> Result<bool> {
+    match fs::read_to_string(N_SILVER_RESUME_REINIT_IMAGE_PATH) {
+        Ok(text) => match text.trim() {
+            "" | "off" => Ok(false),
+            N_SILVER_RESUME_REINIT_FULL_MODESET => Ok(true),
+            other => Err(format!(
+                "{N_SILVER_RESUME_REINIT_IMAGE_PATH} must be off or {N_SILVER_RESUME_REINIT_FULL_MODESET}, not {}",
+                compact_marker_text(other)
+            )),
+        },
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(format!(
+            "cannot read {N_SILVER_RESUME_REINIT_IMAGE_PATH}: {error}"
+        )),
+    }
+}
+
 // @ref LLP 0157#10-suspend-and-wake — the system-freeze rung delegates
 // display/device quiesce to Linux PM while Exact's process and DRM state remain
 // resident. rtc0 is the sole bounded unattended wake source; a too-early wake
@@ -2491,6 +2533,55 @@ impl DrmProof {
     // is a nonblocking atomic and the out-fence wait is bounded by the profile
     // completion timeout, so a wake that cannot complete fails closed instead of
     // wedging until the stage0 watchdog.
+    // @ref LLP 0157#10-suspend-and-wake — post-system-resume DSI panel re-init.
+    // Candidate 331 proved that after `mem`/S3 resume the panel is dead and a
+    // plain present (CRTC still ACTIVE=1) flips onto it, so `dsi_ctrl` command
+    // transfers fail forever. Force ACTIVE=0 then a full ACTIVE 0→1 atomic
+    // modeset so the driver runs `dsi_display_disable`→`enable` (full clock/PHY/
+    // panel-init), re-establishing the DSI command path. Reuses the same
+    // deactivate + full-cadence present the 297-317 line validated; bounded by
+    // the profile out-fence timeout so a wake that still cannot complete fails
+    // closed instead of wedging.
+    fn reinit_display_full_modeset_after_resume(
+        &mut self,
+        label: &str,
+        source: &Frame,
+    ) -> Result<()> {
+        let crtc_id = {
+            let presenter = self
+                .presenter
+                .as_mut()
+                .ok_or_else(|| "DRM presenter is already shut down".to_owned())?;
+            let crtc_id = presenter.transport_mut().profile().route().crtc_id();
+            emit_stage0_marker(&format!(
+                "wake=display-reinit-deactivate-begin frame={label} crtc={crtc_id} active=1-to-0 flags=nonblock,allow-modeset reason=post-resume-dsi-reinit"
+            ));
+            presenter
+                .transport_mut()
+                .kernel_mut()
+                .deactivate_crtc_nonblocking(crtc_id)
+                .map_err(|error| {
+                    format!("cannot deactivate CRTC for post-resume re-init: {error}")
+                })?;
+            crtc_id
+        };
+        emit_stage0_marker(&format!(
+            "wake=display-reinit-deactivate-accepted frame={label} crtc={crtc_id} active=0 completion=nonblocking-atomic-submit"
+        ));
+        // Brief settle so the driver completes dsi_display_disable before the
+        // full modeset re-enable re-runs dsi_display_enable from a known-off state.
+        thread::sleep(Duration::from_millis(250));
+        emit_stage0_marker(&format!(
+            "wake=display-reinit-modeset-begin frame={label} crtc={crtc_id} active=0-to-1 method=full-atomic-modeset-out-fence"
+        ));
+        self.present_with_cadence(label, source, ProofCadence::Full)
+            .map_err(|error| format!("post-resume full-modeset re-init failed: {error}"))?;
+        emit_stage0_marker(&format!(
+            "wake=display-reinit-modeset-accepted frame={label} crtc={crtc_id} active=1 completion=full-atomic-modeset-out-fence video_engine=expected-on"
+        ));
+        Ok(())
+    }
+
     fn suspend_and_resume_with_nonblocking_crtc_cycle(
         &mut self,
         label: &str,
@@ -2834,6 +2925,7 @@ fn n_silver_checkpoint_line_selected(line: &str) -> bool {
         "EXACTPHONE wake=display-resume-begin",
         "EXACTPHONE wake=frame-preparation-begin",
         "EXACTPHONE wake=display-restored",
+        "EXACTPHONE wake=display-reinit-",
         "EXACTPHONE wake=touch-restored",
         "EXACTPHONE wake=state-restored",
         "EXACTPHONE wake=physical-usb-reconnect-required",
@@ -3180,6 +3272,14 @@ impl DrmFrameProof for DrmProof {
 
     fn suspend_and_resume(&mut self, label: &str, source: &Frame, off_seconds: u64) -> Result<()> {
         DrmProof::suspend_and_resume(self, label, source, off_seconds)
+    }
+
+    fn reinit_display_full_modeset_after_resume(
+        &mut self,
+        label: &str,
+        source: &Frame,
+    ) -> Result<()> {
+        DrmProof::reinit_display_full_modeset_after_resume(self, label, source)
     }
 
     fn touch_viewport(&self, source: &Frame) -> Result<TargetViewport> {
@@ -10168,7 +10268,14 @@ fn run_automated_transaction(
             emit_stage0_marker(&format!(
                 "wake=frame-preparation-begin frame=count-0 source_rgba_sha256={initial_hash}"
             ));
-            proof.present_and_prove("wake-count-0", &current_frame)?;
+            if resume_reinit_full_modeset_selected()? {
+                emit_stage0_marker(
+                    "wake=display-reinit-mode selected=full-modeset reason=post-resume-dsi-panel-reinit",
+                );
+                proof.reinit_display_full_modeset_after_resume("wake-count-0", &current_frame)?;
+            } else {
+                proof.present_and_prove("wake-count-0", &current_frame)?;
+            }
             emit_stage0_marker(&format!(
                 "wake=display-restored frame=count-0 source_rgba_sha256={initial_hash} completion=out-fence-after-system-resume"
             ));
