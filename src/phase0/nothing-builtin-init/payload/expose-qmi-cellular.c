@@ -375,7 +375,6 @@ static int retained_ims_wds_ipv4_fd = -1;
 static int retained_ims_wds_fd = -1;
 struct runtime_wds_profile_resolution {
     uint8_t ims;
-    uint8_t admin;
     uint8_t internet;
     unsigned int ready;
 };
@@ -1785,7 +1784,6 @@ static int qmi_wds_profile_read_only_request(struct qmi_client *client,
 
 static int resolve_runtime_wds_profiles(void) {
     static const char ims_apn[] = "ims";
-    static const char admin_apn[] = "linkloca";
     static const char internet_apn[] = "fast.t-mobile.com";
     struct qmi_client client = { .fd = -1 };
     struct expose_qmi_wds_profile_list profiles;
@@ -1796,7 +1794,6 @@ static int resolve_runtime_wds_profiles(void) {
     size_t response_length = 0u;
     uint16_t error = 0xffffu;
     unsigned int ims_matches = 0u;
-    unsigned int admin_matches = 0u;
     unsigned int internet_matches = 0u;
     size_t entry;
     int result = -1;
@@ -1868,19 +1865,14 @@ static int resolve_runtime_wds_profiles(void) {
             resolved.ims = profiles.indices[entry];
             ims_matches++;
         }
-        if (expose_qmi_wds_profile_apn_equals(&apn, admin_apn)) {
-            resolved.admin = profiles.indices[entry];
-            admin_matches++;
-        }
         if (expose_qmi_wds_profile_apn_equals(&apn, internet_apn)) {
             resolved.internet = profiles.indices[entry];
             internet_matches++;
         }
     }
-    if (ims_matches != 1u || admin_matches != 1u ||
-            internet_matches != 1u) {
-        printf("wds_profile_resolution result=failed reason=expected-apn-cardinality subscription=1 ims_matches=%u admin_matches=%u internet_matches=%u profile_writes=0\n",
-            ims_matches, admin_matches, internet_matches);
+    if (ims_matches != 1u || internet_matches != 1u) {
+        printf("wds_profile_resolution result=failed reason=expected-apn-cardinality subscription=1 ims_matches=%u internet_matches=%u admin_profile_policy=apn-only profile_writes=0\n",
+            ims_matches, internet_matches);
         errno = ENOENT;
         goto failed;
     }
@@ -1889,11 +1881,10 @@ static int resolve_runtime_wds_profiles(void) {
     runtime_wds_profiles = resolved;
     printf("wds_profile_selection role=ims subscription=1 apn=ims resolved_index=%u retarget_start_assumed_index=2 legacy_control_assumed_index=1 start_drift=%u control_drift=%u\n",
         resolved.ims, resolved.ims != 2u, resolved.ims != 1u);
-    printf("wds_profile_selection role=admin subscription=1 apn=linkloca resolved_index=%u retarget_assumed_index=absent drift=not-comparable\n",
-        resolved.admin);
+    puts("wds_profile_selection role=admin subscription=global apn=linkloca profile_policy=apn-only profile_tlv=absent oracle=20260823T055145Z");
     printf("wds_profile_selection role=internet subscription=1 apn=fast.t-mobile.com resolved_index=%u retarget_assumed_index=1 drift=%u\n",
         resolved.internet, resolved.internet != 1u);
-    puts("wds_profile_resolution result=ready subscription=1 profile_type=3gpp access=read-only profile_writes=0");
+    puts("wds_profile_resolution result=ready subscription=1 profile_type=3gpp required_apns=ims,fast.t-mobile.com admin_profile_policy=apn-only access=read-only profile_writes=0");
     close(client.fd);
     return 0;
 
@@ -9027,7 +9018,7 @@ static int run_wds_admin(void) {
     int result;
 
     if (runtime_wds_profiles.ready != 1u) {
-        puts("admin_wds result=profile-resolution-missing role=admin");
+        puts("admin_wds result=profile-resolution-missing roles=ims,internet");
         return 1;
     }
 
@@ -9036,28 +9027,17 @@ static int run_wds_admin(void) {
             setup_wds_context_client(&ipv6, 1, 0xff, 6,
                 "admin_wds_ipv6") != 0)
         goto failed;
-    {
-        const char apn[] = "linkloca";  /* T-Mobile admin PDN (oracle) */
-        uint8_t profile_3gpp = runtime_wds_profiles.admin;
-        uint8_t family = 6;
-        uint16_t extended_technology = 0x8888;
-        uint8_t call_type = 1;
-
-        append_tlv(request, sizeof(request), &request_length, 0x14,
-            apn, sizeof(apn) - 1);
-        append_tlv(request, sizeof(request), &request_length, 0x31,
-            &profile_3gpp, sizeof(profile_3gpp));
-        append_tlv(request, sizeof(request), &request_length, 0x19,
-            &family, sizeof(family));
-        append_tlv(request, sizeof(request), &request_length, 0x34,
-            &extended_technology, sizeof(extended_technology));
-        append_tlv(request, sizeof(request), &request_length, 0x35,
-            &call_type, sizeof(call_type));
+    if (expose_qmi_wds_build_admin_start_request(request, sizeof(request),
+            &request_length) != 0) {
+        puts("admin_wds phase=request result=exact-wire-build-failed");
+        goto failed;
     }
+    printf("admin_wds phase=request contract=apn-only-055145Z bytes=%zu profile_tlv=absent\n",
+        request_length);
     // Stock establishes this modem-administration context on mux 1 before
-    // creating the subscription-2 IMS context. The request contains only the
-    // reviewed carrier APN, its read-only resolved profile index, and fixed
-    // bearer selectors, never credentials.
+    // creating the subscription-2 IMS context. Preserve the exact successful
+    // APN-only wire shape: linkloca plus fixed bearer selectors, no profile
+    // index and never credentials.
     // @ref LLP 0157#17b-phone-call — native IMS registration must reproduce
     // its carrier-administration predecessor rather than borrow Android data.
     result = qmi_request(&ipv6, 0x0020, request, request_length, response,

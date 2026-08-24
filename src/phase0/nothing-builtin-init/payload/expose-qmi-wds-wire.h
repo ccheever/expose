@@ -18,6 +18,7 @@
 #define EXPOSE_QMI_WDS_PROFILE_TYPE_3GPP 0x00u
 #define EXPOSE_QMI_WDS_PROFILE_LIST_MAX 32u
 #define EXPOSE_QMI_WDS_PROFILE_APN_MAX 100u
+#define EXPOSE_QMI_WDS_ADMIN_START_REQUEST_SIZE 24u
 #define EXPOSE_QMI_WDS_CONNECTION_STATUS_UNKNOWN 0x00u
 #define EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED 0x01u
 #define EXPOSE_QMI_WDS_CONNECTION_STATUS_CONNECTED 0x02u
@@ -1419,6 +1420,48 @@ static inline int expose_qmi_wds_build_get_profile_settings_request(
     request[4] = profile_index;
     *request_length = 5u;
     return 0;
+}
+
+/*
+ * Exact T-Mobile administration-PDN Start Network payload accepted by the
+ * successful native-call run 20260823T055145Z.  linkloca is an APN selector,
+ * not an enumerable-profile dependency: deliberately omit profile TLV 0x31.
+ *
+ * @ref LLP 0157#17b-phone-call — the native path may consume stock-provisioned
+ * profiles read-only, but must not invent an admin profile or change the
+ * already-proven APN-only admin wire contract.
+ */
+static inline int expose_qmi_wds_admin_start_request_is_exact(
+        const uint8_t *request, size_t request_length) {
+    static const uint8_t expected[] = {
+        0x14u, 0x08u, 0x00u,
+        'l', 'i', 'n', 'k', 'l', 'o', 'c', 'a',
+        0x19u, 0x01u, 0x00u, 0x06u,
+        0x34u, 0x02u, 0x00u, 0x88u, 0x88u,
+        0x35u, 0x01u, 0x00u, 0x01u,
+    };
+
+    return request != NULL && request_length == sizeof(expected) &&
+        memcmp(request, expected, sizeof(expected)) == 0;
+}
+
+static inline int expose_qmi_wds_build_admin_start_request(
+        uint8_t *request, size_t capacity, size_t *request_length) {
+    static const uint8_t expected[] = {
+        0x14u, 0x08u, 0x00u,
+        'l', 'i', 'n', 'k', 'l', 'o', 'c', 'a',
+        0x19u, 0x01u, 0x00u, 0x06u,
+        0x34u, 0x02u, 0x00u, 0x88u, 0x88u,
+        0x35u, 0x01u, 0x00u, 0x01u,
+    };
+
+    if (request == NULL || request_length == NULL ||
+            capacity < sizeof(expected))
+        return -1;
+    memcpy(request, expected, sizeof(expected));
+    *request_length = sizeof(expected);
+    return expose_qmi_wds_admin_start_request_is_exact(request,
+        *request_length) ? 0 : -1;
 }
 
 static inline int expose_qmi_wds_parse_profile_list_response(
