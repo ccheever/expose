@@ -1,7 +1,7 @@
 # Rung 17b Stage 2 — native T-Mobile call audio (AudioReach/AGM two-way voice)
 
 **Opened:** 2026-08-23
-**Status:** open and held for IMS throttle expiry (Image 210 graph verified; two Step 2 arms stopped pre-call on repeated IMS WDS QMI error 14; acoustic proof pending)
+**Status:** open and held for a fresh-stock-IMS validation relay (Image 210 graph verified; APN-only admin contract implemented; Image 214 failed closed because the previously connected stock IMS profile had aged out; acoustic proof pending)
 **Depends on:** Stage 1 (native T-Mobile VoLTE call rings + connects) — DONE, see
 `docs/exact-drm-pixel-runs/20260823T0545Z-n-clear-rung17b-native-tmobile-ims-registered.md`
 and memory [[rung17b-ims-dcm-discovery]].
@@ -384,3 +384,184 @@ CONNECTED, with build 2601281407, slot `_a`, airplane mode 0, and both SIMs
 loaded. Leave it in this state for approximately 45–60 minutes from the
 `21:56:34Z` stock-kernel restoration before even considering another arm; a
 new explicit owner relay is still mandatory.
+
+### 2026-08-24 runtime-profile resolver and stock-warm-up discrimination
+
+The later dwell retry and an exact-Image-199 unarmed A/B both failed before
+native IMS registration, which excluded Image 210's joint audio supervision as
+the cause. Earlier `INVALID_PROFILE_ID` 235 and `ACL_FAILURE` 1042 results then
+motivated a read-only runtime WDS resolver shared by the Image-199 call lineage
+and Image-210 Stage-2 lineage. Its profile request allowlist contains only Get
+Profile List (`0x002a`) and Get Profile Settings (`0x002b`); create, modify,
+and delete operations are structurally excluded.
+
+Corrected call-only Image 212 has boot SHA-256
+`bb0f647b0c234d631fad854580de18c00a9f89c1a77e1410928b823a6ea8a7c2`
+and derives from Image 199 at commit
+`ff8df0ba93ddcd4ef74877d7e27e7bdd42ced45b`. Stage-2 Image 213 has boot
+SHA-256
+`e6c31a0f68d1100900b8d5d61e27bf2a97c59810b4d8c62f310069295a51672f`
+and derives from Image 210 at commit
+`ba55bd4028b55f345ec26e59f12899e59a0c1497`. Both embed the same resolver
+binary, SHA-256
+`5a8fc4372028c591544118467812f2109f9fe8e8add77808b77e5452f661c009`.
+Image 213 has not been booted.
+
+The first real resolver run is retained at
+`/home/ccheever/n-clear-rung17b-dcm-discovery-call/runs/20260824T014433Z`.
+After a successful subscription-1 bind and explicit 3GPP profile-type query,
+the table contained only index 1 `fast.t-mobile.com`; both `ims` and
+`linkloca` were absent. Resolution failed closed before any bearer Start or
+dial. The trailing `phase=get-profile-settings ... errno=2` line is a stale
+phase label plus locally assigned cardinality `ENOENT`, not a failed by-index
+fallback; the only settings read, index 1, succeeded.
+
+The successful Stage-1 run `20260823T055145Z` did not enumerate the table, but
+its hardcoded profile-2 IMS Start succeeded, mux 2 connected, and IMSA
+registered. Profile 2 therefore existed then. Its admin Start also connected,
+but the exact request was APN-only:
+
+```text
+TLV 0x14: APN "linkloca"
+TLV 0x19: IP family 6
+TLV 0x34: extended technology 0x8888
+TLV 0x35: call type 1
+TLV 0x31: absent
+```
+
+That last row matters: Stage 1 did not depend on an enumerable admin profile.
+The first resolver implementation changed this proven wire contract by
+requiring a `linkloca` table match and adding profile-index TLV `0x31` to the
+admin Start.
+
+One owner-authorized, unarmed stock-warm-up A/B is retained at
+`/home/ccheever/n-clear-rung17b-dcm-discovery-call/runs/20260824T015354Z`.
+Before airplane de-registration, a reduced stock snapshot proved the T-Mobile
+IMS PDN on phone 0/subscription 2/APN `ims` was currently CONNECTED. The exact
+same Image 212 then enumerated six subscription-1 3GPP profiles:
+
+```text
+1 fast.t-mobile.com
+2 ims
+3 sos
+4 tmus
+5 h2g2
+6 pcweb.tmobile.com
+```
+
+Thus stock IMS warm-up **does** reprovision `ims` at the historical index 2,
+but it does **not** create an enumerable `linkloca` profile. The resolver
+closed on `ims_matches=1 admin_matches=0 internet_matches=1`; it issued no
+profile write, WDS Start, dial-go, call, or acoustic capture. Exact stock was
+restored with airplane mode 0, both SIMs loaded, fastboot absent, and the lock
+free.
+
+#### Owner decision and Image-214 freshness result
+
+The owner selected the evidence-matched contract:
+
+1. require a reduced stock T-Mobile IMS-CONNECTED warm-up gate before the
+   existing airplane `POWER_OFF` plus 30-second isolation transaction;
+2. runtime-resolve exactly one `ims` and one `fast.t-mobile.com` profile;
+3. keep the bounded full table dump and fail closed if either profile is
+   absent or ambiguous;
+4. retain `linkloca` as the fixed carrier APN on the APN-only admin Start,
+   with ext-tech `0x8888`, family 6, and call type 1, and emit no profile TLV;
+5. keep the compile-time read-only profile-message allowlist and
+   `profile_writes=0`; and
+6. add an exact-wire unit test proving the admin request contains the four
+   admitted TLVs and cannot acquire TLV `0x31` accidentally.
+
+The contract is implemented identically in both descendant lineages. The
+call-only commit is `a5e75c09ef6a54665660ed25b84355837aca5880`; its Image 214
+boot SHA-256 is
+`d9a8a02d7c7ef117800e035ff5d2e3d35b222052ff6740db74a4f9278beeee3b`.
+The Stage-2 commit is `e78292a278b7ec8479376566a14d5dfcf70008d3`; its unbooted
+Image 215 boot SHA-256 is
+`a7d4f1167f2db325783326d9430908883d237454512081d7bba03e658be3bdfd`.
+Both embed `expose-qmi-cellular` SHA-256
+`08ce58bcf7b1ec0ecad3202a06adbae11029218434946a28d68ded585a308857`.
+The exact-wire test requires the 24-byte four-TLV APN-only request and mutates
+each byte to prove that no deviation, including TLV `0x31`, passes. Image 215
+reuses the exact Image-210 AGM and FastRPC binaries and remains unbooted.
+
+The one authorized unarmed Image-214 run is retained at
+`/home/ccheever/n-clear-rung17b-dcm-discovery-call/runs/20260824T033519Z`.
+Its preflight proved stock T-Mobile IMS `CONNECTED`, but the retained last
+connection event was approximately 98 minutes old. After verified
+`POWER_OFF`, 30 seconds of isolation, and native boot, the bounded table again
+contained only profile 1 `fast.t-mobile.com`; `ims` index 2 was absent.
+Resolution therefore failed closed before the APN-only admin request, any
+bearer Start, IMS-DCM PDP activation, dial authorization, call, or acoustic
+capture. The restored admin wire shape consequently passed host/build gates
+but was not exercised on-device.
+
+This refines the warm-up contract: a stock IMS connection that remains marked
+`CONNECTED` is insufficient once its provisioning event is old. In the
+six-profile run `20260824T015354Z`, the retained connection event was only
+about six minutes old; in Image 214 it was about 98 minutes old. The next
+validation must require a demonstrably fresh stock IMS registration event,
+not merely a currently-connected registry row. No second boot is authorized
+by this result. N-CLEAR was independently restored to exact stock build
+2601281407, slot `_a`, airplane mode 0, both SIMs `LOADED`, the stock-kernel
+hash, fastboot absent, and the lock free. Hold for the owner's relay; Image 215
+must remain unbooted and automated tone detection remains unarmed. The
+raw/protected loudspeaker remains excluded in all cases.
+
+##### Ephemerality audit and tightened pre-run recipe
+
+The two stock snapshots are identical on every retained subscription and
+platform selector: exact build/kernel/slot, airplane mode 0, both SIMs loaded,
+T-Mobile subscription 2 on slot 0 as active/default data and default phone,
+both voice and data registry records registered, and T-Mobile IMS reported
+currently `CONNECTED`. They differ only in the age of the retained T-Mobile
+IMS data event and the later native table result:
+
+| Run | Age of last stock IMS-data `CONNECTED` event | Native 3GPP table |
+| --- | ---: | --- |
+| `20260824T015354Z` | about 5m57s | six entries; `ims` at index 2 |
+| `20260824T033519Z` | about 98m01s | one entry; only `fast.t-mobile.com` |
+
+An audit of every retained `/home/ccheever/**/timeline.txt` records only one
+completed N-CLEAR temporary-to-stock round trip between those two preflight
+snapshots: Image 212 returned to fastboot at `01:56:40Z`, requested stock boot
+at `01:56:43Z`, and restored stock at `01:57:15Z`. The later snapshot's
+`18:57:17` local stock IMS-data event aligns with that restoration. No other
+recorded N-CLEAR `fastboot_boot_begin` exists before the Image-214 transaction.
+Builder failures are not phone boot cycles. Unlogged manual activity cannot be
+excluded, but the retained evidence does not support “many intervening device
+boots.” It does establish that a long-lived stock `CONNECTED` row is not a
+proxy for an enumerable IMS profile. With only these two points, elapsed-time
+decay and loss across the one temporary-to-stock cycle are not independently
+identified; the admission recipe should make that distinction irrelevant.
+
+Proposed tightened transaction, to be implemented only on a later owner
+relay:
+
+1. Finish the build, staging, SHA gates, peer setup, and all non-phone work
+   before acquiring the N-CLEAR lock or beginning warm-up.
+2. On exact stock, force one fresh full T-Mobile IMS **data** transition:
+   airplane on and verified `POWER_OFF`, then airplane off; require a new
+   T-Mobile IMS APN `CONNECTED` event whose timestamp is after this warm-up
+   began. SIP/IMS registration or an old currently-connected row alone cannot
+   satisfy the gate.
+3. While stock remains up, use only WDS Get Profile List/Settings on the
+   T-Mobile subscription to take a bounded preboot table snapshot. Require
+   exactly one `ims` and one `fast.t-mobile.com`; record their runtime indices
+   and `profile_writes=0`. If a safe stock-side read-only WDS path is not
+   available, stop and solve that admission mechanism instead of weakening the
+   gate.
+4. With no intervening reboot, build, wait, or unrelated device action,
+   immediately perform the required final airplane `POWER_OFF` de-registration
+   and fresh 30-second isolation, then temp-boot the already-staged artifact.
+5. Make the target resolver's first data-plane action repeat the same bounded
+   read-only enumeration before any admin/IMS/internet Start. This catches a
+   profile lost during the final airplane transition. Continue only if `ims`
+   and `fast.t-mobile.com` are still unique; admin remains the exact APN-only
+   `linkloca` request with no profile TLV.
+6. Any stale event, missing/ambiguous profile, table disagreement, or warm-up
+   timeout restores exact stock and ends the transaction without a retry.
+
+This is a procedural admission change, not authority for another build or
+boot. No native or host component may create, modify, or delete a modem
+profile.

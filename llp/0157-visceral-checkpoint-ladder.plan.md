@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-23 (rung 17b connected an outgoing native T-Mobile VoLTE call; Stage-2 Image 210 repeatedly passed the guarded receiver-earpiece and handset-mic graph gate, but two armed boots stopped before dialing on IMS WDS QMI error 14; hold for throttle expiry before any further acoustic attempt; N-BLACK-CASE stage 7b completed and exact stock was restored)
+**Revised:** 2026-08-24 (rung 17b connected an outgoing native T-Mobile VoLTE call; the runtime read-only WDS resolver now shares the Image-199 call and Image-210 audio lineages; a controlled stock warm-up expanded N-CLEAR's table from one internet profile to six and restored `ims` at index 2, but `linkloca` remained absent and the resolver failed closed; hold for the admin-profile contract decision before any armed acoustic attempt; N-BLACK-CASE stage 7b completed and exact stock was restored)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -6924,6 +6924,158 @@ and eight IMS Starts rejected with error 14. Treat this as network/modem IMS
 state, retain N-CLEAR untouched on exact stock with its stock IMS PDN connected,
 and wait 45–60 minutes from the `21:56:34Z` restoration before considering any
 new explicitly authorized attempt.
+
+##### 2026-08-24: runtime read-only WDS profile resolution (Images 212/213)
+
+Later evidence exonerated the Image-210 call-audio supervision itself. A
+one-hour dwell retry still received QMI error 14, and a single unarmed A/B boot
+of the exact successful Image-199 artifact also received no IMS-DCM PDP
+activation and never made IMSA ready. Across the retained windows the modem
+had variously selected T-Mobile, requested Verizon's `vzwims`, or requested no
+IMS PDP at all while stock continued to mutate subscription state. Earlier
+native starts had also surfaced `INVALID_PROFILE_ID` 235 and `ACL_FAILURE`
+1042. The owner therefore accepted persistent stock-managed WDS profile drift
+as the working root cause and required native bring-up to stop treating profile
+indices as stable ABI.
+
+The shared resolver has a deliberately narrow contract. On a new WDS client it
+binds subscription 1, sends read-only Get Profile List for explicit 3GPP
+profile type 0, reads each returned APN with Get Profile Settings, and requires
+exactly one case-insensitive match for each of `ims`, `linkloca`, and
+`fast.t-mobile.com`. The table is capped at 32 entries and APNs at 100 bytes.
+Only message IDs `0x002a` and `0x002b` pass its compile-time request allowlist;
+create, modify, and delete operations are structurally excluded. Missing or
+ambiguous APNs produce a bounded table dump and close every bearer/dial gate.
+The resolved indices, rather than retarget constants, feed the admin, IMS,
+private IMS-control, historical second-start, and internet Start paths.
+
+The same resolver source and binary are present in both descendant lineages:
+
+- call-only Image 212 derives from Image 199 at commit
+  `ff8df0ba93ddcd4ef74877d7e27e7bdd42ced45b`; boot SHA-256 is
+  `bb0f647b0c234d631fad854580de18c00a9f89c1a77e1410928b823a6ea8a7c2`;
+- receiver-earpiece Stage-2 Image 213 derives from Image 210 at commit
+  `ba55bd4028b55f345ec26e59f12899e59a0c1497`; boot SHA-256 is
+  `e6c31a0f68d1100900b8d5d61e27bf2a97c59810b4d8c62f310069295a51672f`;
+- both embed `expose-qmi-cellular` SHA-256
+  `5a8fc4372028c591544118467812f2109f9fe8e8add77808b77e5452f661c009`.
+
+The first Image-212 staging attempt mistakenly combined the Image-210 payload
+tree with a call-only archive. Unarmed run `20260824T013016Z` therefore stopped
+at payload line 78 when the Stage-2-only `/vendor/dsp` mount target was absent;
+the resolver never ran, and any zero-valued profile summary from that run was
+only an uninitialized downstream aggregate. The invalid artifact and partial
+Builder outputs were retained under explicit `failed-*` suffixes. Corrected
+Image 212 is built from the true Image-199 tree, contains neither the Stage-2
+flag nor a DSP mount/staging reference, and retains the Image-199 root topology.
+
+The replacement unarmed run is retained at:
+
+```text
+/home/ccheever/n-clear-rung17b-dcm-discovery-call/runs/20260824T014433Z
+```
+
+It observed radio `POWER_OFF` at `01:44:36Z`, completed the independent
+30-second isolation timer at `01:45:06Z`, and began fastboot at `01:45:18Z`.
+This time the resolver genuinely executed. Subscription 1 accepted the bind,
+and the explicit-3GPP list response contained exactly one entry: profile 1,
+APN `fast.t-mobile.com`. The cardinalities were `ims=0`, `linkloca=0`, and
+`fast.t-mobile.com=1`, so resolution failed closed before any WDS Start or
+IMS-DCM PDP activation. Relative to the retarget assumptions, the internet
+profile still equals assumed index 1; IMS cannot resolve and therefore cannot
+validate assumed Start index 2 or legacy-control index 1; admin cannot resolve
+at all. The retained reduced stock snapshot records T-Mobile as active/default
+data subscription 2 on slot 0 and Verizon as subscription 1 on slot 1, while
+the QMI resolver's subscription-1 binding returned the T-Mobile internet APN.
+
+No profile write, bearer start, dial-go, peer call, or acoustic capture
+occurred. The controller remained `armed=0` and closed with `go_sent=0`.
+Postflight independently verified exact stock build 2601281407, slot `_a`,
+airplane mode 0, both SIMs `LOADED`, stock-kernel SHA-256
+`5cb318637c95ee126e37a6ea34a8cee68fd9c64845f1ee83985ec45f233ddec9`,
+fastboot absent, and the N-CLEAR lock free. Per the fail-closed contract, hold
+here. The trailing `phase=get-profile-settings ... errno=2` line is not a
+failed by-index fallback: no fallback exists in this image. The loop's real
+Get Profile Settings for index 1 succeeded, then the cardinality failure
+assigned local `ENOENT` while retaining the last phase label.
+
+The retained successful Stage-1 run `20260823T055145Z` has no table
+enumeration. It nevertheless proves that IMS profile index 2 existed at that
+time: the hardcoded profile-2 Start returned success, mux 2 connected, and
+IMSA registered. Its `linkloca` admin Start also connected, but that request
+was APN-only and carried no profile-index TLV, so it does not prove that an
+enumerable admin profile ever existed.
+
+The owner next authorized one read-only stock-warm-up discrimination. Stock's
+reduced telephony snapshot showed T-Mobile IMS on phone 0/subscription 2/APN
+`ims` currently `CONNECTED` before any radio mutation. The exact same Image
+212 and isolation recipe then ran unarmed; evidence is retained at:
+
+```text
+/home/ccheever/n-clear-rung17b-dcm-discovery-call/runs/20260824T015354Z
+```
+
+The table expanded from one to six entries: index 1
+`fast.t-mobile.com`, index 2 `ims`, index 3 `sos`, index 4 `tmus`, index 5
+`h2g2`, and index 6 `pcweb.tmobile.com`. This confirms the procedural half of
+the hypothesis: normal stock IMS bring-up reprovisioned the missing IMS
+profile at the exact historical index. It did **not** create an enumerable
+`linkloca` profile. Resolution therefore still failed closed with
+`ims_matches=1 admin_matches=0 internet_matches=1`, zero profile writes, zero
+WDS Starts, and zero dial-go. The modem independently sent two IMS-DCM
+PDP_ACTIVATE requests during the bounded observation, but no IMS bearer was
+started and IMSA did not become ready.
+
+The evidence established that `linkloca` is intentionally APN-only: the known
+successful Stage-1 admin request used the APN and fixed ext-tech/call-type
+selectors without a profile index. The owner subsequently directed the shared
+resolver to require only `ims` and `fast.t-mobile.com`, retain `linkloca` on
+the exact APN-only Start, and keep the read-only fail-closed table contract.
+The warm-up run restored exact stock build 2601281407, slot `_a`, airplane mode
+0, both SIMs `LOADED`, the exact stock-kernel hash, fastboot absent, and the
+N-CLEAR lock free. Image 213 remains unbooted, and no armed tone-detect call is
+authorized by this evidence.
+
+##### 2026-08-24: APN-only admin contract and stock-warm-up freshness
+
+The shared contract change is committed in the Image-199 call-only lineage as
+`a5e75c09ef6a54665660ed25b84355837aca5880` and in the Image-210 Stage-2
+lineage as `e78292a278b7ec8479376566a14d5dfcf70008d3`. It resolves exactly one
+`ims` and one `fast.t-mobile.com` profile on subscription 1, retains the
+bounded table dump, and emits no profile writes. Admin uses the exact 24-byte
+`20260823T055145Z` request: APN `linkloca`, family 6, extended technology
+`0x8888`, and call type 1, with profile TLV `0x31` absent. The host exact-wire
+test rejects every one-byte mutation.
+
+Call-only Image 214 has boot SHA-256
+`d9a8a02d7c7ef117800e035ff5d2e3d35b222052ff6740db74a4f9278beeee3b`.
+Unbooted receiver-earpiece Image 215 has boot SHA-256
+`a7d4f1167f2db325783326d9430908883d237454512081d7bba03e658be3bdfd`;
+it reuses the exact Image-210 AGM and FastRPC binaries. Both embed
+`expose-qmi-cellular` SHA-256
+`08ce58bcf7b1ec0ecad3202a06adbae11029218434946a28d68ded585a308857`.
+
+The single authorized unarmed Image-214 validation is retained at:
+
+```text
+/home/ccheever/n-clear-rung17b-dcm-discovery-call/runs/20260824T033519Z
+```
+
+The stock preflight reported T-Mobile IMS currently `CONNECTED`, but its last
+retained connection event was approximately 98 minutes old. Native enumeration
+then returned only profile 1 `fast.t-mobile.com`; `ims` index 2 was absent.
+Resolution failed closed before the APN-only admin request, any WDS Start,
+PDP_ACTIVATE, dial authorization, call, or acoustic capture. This does not
+invalidate the APN-only wire contract; that request was never reached.
+
+By contrast, the six-profile run `20260824T015354Z` followed a stock IMS
+connection event only about six minutes old. The procedural gate must therefore
+prove a fresh stock IMS registration event within a bounded interval, not just
+accept a stale `CONNECTED` registry row whose dynamically provisioned profile
+has already disappeared. Image 214 restored exact stock build 2601281407, slot
+`_a`, airplane mode 0, both SIMs `LOADED`, the exact stock-kernel hash,
+fastboot absent, and the N-CLEAR lock free. No second validation or armed
+tone-detect run follows without a new owner relay; Image 215 remains unbooted.
 
 ### 17c. SMS
 
