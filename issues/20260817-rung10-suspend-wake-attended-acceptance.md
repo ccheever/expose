@@ -1112,7 +1112,25 @@ a host change can be built; (b) coordinate N-SILVER access with the rung-17b
 VOICE session (expose-68), which also needs N-SILVER (auto-answer) and whose
 runs contend for the same phone.
 
-### Re-baseline recipe (build-env recovery is de-risked; all pieces located)
+### Build-env RECOVERED (2026-08-24) — template extracted from the boot.img
+
+The deleted rung-10 initramfs template was recovered **exactly** from the
+candidate-330 boot.img (the initramfs is a gzip CPIO baked into the kernel
+Image: `unpack_bootimg` → find gzip magic → `zlib` decompress the blob starting
+`070701` → `cpio -idmu`). This recovered every file including the 3 FocalTech
+touch modules (`ft3683g`, `spi-msm-geni`, `touchpanel_event_notify`) that
+existed nowhere else on the builder, plus `expose-tool` `a9ee3ff4` and
+`expose-modules.load` `98cd850a` (both matching the original pins). Backed up
+durably at `~/expose-build/rung10/rung10-initramfs-template-recovered.tgz` and
+placed at source label `bootimg-exactphone-n-silver-rung10-rebaseline-recovered`
+(SOURCE_ROOT + the 330 boot.img `fc625ea4`). The re-baselined build script is
+`scripts/build-nothing-phone-exact-rung10-system-freeze-rebaseline.sh` (SOURCE_*
+pins set to the recovered root: init `71e88448`, host `b7153014`, tool
+`a9ee3ff4`, payload `04673e5b`, modules `98cd850a`, boot `fc625ea4`). rung-10
+candidates can be built again. Method recorded for reuse. Superseded recipe
+below (kept for reference):
+
+### Re-baseline recipe (superseded by the exact recovery above)
 
 The deleted rung-10 initramfs template is fully reconstructable on
 `expo-build-1000` — every input survives or is extractable:
