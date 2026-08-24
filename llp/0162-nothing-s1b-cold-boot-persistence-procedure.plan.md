@@ -1,8 +1,8 @@
 # LLP 0162: Nothing S1b Cold Boot And Persistence Procedure
 
 **Type:** Plan
-**Status:** Active (stage 7a complete; N-BLACK-CASE stage 7b authorized and temporary-boot validated)
-**Revised:** 2026-08-23 (candidate 011 completed the full nonpersistent Exact session and restored stock; attended cold boot remains)
+**Status:** Active
+**Revised:** 2026-08-23 (candidate 012 completed the untethered cold boot; exact stock restored)
 **Systems:** Storage, Boot, Stage0, Display, Recovery, Operations, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-08
@@ -19,9 +19,9 @@ in-principle authorization was recorded with the explicit rider that "the
 concrete procedure should still be reviewed before it runs."
 
 The original 2026-08-08 revision was written entirely on paper. Stage 7a has
-since run to completion, and §6.5 now records the live N-BLACK-CASE baselines,
-exact artifacts, runner, and read-only preflight for the authorized stage-7b
-session.
+since run to completion, and §6.5 records the completed N-BLACK-CASE stage-7b
+session: live baselines, exact artifacts, temporary validation, sole
+`boot_a` write, host-command-free cold boot, and exact-stock restore.
 
 Its central recommendation is to **split rung 7 into two stages** and to run
 only the first one under the authority that already exists:
@@ -41,7 +41,8 @@ Both stages are specified below. Stage 7a completed on N-SILVER on 2026-08-12.
 On 2026-08-23 the owner explicitly directed the project to achieve rung 7b on
 N-BLACK-CASE. That instruction authorizes the device-specific `boot_a`
 flash/restore sequence in §6.5; it does not authorize any other partition or
-unit. The on-panel observation remains an attended human boundary.
+unit. The owner supplied the attended on-panel observation on 2026-08-23/24
+UTC, and the device was immediately returned to exact stock.
 
 ## 1. Scope and claim
 
@@ -66,10 +67,10 @@ following hold on one unit:
 
 ### What this Plan claims
 
-Stage 7a is complete on N-SILVER. For stage 7b, the owner's 2026-08-23 request
-authorizes the concrete N-BLACK-CASE procedure in §6.5. Preparation and the
-read-only preflight have passed; the persistent write, untethered power-on,
-on-panel observation, and exact-stock restore have not yet run.
+Stage 7a is complete on N-SILVER. Stage 7b is complete on N-BLACK-CASE under
+the owner's 2026-08-23 device-specific direction: the sole persistent
+`boot_a` write, host-command-free untethered power-on, owner on-panel
+observation, and exact-stock restore all passed. §6.5 records the evidence.
 
 Charlie's recorded authorization — "It's fine whenever you want to do it. I
 got these phones for this purpose." — is scoped by LLP 0157 to the *lane*:
@@ -392,7 +393,7 @@ See §6.5.
 8. **Leave metadata in place.** LLP 0120: "Do not erase metadata unless
    recovery requires it or the board explicitly schedules cleanup."
 
-### 6.5 Stage 7b — authorized for N-BLACK-CASE only
+### 6.5 Stage 7b — completed on N-BLACK-CASE only
 
 The owner's 2026-08-23 directive to achieve rung 7b on N-BLACK-CASE is the
 separate decision Q4 required. The authorized device and immutable inputs are:
@@ -400,8 +401,8 @@ separate decision Q4 required. The authorized device and immutable inputs are:
 - serial `00333366J002730`, product `FroggerPro`, EEA installed build
   `2604241447`, current slot `a`, bootloader `unlocked=yes`, bootloader-fastboot
   `is-userspace=no`, `boot_a` size `0x6000000`;
-- candidate `rung7b-cold-boot-011.img`, size `100663296`, SHA-256
-  `2809ccae88c7b87b0480dca0c50eb504fe9ee613392246c3eaabd670ad1410f4`;
+- candidate `rung7b-cold-boot-012.img`, size `100663296`, SHA-256
+  `fb7c6b002649a22658185c19d21e22bb4b21b967b7cb3dcee961fa500e392377`;
 - exact published `2604241447` stock `boot.img` restore, size `100663296`,
   SHA-256
   `9fd6503e2e8fd464b76cb1ce890050be2d0f8dec725bca86fdf935dac484beb6`;
@@ -425,31 +426,48 @@ exact 260424 release that tuple rebooted before replacement PID 1, while the
 release's DT-supplied ramoops region remains present. The SHA-pinned init delta
 retries pmsg node creation after vendor-module loading; stock shell permissions
 still prevent reading `/sys/fs/pstore`, so timing and artifact provenance are
-the machine-readable temporary-boot evidence.
+the machine-readable temporary-boot evidence. Candidate 011's pre-routing
+DONE test could consume a real first contact. Candidate 012 deterministically
+replaces that one AArch64 branch with `nop`, producing host SHA-256
+`481942b6…b0a262`; its init, payload, tool, donor, and module closure are
+otherwise unchanged.
 
 Partitions touched: **`boot_a` only.** The ordered procedure is:
 
 1. Run `--preflight`; require exact image hashes, stock Android fingerprint,
    slot `a`, unlocked bootloader state, battery at least 50%, and the named
    stock `/proc/version` fragment. Candidate 011 passed in bundle
-   `20260823T104935Z-preflight`.
+   `20260823T104935Z-preflight`; candidate 012 repeated the same checks in its
+   temporary and flash invocations.
 2. Run `--temporary-boot`. The owner must see the Expose direct-scroll surface
    on the phone. Recover to stock Android before the persistent phase. The
-   machine half passed in `20260823T104945Z-temporary-boot`: the candidate ran
-   the complete 300-second Exact attended window, returned to fastboot after
-   340 seconds, and the runner verified exact stock Android. Owner visual/touch
-   confirmation remains a prerequisite for step 3.
+   final candidate-012 run `20260823T234301Z-temporary-boot` passed: the owner
+   saw the list move, ACM recorded 367 accepted scroll events and 396 accepted
+   atomic DRM submissions without an explicit failure, the candidate returned
+   to fastboot after 339 seconds, and the runner verified exact stock Android.
 3. Run `--flash`. The runner enters bootloader fastboot, repeats the serial,
    product, slot, lock-state, userspace, partition-size, and image-hash checks,
    executes only `fastboot -s 00333366J002730 flash boot_a <candidate>`, and
    deliberately leaves the device in fastboot. It does not issue `reboot`.
+   This passed in `20260823T234933Z-flash`.
 4. The owner physically selects **Power off**, disconnects USB, and presses
    Power. No host command may occur between power-off and the observation.
    Rung 7b passes only if Expose reaches its direct-scroll surface on-panel.
+   The owner performed that sequence without an intervening host command and
+   reported seeing the Expose list on N-BLACK-CASE.
 5. Reconnect USB. Let the bounded stage0 path return to fastboot, or use the
    documented physical bootloader chord. Run `--restore`; it writes only the
    exact stock image to `boot_a`, reboots, and requires the full EEA stock
-   fingerprint and stock `/proc/version` fragment to return.
+   fingerprint and stock `/proc/version` fragment to return. The candidate
+   returned to fastboot on its own; `20260824T000636Z-restore` restored exact
+   stock build `2604241447`, slot `a`, fingerprint, and kernel.
+
+The evidence summaries and their hashes are collected in
+`docs/exact-drm-pixel-runs/20260823T234933Z-n-black-case-rung7b-untethered-cold-boot.md`.
+The owner also reported rough whole-view overscroll and odd item circulation;
+that interaction-quality follow-up is
+`issues/20260823-n-black-case-scroll-overscroll-and-item-circulation.md` and
+does not alter the successful untethered-cold-boot observation.
 
 Do not use unsuffixed `fastboot flash boot`, run `set_active`, or touch
 `boot_b`, `init_boot`, `vendor_boot`, `dtbo`, `vbmeta`, `metadata`, `userdata`,
@@ -735,7 +753,8 @@ Every row must pass. A partial pass is a partial pass and is recorded as one.
 Rows 1–13 passing completes **LLP 0120 S1b** and **LLP 0157 rung 7 stage 7a**
 on N-SILVER. It does **not** complete D6 (which additionally requires the
 Interactive Text Input Contract and a non-operator reproduction), does not
-complete rung 7's untethered cold boot, and does not transfer to N-CLEAR.
+by itself complete rung 7's untethered cold boot, and does not transfer to
+N-CLEAR. Stage 7b was later completed separately on N-BLACK-CASE under §6.5.
 
 ## 10. Open questions for the owner
 
@@ -775,7 +794,8 @@ Stage 7a leaves the power-on path tethered, which is honest but is not what
 rung 7's one-line observable promises. **Answered 2026-08-23:** after stage 7a
 passed, the owner explicitly directed stage 7b on N-BLACK-CASE. §6.5 records
 the device-specific authority, exact-build inputs, sole `boot_a` write, and
-exact-stock restore. This answer does not authorize N-SILVER or another unit.
+exact-stock restore. The authorized sequence completed on 2026-08-23/24 UTC.
+This answer does not authorize N-SILVER or another unit.
 
 **Q5 — Is `/expose-metadata/aconfig/` content live for any current workstream?**
 The target-decision record requires the first destructive run to be scheduled

@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-23 (rung 17b connected an outgoing native T-Mobile VoLTE call; Stage-2 Image 210 repeatedly passed the guarded receiver-earpiece and handset-mic graph gate, but two armed boots stopped before dialing on IMS WDS QMI error 14; hold for throttle expiry before any further acoustic attempt)
+**Revised:** 2026-08-23 (rung 17b connected an outgoing native T-Mobile VoLTE call; Stage-2 Image 210 repeatedly passed the guarded receiver-earpiece and handset-mic graph gate, but two armed boots stopped before dialing on IMS WDS QMI error 14; hold for throttle expiry before any further acoustic attempt; N-BLACK-CASE stage 7b completed and exact stock was restored)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -170,7 +170,7 @@ person in the room sees.
 | 4 | Reproducible known-good build — **complete 2026-08-08** | A clean pinned build boots and repeats tap, text, and haptic proof | complete | routine + attended spot-check |
 | 5 | Direct-manipulation scroll — **complete 2026-08-12** | A list continuously follows a held finger | complete (prove-sampled present, image 201: ~16–25 ms/frame, owner felt it track smoothly) | routine + attended run |
 | 6 | Fling physics | Release coasts and decelerates to a stable stop | days–week | routine + attended run |
-| 7 | Cold boot and persistent rootfs — **stage 7a complete 2026-08-12** (a marker written from the Expose surface survived a physical power cycle); N-BLACK-CASE 7b authorized and staged 2026-08-23 | Power on reaches Expose without the tether and state survives | 7a complete; 7b exact-build preflight and full nonpersistent 300-second Exact session passed, owner-observed cold boot pending | **LLP 0120 S1b; owner-authorized flash** |
+| 7 | Cold boot and persistent rootfs — **stage 7a complete 2026-08-12** (a marker written from the Expose surface survived a physical power cycle); **stage 7b complete 2026-08-23/24 UTC** on N-BLACK-CASE | Power on reaches Expose without the tether and state survives | 7a complete on N-SILVER; 7b candidate 012 reached the Expose list after a host-command-free physical power-off, USB disconnect, and power-on; exact stock restored | **LLP 0120 S1b; owner-authorized flash** |
 | 7c | Trustworthy update and recovery | A good A/B update commits; a deliberately bad one rolls back with user data intact; recovery and factory reset work | high-risk, unstarted | **LLP 0068/0066; destructive writes separately authorized** |
 | 8 | Measured 120 Hz interaction | The proven scroll path presents at measured 120 Hz | prove-sampled decoupling landed (image 201: ~16–25 ms ≈ 40–60 fps, ~7× over 193's ~157 ms); 120 Hz (8.3 ms) still needs the render/aarch64/dirty-rect follow-on | routine + attended run |
 | 9 | Power and thermal sanity | An extended session is stable without diagnostic rail forcing | weeks | routine + attended run |
@@ -682,21 +682,32 @@ actually running `--execute`
 both fixed in `tools/exact-native-host/src/main.rs` (commits `2aea6ed`,
 `587cfb4`) and validated to the tap prompt before the write.
 
-**Stage 7b preparation, 2026-08-23.** The owner directed rung 7b on
+**Stage 7b completion, 2026-08-23/24 UTC.** The owner directed rung 7b on
 N-BLACK-CASE (`00333366J002730`). Its bootloader is unlocked, slot `a`, and the
 installed EEA build remains `2604241447`. Exact published stock `boot.img`
-restore SHA-256 `9fd6503e…beb6` and exact-build candidate 011 SHA-256
-`2809ccae…1410f4` are staged on Bones. Candidate 011 uses the exact 260424
+restore SHA-256 `9fd6503e…beb6` and exact-build candidate 012 SHA-256
+`fb7c6b00…e392377` are staged on Bones. Candidate 012 uses the exact 260424
 boot donor and a 174-row installed-release module closure, including
 replacement of the one changed inherited module rather than carrying it across
-builds. It embeds the known-good static AArch64 N-BLACK rung-6 Exact host and
-payload tool; candidates through 010 accidentally embedded an x86-64 host and
-were ineligible. The serial-pinned runner's read-only preflight passed in
-`20260823T104935Z-preflight`. Its nonpersistent run completed the full
-300-second Exact attended window, returned to fastboot after 340 seconds, and
-restored exact stock in `20260823T104945Z-temporary-boot`. Owner on-panel
-confirmation, the `boot_a` write, host-command-free physical power-on, and
-immediate stock restore remain to run.
+builds. Candidates through 010 accidentally embedded an x86-64 host and were
+ineligible. Candidate 011 corrected the architecture but its pre-routing DONE
+test could consume the first real contact; candidate 012 replaces that one
+static AArch64 branch with a deterministic `nop` and otherwise retains 011's
+pinned init, payload, and tool.
+
+The final attended temporary run, `20260823T234301Z-temporary-boot`, recorded
+367 accepted scroll events and 396 accepted DRM atomic submissions, returned
+to fastboot after 339 seconds, and restored exact stock. The runner then wrote
+only `boot_a` in `20260823T234933Z-flash` and stopped in fastboot. The owner
+physically powered off, disconnected USB, pressed Power, and observed the
+Expose list on-panel without an intervening host command. The bounded image
+returned to fastboot, and `20260824T000636Z-restore` restored only the exact
+stock `boot_a` and verified build `2604241447`, slot `a`, full EEA fingerprint,
+and stock kernel. Stage 7b is complete. The interaction still has visible
+overscroll/item-circulation roughness, tracked separately in
+`issues/20260823-n-black-case-scroll-overscroll-and-item-circulation.md`;
+that does not weaken the cold-boot oracle. Full evidence:
+`docs/exact-drm-pixel-runs/20260823T234933Z-n-black-case-rung7b-untethered-cold-boot.md`.
 
 #### 7c. Trustworthy update and recovery
 

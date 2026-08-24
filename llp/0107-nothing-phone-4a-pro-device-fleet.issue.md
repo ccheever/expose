@@ -5,7 +5,7 @@
 **Systems:** Hardware, Device Support, Operations
 **Author:** Charlie Cheever / Claude Opus 4.6
 **Date:** 2026-04-12
-**Revised:** 2026-08-23 (N-BLACK-CASE rung-7b ARM64 candidate and temporary boot)
+**Revised:** 2026-08-23 (N-BLACK-CASE completed rung 7b and returned to exact stock)
 **Related:** LLP 0091, LLP 0103, LLP 0104, LLP 0105, LLP 0106, LLP 0109, LLP 0113, LLP 0122, LLP 0123
 
 ## Summary
@@ -327,7 +327,7 @@ Because it is the fleet's first 8 GB / 128 GB unit, do not reuse 12 GB / 256 GB
 partition-layout assumptions, factory images, or restore sets until its layout
 has been explicitly compared. Keep the clear case with this unit.
 
-Rung-7b preparation on 2026-08-23:
+Rung-7b preparation and completion on 2026-08-23/24 UTC:
 
 - Bootloader unlock evidence:
   `/Users/ccheever/expose-build/firmware/nothing-4a-pro/bootloader-state/20260822T082303Z-n-black-case-unlocked/`;
@@ -340,21 +340,34 @@ Rung-7b preparation on 2026-08-23:
 - Exact published `2604241447` stock `boot.img` is staged on Bones as the
   `boot_a` restore image, size `100663296`, SHA-256
   `9fd6503e2e8fd464b76cb1ce890050be2d0f8dec725bca86fdf935dac484beb6`.
-- Exact-build Expose candidate `rung7b-cold-boot-011.img`, size `100663296`,
+- Exact-build Expose candidate `rung7b-cold-boot-012.img`, size `100663296`,
   SHA-256
-  `2809ccae88c7b87b0480dca0c50eb504fe9ee613392246c3eaabd670ad1410f4`,
+  `fb7c6b002649a22658185c19d21e22bb4b21b967b7cb3dcee961fa500e392377`,
   and the serial-pinned attended runner are staged under
   `/Users/ccheever/expose-build/firmware/nothing-4a-pro/n-black-case-7b/`.
   Read-only preflight passed in `bundles/20260823T104935Z-preflight`.
-  Nonpersistent `fastboot boot` then ran the complete 300-second Exact window,
-  returned to fastboot after 340 seconds, and recovered the exact stock build
-  in `bundles/20260823T104945Z-temporary-boot`. The persistent write and human
-  on-panel cold-boot observation remain pending.
+  Final attended nonpersistent validation in
+  `bundles/20260823T234301Z-temporary-boot` recorded 367 accepted scroll
+  events and 396 accepted atomic DRM submissions without an explicit failure,
+  returned to fastboot after 339 seconds, and recovered the exact stock build.
 - Candidates through 010 embedded an x86-64 Exact host and could not launch it
   on the phone. Candidate 011 instead pins the known-good N-BLACK rung-6
   static AArch64 host (`a601f3c4…a161925`) and static AArch64 payload tool
   (`a19562f8…216dd7a03`). It also omits the explicit ramoops command-line
   tuple that caused this exact release to reboot before replacement PID 1.
+  Candidate 012 deterministically replaces the static host's pre-routing DONE
+  branch with one AArch64 `nop`; its host SHA-256 is
+  `481942b6…b0a262`, and the remaining pinned init/tool/payload inputs are
+  unchanged from 011.
+- The runner wrote candidate 012 to only `boot_a` in
+  `bundles/20260823T234933Z-flash` and deliberately stopped in fastboot. The
+  owner physically powered off, disconnected USB, pressed Power, and observed
+  the Expose list on N-BLACK-CASE with no intervening host command. The bounded
+  image returned to fastboot; `bundles/20260824T000636Z-restore` wrote only the
+  exact stock `boot_a` and verified build `2604241447`, slot `a`, the full EEA
+  stock fingerprint, and stock kernel. Stage 7b is complete. Full evidence is
+  summarized in
+  `docs/exact-drm-pixel-runs/20260823T234933Z-n-black-case-rung7b-untethered-cold-boot.md`.
 
 ### N-BLACK / Unit 5 (new intake)
 

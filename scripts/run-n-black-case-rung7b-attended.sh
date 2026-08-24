@@ -11,7 +11,7 @@
 # --flash writes only boot_a and deliberately leaves the phone in the
 # bootloader. The owner then selects Power off, disconnects USB, and presses
 # Power. That physical, untethered power-on is the rung-7b observation.
-# @ref LLP 0162#65-stage-7b--ordered-steps — boot_a is the sole experimental
+# @ref LLP 0162#65-stage-7b--completed-on-n-black-case-only — boot_a is the sole experimental
 # partition and exact stock restoration is immediate after observation.
 
 set -euo pipefail

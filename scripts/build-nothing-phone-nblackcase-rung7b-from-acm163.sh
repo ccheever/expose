@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the N-BLACK-CASE rung-7b cold-boot image through the pinned ACM-163
 # lineage and the exact 2604241447 stock-module closure.
-# @ref LLP 0157#7-persistence — boot_a persistence is admitted only with an
+# @ref LLP 0157#7-cold-boot-and-persistent-rootfs — boot_a persistence is admitted only with an
 # exact-build restore artifact and an attended untethered power-on.
 
 set -euo pipefail
