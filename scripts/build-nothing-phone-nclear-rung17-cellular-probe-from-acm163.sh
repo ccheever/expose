@@ -1369,6 +1369,12 @@ grep -Fqx 'qmi_imss_wire_tests=PASS' \
 [ ! -e "$OUTPUT_DIR" ] || die "refusing to reuse output directory: $OUTPUT_DIR"
 mkdir -p "$(dirname "$NEW_ROOT")" "$OUTPUT_DIR/integration-evidence"
 cp -a "$BASE_ROOT" "$NEW_ROOT"
+# This call-only lineage carries the original Image-199 closed topology whose
+# archive root is mode 0755. Builder cache roots may inherit a cooperative 0775
+# mode; normalize that single entry before adding the replacement payload.
+# @ref LLP 0157#17b-phone-call — rebuilds of the call lineage must not absorb
+# host-cache directory mode drift into the boot artifact.
+chmod 0755 "$NEW_ROOT"
 [ -x "$NEW_ROOT/drm-probe" ] || die "inherited DRM profiler is missing"
 ln -s drm-probe "$NEW_ROOT/expose-drm-probe"
 
