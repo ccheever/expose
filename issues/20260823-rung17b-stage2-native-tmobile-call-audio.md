@@ -565,3 +565,41 @@ relay:
 This is a procedural admission change, not authority for another build or
 boot. No native or host component may create, modify, or delete a modem
 profile.
+
+##### Reproduction honesty check and rung-17e lineage handoff
+
+A filesystem-only audit of all retained N-CLEAR ACM evidence gives a precise
+answer about reproducibility. T-Mobile IMS WDS Start and IMSA readiness first
+succeeded in Image 197 run `20260823T051500Z`; Image 199 run
+`20260823T055145Z` succeeded again on retry-path attempt 0 and is the sole
+successful attended call. Across the 20 later run directories that contain an
+ACM log, there is no later `ims_wds ... status=0 qmi_error=0` and no later
+`imsa_ready registration=registered`. Thus the `055145Z` success has **not**
+been reproduced after that run. It is not the only historical native IMS-ready
+observation, but it is a single unreproduced positive witness for the final
+Image-199 strategy and must not be presented as a repeatable baseline.
+
+The authoritative Stage-2 handoff for consumers currently based on
+`604b417894eb7a64d89ca130308d71943a806f5c` is:
+
+```text
+origin/handoff/rung17b-stage2-apn-only-runtime-profiles
+e78292a278b7ec8479376566a14d5dfcf70008d3
+```
+
+This is a strict descendant of `604b4178`, which is itself a descendant of the
+Image-199 winning commit `d2e73826c3c674877ec591fe78a7229447280151`.
+It therefore retains the eight-attempt same-owner IMS WDS Start strategy and
+adds the Stage-2 receiver lineage, read-only runtime profile resolution, and
+the exact APN-only admin restore. The resolver/admin source and wire-test blobs
+at `e78292a2` are byte-identical to call-only commit
+`a5e75c09ef6a54665660ed25b84355837aca5880`. A consumer at exactly
+`604b4178` can fast-forward to the handoff; a consumer with private rung-17e
+commits on top should replay those commits onto `e78292a2` or merge the handoff
+rather than cherry-picking only the final admin commit without its resolver
+parents.
+
+For a deliberately call-only consumer, the parallel fetchable branch is
+`origin/handoff/rung17b-image199-apn-only-runtime-profiles` at `a5e75c09`.
+That branch diverges from the Stage-2 lineage at Image 199 and is therefore not
+the preferred base for a consumer already at `604b4178`.
