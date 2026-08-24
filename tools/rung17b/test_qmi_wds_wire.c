@@ -88,6 +88,131 @@ static int begin_qmi_success_response(uint8_t *packet, size_t capacity,
         (uint16_t)sizeof(success));
 }
 
+static int test_profile_resolution_wire(void) {
+    static const uint8_t profile_list[] = {
+        3u,
+        0u, 2u, 3u, 'i', 'm', 's',
+        0u, 7u, 5u, 'a', 'd', 'm', 'i', 'n',
+        0u, 11u, 4u, 'd', 'a', 't', 'a',
+    };
+    static const uint8_t ims_apn[] = { 'I', 'M', 'S' };
+    uint8_t packet[256];
+    uint8_t request[16];
+    uint8_t changed_list[sizeof(profile_list)];
+    uint8_t long_apn[EXPOSE_QMI_WDS_PROFILE_APN_MAX + 1u];
+    size_t packet_length;
+    size_t request_length = 99u;
+    struct expose_qmi_wds_profile_list profiles;
+    struct expose_qmi_wds_profile_apn apn;
+
+    CHECK(EXPOSE_QMI_WDS_GET_PROFILE_LIST == 0x002au);
+    CHECK(EXPOSE_QMI_WDS_GET_PROFILE_SETTINGS == 0x002bu);
+    CHECK(expose_qmi_wds_profile_request_is_read_only(0x002au));
+    CHECK(expose_qmi_wds_profile_request_is_read_only(0x002bu));
+    CHECK(!expose_qmi_wds_profile_request_is_read_only(0x0027u));
+    CHECK(!expose_qmi_wds_profile_request_is_read_only(0x0028u));
+    CHECK(!expose_qmi_wds_profile_request_is_read_only(0x0029u));
+    CHECK(expose_qmi_wds_build_get_profile_list_request(request,
+        sizeof(request), &request_length) == 0);
+    CHECK(request_length == 4u);
+    CHECK(memcmp(request, "\x10\x01\x00\x00", 4u) == 0);
+    CHECK(expose_qmi_wds_build_get_profile_list_request(request, 3u,
+        &request_length) != 0);
+    CHECK(expose_qmi_wds_build_get_profile_settings_request(11u, request,
+        sizeof(request), &request_length) == 0);
+    CHECK(request_length == 5u);
+    CHECK(memcmp(request, "\x01\x02\x00\x00\x0b", 5u) == 0);
+    CHECK(expose_qmi_wds_build_get_profile_settings_request(11u, request,
+        4u, &request_length) != 0);
+
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        1u, EXPOSE_QMI_WDS_GET_PROFILE_LIST) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        profile_list, (uint16_t)sizeof(profile_list)) == 0);
+    CHECK(expose_qmi_wds_parse_profile_list_response(packet, packet_length,
+        &profiles) == 0);
+    CHECK(profiles.count == 3u);
+    CHECK(profiles.indices[0] == 2u);
+    CHECK(profiles.indices[1] == 7u);
+    CHECK(profiles.indices[2] == 11u);
+    CHECK(expose_qmi_wds_parse_profile_list_response(NULL, packet_length,
+        &profiles) != 0);
+    CHECK(expose_qmi_wds_parse_profile_list_response(packet, packet_length,
+        NULL) != 0);
+
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        profile_list, (uint16_t)sizeof(profile_list)) == 0);
+    CHECK(expose_qmi_wds_parse_profile_list_response(packet, packet_length,
+        &profiles) != 0);
+
+    memcpy(changed_list, profile_list, sizeof(changed_list));
+    changed_list[8] = 2u;
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        2u, EXPOSE_QMI_WDS_GET_PROFILE_LIST) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        changed_list, (uint16_t)sizeof(changed_list)) == 0);
+    CHECK(expose_qmi_wds_parse_profile_list_response(packet, packet_length,
+        &profiles) != 0);
+    memcpy(changed_list, profile_list, sizeof(changed_list));
+    changed_list[1] = 1u;
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        3u, EXPOSE_QMI_WDS_GET_PROFILE_LIST) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        changed_list, (uint16_t)sizeof(changed_list)) == 0);
+    CHECK(expose_qmi_wds_parse_profile_list_response(packet, packet_length,
+        &profiles) != 0);
+    memcpy(changed_list, profile_list, sizeof(changed_list));
+    changed_list[3] = 0xffu;
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        4u, EXPOSE_QMI_WDS_GET_PROFILE_LIST) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        changed_list, (uint16_t)sizeof(changed_list)) == 0);
+    CHECK(expose_qmi_wds_parse_profile_list_response(packet, packet_length,
+        &profiles) != 0);
+
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        5u, EXPOSE_QMI_WDS_GET_PROFILE_SETTINGS) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x14u, ims_apn,
+        (uint16_t)sizeof(ims_apn)) == 0);
+    CHECK(expose_qmi_wds_parse_profile_apn_response(packet, packet_length,
+        &apn) == 0);
+    CHECK(apn.present == 1u && apn.length == 3u);
+    CHECK(strcmp(apn.text, "IMS") == 0);
+    CHECK(expose_qmi_wds_profile_apn_equals(&apn, "ims"));
+    CHECK(!expose_qmi_wds_profile_apn_equals(&apn, "linkloca"));
+
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        6u, EXPOSE_QMI_WDS_GET_PROFILE_SETTINGS) == 0);
+    CHECK(expose_qmi_wds_parse_profile_apn_response(packet, packet_length,
+        &apn) == 1);
+    CHECK(apn.present == 0u && apn.length == 0u && apn.text[0] == '\0');
+
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        7u, EXPOSE_QMI_WDS_GET_PROFILE_SETTINGS) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x14u, ims_apn,
+        (uint16_t)sizeof(ims_apn)) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x14u, ims_apn,
+        (uint16_t)sizeof(ims_apn)) == 0);
+    CHECK(expose_qmi_wds_parse_profile_apn_response(packet, packet_length,
+        &apn) != 0);
+
+    memset(long_apn, 'a', sizeof(long_apn));
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        8u, EXPOSE_QMI_WDS_GET_PROFILE_SETTINGS) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x14u, long_apn,
+        (uint16_t)sizeof(long_apn)) == 0);
+    CHECK(expose_qmi_wds_parse_profile_apn_response(packet, packet_length,
+        &apn) != 0);
+    long_apn[0] = '\n';
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        9u, EXPOSE_QMI_WDS_GET_PROFILE_SETTINGS) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x14u, long_apn,
+        1u) == 0);
+    CHECK(expose_qmi_wds_parse_profile_apn_response(packet, packet_length,
+        &apn) != 0);
+    return 0;
+}
+
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
 static int begin_qmi_result_response(uint8_t *packet, size_t capacity,
         size_t *length, uint16_t transaction, uint16_t message,
@@ -4628,17 +4753,21 @@ static int test_ims_wds_second_start_package(void) {
         EXPOSE_QMI_IMS_WDS_SECOND_START_REJECTION_CLASS_NONCANONICAL_REJECTED_PAIR] == 1u);
 
     CHECK(expose_qmi_ims_wds_second_start_request_is_exact(exact_request,
-        sizeof(exact_request)));
+        sizeof(exact_request), 1u));
     CHECK(!expose_qmi_ims_wds_second_start_request_is_exact(NULL,
-        sizeof(exact_request)));
+        sizeof(exact_request), 1u));
     CHECK(!expose_qmi_ims_wds_second_start_request_is_exact(exact_request,
-        sizeof(exact_request) - 1u));
+        sizeof(exact_request) - 1u, 1u));
     for (index = 0u; index < sizeof(exact_request); index++) {
         memcpy(mutated_request, exact_request, sizeof(exact_request));
         mutated_request[index] ^= 0x01u;
         CHECK(!expose_qmi_ims_wds_second_start_request_is_exact(
-            mutated_request, sizeof(mutated_request)));
+            mutated_request, sizeof(mutated_request), 1u));
     }
+    memcpy(mutated_request, exact_request, sizeof(exact_request));
+    mutated_request[7] = 9u;
+    CHECK(expose_qmi_ims_wds_second_start_request_is_exact(mutated_request,
+        sizeof(mutated_request), 9u));
 
     {
         unsigned int value;
@@ -5444,6 +5573,7 @@ static int test_nas_owner_lifetime_package(void) {
 #endif
 
 int main(void) {
+    CHECK(test_profile_resolution_wire() == 0);
     CHECK(test_nas_terminal_observation() == 0);
     CHECK(test_start_network() == 0);
     CHECK(test_status() == 0);

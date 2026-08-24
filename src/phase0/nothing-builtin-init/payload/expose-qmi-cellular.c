@@ -373,6 +373,13 @@ static int retained_admin_wds_ipv4_fd = -1;
 static int retained_admin_wds_ipv6_fd = -1;
 static int retained_ims_wds_ipv4_fd = -1;
 static int retained_ims_wds_fd = -1;
+struct runtime_wds_profile_resolution {
+    uint8_t ims;
+    uint8_t admin;
+    uint8_t internet;
+    unsigned int ready;
+};
+static struct runtime_wds_profile_resolution runtime_wds_profiles;
 static volatile sig_atomic_t qmi_stop_requested;
 static struct wds_continuity_guard retained_wds_guard;
 
@@ -1762,6 +1769,142 @@ static int response_result(const uint8_t *response, size_t length,
     if (result == 0 && *error == 0) return 0;
     return result != 0 ? 1 : -1;
 }
+
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+static int qmi_wds_profile_read_only_request(struct qmi_client *client,
+        uint16_t message_id, const uint8_t *request, size_t request_length,
+        uint8_t *response, size_t response_capacity,
+        size_t *response_length) {
+    if (!expose_qmi_wds_profile_request_is_read_only(message_id)) {
+        errno = EPERM;
+        return -1;
+    }
+    return qmi_request_observed(client, message_id, request, request_length,
+        response, response_capacity, response_length, 5000u, NULL, NULL);
+}
+
+static int resolve_runtime_wds_profiles(void) {
+    static const char ims_apn[] = "ims";
+    static const char admin_apn[] = "linkloca";
+    static const char internet_apn[] = "fast.t-mobile.com";
+    struct qmi_client client = { .fd = -1 };
+    struct expose_qmi_wds_profile_list profiles;
+    struct runtime_wds_profile_resolution resolved = { 0 };
+    uint8_t request[16];
+    uint8_t response[4096];
+    size_t request_length = 0u;
+    size_t response_length = 0u;
+    uint16_t error = 0xffffu;
+    unsigned int ims_matches = 0u;
+    unsigned int admin_matches = 0u;
+    unsigned int internet_matches = 0u;
+    size_t entry;
+    int result = -1;
+    const char *phase = "open";
+
+    memset(&runtime_wds_profiles, 0, sizeof(runtime_wds_profiles));
+    if (client_open(&client, 1u) != 0) goto failed;
+
+    phase = "bind-subscription";
+    request_length = 0u;
+    {
+        uint8_t subscription[4];
+
+        put_le32(subscription, 1u);
+        if (append_tlv(request, sizeof(request), &request_length, 0x01u,
+                subscription, sizeof(subscription)) != 0)
+            goto failed;
+    }
+    if (qmi_request(&client, 0x00afu, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+
+    phase = "get-profile-list";
+    if (expose_qmi_wds_build_get_profile_list_request(request,
+            sizeof(request), &request_length) != 0 ||
+            qmi_wds_profile_read_only_request(&client,
+                EXPOSE_QMI_WDS_GET_PROFILE_LIST, request, request_length,
+                response, sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0 ||
+            expose_qmi_wds_parse_profile_list_response(response,
+                response_length, &profiles) != 0)
+        goto failed;
+    printf("wds_profile_table phase=list subscription=1 profile_type=3gpp entries=%zu cap=%u access=read-only\n",
+        profiles.count, EXPOSE_QMI_WDS_PROFILE_LIST_MAX);
+
+    for (entry = 0u; entry < profiles.count; entry++) {
+        struct expose_qmi_wds_profile_apn apn;
+        int apn_result;
+
+        phase = "get-profile-settings";
+        response_length = 0u;
+        error = 0xffffu;
+        if (expose_qmi_wds_build_get_profile_settings_request(
+                profiles.indices[entry], request, sizeof(request),
+                &request_length) != 0 ||
+                qmi_wds_profile_read_only_request(&client,
+                    EXPOSE_QMI_WDS_GET_PROFILE_SETTINGS, request,
+                    request_length, response, sizeof(response),
+                    &response_length) != 0 ||
+                (result = response_result(response, response_length,
+                    &error)) != 0)
+            goto failed;
+        apn_result = expose_qmi_wds_parse_profile_apn_response(response,
+            response_length, &apn);
+        if (apn_result < 0) goto failed;
+        if (apn_result == 1)
+            printf("wds_profile_table phase=entry subscription=1 ordinal=%zu total=%zu profile_type=3gpp index=%u apn=<absent>\n",
+                entry + 1u, profiles.count, profiles.indices[entry]);
+        else if (apn.length == 0u)
+            printf("wds_profile_table phase=entry subscription=1 ordinal=%zu total=%zu profile_type=3gpp index=%u apn=<empty>\n",
+                entry + 1u, profiles.count, profiles.indices[entry]);
+        else
+            printf("wds_profile_table phase=entry subscription=1 ordinal=%zu total=%zu profile_type=3gpp index=%u apn=%s\n",
+                entry + 1u, profiles.count, profiles.indices[entry],
+                apn.text);
+
+        if (expose_qmi_wds_profile_apn_equals(&apn, ims_apn)) {
+            resolved.ims = profiles.indices[entry];
+            ims_matches++;
+        }
+        if (expose_qmi_wds_profile_apn_equals(&apn, admin_apn)) {
+            resolved.admin = profiles.indices[entry];
+            admin_matches++;
+        }
+        if (expose_qmi_wds_profile_apn_equals(&apn, internet_apn)) {
+            resolved.internet = profiles.indices[entry];
+            internet_matches++;
+        }
+    }
+    if (ims_matches != 1u || admin_matches != 1u ||
+            internet_matches != 1u) {
+        printf("wds_profile_resolution result=failed reason=expected-apn-cardinality subscription=1 ims_matches=%u admin_matches=%u internet_matches=%u profile_writes=0\n",
+            ims_matches, admin_matches, internet_matches);
+        errno = ENOENT;
+        goto failed;
+    }
+
+    resolved.ready = 1u;
+    runtime_wds_profiles = resolved;
+    printf("wds_profile_selection role=ims subscription=1 apn=ims resolved_index=%u retarget_start_assumed_index=2 legacy_control_assumed_index=1 start_drift=%u control_drift=%u\n",
+        resolved.ims, resolved.ims != 2u, resolved.ims != 1u);
+    printf("wds_profile_selection role=admin subscription=1 apn=linkloca resolved_index=%u retarget_assumed_index=absent drift=not-comparable\n",
+        resolved.admin);
+    printf("wds_profile_selection role=internet subscription=1 apn=fast.t-mobile.com resolved_index=%u retarget_assumed_index=1 drift=%u\n",
+        resolved.internet, resolved.internet != 1u);
+    puts("wds_profile_resolution result=ready subscription=1 profile_type=3gpp access=read-only profile_writes=0");
+    close(client.fd);
+    return 0;
+
+failed:
+    printf("wds_profile_resolution phase=%s result=failed subscription=1 status=%d qmi_error=%u errno=%d access=read-only profile_writes=0\n",
+        phase, result, error, errno);
+    memset(&runtime_wds_profiles, 0, sizeof(runtime_wds_profiles));
+    if (client.fd >= 0) close(client.fd);
+    return 1;
+}
+#endif
 
 static void print_hex(const char *label, const uint8_t *data, size_t length) {
     size_t i;
@@ -8017,7 +8160,18 @@ static int run_wds(void) {
 
     request_length = 0;
     {
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+        uint8_t profile;
+
+        if (runtime_wds_profiles.ready != 1u) {
+            puts("wds_start result=profile-resolution-missing role=internet");
+            close(client.fd);
+            return 1;
+        }
+        profile = runtime_wds_profiles.internet;
+#else
         uint8_t profile = EXPOSE_QMI_INTERNET_WDS_PROFILE;
+#endif
         uint8_t family = EXPOSE_QMI_INTERNET_WDS_FAMILY;
         const char apn[] = EXPOSE_QMI_INTERNET_WDS_APN;
         append_tlv(request, sizeof(request), &request_length, 0x31,
@@ -8460,6 +8614,11 @@ static int prepare_ims_control(struct qmi_client *client) {
     const char *phase = "open";
     int result = -1;
 
+    if (runtime_wds_profiles.ready != 1u) {
+        puts("ims_control result=profile-resolution-missing role=ims");
+        return 1;
+    }
+
     if (client_open(client, 1) != 0) {
         printf("ims_control phase=open result=lookup_failed errno=%d\n",
             errno);
@@ -8483,7 +8642,7 @@ static int prepare_ims_control(struct qmi_client *client) {
     request_length = 0;
     {
         uint8_t enabled = 1;
-        uint8_t profile_3gpp = 1;
+        uint8_t profile_3gpp = runtime_wds_profiles.ims;
         uint8_t profile_3gpp2 = 0xff;
         uint8_t family = 6;
         uint8_t call_type = 1;
@@ -8510,7 +8669,7 @@ static int prepare_ims_control(struct qmi_client *client) {
     request_length = 0;
     {
         uint8_t enabled = 1;
-        uint8_t profile_3gpp = 1;
+        uint8_t profile_3gpp = runtime_wds_profiles.ims;
         uint8_t profile_3gpp2 = 0xff;
         uint8_t family = 4;
         uint8_t call_type = 1;
@@ -8867,6 +9026,11 @@ static int run_wds_admin(void) {
     uint16_t error = 0xffff;
     int result;
 
+    if (runtime_wds_profiles.ready != 1u) {
+        puts("admin_wds result=profile-resolution-missing role=admin");
+        return 1;
+    }
+
     if (setup_wds_context_client(&ipv4, 1, 0xff, 4,
             "admin_wds_ipv4") != 0 ||
             setup_wds_context_client(&ipv6, 1, 0xff, 6,
@@ -8874,12 +9038,15 @@ static int run_wds_admin(void) {
         goto failed;
     {
         const char apn[] = "linkloca";  /* T-Mobile admin PDN (oracle) */
+        uint8_t profile_3gpp = runtime_wds_profiles.admin;
         uint8_t family = 6;
         uint16_t extended_technology = 0x8888;
         uint8_t call_type = 1;
 
         append_tlv(request, sizeof(request), &request_length, 0x14,
             apn, sizeof(apn) - 1);
+        append_tlv(request, sizeof(request), &request_length, 0x31,
+            &profile_3gpp, sizeof(profile_3gpp));
         append_tlv(request, sizeof(request), &request_length, 0x19,
             &family, sizeof(family));
         append_tlv(request, sizeof(request), &request_length, 0x34,
@@ -8889,7 +9056,8 @@ static int run_wds_admin(void) {
     }
     // Stock establishes this modem-administration context on mux 1 before
     // creating the subscription-2 IMS context. The request contains only the
-    // reviewed carrier APN and fixed bearer selectors, never credentials.
+    // reviewed carrier APN, its read-only resolved profile index, and fixed
+    // bearer selectors, never credentials.
     // @ref LLP 0157#17b-phone-call — native IMS registration must reproduce
     // its carrier-administration predecessor rather than borrow Android data.
     result = qmi_request(&ipv6, 0x0020, request, request_length, response,
@@ -11038,7 +11206,7 @@ enum ims_wds_second_start_receive_result {
 static int build_ims_wds_second_start_request(uint8_t *tlvs,
         size_t capacity, size_t *tlv_length) {
     uint8_t family = 6u;
-    uint8_t profile_3gpp = 1u;
+    uint8_t profile_3gpp = runtime_wds_profiles.ims;
     uint8_t profile_3gpp2 = 0xffu;
     uint8_t call_type = 1u;
 
@@ -11054,8 +11222,9 @@ static int build_ims_wds_second_start_request(uint8_t *tlvs,
                 sizeof(profile_3gpp2)) != 0 ||
             append_tlv(tlvs, capacity, tlv_length, 0x35u, &call_type,
                 sizeof(call_type)) != 0 ||
+            runtime_wds_profiles.ready != 1u ||
             !expose_qmi_ims_wds_second_start_request_is_exact(tlvs,
-                *tlv_length))
+                *tlv_length, profile_3gpp))
         return -1;
     return 0;
 }
@@ -11084,8 +11253,9 @@ static int send_ims_wds_second_start_request_once(struct qmi_client *client,
 
     if (client == NULL || client->fd < 0 || client->transaction !=
             EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION ||
+            runtime_wds_profiles.ready != 1u ||
             !expose_qmi_ims_wds_second_start_request_is_exact(tlvs,
-                tlv_length))
+                tlv_length, runtime_wds_profiles.ims))
         return -2;
     result = qmi_send_request_hardened_nowait(client,
         EXPOSE_QMI_WDS_START_NETWORK, tlvs, tlv_length, &transaction);
@@ -13470,6 +13640,11 @@ static int run_wds_ims(struct qmi_client *client,
     (void)connected_observation;
 #endif
 
+    if (runtime_wds_profiles.ready != 1u) {
+        puts("ims_wds result=profile-resolution-missing role=ims");
+        return 1;
+    }
+
     *qos_result = 1;
     // Stock retains paired mux-2 WDS owners. It opens and binds both clients,
     // binds the retained QoS owner, and only then selects each WDS family. The
@@ -13503,7 +13678,7 @@ static int run_wds_ims(struct qmi_client *client,
             request_length = 0;
             {
                 uint8_t family = 6;
-                uint8_t profile_3gpp = 2;
+                uint8_t profile_3gpp = runtime_wds_profiles.ims;
                 uint8_t profile_3gpp2 = 0xff;
                 uint8_t call_type = 1;
 
@@ -13809,6 +13984,7 @@ int main(void) {
     int imsa_init;
     int dfs_watch;
     int dsd_secondary_rebind;
+    int wds_profile_resolution;
     int admin_wds;
     int dsd_primary_rebind;
     int dsd_ims;
@@ -14081,11 +14257,13 @@ int main(void) {
     dsd_secondary_rebind = dms == 0 && dsd_secondary_init == 0 ?
         rebind_dsd(&dsd_secondary, EXPOSE_QMI_PROVISIONED_BINDING,
             "dsd-rebind-secondary") : 1;
+    wds_profile_resolution = dsd_secondary_rebind == 0 && ipa == 0 ?
+        resolve_runtime_wds_profiles() : 1;
     /* T-Mobile has an administrative/first PDN too: the oracle shows an
      * admin-style WDS Start (APN "linkloca", ext-tech 0x8888) connecting
      * before the IMS Start. Without it the IMS Start fails qmi_error 14
      * (CALL_FAILED), so keep the gate; the APN is retargeted in run_wds_admin. */
-    admin_wds = dsd_secondary_rebind == 0 && ipa == 0 ? run_wds_admin() : 1;
+    admin_wds = wds_profile_resolution == 0 ? run_wds_admin() : 1;
     dsd_primary_rebind = admin_wds == 0 && dsd_primary_init == 0 ?
         rebind_dsd(&dsd_primary, 0, "dsd-rebind-primary") : 1;
     dsd_ims = dsd_primary_rebind == 0 ?
@@ -14357,7 +14535,8 @@ int main(void) {
         voice_primary_init == 0 && voice_secondary_init == 0 &&
         imss_primary_init == 0 && imss_secondary_init == 0 &&
         imss_rebind == 0 && imsa_init == 0 && dfs_watch == 0 &&
-        dsd_secondary_rebind == 0 && admin_wds == 0 &&
+        dsd_secondary_rebind == 0 && wds_profile_resolution == 0 &&
+        admin_wds == 0 &&
         dsd_primary_rebind == 0 && dsd_ims == 0 && ims_control == 0 &&
         ims_qos == 0 && ims_wds == 0 && ims_link_observer == 0 &&
         wds_policy == 0 && dfs_policy == 0 &&
