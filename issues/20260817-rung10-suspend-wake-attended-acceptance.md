@@ -1147,6 +1147,37 @@ Because re-baselining only adds value once the host fix exists (a re-baselined
 image without the fix just reproduces 330), the logical order is: design the
 Exact-driven post-resume re-init host change first, then re-baseline + build it.
 
+### Deeper resume analysis (331) — likely a clock/regulator/power-domain issue
+
+Reading the 331 resume window between the pm_test `Waiting for 5 second(s)` and
+the DSI failures: resume DOES reach the display — the touch driver gets a panel
+resume notification (`fts_panel_notifier_callback: Notification type:2 ...
+resume notification pre commit`) and `dsi-ctrl-0: IRQ 225 registered` — then
+the `Command transfer failed` flood begins. But that window is dominated by a
+large flood of `sync_state() pending` and `deferred probe pending` for clock
+controllers, rpmh-regulators, remoteprocs (adsp/cdsp/mss/wpss), cameras, etc.
+The minimal stage-0 boot never completes those probes/sync_state, so
+clock/regulator state is likely conservative. The panel came up fine at *boot*
+(Exact's initial modeset), so the DSI clocks/power were available then; after
+`pm_suspend` powers them down, `pm_resume` cannot re-establish the DSI command
+path — most plausibly because the display power-domain/clock/regulator votes
+that a full Android userspace would have finalized (via sync_state) are absent
+in the minimal environment.
+
+Implication for the fix: a pure Exact-driven post-resume atomic modeset may
+NOT be sufficient — if the DSI's clocks/regulators aren't voted up, the modeset
+commands fail the same way. Candidate fix directions to weigh (all need
+N-SILVER validation, currently on hold):
+1. Before suspend, ensure the display power-domain/clock/regulator votes are
+   held (e.g., keep a runtime-PM/clk reference on the DSI/MDSS path) so resume
+   restores them — may require driver cooperation not available (source-less).
+2. Complete the relevant sync_state/probe (bring up the MDSS/DSI consumers)
+   before the suspend so resume has a fully-established power state.
+3. Exact-driven full modeset after resume (original plan) — try it, but the
+   analysis above lowers confidence it alone fixes the clock/power gap.
+This deserves focused investigation as the next work block; it is not a
+one-line change.
+
 The inline N-SILVER Cynthion is still present on the Minisforum as USB
 Analyzer `1d50:615b`, flash UID `2a3a4adf30c460de`, on `usb:7-1`. Its gateware
 currently exposes analyzer protocol 0, however, and `/dev/bus/usb/007/003` is
