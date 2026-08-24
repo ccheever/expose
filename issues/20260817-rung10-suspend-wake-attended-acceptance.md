@@ -1112,6 +1112,41 @@ a host change can be built; (b) coordinate N-SILVER access with the rung-17b
 VOICE session (expose-68), which also needs N-SILVER (auto-answer) and whose
 runs contend for the same phone.
 
+### Re-baseline recipe (build-env recovery is de-risked; all pieces located)
+
+The deleted rung-10 initramfs template is fully reconstructable on
+`expo-build-1000` — every input survives or is extractable:
+
+- **Base root (lib/modules + expose-modules.load):** the shared ancestor
+  `initramfs/nothing-bootimg-exactphone-n-silver-rust-drm-sgm-force-45s-acm-163/root`
+  survives and has `expose-modules.load` = `98cd850a` (the exact rung-10
+  `SOURCE_MODULE_LIST_SHA256`) plus the vendor `lib/modules/*.ko` set and
+  `expose_sgm_force_regulators.ko` in `expose-extra-modules/`.
+- **expose-tool:** `rung10/artifacts/expose-tool-291` = `a9ee3ff4` (the exact
+  rung-10 `SOURCE_TOOL_SHA256`).
+- **expose-init:** regenerate by compiling git `c2b5bcec` (the build already
+  does this → `c8d70683`); overwritten by the integrated PID-1 anyway.
+- **expose-exact-native-host-gate / expose-rc:** overwritten by the build from
+  `HOST_BINARY` / `PAYLOAD`, so the template copies are placeholders.
+- **expose-noncredit-image.json:** present in surviving sibling roots
+  (`nothing-bootimg-npink-rung20-sensor-ui-from-acm163-033/root`).
+- **3 touch modules (`ft3683g.ko`, `spi-msm-geni.ko`,
+  `touchpanel_event_notify.ko`):** not on disk anymore, but extractable from
+  the stock `firmware/nothing-4a-pro/ota-payload/FroggerPro_B4.1-260323-1635/vendor_dlkm.erofs`
+  (or `.../ota-extract/.../vendor.img`) via erofs-utils; match by the sizes in
+  the 330 `builtin-initramfs.manifest` (spi-msm-geni 119192, touchpanel 12608,
+  ft3683g …). rung-10 needs these for FocalTech touch (`fts_ts`) over SPI.
+
+Recipe: copy the acm-163 base root → add the 3 touch modules to
+`expose-extra-modules/` → install `expose-tool-291` → set the rung-10 build's
+`SOURCE_LABEL`/`SOURCE_*_SHA256` to this reconstructed root → the existing
+self-disconnect build script does the rest (recompiles `expose-init`, installs
+the host + payload). Validate via a clean kernel build + AVB (bootability itself
+can only be confirmed on N-SILVER, which is on hold for the voice session).
+Because re-baselining only adds value once the host fix exists (a re-baselined
+image without the fix just reproduces 330), the logical order is: design the
+Exact-driven post-resume re-init host change first, then re-baseline + build it.
+
 The inline N-SILVER Cynthion is still present on the Minisforum as USB
 Analyzer `1d50:615b`, flash UID `2a3a4adf30c460de`, on `usb:7-1`. Its gateware
 currently exposes analyzer protocol 0, however, and `/dev/bus/usb/007/003` is
