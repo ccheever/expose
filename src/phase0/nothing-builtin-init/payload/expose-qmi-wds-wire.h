@@ -12,12 +12,28 @@
 #define EXPOSE_QMI_WDS_START_NETWORK 0x0020u
 #define EXPOSE_QMI_WDS_GET_PACKET_SERVICE_STATUS 0x0022u
 #define EXPOSE_QMI_WDS_GET_PACKET_STATISTICS 0x0024u
+#define EXPOSE_QMI_WDS_GET_PROFILE_LIST 0x002au
+#define EXPOSE_QMI_WDS_GET_PROFILE_SETTINGS 0x002bu
 #define EXPOSE_QMI_WDS_GET_CURRENT_SETTINGS 0x002du
+#define EXPOSE_QMI_WDS_PROFILE_TYPE_3GPP 0x00u
+#define EXPOSE_QMI_WDS_PROFILE_LIST_MAX 32u
+#define EXPOSE_QMI_WDS_PROFILE_APN_MAX 100u
 #define EXPOSE_QMI_WDS_CONNECTION_STATUS_UNKNOWN 0x00u
 #define EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED 0x01u
 #define EXPOSE_QMI_WDS_CONNECTION_STATUS_CONNECTED 0x02u
 #define EXPOSE_QMI_WDS_CONNECTION_STATUS_SUSPENDED 0x03u
 #define EXPOSE_QMI_WDS_CONNECTION_STATUS_AUTHENTICATING 0x04u
+
+struct expose_qmi_wds_profile_list {
+    uint8_t indices[EXPOSE_QMI_WDS_PROFILE_LIST_MAX];
+    size_t count;
+};
+
+struct expose_qmi_wds_profile_apn {
+    char text[EXPOSE_QMI_WDS_PROFILE_APN_MAX + 1u];
+    size_t length;
+    unsigned int present;
+};
 
 #define EXPOSE_QMI_NAS_INITIATE_NETWORK_REGISTER 0x0022u
 #define EXPOSE_QMI_NAS_GET_SERVING_SYSTEM 0x0024u
@@ -1363,6 +1379,155 @@ static inline int expose_qmi_wds_response_is_success(const uint8_t *packet,
     return seen == 1u;
 }
 
+/*
+ * Profile discovery is intentionally a two-message, read-only WDS surface.
+ * The caller first obtains the bounded 3GPP index set, then reads only the APN
+ * setting for each returned index.  Create/modify/delete profile messages are
+ * outside this allowlist and can never pass through the runtime wrapper.
+ *
+ * @ref LLP 0157#17b-phone-call — persistent modem profile numbering is stock-
+ * mutable state, so native bearer selection resolves APNs at runtime without
+ * ever repairing or otherwise writing the modem profile table.
+ */
+static inline int expose_qmi_wds_profile_request_is_read_only(
+        uint16_t message_id) {
+    return message_id == EXPOSE_QMI_WDS_GET_PROFILE_LIST ||
+        message_id == EXPOSE_QMI_WDS_GET_PROFILE_SETTINGS;
+}
+
+static inline int expose_qmi_wds_build_get_profile_list_request(
+        uint8_t *request, size_t capacity, size_t *request_length) {
+    if (request == NULL || request_length == NULL || capacity < 4u)
+        return -1;
+    request[0] = 0x10u;
+    request[1] = 0x01u;
+    request[2] = 0x00u;
+    request[3] = EXPOSE_QMI_WDS_PROFILE_TYPE_3GPP;
+    *request_length = 4u;
+    return 0;
+}
+
+static inline int expose_qmi_wds_build_get_profile_settings_request(
+        uint8_t profile_index, uint8_t *request, size_t capacity,
+        size_t *request_length) {
+    if (request == NULL || request_length == NULL || capacity < 5u)
+        return -1;
+    request[0] = 0x01u;
+    request[1] = 0x02u;
+    request[2] = 0x00u;
+    request[3] = EXPOSE_QMI_WDS_PROFILE_TYPE_3GPP;
+    request[4] = profile_index;
+    *request_length = 5u;
+    return 0;
+}
+
+static inline int expose_qmi_wds_parse_profile_list_response(
+        const uint8_t *packet, size_t packet_length,
+        struct expose_qmi_wds_profile_list *profiles) {
+    size_t offset;
+    unsigned int list_seen = 0u;
+
+    if (profiles == NULL || !expose_qmi_wds_response_is_success(packet,
+            packet_length, EXPOSE_QMI_WDS_GET_PROFILE_LIST))
+        return -1;
+    memset(profiles, 0, sizeof(*profiles));
+    offset = EXPOSE_QMI_WIRE_HEADER_SIZE;
+    while (offset < packet_length) {
+        uint8_t type = packet[offset];
+        uint16_t value_length = expose_qmi_wire_le16(packet + offset + 1u);
+        const uint8_t *value = packet + offset + 3u;
+
+        offset += 3u + value_length;
+        if (type == 0x01u) {
+            size_t cursor = 0u;
+            unsigned int count;
+            unsigned int entry;
+
+            if (list_seen++ != 0u || value_length < 1u) return -1;
+            count = value[cursor++];
+            if (count > EXPOSE_QMI_WDS_PROFILE_LIST_MAX) return -1;
+            for (entry = 0u; entry < count; entry++) {
+                uint8_t profile_type;
+                uint8_t profile_index;
+                uint8_t name_length;
+                size_t prior;
+
+                if (cursor + 3u > value_length) return -1;
+                profile_type = value[cursor++];
+                profile_index = value[cursor++];
+                name_length = value[cursor++];
+                if (profile_type != EXPOSE_QMI_WDS_PROFILE_TYPE_3GPP ||
+                        cursor + name_length > value_length)
+                    return -1;
+                for (prior = 0u; prior < profiles->count; prior++)
+                    if (profiles->indices[prior] == profile_index)
+                        return -1;
+                profiles->indices[profiles->count++] = profile_index;
+                cursor += name_length;
+            }
+            if (cursor != value_length) return -1;
+        }
+    }
+    return list_seen == 1u ? 0 : -1;
+}
+
+/* Returns 0 for one bounded APN, 1 when the optional APN TLV is absent, and
+ * -1 for malformed or unsafe-to-log wire data. */
+static inline int expose_qmi_wds_parse_profile_apn_response(
+        const uint8_t *packet, size_t packet_length,
+        struct expose_qmi_wds_profile_apn *apn) {
+    size_t offset;
+    unsigned int apn_seen = 0u;
+
+    if (apn == NULL || !expose_qmi_wds_response_is_success(packet,
+            packet_length, EXPOSE_QMI_WDS_GET_PROFILE_SETTINGS))
+        return -1;
+    memset(apn, 0, sizeof(*apn));
+    offset = EXPOSE_QMI_WIRE_HEADER_SIZE;
+    while (offset < packet_length) {
+        uint8_t type = packet[offset];
+        uint16_t value_length = expose_qmi_wire_le16(packet + offset + 1u);
+        const uint8_t *value = packet + offset + 3u;
+        size_t character;
+
+        offset += 3u + value_length;
+        if (type != 0x14u) continue;
+        if (apn_seen++ != 0u ||
+                value_length > EXPOSE_QMI_WDS_PROFILE_APN_MAX)
+            return -1;
+        for (character = 0u; character < value_length; character++)
+            if (value[character] < 0x21u || value[character] > 0x7eu)
+                return -1;
+        if (value_length != 0u)
+            memcpy(apn->text, value, value_length);
+        apn->text[value_length] = '\0';
+        apn->length = value_length;
+        apn->present = 1u;
+    }
+    return apn_seen == 1u ? 0 : 1;
+}
+
+static inline int expose_qmi_wds_profile_apn_equals(
+        const struct expose_qmi_wds_profile_apn *apn,
+        const char *expected) {
+    size_t expected_length;
+    size_t index;
+
+    if (apn == NULL || expected == NULL || apn->present != 1u)
+        return 0;
+    expected_length = strlen(expected);
+    if (expected_length != apn->length) return 0;
+    for (index = 0u; index < expected_length; index++) {
+        unsigned char actual = (unsigned char)apn->text[index];
+        unsigned char wanted = (unsigned char)expected[index];
+
+        if (actual >= 'A' && actual <= 'Z') actual += 'a' - 'A';
+        if (wanted >= 'A' && wanted <= 'Z') wanted += 'a' - 'A';
+        if (actual != wanted) return 0;
+    }
+    return 1;
+}
+
 static inline const char *expose_qmi_nas_auto_register_strategy_name(
         enum expose_qmi_nas_auto_register_strategy strategy) {
     switch (strategy) {
@@ -2265,7 +2430,7 @@ static inline int expose_qmi_ims_wds_second_start_classify_rejection(
 }
 
 static inline int expose_qmi_ims_wds_second_start_request_is_exact(
-        const uint8_t *tlvs, size_t tlv_length) {
+        const uint8_t *tlvs, size_t tlv_length, uint8_t profile_3gpp) {
     static const uint8_t exact[] = {
         0x19u, 0x01u, 0x00u, 0x06u,
         0x31u, 0x01u, 0x00u, 0x01u,
@@ -2273,8 +2438,9 @@ static inline int expose_qmi_ims_wds_second_start_request_is_exact(
         0x35u, 0x01u, 0x00u, 0x01u,
     };
 
-    return tlvs != NULL && tlv_length == sizeof(exact) &&
-        memcmp(tlvs, exact, sizeof(exact)) == 0;
+    if (tlvs == NULL || tlv_length != sizeof(exact)) return 0;
+    return memcmp(tlvs, exact, 7u) == 0 && tlvs[7] == profile_3gpp &&
+        memcmp(tlvs + 8u, exact + 8u, sizeof(exact) - 8u) == 0;
 }
 
 static inline enum expose_qmi_ims_wds_second_start_response_result
