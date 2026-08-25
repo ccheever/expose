@@ -1165,6 +1165,48 @@ Because re-baselining only adds value once the host fix exists (a re-baselined
 image without the fix just reproduces 330), the logical order is: design the
 Exact-driven post-resume re-init host change first, then re-baseline + build it.
 
+### Source analysis of NothingOSS display-drivers (2026-08-25) — mechanism confirmed, no host fix
+
+Read the published Nothing display driver source (NothingOSS
+`android_kernel_msm-6.1_nothing_sm7635`, branch `sm7635/b/mr_Frogger`,
+"Frogger-B4.1"; kernel 6.1.157 — OLDER than our device's 6.6.92-android15/SM7750
+`sun`, so informative-not-matching). Findings:
+
+- Our builds do NOT use this repo: our kernel base is Google AOSP GKI
+  `android.googlesource.com/kernel/common` (android15-6.6, commit 3637f4904) and
+  the vendor modules are the device's own stock prebuilts (`vermagic
+  6.6.92-android15-8`, build 2601281407). The problematic `msm_drm.ko` is the
+  current shipped binary; no matching source is published (only this 6.1/sm7635).
+- `sde_kms_pm_resume()` already restores the display by replaying the saved
+  pre-suspend state via `drm_atomic_helper_commit_duplicated_state()` — a full
+  modeset that re-enables the panel. So candidate 332's Exact-driven full-modeset
+  re-init was redundant AND unreachable (the kernel does it first, inside
+  `dpm_resume`, and hangs there before returning to userspace).
+- `dsi_ctrl_dma_cmd_wait_for_done()` waits on the `cmd_dma_done` completion; on
+  timeout it checks hardware status. Our device takes the else branch
+  ("Command transfer failed") = the DMA-done bit is NOT set in hardware, i.e.
+  the DSI command engine's clocks/PHY are not operational when the resume's
+  modeset sends panel-init commands. First enable at boot works; the RE-enable
+  after power-down fails to re-init the DSI clocks/PHY — a driver-internal
+  clock-ordering defect.
+- Only in-tree bypass is `cont_splash`: both `sde_kms_pm_suspend`/`_resume`
+  early-exit when an encoder is in continuous-splash. That keeps the panel ON
+  (no screen-off, fails the rung) and needs a bootloader splash handoff we do
+  not drive. Every path that truly powers the panel down hits the same broken
+  re-enable. Keeping DSI clocks force-voted across the off/on would need a driver
+  clk handle (not available to userspace) and would mean the panel is not truly
+  powered down anyway.
+
+**Net:** confirmed there is no host-side (userspace or GKI-base kernel) fix. The
+fix is a change in the source-less vendor `display-drivers` DSI resume/clock path
+for OUR build. This SHARPENS the Nothing request: we can now name the exact
+defect — "after a display power-down the DSI command DMA does not complete on
+re-enable (`dsi_ctrl_dma_cmd_wait_for_done` HW timeout in the
+`sde_kms_pm_resume` restore commit); first boot enable works, re-enable fails —
+DSI clock/PHY re-init on resume." Request the `display-drivers` source (or a
+fixed `msm_drm.ko`) for build 2601281407 (6.6/android15/SM7750 `sun`), which
+Nothing has not published (only the older 6.1/sm7635 tree).
+
 ### DECISIVE: the resume hang is IN-KERNEL and unreachable from userspace (2026-08-25)
 
 Candidate 332's recovery `last_kmsg` is blind (ends at `Suspending console(s)`;
