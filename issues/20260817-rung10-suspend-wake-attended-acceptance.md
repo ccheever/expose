@@ -1165,6 +1165,43 @@ Because re-baselining only adds value once the host fix exists (a re-baselined
 image without the fix just reproduces 330), the logical order is: design the
 Exact-driven post-resume re-init host change first, then re-baseline + build it.
 
+### DECISIVE: the resume hang is IN-KERNEL and unreachable from userspace (2026-08-25)
+
+Candidate 332's recovery `last_kmsg` is blind (ends at `Suspending console(s)`;
+332 lacked `no_console_suspend`), but combined with candidate 331 it settles the
+architecture. In 331 (console alive) the resume flooded
+`dsi-ctrl-0: Command transfer failed` and NEVER reached `PM: suspend exit` /
+`Restarting tasks` — i.e. the kernel hangs inside `dpm_resume` at the msm_drm
+DSI device `.resume` callback and **never returns control to userspace**.
+Therefore candidate 332's Exact-driven re-init **could not run at all**: that
+code executes only after `fs::write("/sys/power/state","mem")` returns, and the
+kernel resume never returns. **No userspace/Exact fix can address an in-kernel
+resume hang in a source-less driver.** This retroactively explains why the
+full-modeset re-init wedged identically — it was architecturally unreachable.
+
+**Bottom line for rung 10 via real system suspend:** blocked by an in-kernel,
+source-less (`CONFIG_DRM_MSM` unset; `msm_drm.ko` prebuilt) DSI panel-resume
+hang that neither a kernel patch (no source) nor a userspace fix (control never
+returns) can reach. The sibling userspace-DPMS family (288-317) hits the same
+wall from the other side — the DSI panel can be enabled once at boot but not
+reliably re-enabled after a disable (317: Count: 0 for ~50 ms then black; the
+315-317 kernel-worker got `ACTIVE=1` accepted yet the panel still died). So the
+fundamental blocker is the source-less DSI driver's inability to reliably
+re-enable the panel after it is powered down, by ANY trigger.
+
+**Viable paths (all external/hard), recommendation:**
+1. Obtain the Nothing/Qualcomm vendor display (techpack) source and patch the
+   DSI resume/re-enable — the only real fix, an external dependency.
+2. A screen-off that never powers the DSI panel down — rejected (rung requires
+   the screen to go off).
+3. **Bank the milestone and pause rung 10** (recommended): the `-EBUSY` blocker
+   is solved and real suspend entry is proven; the remaining blocker is a
+   source-less driver defect. Resume when vendor display source is available.
+
+Do NOT spend more owner recovery cycles on userspace-side suspend/resume
+candidates for this device — the ceiling is proven. (The pre-built `333-nocon`
+repack was NOT run for this reason: it would only re-confirm the in-kernel hang.)
+
 ### Candidate 332 (fix attempt 1: Exact-driven full-modeset re-init) — wedged
 
 First fix attempt: image flag `resume-reinit=full-modeset` makes the post-resume

@@ -797,11 +797,21 @@ auto-resume checkpoint), but on **resume** the DSI display controller floods
 `*ERROR* dsi-ctrl-0: Command transfer failed` (`dsi_ctrl_dma_cmd_wait_for_done`)
 and never finishes — the panel re-init hangs. So rung 10's blocker is the msm
 DSI panel resume (same wall as candidate 317's 50 ms-then-black), not the wake
-source; wake questions are moot until the panel can be brought back up on
-resume. Next: analyze the msm DSI resume path (PHY/panel-reset sequencing while
-Exact holds the DRM device resident; whether `sde_kms_pm_resume` can restore
-with a resident external master), a display-driver-level fix. See the candidate
-history below. The Exact host treats screen-off as
+source. **Decisive (2026-08-25):** candidate 332 proved the resume hang is
+IN-KERNEL — the 331 resume never reached `PM: suspend exit`, so `dpm_resume`
+hangs at the msm_drm DSI device `.resume` and never returns to userspace; an
+Exact-driven post-resume re-init (332) therefore could not even run. With
+`CONFIG_DRM_MSM` unset and `msm_drm.ko` a source-less prebuilt, this is fixable
+by neither a kernel patch (no source) nor a userspace fix (control never
+returns). The userspace-DPMS family (288-317) hits the same wall from the other
+side (the DSI panel enables once at boot but cannot be reliably re-enabled after
+a disable). So rung 10 is blocked by the source-less DSI driver's inability to
+reliably re-enable the panel after power-down, by any trigger. `-EBUSY` and
+suspend entry are solved (milestone banked); completing rung 10 needs the
+Nothing/Qualcomm vendor display source, or the rung pauses until it is
+available. Do not spend more device time on userspace suspend/resume candidates
+here — the ceiling is proven. See the candidate history below. The Exact host
+treats screen-off as
 one explicit transaction: confirm RT6010 `play=0`, close the FocalTech evdev
 descriptor and discard queued contacts, then preserve the connector, mode,
 plane, framebuffer, and resident Exact Count: 0 state while setting connector
