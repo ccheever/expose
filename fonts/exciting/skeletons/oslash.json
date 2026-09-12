@@ -1,0 +1,37 @@
+{
+  "glyph": "oslash",
+  "codepoint": "U+00F8",
+  "width": 0.56,
+  "spacing": {
+    "left": "round",
+    "right": "round"
+  },
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "XH/2"
+      ],
+      "rx": "W/2",
+      "ry": "XH/2 + OS"
+    }
+  ],
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "SW*.62",
+          -0.04
+        ],
+        [
+          "W-SW*.62",
+          "XH+.04"
+        ]
+      ],
+      "width_scale": 0.5,
+      "joint_relief": false
+    }
+  ]
+}

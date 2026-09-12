@@ -19,13 +19,14 @@ where all of it lives.
 - **Evaluation machinery:** [LLP 0160](../../llp/0160-parametric-type-design-and-tournament-evaluation.plan.md)
 - **Skeleton format / expansion semantics:** [SPEC.md](./SPEC.md)
 
-Current build: **v11** (2026-09-12), refining `K k Q 3 5`, counters, symbols,
-and quote spacing, and adding kerning across 569 pairs including accented
-forms. The 54 accented letters and complete printable ASCII coverage from
-v10 remain. Clock widths are unchanged.
-[Interactive before/after](./handoff/polish-review-v11.html) ·
-[TTF](./handoff/Exciting-Regular-v11.ttf) ·
-[shipping-renderer specimen](./handoff/polish-specimen-v11.png).
+Current build: **v12** (2026-09-12), distinguishing capital `I` from `l`,
+opening and smoothing `m/w`, and adding `Æ æ Œ œ Ø ø ß ° × ÷ © ® ™ « »`.
+Coverage is 184 mapped characters, with 633 kerning pairs. The shared app
+renderer and specimen harness now apply kerning and supported accent
+composition through Rustybuzz. Clock widths are unchanged.
+[Interactive before/after](./handoff/finish-review-v12.html) ·
+[TTF](./handoff/Exciting-Regular-v12.ttf) ·
+[shipping-renderer specimen](./handoff/finish-specimen-v12.png).
 
 ## Layout
 
@@ -42,11 +43,12 @@ handoff/          Stage 2 designer package, assembled when Stage 1 is done
 ```
 
 Current regression checks: `.venv/fonts/bin/python
-scripts/fonts/exciting/polish_selftest.py --font
-fonts/exciting/handoff/Exciting-Regular-v11.ttf`.
+scripts/fonts/exciting/finish_selftest.py --font
+fonts/exciting/handoff/Exciting-Regular-v12.ttf`.
 Accent construction and normalization scope: [SPEC §12](./SPEC.md#12-accent-composition).
-Kerning requires shaping: it works in browsers, while the app's current
-per-character text path still uses only the base advances.
+Renderer checks: `cargo test --offline -p expose-backend-headless --features
+font-harness`. The app still embeds Exposure Sans; the harness loads Exciting
+through the same shaping/rasterization path.
 
 ## Hard limits
 

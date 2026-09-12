@@ -197,9 +197,9 @@ The new symbols are original skeleton drawings, with no external font data.
 Verify the complete declared inventory, NFC/NFD equivalence through
 HarfBuzz, composite-only builds, dot replacement, line clearance, unchanged
 v9 shapes/spacing, and deterministic output. Judge the new forms through the
-shipping renderer at 17–240px in both polarities. Its per-codepoint text path
-requires precomposed accents; these tests do not imply general combining-mark
-support in that renderer. The designer handoff remains pending.
+shipping renderer at 17–240px in both polarities. At v10 its per-codepoint
+text path required precomposed accents; v12 adds run shaping below. The
+designer handoff remains pending.
 
 ### Optical polish and kerning
 
@@ -215,11 +215,35 @@ designer handoff complete. Local sidebearing offsets retain the shared
 spacing classes. Digit/colon advances and all clock pair widths stay fixed.
 
 Review the complete display ladder in both polarities and compare with the
-preserved v10 binary. The shipping renderer still uses unshaped character
-advances, so its proofs cover outlines and base spacing. A separate shaped
+preserved v10 binary. At v11 the shipping renderer used unshaped character
+advances, so those proofs cover outlines and base spacing. A separate shaped
 proof and HarfBuzz checks cover kerning, accented family inheritance, and
 unchanged clock widths. Do not describe the font's new GPOS table as runtime
-integration; consuming shaping positions in the app is separate work.
+integration; that integration follows in v12 below.
+
+### Legibility, extensions, and runtime shaping
+
+The v12 owner-requested pass implements the remaining recommendations:
+distinguish capital I from lowercase l with restrained horizontal bars,
+open the density of m/w through modest width/stroke changes and smooth
+joins, and add `Æ æ Œ œ Ø ø ß ° × ÷ © ® ™ « »`. The new glyphs use original
+skeleton geometry and the existing vocabulary. Shared-edge ligatures and
+slashed bowls join kerning rules by their exposed left/right shapes.
+
+The real-text renderer and specimen harness now share Rustybuzz run shaping
+before rasterization. They consume glyph IDs, advances, and x/y offsets;
+Exciting's GPOS pairs and supported NFC/NFD accents therefore work in the
+actual CPU rendering path. The app still embeds Exposure Sans; this does
+not select Exciting for every label. Scope and remaining text-stack work
+are in [LLP 0006](./0006-fonts-and-text-rendering.rfc.md#interim-cpu-text-shaping).
+
+Preserve v11 for comparison. Exactly seven existing outlines and advances
+change: I, its four accents, m, and w. Vertical metrics and tabular clocks
+stay fixed. Verify all 15 new codepoints, composite normalization, extension
+subsets, GPOS behavior, and deterministic rebuilds. Compare 17–240px in
+both polarities with the shared shipping renderer, and test its actual app
+compositor plus byte-identical fixture mode. The designer handoff is still
+pending.
 
 ### 2.4 The control set — build these four first
 

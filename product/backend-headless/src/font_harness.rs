@@ -65,7 +65,7 @@ impl<'data> RuntimeFont<'data> {
     }
 
     /// Compose a string exactly like `render_exposure_sans`: ascender baseline,
-    /// unshaped per-character advances, and independently rounded pixel edges.
+    /// shaped glyph positions, and independently rounded pixel edges.
     pub fn rasterize_text(
         &self,
         text: &str,
@@ -129,33 +129,26 @@ impl<'data> RuntimeFont<'data> {
         let run = FontRun::new(&self.face, size_px);
         let baseline = run.ascender();
         let nominal_bottom = (run.ascender() - run.descender()).round() as i32;
-        let mut glyphs = Vec::with_capacity(text.chars().count());
-        let mut pen_x = 0.0f32;
+        let shaped = run.shape_harness(text);
+        let mut glyphs = Vec::with_capacity(shaped.glyphs.len());
         let mut min_x = 0i32;
         let mut min_y = 0i32;
         let mut max_x = 0i32;
         let mut max_y = nominal_bottom.max(0);
 
-        for character in text.chars() {
-            let glyph = run.rasterize_harness(character).ok_or_else(|| {
-                HarnessError::new(format!(
-                    "character U+{:04X} has no cmap entry and the face has no .notdef glyph",
-                    u32::from(character)
-                ))
-            })?;
-            let glyph_x = (pen_x + glyph.left as f32).round() as i32;
-            let glyph_y = (baseline + glyph.top as f32).round() as i32;
+        for positioned in shaped.glyphs {
+            let glyph = run.rasterize_glyph(positioned.id);
+            let glyph_x = (positioned.x + glyph.left as f32).round() as i32;
+            let glyph_y = (baseline + positioned.y + glyph.top as f32).round() as i32;
             let glyph_right = glyph_x.saturating_add(glyph.width as i32);
             let glyph_bottom = glyph_y.saturating_add(glyph.height as i32);
             min_x = min_x.min(glyph_x);
             min_y = min_y.min(glyph_y);
             max_x = max_x.max(glyph_right);
             max_y = max_y.max(glyph_bottom);
-            let advance = glyph.advance;
             glyphs.push((glyph_x, glyph_y, glyph));
-            pen_x += advance;
         }
-        max_x = max_x.max(pen_x.round() as i32);
+        max_x = max_x.max(shaped.advance.round() as i32);
 
         let padding = i64::from(padding_px);
         let width = i64::from(max_x) - i64::from(min_x) + padding * 2;
@@ -260,5 +253,28 @@ mod tests {
             .pixels
             .iter()
             .any(|coverage| (1..255).contains(coverage)));
+    }
+
+    #[test]
+    fn runtime_specimen_uses_kerning_and_composes_decomposed_accents() {
+        let bytes = include_bytes!("../../../fonts/exciting/handoff/Exciting-Regular-v11.ttf");
+        let font = RuntimeFont::from_bytes(bytes).unwrap();
+        let advance: u16 = ['A', 'V']
+            .iter()
+            .map(|c| {
+                font.face
+                    .glyph_hor_advance(font.face.glyph_index(*c).unwrap())
+                    .unwrap()
+            })
+            .sum();
+        let bitmap = font.rasterize_text("AV", 100.0, 8).unwrap();
+        assert_eq!(
+            bitmap.width,
+            ((f32::from(advance) - 45.0) * 0.1).round() as u32 + 16
+        );
+        assert_eq!(
+            font.rasterize_text("Exposé", 48.0, 8).unwrap(),
+            font.rasterize_text("Expose\u{0301}", 48.0, 8).unwrap()
+        );
     }
 }

@@ -1,7 +1,7 @@
 {
   "glyph": "m",
   "codepoint": "U+006D",
-  "width": 0.82,
+  "width": 0.86,
   "spacing": {
     "left": "flat",
     "right": "flat"
@@ -25,21 +25,35 @@
       "path": [
         [
           "SW/2",
-          "XH * 0.55"
+          "XH*.48"
         ],
         [
-          "(SW/2 + W/2) / 2",
-          "XH - BAR/2 + 0.010"
+          "SW/2",
+          "XH-BAR/2+.010"
+        ],
+        [
+          "(SW/2)+.015",
+          "XH-BAR/2+.010"
+        ],
+        [
+          "((SW/2)+(W/2))/2",
+          "XH-BAR/2+.010"
+        ],
+        [
+          "(W/2)-.015",
+          "XH-BAR/2+.010"
         ],
         [
           "W/2",
-          "XH * 0.55"
+          "XH-BAR/2+.010"
+        ],
+        [
+          "W/2",
+          "XH*.48"
         ]
       ],
-      "curve": "superellipse",
-      "taper": [
-        "start"
-      ]
+      "curve": "cubic",
+      "width_scale": 0.96
     },
     {
       "kind": "stem",
@@ -50,31 +64,45 @@
         ],
         [
           "W/2",
-          "XH * 0.55"
+          "XH*.48"
         ]
       ],
-      "width_scale": 0.97
+      "width_scale": 0.96
     },
     {
       "kind": "shoulder",
       "path": [
         [
           "W/2",
-          "XH * 0.55"
+          "XH*.48"
         ],
         [
-          "(W/2 + W - SW/2) / 2",
-          "XH - BAR/2 + 0.010"
+          "W/2",
+          "XH-BAR/2+.010"
         ],
         [
-          "W - SW/2",
-          "XH * 0.55"
+          "(W/2)+.015",
+          "XH-BAR/2+.010"
+        ],
+        [
+          "((W/2)+(W-SW/2))/2",
+          "XH-BAR/2+.010"
+        ],
+        [
+          "(W-SW/2)-.015",
+          "XH-BAR/2+.010"
+        ],
+        [
+          "W-SW/2",
+          "XH-BAR/2+.010"
+        ],
+        [
+          "W-SW/2",
+          "XH*.48"
         ]
       ],
-      "curve": "superellipse",
-      "taper": [
-        "start"
-      ]
+      "curve": "cubic",
+      "width_scale": 0.96
     },
     {
       "kind": "stem",
@@ -85,9 +113,10 @@
         ],
         [
           "W - SW/2",
-          "XH * 0.55"
+          "XH*.48"
         ]
-      ]
+      ],
+      "width_scale": 0.96
     }
   ],
   "cuts": [

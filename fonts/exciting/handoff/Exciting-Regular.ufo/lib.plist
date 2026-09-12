@@ -4,6 +4,7 @@
   <dict>
     <key>public.glyphOrder</key>
     <array>
+      <string>AE</string>
       <string>A</string>
       <string>B</string>
       <string>C</string>
@@ -19,7 +20,9 @@
       <string>L</string>
       <string>M</string>
       <string>N</string>
+      <string>OE</string>
       <string>O</string>
+      <string>Oslash</string>
       <string>P</string>
       <string>Q</string>
       <string>R</string>
@@ -32,6 +35,7 @@
       <string>Y</string>
       <string>Z</string>
       <string>a</string>
+      <string>ae</string>
       <string>ampersand</string>
       <string>arrowdown</string>
       <string>arrowleft</string>
@@ -53,7 +57,10 @@
       <string>cent</string>
       <string>colon</string>
       <string>comma</string>
+      <string>copyright</string>
       <string>d</string>
+      <string>degree</string>
+      <string>divide</string>
       <string>dollar</string>
       <string>e</string>
       <string>eight</string>
@@ -67,8 +74,11 @@
       <string>five</string>
       <string>four</string>
       <string>g</string>
+      <string>germandbls</string>
       <string>grave</string>
       <string>greater</string>
+      <string>guillemotleft</string>
+      <string>guillemotright</string>
       <string>h</string>
       <string>hyphen</string>
       <string>i</string>
@@ -78,11 +88,14 @@
       <string>less</string>
       <string>m</string>
       <string>minus</string>
+      <string>multiply</string>
       <string>n</string>
       <string>nine</string>
       <string>numbersign</string>
       <string>o</string>
+      <string>oe</string>
       <string>one</string>
+      <string>oslash</string>
       <string>p</string>
       <string>parenleft</string>
       <string>parenright</string>
@@ -99,6 +112,7 @@
       <string>quoteright</string>
       <string>quotesingle</string>
       <string>r</string>
+      <string>registered</string>
       <string>s</string>
       <string>semicolon</string>
       <string>seven</string>
@@ -107,6 +121,7 @@
       <string>sterling</string>
       <string>t</string>
       <string>three</string>
+      <string>trademark</string>
       <string>two</string>
       <string>u</string>
       <string>underscore</string>

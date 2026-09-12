@@ -1,0 +1,49 @@
+{
+  "glyph": "guillemotright",
+  "codepoint": "U+00BB",
+  "width": 0.54,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W-(0+.23)",
+          "XH*.78"
+        ],
+        [
+          "W-(0+.085)",
+          "XH*.47"
+        ],
+        [
+          "W-(0+.23)",
+          "XH*.16"
+        ]
+      ],
+      "width_scale": 0.62,
+      "joint_relief": false
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W-(0.23+.23)",
+          "XH*.78"
+        ],
+        [
+          "W-(0.23+.085)",
+          "XH*.47"
+        ],
+        [
+          "W-(0.23+.23)",
+          "XH*.16"
+        ]
+      ],
+      "width_scale": 0.62,
+      "joint_relief": false
+    }
+  ]
+}

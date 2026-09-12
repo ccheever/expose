@@ -1,11 +1,10 @@
 //! Interim Exposure Sans outline rasterization for LLP 0157 rung 2.
 //!
-//! This deliberately is not the LLP 0006 text stack. It maps Unicode scalar
-//! values directly to glyphs, advances them without OpenType shaping, and
-//! scan-converts trusted embedded outlines without hinting. That is enough for
-//! Latin UI labels in the static stage0 payload, but not for complex scripts,
-//! bidirectional text, advanced ligatures, font fallback, or sophisticated
-//! small-size hinting.
+//! Rustybuzz shapes each text run before the existing CPU scan converter
+//! rasterizes its glyphs without hinting. GPOS kerning, substitutions, and
+//! mark offsets share one positioning path with the font specimen harness.
+//! This is still an interim stack: paragraph bidi/script itemization, font
+//! fallback, line breaking, and sophisticated small-size hinting remain separate.
 //!
 //! Exposure Sans is a modified version of Inter (<https://github.com/rsms/inter>),
 //! copyright (c) 2016 The Inter Project Authors, created by Rasmus Andersson and
@@ -18,6 +17,7 @@
 //! trust the outline rather than full grid fitting.
 //! @ref LLP 0092#decision — Exposure Sans is Expose's system UI face.
 //! @ref LLP 0158#required-surfaces — embedding a face obliges crediting Inter.
+//! @ref LLP 0006#interim-cpu-text-shaping — shape runs before rasterizing their positioned glyphs
 
 use std::cmp::Ordering;
 
@@ -81,6 +81,19 @@ pub(crate) struct FontRun<'face, 'data> {
     scale: f32,
 }
 
+#[derive(Debug, PartialEq)]
+pub(crate) struct PositionedGlyph {
+    pub(crate) id: GlyphId,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) struct ShapedRun {
+    pub(crate) glyphs: Vec<PositionedGlyph>,
+    pub(crate) advance: f32,
+}
+
 impl<'face, 'data> FontRun<'face, 'data> {
     pub(crate) fn new(face: &'face Face<'data>, font_size: f32) -> Self {
         let font_size = if font_size.is_finite() {
@@ -101,36 +114,63 @@ impl<'face, 'data> FontRun<'face, 'data> {
         f32::from(self.face.descender()) * self.scale
     }
 
-    pub(crate) fn rasterize(&self, character: char) -> RasterizedGlyph {
-        let glyph_id = self.glyph_id(character);
-        self.rasterize_glyph(glyph_id)
+    pub(crate) fn shape(&self, text: &str) -> ShapedRun {
+        self.shape_text(text, true)
     }
 
     #[cfg(feature = "font-harness")]
-    pub(crate) fn rasterize_harness(&self, character: char) -> Option<RasterizedGlyph> {
-        let glyph_id = self
-            .face
-            .glyph_index(character)
-            .or_else(|| (self.face.number_of_glyphs() > 0).then_some(GlyphId(0)))?;
-        Some(self.rasterize_glyph(glyph_id))
+    pub(crate) fn shape_harness(&self, text: &str) -> ShapedRun {
+        self.shape_text(text, false)
     }
 
-    fn rasterize_glyph(&self, glyph_id: GlyphId) -> RasterizedGlyph {
-        let advance = self
-            .face
-            .glyph_hor_advance(glyph_id)
-            .map(f32::from)
-            .unwrap_or_default()
-            * self.scale;
+    fn shape_text(&self, text: &str, replace_missing: bool) -> ShapedRun {
+        let face = rustybuzz::Face::from_face(self.face.clone());
+        let mut buffer = rustybuzz::UnicodeBuffer::new();
+        buffer.push_str(text);
+        buffer.guess_segment_properties();
+        let buffer = rustybuzz::shape(&face, &[], buffer);
+        let mut glyphs = Vec::with_capacity(buffer.len());
+        let mut pen_x = 0.0;
+        let mut pen_y = 0.0;
+        for (info, position) in buffer.glyph_infos().iter().zip(buffer.glyph_positions()) {
+            let mut id = GlyphId(info.glyph_id as u16);
+            let mut advance = position.x_advance as f32;
+            // Preserve the app's replacement policy after shaping, so a
+            // decomposed accent can first compose to a supported character.
+            if id.0 == 0 && replace_missing {
+                id = self.glyph_id('\u{fffd}');
+                advance = f32::from(self.face.glyph_hor_advance(id).unwrap_or_default());
+            }
+            glyphs.push(PositionedGlyph {
+                id,
+                x: (pen_x + position.x_offset as f32) * self.scale,
+                // Font coordinates are y-up; canvas coordinates are y-down.
+                y: -(pen_y + position.y_offset as f32) * self.scale,
+            });
+            pen_x += advance;
+            pen_y += position.y_advance as f32;
+        }
+        ShapedRun {
+            glyphs,
+            advance: pen_x * self.scale,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn rasterize(&self, character: char) -> RasterizedGlyph {
+        self.rasterize_glyph(self.glyph_id(character))
+    }
+
+    pub(crate) fn rasterize_glyph(&self, glyph_id: GlyphId) -> RasterizedGlyph {
         let mut outline = EdgeBuilder::new(self.scale);
         if self.face.outline_glyph(glyph_id, &mut outline).is_none() {
-            return RasterizedGlyph::empty(advance);
+            return RasterizedGlyph::empty();
         }
         outline.finish();
         let Some(mask) = rasterize_edges(&outline.edges) else {
-            return RasterizedGlyph::empty(advance);
+            return RasterizedGlyph::empty();
         };
-        RasterizedGlyph { advance, ..mask }
+        mask
     }
 
     fn glyph_id(&self, character: char) -> GlyphId {
@@ -148,18 +188,16 @@ pub(crate) struct RasterizedGlyph {
     pub(crate) width: usize,
     pub(crate) height: usize,
     pub(crate) coverage: Vec<u8>,
-    pub(crate) advance: f32,
 }
 
 impl RasterizedGlyph {
-    fn empty(advance: f32) -> Self {
+    fn empty() -> Self {
         Self {
             left: 0,
             top: 0,
             width: 0,
             height: 0,
             coverage: Vec::new(),
-            advance,
         }
     }
 }
@@ -389,7 +427,6 @@ fn rasterize_edges(edges: &[Edge]) -> Option<RasterizedGlyph> {
         width,
         height,
         coverage,
-        advance: 0.0,
     })
 }
 
@@ -436,5 +473,56 @@ mod tests {
             .coverage
             .iter()
             .any(|coverage| (1..255).contains(coverage)));
+    }
+
+    #[test]
+    fn exciting_kerning_inherits_accents_and_preserves_clock_advances() {
+        let face = Face::parse(
+            include_bytes!("../../../fonts/exciting/handoff/Exciting-Regular-v11.ttf"),
+            0,
+        )
+        .unwrap();
+        let run = FontRun::new(&face, 100.0);
+        for (text, adjustment) in [("AV", -45.0), ("To", -60.0), ("Té", -60.0), ("Wä", -25.0)] {
+            let unkerned: f32 = text
+                .chars()
+                .map(|c| {
+                    f32::from(
+                        face.glyph_hor_advance(face.glyph_index(c).unwrap())
+                            .unwrap(),
+                    ) * run.scale
+                })
+                .sum();
+            assert!(
+                (run.shape(text).advance - unkerned - adjustment * run.scale).abs() < 0.001,
+                "{text}"
+            );
+        }
+        for a in "0123456789:".chars() {
+            for b in "0123456789:".chars() {
+                let text = format!("{a}{b}");
+                let separate =
+                    run.shape(&a.to_string()).advance + run.shape(&b.to_string()).advance;
+                assert!((run.shape(&text).advance - separate).abs() < 0.001);
+            }
+        }
+        assert_eq!(run.shape("Té"), run.shape("Te\u{0301}"));
+    }
+
+    #[test]
+    fn shaped_marks_use_canvas_offsets_and_missing_text_keeps_replacement() {
+        let faces = FontFaces::new();
+        let run = faces.run(48.0, 400);
+        let marked = run.shape("X\u{0301}");
+        assert_eq!(marked.glyphs.len(), 2);
+        assert!(marked.glyphs[1].y < 0.0, "capital accent must move upward");
+        assert!(
+            marked.glyphs[1].x < marked.advance,
+            "mark must overlap its base"
+        );
+        assert_eq!(marked.advance, run.shape("X").advance);
+        assert_eq!(run.shape("\u{10ffff}"), run.shape("\u{fffd}"));
+        assert!(run.shape("").glyphs.is_empty());
+        assert_eq!(run.shape("").advance, 0.0);
     }
 }

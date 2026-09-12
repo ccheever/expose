@@ -14,7 +14,6 @@ mod font5x7;
 #[cfg(feature = "font-harness")]
 pub mod font_harness;
 
-
 use expose_scene::backend::{Frame, RenderBackend};
 use expose_scene::{Color, Content, Layer, Rect, Scene, Surface};
 
@@ -309,10 +308,9 @@ fn render_exposure_sans(
     }
 
     let run = faces.run(font_size, font_weight);
-    let mut pen_x = layer.rect.x;
     let baseline = layer.rect.y + run.ascender();
-    for character in text.chars() {
-        let glyph = run.rasterize(character);
+    for positioned in run.shape(text).glyphs {
+        let glyph = run.rasterize_glyph(positioned.id);
         for y in 0..glyph.height {
             for x in 0..glyph.width {
                 let coverage = glyph.coverage[y * glyph.width + x];
@@ -320,8 +318,8 @@ fn render_exposure_sans(
                     continue;
                 }
                 let logical_pixel = Rect::new(
-                    pen_x + glyph.left as f32 + x as f32,
-                    baseline + glyph.top as f32 + y as f32,
+                    layer.rect.x + positioned.x + glyph.left as f32 + x as f32,
+                    baseline + positioned.y + glyph.top as f32 + y as f32,
                     1.0,
                     1.0,
                 );
@@ -329,7 +327,6 @@ fn render_exposure_sans(
                 blend_text_mask(frame, device, text_clip, color, layer_alpha, coverage);
             }
         }
-        pen_x += glyph.advance;
     }
 }
 
@@ -857,6 +854,43 @@ mod tests {
         assert!(non_black_pixels(&large_regular) > non_black_pixels(&small_regular));
         assert_ne!(large_regular, large_bold);
         assert!(non_black_pixels(&large_bold) > non_black_pixels(&large_regular));
+    }
+
+    #[test]
+    fn app_text_uses_shaped_positions_at_the_actual_compositor() {
+        fn scene(parts: &[(&str, f32)]) -> Scene {
+            let mut transaction = Transaction::new().push(Op::CreateSurface {
+                surface: SurfaceId(1),
+                rect: Rect::new(0.0, 0.0, 240.0, 100.0),
+            });
+            for (index, (text, x)) in parts.iter().enumerate() {
+                transaction = transaction.push(Op::CreateLayer {
+                    surface: SurfaceId(1),
+                    layer: LayerId(index as u64 + 1),
+                    rect: Rect::new(4.0 + x, 4.0, 232.0 - x, 92.0),
+                    content: Content::StyledGlyphBlocks {
+                        text: text.to_string(),
+                        color: Color::rgb(255, 255, 255),
+                        font_size: 48.0,
+                        font_weight: 400,
+                    },
+                });
+            }
+            let mut scene = Scene::new();
+            scene.apply(&transaction).unwrap();
+            scene
+        }
+        let faces = exposure_sans::FontFaces::new();
+        let run = faces.run(48.0, 400);
+        let kerned_x = run.shape("AV").glyphs[1].x;
+        let unkerned_x = run.shape("A").advance;
+        assert!(kerned_x < unkerned_x);
+        let mut backend = HeadlessBackend::with_text_rasterizer(TextRasterizer::ExposureSans);
+        let together = backend.render(&scene(&[("AV", 0.0)]), 240, 100);
+        let positioned = backend.render(&scene(&[("A", 0.0), ("V", kerned_x)]), 240, 100);
+        let unkerned = backend.render(&scene(&[("A", 0.0), ("V", unkerned_x)]), 240, 100);
+        assert_eq!(together, positioned);
+        assert_ne!(together, unkerned);
     }
 
     #[test]

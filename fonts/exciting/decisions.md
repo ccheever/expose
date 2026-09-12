@@ -425,7 +425,7 @@ pair values, accent inheritance, every digit/colon pair, composite subset
 kerning, and invalid-input rejection. Full TTF/UFO rebuilds are byte-identical.
 Shipping-renderer proofs cover 17–240px in both polarities.
 
-The app's current text path does not consume shaping positions. The new
+At v11, the app's text path did not consume shaping positions. The new
 kerning works in browser shaping; the separate static spacing proof uses
 HarfBuzz advances to place shipping-rasterizer glyph masks. This pass adds
 font kerning, not app runtime shaping support or designer handoff acceptance.
@@ -434,3 +434,46 @@ font kerning, not app runtime shaping support or designer handoff acceptance.
 [outline comparison](handoff/polish-comparison-v11.png) ·
 [spacing comparison](handoff/kerning-comparison-v11.png) ·
 [gate report](handoff/gates-full-v11.json).
+
+## v12: legibility, extensions, and runtime shaping — 2026-09-12
+
+Owner asked to implement all remaining recommendations. Preserve the heavy,
+compact style and the approved v11 curves while making these changes:
+
+- **I/l distinction:** add restrained horizontal bars to capital I. The four
+  accented capital I forms inherit the bars and wider advance. Lowercase l
+  and digit 1 retain their approved drawings.
+- **m/w density:** widen m from 0.82 to 0.86 em and w from 0.88 to 0.90 em.
+  The shoulders of m use continuous cubic centerlines with matched stroke widths;
+  w's thinner inner diagonals meet the baseline without small return notches.
+- **Coverage:** add original skeletons for `Æ æ Œ œ Ø ø ß ° × ÷ © ® ™ « »`.
+  Joined letters share stems; small symbols use lighter strokes and lettering
+  scaled from Exciting's own forms. No third-party font data enters the font.
+- **Spacing:** extend the 32 authored rules to the new exposed letter edges,
+  giving 633 pairs (64 more than v11). Ligatures are asymmetric: VÆ takes
+  A's left-side adjustment, while ÆV does not inherit A's right diagonal.
+- **Runtime:** Rustybuzz now provides glyph IDs, advances, and offsets to the
+  existing CPU scan converter. The real-text app compositor and font harness
+  share this path. Kerning and supported decomposed accents therefore work
+  through the app renderer; Exposure Sans remains its embedded UI face.
+
+Exactly seven existing outlines and advances change: I, its four accents,
+m, and w. Coverage grows from 169 to 184 mapped characters (185 TTF glyphs
+including .notdef). Vertical metrics remain 980/−210 UPM and all clock pairs
+remain stable. The former v11 renderer limitation is superseded by the
+[interim shaping contract](../../llp/0006-fonts-and-text-rendering.rfc.md#interim-cpu-text-shaping).
+The designer handoff is still pending.
+
+Verification: default build, all inventory/geometry/counter/stem/tabular/
+provenance gates, the exact seven-glyph scope, 54 NFC/NFD pairs, independent
+extension subsets, and all 121 digit/colon pairs pass. Repeat TTF bytes and
+UFO trees match. The shipping renderer is checked at 17/20/24/32/48/64/96px
+plus 120/240px, both polarities. All workspace Rust tests pass, including
+actual compositor kerning, mark offsets, replacement handling, and unchanged
+5x7 fixture output. FontBakery retains its existing crash, reported as SKIP.
+
+[Interactive comparison](handoff/finish-review-v12.html) ·
+[outline comparison](handoff/finish-comparison-v12.png) ·
+[runtime kerning](handoff/runtime-kerning-v12.png) ·
+[extension ladder](handoff/extensions-specimen-v12.png) ·
+[gate report](handoff/gates-full-v12.json).

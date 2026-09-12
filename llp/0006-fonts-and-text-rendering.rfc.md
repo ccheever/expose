@@ -5,8 +5,8 @@
 **Systems:** Graphics, UI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-04-10
-**Related:** LLP 0003, LLP 0092, LLP 0093, LLP 0094, LLP 0095
+**Revised:** 2026-09-12
+**Related:** LLP 0003, LLP 0092, LLP 0093, LLP 0094, LLP 0095, LLP 0157, LLP 0159, LLP 0164
 
 ## Summary
 
@@ -45,6 +45,25 @@ These settings define Expose's rendering philosophy. They are system-wide defaul
 3. **Gamma-correct blending.** Alpha blending for text must happen in linear color space, not sRGB. Blending in sRGB (which is what most software does by default) makes thin strokes appear too light on dark backgrounds and too heavy on light backgrounds. This is a common source of the "light text on dark backgrounds looks too thin" complaint on Android. Skia supports linear blending; we need to ensure it's enabled in our rendering path.
 
 4. **Stem darkening.** FreeType supports stem darkening (slightly thickening thin strokes at small sizes) to improve readability. This should be enabled with conservative settings — enough to keep small text readable without making it look bold.
+
+### Interim CPU text shaping
+
+As of 2026-09-12, the LLP 0157 CPU renderer shapes each text run with
+Rustybuzz before scan-converting outlines with `ttf-parser` and the existing
+grayscale rasterizer. The real-text app path and runtime font harness both
+consume the resulting glyph IDs, advances, and x/y offsets. This applies
+OpenType kerning and supported substitutions/mark positioning, including
+Exciting's precomposed/decomposed Latin accent equivalence. Missing glyphs
+retain the app's replacement policy after shaping; specimens retain .notdef
+so missing coverage stays visible. The deterministic 5x7 fixture mode is
+unchanged.
+
+Rustybuzz is a pure-Rust interim dependency that works with the existing font
+parser. Each run guesses its direction and script; this is not paragraph
+bidi, script itemization, a font fallback chain, or line breaking. It does
+not change the eventual FreeType/HarfBuzz/Skia direction or add hinting.
+The app continues to embed Exposure Sans; the harness can load Exciting.
+Selecting Exciting at its rationed use sites remains a separate integration.
 
 ### Font families
 

@@ -1,0 +1,96 @@
+{
+  "glyph": "germandbls",
+  "codepoint": "U+00DF",
+  "width": 0.62,
+  "spacing": {
+    "left": "flat",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "SW/2",
+          0
+        ],
+        [
+          "SW/2",
+          "ASC*.66"
+        ]
+      ],
+      "width_scale": 1
+    },
+    {
+      "kind": "hook",
+      "path": [
+        [
+          "SW/2",
+          "ASC*.66"
+        ],
+        [
+          "SW/2",
+          "ASC-BAR/2+OS"
+        ],
+        [
+          0.12,
+          "ASC-BAR/2+OS"
+        ],
+        [
+          0.29,
+          "ASC-BAR/2+OS"
+        ],
+        [
+          0.45,
+          "ASC-BAR/2+OS"
+        ],
+        [
+          0.52,
+          "ASC-BAR/2+OS"
+        ],
+        [
+          0.52,
+          0.57
+        ],
+        [
+          0.52,
+          0.49
+        ],
+        [
+          0.34,
+          0.49
+        ],
+        [
+          0.34,
+          0.41
+        ],
+        [
+          0.34,
+          0.33
+        ],
+        [
+          "W-SW/2",
+          0.34
+        ],
+        [
+          "W-SW/2",
+          0.22
+        ],
+        [
+          "W-SW/2",
+          "BAR/2-OS"
+        ],
+        [
+          0.46,
+          "BAR/2-OS"
+        ],
+        [
+          0.28,
+          "BAR/2-OS"
+        ]
+      ],
+      "width_scale": 1,
+      "curve": "cubic"
+    }
+  ]
+}

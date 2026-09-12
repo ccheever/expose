@@ -218,9 +218,13 @@ two glyphs are present. `kerning.py` writes deterministic UFO kerning, which
 fontmake compiles into the OpenType `kern` feature in GPOS. Digits and colon
 receive no pair adjustments, preserving tabular clock layout.
 
-These pair adjustments require a shaping engine. The current shipping text
-path uses individual advances and does not yet consume GPOS. Review outlines
-and base spacing there; review kerning with HarfBuzz/browser shaping as well.
+The v12 extension lists `Æ æ Œ œ Ø ø` explicitly in rules for matching
+exposed edges. Ligatures have different left/right identities: `VÆ` receives
+the A-side adjustment, while `ÆV` does not. They are not accent recipes.
+
+These adjustments require shaping. The real-text app path and font harness
+now use Rustybuzz glyph positions before rasterization; both consume GPOS.
+Browsers also apply these pairs when kerning is enabled.
 
 ## 7. Vertical metrics
 
@@ -289,6 +293,21 @@ their original behavior.
 
 Coverage is 54 precomposed letters: the Latin-1 canonical accent pairs plus
 `Ÿ`. HarfBuzz also composes their decomposed equivalents during shaping.
-The current shipping renderer looks up individual codepoints, so its input
-must use precomposed NFC; general combining-mark positioning and Latin
-Extended coverage are separate work.
+The shipping renderer now performs run shaping, so these 54 pairs work in
+both NFC and NFD. Exciting does not contain a general combining-mark set;
+additional combinations still require coverage. Mark positioning for fonts
+that provide it is supported by the shared renderer.
+
+## 13. Latin extensions and utility symbols
+
+`stage_extended` adds `Æ æ Œ œ Ø ø ß ° × ÷ © ® ™ « »` as original skeletons.
+Joined letters share a stem instead of placing two complete advances next
+to each other. Slashed bowls and utility symbols use lighter strokes to
+keep small counters open. Copyright, registered, and trademark lettering is
+scaled from Exciting's own authored forms, with no outside font data.
+
+The v12 legibility pass gives capital I restrained top/bottom bars (inherited
+by its four accents), widens m/w slightly, and matches their stroke joins.
+`finish_selftest.py` checks exact outline/advance scope against v11, extension
+coverage and independent subsets, asymmetric ligature kerning, accent
+normalization, and unchanged digit/colon spacing.

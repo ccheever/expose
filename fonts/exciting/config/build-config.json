@@ -344,6 +344,23 @@
       "yacute",
       "ydieresis",
       "Ydieresis"
+    ],
+    "stage_extended": [
+      "AE",
+      "ae",
+      "OE",
+      "oe",
+      "Oslash",
+      "oslash",
+      "germandbls",
+      "degree",
+      "multiply",
+      "divide",
+      "copyright",
+      "registered",
+      "trademark",
+      "guillemotleft",
+      "guillemotright"
     ]
   },
   "accent_top_gap": "SW * 0.30",
@@ -389,7 +406,8 @@
         "V"
       ],
       "right": [
-        "A"
+        "A",
+        "AE"
       ],
       "adjust": -0.045
     },
@@ -398,7 +416,8 @@
         "W"
       ],
       "right": [
-        "A"
+        "A",
+        "AE"
       ],
       "adjust": -0.03
     },
@@ -407,7 +426,8 @@
         "Y"
       ],
       "right": [
-        "A"
+        "A",
+        "AE"
       ],
       "adjust": -0.05
     },
@@ -416,7 +436,8 @@
         "T"
       ],
       "right": [
-        "A"
+        "A",
+        "AE"
       ],
       "adjust": -0.035
     },
@@ -429,7 +450,10 @@
         "e",
         "o",
         "c",
-        "g"
+        "g",
+        "ae",
+        "oe",
+        "oslash"
       ],
       "adjust": -0.04
     },
@@ -442,7 +466,10 @@
         "e",
         "o",
         "c",
-        "g"
+        "g",
+        "ae",
+        "oe",
+        "oslash"
       ],
       "adjust": -0.025
     },
@@ -455,7 +482,10 @@
         "e",
         "o",
         "c",
-        "g"
+        "g",
+        "ae",
+        "oe",
+        "oslash"
       ],
       "adjust": -0.065
     },
@@ -468,7 +498,10 @@
         "e",
         "o",
         "c",
-        "g"
+        "g",
+        "ae",
+        "oe",
+        "oslash"
       ],
       "adjust": -0.06
     },
@@ -523,7 +556,10 @@
       "right": [
         "a",
         "e",
-        "o"
+        "o",
+        "ae",
+        "oe",
+        "oslash"
       ],
       "adjust": -0.03
     },
@@ -534,7 +570,10 @@
       "right": [
         "a",
         "e",
-        "o"
+        "o",
+        "ae",
+        "oe",
+        "oslash"
       ],
       "adjust": -0.02
     },
@@ -591,7 +630,10 @@
       "right": [
         "a",
         "e",
-        "o"
+        "o",
+        "ae",
+        "oe",
+        "oslash"
       ],
       "adjust": -0.01
     },
@@ -599,7 +641,10 @@
       "left": [
         "o",
         "c",
-        "e"
+        "e",
+        "oslash",
+        "ae",
+        "oe"
       ],
       "right": [
         "T",
@@ -613,7 +658,8 @@
         "quotedblleft"
       ],
       "right": [
-        "A"
+        "A",
+        "AE"
       ],
       "adjust": -0.025
     },
@@ -627,7 +673,10 @@
         "e",
         "o",
         "c",
-        "g"
+        "g",
+        "ae",
+        "oe",
+        "oslash"
       ],
       "adjust": -0.01
     },
@@ -639,7 +688,10 @@
         "c",
         "g",
         "r",
-        "y"
+        "y",
+        "ae",
+        "oe",
+        "oslash"
       ],
       "right": [
         "quoteright",
@@ -655,7 +707,10 @@
         "i",
         "o",
         "u",
-        "y"
+        "y",
+        "ae",
+        "oe",
+        "oslash"
       ],
       "right": [
         "quotesingle"
@@ -697,7 +752,8 @@
         "A",
         "V",
         "W",
-        "Y"
+        "Y",
+        "AE"
       ],
       "adjust": -0.015
     },

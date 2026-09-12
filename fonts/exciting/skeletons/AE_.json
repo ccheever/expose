@@ -1,0 +1,95 @@
+{
+  "glyph": "AE",
+  "codepoint": "U+00C6",
+  "width": 0.91,
+  "spacing": {
+    "left": "diag",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W*.48",
+          0
+        ],
+        [
+          "W*.48",
+          "CAP"
+        ]
+      ],
+      "width_scale": 1
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W*.48",
+          "CAP"
+        ],
+        [
+          "DIAG*.66",
+          0
+        ]
+      ],
+      "width_scale": 1
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "W*.29",
+          "CAP*.38"
+        ],
+        [
+          "W*.48",
+          "CAP*.38"
+        ]
+      ],
+      "width_scale": 1
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "W*.48",
+          "CAP-BAR/2"
+        ],
+        [
+          "W",
+          "CAP-BAR/2"
+        ]
+      ],
+      "width_scale": 1
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "W*.48",
+          "CAP*.52"
+        ],
+        [
+          "W-.04",
+          "CAP*.52"
+        ]
+      ],
+      "width_scale": 1
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "W*.48",
+          "BAR/2"
+        ],
+        [
+          "W",
+          "BAR/2"
+        ]
+      ],
+      "width_scale": 1
+    }
+  ]
+}

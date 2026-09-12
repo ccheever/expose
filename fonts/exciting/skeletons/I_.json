@@ -1,9 +1,53 @@
 {
   "glyph": "I",
   "codepoint": "U+0049",
-  "width": "SW",
-  "spacing": {"left": "flat", "right": "flat"},
+  "width": 0.38,
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
   "strokes": [
-    {"kind": "stem", "path": [["SW/2", "0"], ["SW/2", "CAP"]]}
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W/2",
+          0
+        ],
+        [
+          "W/2",
+          "CAP"
+        ]
+      ],
+      "width_scale": 1
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          0,
+          "BAR*.375"
+        ],
+        [
+          "W",
+          "BAR*.375"
+        ]
+      ],
+      "width_scale": 0.75
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          0,
+          "CAP-BAR*.375"
+        ],
+        [
+          "W",
+          "CAP-BAR*.375"
+        ]
+      ],
+      "width_scale": 0.75
+    }
   ]
 }

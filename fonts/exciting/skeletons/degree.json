@@ -1,0 +1,22 @@
+{
+  "glyph": "degree",
+  "codepoint": "U+00B0",
+  "width": 0.25,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "CAP-.04"
+      ],
+      "rx": 0.11,
+      "ry": 0.11,
+      "counter_rx": 0.052,
+      "counter_ry": 0.052
+    }
+  ]
+}

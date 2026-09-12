@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-24 (rungs 6 and 12 completed on N-BLACK; rung 17b connected an outgoing native T-Mobile VoLTE call; the runtime read-only WDS resolver now shares the Image-199 call and Image-210 audio lineages; a controlled stock warm-up expanded N-CLEAR's table from one internet profile to six and restored `ims` at index 2, but `linkloca` remained absent and the resolver failed closed; hold for the admin-profile contract decision before any armed acoustic attempt; N-BLACK-CASE stage 7b completed and exact stock was restored)
+**Revised:** 2026-09-12 (CPU text now applies run shaping; previous 2026-08-24 checkpoint: rungs 6 and 12 completed on N-BLACK; rung 17b connected an outgoing native T-Mobile VoLTE call; the runtime read-only WDS resolver now shares the Image-199 call and Image-210 audio lineages; a controlled stock warm-up expanded N-CLEAR's table from one internet profile to six and restored `ims` at index 2, but `linkloca` remained absent and the resolver failed closed; hold for the admin-profile contract decision before any armed acoustic attempt; N-BLACK-CASE stage 7b completed and exact stock was restored)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -357,14 +357,15 @@ from the phone filesystem. Exposure Sans is a modified version of Inter,
 copyright (c) 2016 The Inter Project Authors, used under the SIL Open Font
 License 1.1; the embedded faces ship with `OFL.txt` alongside them (LLP 0158).
 
-The interim dependency is `ttf-parser` with only its `std` feature: one
-pure-Rust, zero-transitive-dependency font parser feeding an in-tree
-nonzero-winding grayscale scan converter. It deliberately performs no
-OpenType shaping, bidirectional layout, advanced ligatures, font fallback, or
-TrueType hint execution. It is suitable only for the rung's embedded,
-trusted-font Latin UI target and does not revise LLP 0006's eventual
-FreeType/HarfBuzz/Skia direction. Host specimens live under
-`docs/text-rasterization-samples/`.
+The interim parser is `ttf-parser`, feeding an in-tree nonzero-winding
+grayscale scan converter. The 2026-09-12 refinement adds pure-Rust Rustybuzz
+run shaping: the app and font harness now consume OpenType glyph positions,
+including kerning and supported accent composition/mark offsets. Paragraph
+bidi, script itemization, a font fallback chain, and TrueType hint execution
+remain outside this path. It targets the rung's embedded, trusted-font UI
+and does not revise LLP 0006's eventual FreeType/HarfBuzz/Skia direction;
+see [the interim shaping contract](./0006-fonts-and-text-rendering.rfc.md#interim-cpu-text-shaping).
+Host specimens live under `docs/text-rasterization-samples/`.
 
 **Rung 2 completed 2026-08-06.** Image 171 selected
 `EXPOSE_TEXT_RASTERIZER=exposure-sans` for the Exact child and emits the
