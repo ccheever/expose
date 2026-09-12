@@ -1,0 +1,664 @@
+{
+  "config": "fonts/exciting/config/build-config.json",
+  "failed_gates": [],
+  "font": "fonts/exciting/build/full-v9/Exciting-Regular.ttf",
+  "gates": {
+    "contour_integrity": {
+      "measurements": {
+        "contour_count": 97,
+        "coordinate_ranges_font_units": {
+          "x_font_units": [
+            31.0,
+            898.0
+          ],
+          "y_font_units": [
+            -202.0,
+            792.0
+          ]
+        },
+        "glyph_count": 69,
+        "point_count": 4649,
+        "sanity_bounds_font_units": [
+          -1000.0,
+          2000.0
+        ],
+        "violations": []
+      },
+      "status": "PASS",
+      "summary": "glyphs=69 contours=97 points=4649 x_range_font_units=[31,898] y_range_font_units=[-202,792] sanity_bounds_font_units=[-1000,2000] violations=0"
+    },
+    "counter_area_floor": {
+      "measurements": {
+        "failed_glyphs": [],
+        "glyphs": {
+          "e": {
+            "dark": {
+              "background_luminance_cutoff": ">=128",
+              "enclosed_component_areas_px2": [
+                9
+              ],
+              "height_px": 40,
+              "largest_enclosed_counter_area_px2": 9,
+              "width_px": 35
+            },
+            "light": {
+              "background_luminance_cutoff": "<=127",
+              "enclosed_component_areas_px2": [
+                9
+              ],
+              "height_px": 40,
+              "largest_enclosed_counter_area_px2": 9,
+              "width_px": 35
+            }
+          },
+          "o": {
+            "dark": {
+              "background_luminance_cutoff": ">=128",
+              "enclosed_component_areas_px2": [
+                22
+              ],
+              "height_px": 40,
+              "largest_enclosed_counter_area_px2": 22,
+              "width_px": 35
+            },
+            "light": {
+              "background_luminance_cutoff": "<=127",
+              "enclosed_component_areas_px2": [
+                22
+              ],
+              "height_px": 40,
+              "largest_enclosed_counter_area_px2": 22,
+              "width_px": 35
+            }
+          }
+        },
+        "minimum_counter_area_px2": 8,
+        "size_px": 17.0
+      },
+      "status": "PASS",
+      "summary": "minimum_counter_area=8px\u00b2; o:dark=22px\u00b2 light-advisory=22px\u00b2; e:dark=9px\u00b2 light-advisory=9px\u00b2"
+    },
+    "coverage": {
+      "measurements": {
+        "covered_count": 63,
+        "entries": [
+          {
+            "codepoint": "U+0048",
+            "covered": true,
+            "glyph": "H",
+            "mapped_glyph": "H",
+            "stage": "stage_control"
+          },
+          {
+            "codepoint": "U+004F",
+            "covered": true,
+            "glyph": "O",
+            "mapped_glyph": "O",
+            "stage": "stage_control"
+          },
+          {
+            "codepoint": "U+006E",
+            "covered": true,
+            "glyph": "n",
+            "mapped_glyph": "n",
+            "stage": "stage_control"
+          },
+          {
+            "codepoint": "U+006F",
+            "covered": true,
+            "glyph": "o",
+            "mapped_glyph": "o",
+            "stage": "stage_control"
+          },
+          {
+            "codepoint": "U+006C",
+            "covered": true,
+            "glyph": "l",
+            "mapped_glyph": "l",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0069",
+            "covered": true,
+            "glyph": "i",
+            "mapped_glyph": "i",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0074",
+            "covered": true,
+            "glyph": "t",
+            "mapped_glyph": "t",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0066",
+            "covered": true,
+            "glyph": "f",
+            "mapped_glyph": "f",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+006A",
+            "covered": true,
+            "glyph": "j",
+            "mapped_glyph": "j",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0062",
+            "covered": true,
+            "glyph": "b",
+            "mapped_glyph": "b",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0064",
+            "covered": true,
+            "glyph": "d",
+            "mapped_glyph": "d",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0070",
+            "covered": true,
+            "glyph": "p",
+            "mapped_glyph": "p",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0071",
+            "covered": true,
+            "glyph": "q",
+            "mapped_glyph": "q",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0063",
+            "covered": true,
+            "glyph": "c",
+            "mapped_glyph": "c",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0065",
+            "covered": true,
+            "glyph": "e",
+            "mapped_glyph": "e",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0061",
+            "covered": true,
+            "glyph": "a",
+            "mapped_glyph": "a",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0073",
+            "covered": true,
+            "glyph": "s",
+            "mapped_glyph": "s",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0067",
+            "covered": true,
+            "glyph": "g",
+            "mapped_glyph": "g",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+006D",
+            "covered": true,
+            "glyph": "m",
+            "mapped_glyph": "m",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0075",
+            "covered": true,
+            "glyph": "u",
+            "mapped_glyph": "u",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0072",
+            "covered": true,
+            "glyph": "r",
+            "mapped_glyph": "r",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0068",
+            "covered": true,
+            "glyph": "h",
+            "mapped_glyph": "h",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+006B",
+            "covered": true,
+            "glyph": "k",
+            "mapped_glyph": "k",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0076",
+            "covered": true,
+            "glyph": "v",
+            "mapped_glyph": "v",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0077",
+            "covered": true,
+            "glyph": "w",
+            "mapped_glyph": "w",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0078",
+            "covered": true,
+            "glyph": "x",
+            "mapped_glyph": "x",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0079",
+            "covered": true,
+            "glyph": "y",
+            "mapped_glyph": "y",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+007A",
+            "covered": true,
+            "glyph": "z",
+            "mapped_glyph": "z",
+            "stage": "stage_core"
+          },
+          {
+            "codepoint": "U+0045",
+            "covered": true,
+            "glyph": "E",
+            "mapped_glyph": "E",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0046",
+            "covered": true,
+            "glyph": "F",
+            "mapped_glyph": "F",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+004C",
+            "covered": true,
+            "glyph": "L",
+            "mapped_glyph": "L",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0054",
+            "covered": true,
+            "glyph": "T",
+            "mapped_glyph": "T",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0049",
+            "covered": true,
+            "glyph": "I",
+            "mapped_glyph": "I",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0043",
+            "covered": true,
+            "glyph": "C",
+            "mapped_glyph": "C",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0044",
+            "covered": true,
+            "glyph": "D",
+            "mapped_glyph": "D",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0047",
+            "covered": true,
+            "glyph": "G",
+            "mapped_glyph": "G",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0051",
+            "covered": true,
+            "glyph": "Q",
+            "mapped_glyph": "Q",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0041",
+            "covered": true,
+            "glyph": "A",
+            "mapped_glyph": "A",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0056",
+            "covered": true,
+            "glyph": "V",
+            "mapped_glyph": "V",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0057",
+            "covered": true,
+            "glyph": "W",
+            "mapped_glyph": "W",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0058",
+            "covered": true,
+            "glyph": "X",
+            "mapped_glyph": "X",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0059",
+            "covered": true,
+            "glyph": "Y",
+            "mapped_glyph": "Y",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+004B",
+            "covered": true,
+            "glyph": "K",
+            "mapped_glyph": "K",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+004D",
+            "covered": true,
+            "glyph": "M",
+            "mapped_glyph": "M",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+004E",
+            "covered": true,
+            "glyph": "N",
+            "mapped_glyph": "N",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+005A",
+            "covered": true,
+            "glyph": "Z",
+            "mapped_glyph": "Z",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0042",
+            "covered": true,
+            "glyph": "B",
+            "mapped_glyph": "B",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0050",
+            "covered": true,
+            "glyph": "P",
+            "mapped_glyph": "P",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0052",
+            "covered": true,
+            "glyph": "R",
+            "mapped_glyph": "R",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0053",
+            "covered": true,
+            "glyph": "S",
+            "mapped_glyph": "S",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+004A",
+            "covered": true,
+            "glyph": "J",
+            "mapped_glyph": "J",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0055",
+            "covered": true,
+            "glyph": "U",
+            "mapped_glyph": "U",
+            "stage": "stage_caps"
+          },
+          {
+            "codepoint": "U+0030",
+            "covered": true,
+            "glyph": "zero",
+            "mapped_glyph": "zero",
+            "stage": "stage_digits"
+          },
+          {
+            "codepoint": "U+0031",
+            "covered": true,
+            "glyph": "one",
+            "mapped_glyph": "one",
+            "stage": "stage_digits"
+          },
+          {
+            "codepoint": "U+0032",
+            "covered": true,
+            "glyph": "two",
+            "mapped_glyph": "two",
+            "stage": "stage_digits"
+          },
+          {
+            "codepoint": "U+0033",
+            "covered": true,
+            "glyph": "three",
+            "mapped_glyph": "three",
+            "stage": "stage_digits"
+          },
+          {
+            "codepoint": "U+0034",
+            "covered": true,
+            "glyph": "four",
+            "mapped_glyph": "four",
+            "stage": "stage_digits"
+          },
+          {
+            "codepoint": "U+0035",
+            "covered": true,
+            "glyph": "five",
+            "mapped_glyph": "five",
+            "stage": "stage_digits"
+          },
+          {
+            "codepoint": "U+0036",
+            "covered": true,
+            "glyph": "six",
+            "mapped_glyph": "six",
+            "stage": "stage_digits"
+          },
+          {
+            "codepoint": "U+0037",
+            "covered": true,
+            "glyph": "seven",
+            "mapped_glyph": "seven",
+            "stage": "stage_digits"
+          },
+          {
+            "codepoint": "U+0038",
+            "covered": true,
+            "glyph": "eight",
+            "mapped_glyph": "eight",
+            "stage": "stage_digits"
+          },
+          {
+            "codepoint": "U+0039",
+            "covered": true,
+            "glyph": "nine",
+            "mapped_glyph": "nine",
+            "stage": "stage_digits"
+          },
+          {
+            "codepoint": "U+003A",
+            "covered": true,
+            "glyph": "colon",
+            "mapped_glyph": "colon",
+            "stage": "stage_digits"
+          }
+        ],
+        "missing": [],
+        "missing_by_stage": {
+          "stage_caps": [],
+          "stage_control": [],
+          "stage_core": [],
+          "stage_digits": []
+        },
+        "required_count": 63,
+        "stages": [
+          "stage_control",
+          "stage_core",
+          "stage_caps",
+          "stage_digits"
+        ]
+      },
+      "status": "PASS",
+      "summary": "covered=63/63"
+    },
+    "fontbakery": {
+      "measurements": {
+        "command": [
+          "/Users/ccheever/projects/expose/.venv/fonts/bin/fontbakery",
+          "check-universal",
+          "--loglevel",
+          "WARN",
+          "/Users/ccheever/projects/expose/fonts/exciting/build/full-v9/Exciting-Regular.ttf"
+        ],
+        "error": "[] 0%",
+        "exit_code": 1,
+        "fail_result_count": 0,
+        "output": "fonts/exciting/reports/fontbakery-full-v9.txt"
+      },
+      "status": "SKIP",
+      "summary": "fontbakery crashed: [] 0%; output=fonts/exciting/reports/fontbakery-full-v9.txt"
+    },
+    "provenance": {
+      "measurements": {
+        "violation_count": 0,
+        "violations": []
+      },
+      "status": "PASS",
+      "summary": "violations=0"
+    },
+    "stem_consistency": {
+      "measurements": {
+        "coefficient_of_variation_ratio": 0.010479796399834887,
+        "maximum_coefficient_of_variation_ratio": 0.05,
+        "mean_font_units": 169.54545454545453,
+        "measurement_y_font_units": 295.0,
+        "standard_deviation_font_units": 1.776801844153824,
+        "stem_count": 11,
+        "stem_widths_by_glyph_font_units": {
+          "h": [
+            170.0,
+            170.0
+          ],
+          "i": [
+            170.0
+          ],
+          "l": [
+            170.0
+          ],
+          "m": [
+            164.0,
+            170.0,
+            171.0
+          ],
+          "n": [
+            170.0,
+            170.0
+          ],
+          "u": [
+            170.0,
+            170.0
+          ]
+        },
+        "x_height_font_units": 590
+      },
+      "status": "PASS",
+      "summary": "stems=11 mean=169.545font-units stddev=1.777font-units cv=0.01048 maximum=0.05000; l=[170] i=[170] n=[170,170] m=[164,170,171] u=[170,170] h=[170,170]"
+    },
+    "tabular_stability": {
+      "measurements": {
+        "pairs": [
+          {
+            "advance_widths_font_units": [
+              1476,
+              1476
+            ],
+            "after": "11",
+            "before": "00",
+            "stable": true
+          },
+          {
+            "advance_widths_font_units": [
+              1476,
+              1476
+            ],
+            "after": "28",
+            "before": "17",
+            "stable": true
+          },
+          {
+            "advance_widths_font_units": [
+              1476,
+              1476
+            ],
+            "after": "36",
+            "before": "09",
+            "stable": true
+          },
+          {
+            "advance_widths_font_units": [
+              3311,
+              3311
+            ],
+            "after": "10:08",
+            "before": "12:34",
+            "stable": true
+          }
+        ],
+        "unstable": []
+      },
+      "status": "PASS",
+      "summary": "pairs=4 unstable=0"
+    }
+  },
+  "passed": true,
+  "skipped_gates": [
+    "fontbakery"
+  ],
+  "stages": [
+    "stage_control",
+    "stage_core",
+    "stage_caps",
+    "stage_digits"
+  ]
+}

@@ -162,6 +162,12 @@ the counter-filling patch is removed. `e` has a level lower terminal and a
 slightly higher, thinner bar that preserves its eye. The question mark has
 a continuous bend into the neck and more separation above the dot.
 
+The v9 follow-up aligns the left faces of `2` and `4` with their diagonals
+at the top of the adjoining bar, removing the short horizontal ledges.
+The `e` aperture floor follows the ring's inner-bottom expression so its
+lower lip joins the bowl at the same height. These are local cut/terminal
+adjustments; the continuous skeletons and advances are retained.
+
 These are refinements for the current single weight. Their local handle
 ratios do not follow the `squareness` knob; reconverging that knob or adding
 another weight requires re-evaluation. They do not constitute the Stage 2

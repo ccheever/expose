@@ -19,10 +19,11 @@ where all of it lives.
 - **Evaluation machinery:** [LLP 0160](../../llp/0160-parametric-type-design-and-tournament-evaluation.plan.md)
 - **Skeleton format / expansion semantics:** [SPEC.md](./SPEC.md)
 
-Current build: **v8** (2026-09-12), refining `S s 2 4 6 9 e ?`.
-[Before/after comparison](./handoff/curve-review-v8.html) ·
-[TTF](./handoff/Exciting-Regular-v8.ttf) ·
-[shipping-renderer specimen](./handoff/curve-specimen-v8.png).
+Current build: **v9** (2026-09-12), tidying the `2 4 e` terminals after the
+v8 curve refinement.
+[Before/after comparison](./handoff/terminal-review-v9.html) ·
+[TTF](./handoff/Exciting-Regular-v9.ttf) ·
+[shipping-renderer specimen](./handoff/terminal-specimen-v9.png).
 
 ## Layout
 

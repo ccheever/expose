@@ -2,13 +2,13 @@
 
 Prepared 2026-08-12 at the end of Stage 1 (parametric construction), per
 [LLP 0164 Part 6](../../../llp/0164-exciting-build-runbook.plan.md).
-Updated 2026-09-12 to **v8**, including the owner's `S s 2 4 6 9 e ?`
-correction pass. The canonical TTF, generated UFO, and specimen now match v8.
+Updated 2026-09-12 to **v9**, tidying the `2 4 e` terminals after the owner's
+v8 curve correction pass. The canonical TTF, generated UFO, and specimen now match v9.
 Skeletons remain the authored source until the designer handoff actually occurs.
 
-[Interactive before/after](./curve-review-v8.html) ·
-[comparison image](./curve-comparison-v8.png) ·
-[size ladder](./curve-specimen-v8.png) · [v8 TTF](./Exciting-Regular-v8.ttf).
+[Interactive before/after](./terminal-review-v9.html) ·
+[comparison image](./terminal-comparison-v9.png) ·
+[size ladder](./terminal-specimen-v9.png) · [v9 TTF](./Exciting-Regular-v9.ttf).
 
 **Provenance:** every outline here was generated from original skeleton
 coordinates in `../skeletons/`. No Chicago, Charcoal, ChicagoFLF, or any
@@ -32,10 +32,10 @@ happened.** Two owner items are open:
 
 | File | What |
 |---|---|
-| `Exciting-Regular.ufo` | Current generated v8 output, 71 glyphs (including .notdef and spaces); source of truth AFTER handoff |
-| `Exciting-Regular.ttf` / `Exciting-Regular-v8.ttf` | Current binary at the frozen knob set |
+| `Exciting-Regular.ufo` | Current generated v9 output, 71 glyphs (including .notdef and spaces); source of truth AFTER handoff |
+| `Exciting-Regular.ttf` / `Exciting-Regular-v9.ttf` | Current binary at the frozen knob set |
 | `specimen-grid.png` | Labeled specimen sheet across the display ladder, both polarities |
-| `gates-full-v8.json` | Current geometry, counter, stem, tabular, provenance and core/caps/digit coverage gates pass; fontbakery SKIP (existing crash) |
+| `gates-full-v9.json` | Current geometry, counter, stem, tabular, provenance and core/caps/digit coverage gates pass; fontbakery SKIP (existing crash) |
 | `../skeletons/` + `../config/build-config.json` | Skeleton source and frozen knob values — diff any designer change against regenerated output |
 | `../tournament/SUMMARY.md` | What was tried, what won, why, with caveats |
 | `../decisions.md` | The frozen-knob log with full rationale |
@@ -79,6 +79,9 @@ review), descender −0.19.
   polarities, and independently with FreeType. Exactly the eight requested
   outlines changed from v7; all advance widths, coverage, and vertical metrics
   match v7. TTF and UFO rebuild byte-for-byte.
+- v9 repeats the size-ladder and gate checks. Exactly `two`, `four`, and `e`
+  differ from v8; coverage, advances, vertical metrics, and `e`'s 9px² eye
+  remain unchanged. The comparison shows the three removed ledges.
 - The full selftest passes its default and thin-square builds, then hits
   the existing [heavy-round B failure](../../../issues/20260812-selftest-heavy-round-B-does-not-build.md).
   Reproduced with the unchanged pre-v8 expander. New cubic-curve regression

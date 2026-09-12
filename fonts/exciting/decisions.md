@@ -330,3 +330,28 @@ Artifacts: [interactive comparison](handoff/curve-review-v8.html),
 [shipping-renderer comparison](handoff/curve-comparison-v8.png),
 [size ladder](handoff/curve-specimen-v8.png), and
 [gate report](handoff/gates-full-v8.json).
+
+## v9: terminal ledges on 2, 4, e — 2026-09-12 (owner detail review)
+
+Owner preferred v8 and supplied crops of three remaining steps:
+
+- **2:** the baseline bar began at x=0.020, while the descending outline
+  reached its top at x=0.042. Move the bar's left face and matching clip
+  to 0.042, eliminating the 22-unit horizontal ledge.
+- **4:** similarly, the crossbar began at 0.020 while the diagonal reached
+  its top at 0.063. Align the face and clip at 0.063, removing the 43-unit
+  nose without changing the diagonal or counter.
+- **e:** the aperture floor at 0.255·XH intersected the rising inner bowl
+  above its minimum, leaving a bump before the flat lip. Begin the cut at
+  the bowl center and set its floor to the actual inner-bottom expression,
+  `XH/2 - (XH/2 + OS - BAR) * CS`, so the lip and bowl meet level.
+
+Only these three outlines change from v8. All advances, vertical metrics,
+and coverage remain unchanged. Shipping-renderer review covers
+17/20/24/32/48/64/96/120/240px in both polarities. Font gates pass with the
+existing FontBakery crash reported as SKIP; `e` retains its 9px² eye at
+17px. No expander or stroke-profile changes.
+
+[Comparison](handoff/terminal-review-v9.html) ·
+[enlarged image](handoff/terminal-comparison-v9.png) ·
+[gate report](handoff/gates-full-v9.json).
