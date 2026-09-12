@@ -346,5 +346,372 @@
       "Ydieresis"
     ]
   },
-  "accent_top_gap": "SW * 0.30"
+  "accent_top_gap": "SW * 0.30",
+  "kerning": [
+    {
+      "left": [
+        "A"
+      ],
+      "right": [
+        "V"
+      ],
+      "adjust": -0.045
+    },
+    {
+      "left": [
+        "A"
+      ],
+      "right": [
+        "W"
+      ],
+      "adjust": -0.03
+    },
+    {
+      "left": [
+        "A"
+      ],
+      "right": [
+        "Y"
+      ],
+      "adjust": -0.05
+    },
+    {
+      "left": [
+        "A"
+      ],
+      "right": [
+        "T"
+      ],
+      "adjust": -0.035
+    },
+    {
+      "left": [
+        "V"
+      ],
+      "right": [
+        "A"
+      ],
+      "adjust": -0.045
+    },
+    {
+      "left": [
+        "W"
+      ],
+      "right": [
+        "A"
+      ],
+      "adjust": -0.03
+    },
+    {
+      "left": [
+        "Y"
+      ],
+      "right": [
+        "A"
+      ],
+      "adjust": -0.05
+    },
+    {
+      "left": [
+        "T"
+      ],
+      "right": [
+        "A"
+      ],
+      "adjust": -0.035
+    },
+    {
+      "left": [
+        "V"
+      ],
+      "right": [
+        "a",
+        "e",
+        "o",
+        "c",
+        "g"
+      ],
+      "adjust": -0.04
+    },
+    {
+      "left": [
+        "W"
+      ],
+      "right": [
+        "a",
+        "e",
+        "o",
+        "c",
+        "g"
+      ],
+      "adjust": -0.025
+    },
+    {
+      "left": [
+        "Y"
+      ],
+      "right": [
+        "a",
+        "e",
+        "o",
+        "c",
+        "g"
+      ],
+      "adjust": -0.065
+    },
+    {
+      "left": [
+        "T"
+      ],
+      "right": [
+        "a",
+        "e",
+        "o",
+        "c",
+        "g"
+      ],
+      "adjust": -0.06
+    },
+    {
+      "left": [
+        "T"
+      ],
+      "right": [
+        "u",
+        "r",
+        "s"
+      ],
+      "adjust": -0.035
+    },
+    {
+      "left": [
+        "Y"
+      ],
+      "right": [
+        "u",
+        "r",
+        "s"
+      ],
+      "adjust": -0.04
+    },
+    {
+      "left": [
+        "V",
+        "W"
+      ],
+      "right": [
+        "u",
+        "r"
+      ],
+      "adjust": -0.015
+    },
+    {
+      "left": [
+        "T"
+      ],
+      "right": [
+        "w",
+        "y",
+        "v"
+      ],
+      "adjust": -0.025
+    },
+    {
+      "left": [
+        "F"
+      ],
+      "right": [
+        "a",
+        "e",
+        "o"
+      ],
+      "adjust": -0.03
+    },
+    {
+      "left": [
+        "P"
+      ],
+      "right": [
+        "a",
+        "e",
+        "o"
+      ],
+      "adjust": -0.02
+    },
+    {
+      "left": [
+        "L"
+      ],
+      "right": [
+        "T",
+        "V",
+        "W",
+        "Y"
+      ],
+      "adjust": -0.045
+    },
+    {
+      "left": [
+        "T",
+        "V",
+        "W",
+        "Y"
+      ],
+      "right": [
+        "period",
+        "comma"
+      ],
+      "adjust": -0.05
+    },
+    {
+      "left": [
+        "F",
+        "P"
+      ],
+      "right": [
+        "period",
+        "comma"
+      ],
+      "adjust": -0.05
+    },
+    {
+      "left": [
+        "r"
+      ],
+      "right": [
+        "period",
+        "comma"
+      ],
+      "adjust": -0.03
+    },
+    {
+      "left": [
+        "r"
+      ],
+      "right": [
+        "a",
+        "e",
+        "o"
+      ],
+      "adjust": -0.01
+    },
+    {
+      "left": [
+        "o",
+        "c",
+        "e"
+      ],
+      "right": [
+        "T",
+        "Y"
+      ],
+      "adjust": -0.02
+    },
+    {
+      "left": [
+        "quoteleft",
+        "quotedblleft"
+      ],
+      "right": [
+        "A"
+      ],
+      "adjust": -0.025
+    },
+    {
+      "left": [
+        "quoteleft",
+        "quotedblleft"
+      ],
+      "right": [
+        "a",
+        "e",
+        "o",
+        "c",
+        "g"
+      ],
+      "adjust": -0.01
+    },
+    {
+      "left": [
+        "a",
+        "e",
+        "o",
+        "c",
+        "g",
+        "r",
+        "y"
+      ],
+      "right": [
+        "quoteright",
+        "quotedblright"
+      ],
+      "adjust": -0.01
+    },
+    {
+      "left": [
+        "n",
+        "a",
+        "e",
+        "i",
+        "o",
+        "u",
+        "y"
+      ],
+      "right": [
+        "quotesingle"
+      ],
+      "adjust": -0.015
+    },
+    {
+      "left": [
+        "quoteright"
+      ],
+      "right": [
+        "s",
+        "t",
+        "r",
+        "d",
+        "v",
+        "m",
+        "l"
+      ],
+      "adjust": -0.018
+    },
+    {
+      "left": [
+        "quotedblright",
+        "quoteright"
+      ],
+      "right": [
+        "period",
+        "comma"
+      ],
+      "adjust": -0.02
+    },
+    {
+      "left": [
+        "parenleft",
+        "bracketleft"
+      ],
+      "right": [
+        "A",
+        "V",
+        "W",
+        "Y"
+      ],
+      "adjust": -0.015
+    },
+    {
+      "left": [
+        "V",
+        "W",
+        "Y"
+      ],
+      "right": [
+        "parenright",
+        "bracketright"
+      ],
+      "adjust": -0.015
+    }
+  ]
 }

@@ -32,8 +32,8 @@
       ],
       "rx": 0.125,
       "ry": 0.15,
-      "counter_rx": 0.053,
-      "counter_ry": 0.076
+      "counter_rx": 0.062,
+      "counter_ry": 0.084
     },
     {
       "kind": "ring",
@@ -43,8 +43,8 @@
       ],
       "rx": 0.125,
       "ry": 0.15,
-      "counter_rx": 0.053,
-      "counter_ry": 0.076
+      "counter_rx": 0.062,
+      "counter_ry": 0.084
     }
   ]
 }

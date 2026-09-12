@@ -391,3 +391,46 @@ using precomposed text for that renderer's current per-codepoint lookup.
 [specimen](handoff/coverage-specimen-v10.png) ·
 [size ladder](handoff/coverage-ladder-v10.png) ·
 [gate report](handoff/gates-full-v10.json).
+
+## v11: optical polish and pair spacing — 2026-09-12
+
+Owner asked to implement the suggested aesthetic refinements after v10.
+Keep the compact proportions and square bowls; apply local adjustments:
+
+- **K/k:** lighter arms meet inside the stem, reducing the dark center while
+  retaining clean, straight terminal cuts.
+- **Q:** a thinner, gently curved tail replaces the heavy straight slash.
+  Its root remains buried in the bowl, keeping the counter edge uninterrupted.
+- **3/5:** continuous cubic bowl centerlines replace the ring/quadrant
+  assemblies. Left terminals turn smoothly into the bowls, with aperture
+  cuts keeping their inner edges level.
+- **a/e/g:** slightly larger counters; e's lower cut follows the new inner
+  floor so the approved lip remains level. Accented a/e inherit these edits.
+- **Symbols:** a stronger outer stroke on @, more open counters in % and &,
+  and smaller curly quotes with closer advances.
+- **Spacing:** reduce r's right bearing by 15 UPM. Author 32 kerning rules,
+  expanded across accent families into 569 pairs. The main A/V/W/Y/T pairs,
+  rounds, quotes, and punctuation receive small optical adjustments.
+
+Exactly 25 outlines change from v10 (15 authored glyphs and 10 accented
+derivatives). Only r and the four curly quotes change advance width. All
+169 mapped characters, 980/−210 line metrics, and clock widths are retained.
+Details: [SPEC §6](SPEC.md#6-spacing-model) and
+[LLP 0164](../../llp/0164-exciting-build-runbook.plan.md#optical-polish-and-kerning).
+
+Verification: the complete inventory, contour, counter, stem, tabular, and
+provenance gates pass; FontBakery retains its existing crash/SKIP. The new
+`polish_selftest.py` confirms exact edit scope, NFC/NFD coverage, actual GPOS
+pair values, accent inheritance, every digit/colon pair, composite subset
+kerning, and invalid-input rejection. Full TTF/UFO rebuilds are byte-identical.
+Shipping-renderer proofs cover 17–240px in both polarities.
+
+The app's current text path does not consume shaping positions. The new
+kerning works in browser shaping; the separate static spacing proof uses
+HarfBuzz advances to place shipping-rasterizer glyph masks. This pass adds
+font kerning, not app runtime shaping support or designer handoff acceptance.
+
+[Interactive comparison](handoff/polish-review-v11.html) ·
+[outline comparison](handoff/polish-comparison-v11.png) ·
+[spacing comparison](handoff/kerning-comparison-v11.png) ·
+[gate report](handoff/gates-full-v11.json).

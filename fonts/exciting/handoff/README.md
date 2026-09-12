@@ -2,13 +2,15 @@
 
 Prepared 2026-08-12 at the end of Stage 1 (parametric construction), per
 [LLP 0164 Part 6](../../../llp/0164-exciting-build-runbook.plan.md).
-Updated 2026-09-12 to **v10**, adding 54 accented Latin letters and 45
-punctuation/symbol glyphs. The canonical TTF, generated UFO, and specimens match v10.
+Updated 2026-09-12 to **v11**, polishing letter/digit curves, counters,
+symbols, and quote spacing, and adding kerning. The canonical TTF, generated
+UFO, and current specimens match v11. The v10 coverage is retained.
 Skeletons remain the authored source until the designer handoff actually occurs.
 
-[Interactive preview](./coverage-review-v10.html) ·
-[coverage specimen](./coverage-specimen-v10.png) ·
-[size ladder](./coverage-ladder-v10.png) · [v10 TTF](./Exciting-Regular-v10.ttf).
+[Interactive comparison](./polish-review-v11.html) ·
+[outline comparison](./polish-comparison-v11.png) ·
+[kerning comparison](./kerning-comparison-v11.png) ·
+[size ladder](./polish-specimen-v11.png) · [v11 TTF](./Exciting-Regular-v11.ttf).
 
 **Provenance:** every outline here was generated from original skeleton
 coordinates in `../skeletons/` and `../accents/`. No Chicago, Charcoal, ChicagoFLF, or any
@@ -32,10 +34,10 @@ happened.** Two owner items are open:
 
 | File | What |
 |---|---|
-| `Exciting-Regular.ufo` | Current generated v10 output, 169 glyphs including spaces; source of truth AFTER handoff |
-| `Exciting-Regular.ttf` / `Exciting-Regular-v10.ttf` | Current binary at the frozen knob set; 169 mapped characters, 170 glyphs including compiler-generated .notdef |
+| `Exciting-Regular.ufo` | Current generated v11 output, 169 glyphs including spaces, with 569 kerning pairs; source of truth AFTER handoff |
+| `Exciting-Regular.ttf` / `Exciting-Regular-v11.ttf` | Current binary at the frozen knob set; 169 mapped characters, 170 glyphs including compiler-generated .notdef |
 | `specimen-grid.png` | Labeled specimen sheet across the display ladder, both polarities |
-| `gates-full-v10.json` | Current geometry, counter, stem, tabular, provenance and all inventory coverage gates pass; fontbakery SKIP (existing crash) |
+| `gates-full-v11.json` | Current geometry, counter, stem, tabular, provenance and all inventory coverage gates pass; fontbakery SKIP (existing crash) |
 | `../skeletons/` + `../accents/` + `../config/build-config.json` | Skeleton source and frozen knob values — diff any designer change against regenerated output |
 | `../tournament/SUMMARY.md` | What was tried, what won, why, with caveats |
 | `../decisions.md` | The frozen-knob log with full rationale |
@@ -53,21 +55,22 @@ review), descender −0.19.
 
 - **s / S**: v8 replaces the ring/bar seams with continuous curved skeletons.
   Review their rounder sweep against the square bowl family in the designer pass.
-- **a**: the compact bowl/stem relationship needs a designer's eye;
-  counters run tight at 17px.
+- **a / g**: v11 opens their counters modestly; the compact bowl/stem
+  relationship and g's descender hook still warrant a designer's review.
 - **e**: v8 levels the lower terminal and thins the bar to preserve the eye
   while opening the mouth. Eye area is 9px² at 17px in both polarities,
-  above the current 8px² floor.
-- **g**: single-story (ring + descender hook), serviceable; the hook and
-  ring join could carry more character.
-- **k / K**: arms now attach solidly but the joint geometry is blunt.
-- **3 5**: quadrant-built spines/bowls remain candidates for curve refinement.
-  v8 smooths `2 6 9 ?` and enlarges the closed `4` counter.
-- **Q**: tail is a plain diagonal slash; wants a drawn tail.
+  above the current 8px² floor. V11 adds 6 UPM to each inner radius while
+  retaining the level lower lip; the measured 17px eye remains 9px².
+- **k / K, Q, 3 5**: v11 lightens the diagonal joins, gives Q a thinner curved
+  tail, and replaces 3/5's assembled bowls with continuous curves and level
+  inner terminals. Compare against v10 during the next owner/designer review.
 - **New accents and symbols**: v10 extends the existing style and passes the
   display ladder. Their optical weight and spacing, especially `& @ %` and
   quote pairs, should join the designer's review. Ring/dieresis details are
-  small at the 17px floor.
+  small at the 17px floor. V11 gives @ a stronger outside stroke, opens %/ampersand
+  counters, and reduces the size and spacing of curly quotes.
+- **Spacing**: v11 is the first authored kerning pass; 569 pairs include accent
+  inheritance. Further optical spacing work remains part of Stage 3.
 - **Diagonal caps (A V W X Y)**: horizontal-cut terminals produce angular
   corner details — deliberate Chicago-adjacent flavor, but a designer should
   own the final cut angles (`terminal_angle` knob is unconverged).
@@ -95,6 +98,15 @@ review), descender −0.19.
   x-height stay unchanged. Precomposed characters work in the shipping
   renderer. Its per-codepoint path still needs NFC input; general combining
   mark positioning and additional Latin extensions are outside v10.
+- v11 changes exactly 25 outlines (15 authored forms plus 10 accented
+  derivatives) and five advances (`r` and the four curly quotes). Coverage,
+  vertical metrics, and clock widths match v10. `polish_selftest.py` checks
+  the exact change scope, real GPOS adjustments, all digit/colon pairs,
+  accented kerning, subsets, and invalid inputs. TTF/UFO rebuild byte-for-byte.
+- V11's outline proofs use the shipping renderer at 17–240px, both polarities.
+  The kerning proof positions its glyph masks using HarfBuzz advances. The
+  interactive comparison uses browser shaping and has a kerning switch.
+  **The app's current per-character renderer does not apply GPOS kerning.**
 - The v8 full selftest passed its default and thin-square builds, then hit
   the existing [heavy-round B failure](../../../issues/20260812-selftest-heavy-round-B-does-not-build.md).
   Reproduced with the unchanged pre-v8 expander. New cubic-curve regression

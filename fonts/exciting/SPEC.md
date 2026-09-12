@@ -205,8 +205,22 @@ are parametric superellipse annuli:
 ```
 
 Applied sidebearing = base × `sidebearing` knob. Round sides sit closer
-because their black arrives later; diagonal sides closer still. These four
-classes are the whole spacing model in Stage 1 — kerning is Stage 3 work.
+because their black arrives later; diagonal sides closer still. Optional
+`spacing.left_adjust` and `spacing.right_adjust` expressions add local optical
+offsets in em after class scaling; the resulting bearing must remain nonnegative.
+The v11 pass uses this for the open side of `r`.
+
+`config/build-config.json` also declares `kerning` rules: arrays of `left`
+and `right` glyph names plus an `adjust` value in em. Every combination
+receives that pair adjustment, including accented variants of named bases.
+Unknown names and conflicting rules fail. A subset retains only pairs whose
+two glyphs are present. `kerning.py` writes deterministic UFO kerning, which
+fontmake compiles into the OpenType `kern` feature in GPOS. Digits and colon
+receive no pair adjustments, preserving tabular clock layout.
+
+These pair adjustments require a shaping engine. The current shipping text
+path uses individual advances and does not yet consume GPOS. Review outlines
+and base spacing there; review kerning with HarfBuzz/browser shaping as well.
 
 ## 7. Vertical metrics
 

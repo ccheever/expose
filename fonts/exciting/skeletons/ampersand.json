@@ -51,7 +51,7 @@
           0.43
         ]
       ],
-      "width_scale": 0.88,
+      "width_scale": 0.84,
       "curve": "cubic"
     },
     {
@@ -66,7 +66,7 @@
           0.045
         ]
       ],
-      "width_scale": 0.86,
+      "width_scale": 0.82,
       "joint_relief": false
     }
   ],
@@ -79,8 +79,8 @@
       ],
       "rx": 0.205,
       "ry": 0.19,
-      "counter_rx": 0.09,
-      "counter_ry": 0.083
+      "counter_rx": 0.096,
+      "counter_ry": 0.09
     }
   ],
   "cuts": [

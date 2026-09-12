@@ -19,12 +19,13 @@ where all of it lives.
 - **Evaluation machinery:** [LLP 0160](../../llp/0160-parametric-type-design-and-tournament-evaluation.plan.md)
 - **Skeleton format / expansion semantics:** [SPEC.md](./SPEC.md)
 
-Current build: **v10** (2026-09-12), adding 54 accented Latin letters and
-45 punctuation/symbol glyphs. All printable ASCII is covered. The approved
-v9 outlines and horizontal spacing remain unchanged.
-[Interactive preview](./handoff/coverage-review-v10.html) ·
-[TTF](./handoff/Exciting-Regular-v10.ttf) ·
-[shipping-renderer specimen](./handoff/coverage-specimen-v10.png).
+Current build: **v11** (2026-09-12), refining `K k Q 3 5`, counters, symbols,
+and quote spacing, and adding kerning across 569 pairs including accented
+forms. The 54 accented letters and complete printable ASCII coverage from
+v10 remain. Clock widths are unchanged.
+[Interactive before/after](./handoff/polish-review-v11.html) ·
+[TTF](./handoff/Exciting-Regular-v11.ttf) ·
+[shipping-renderer specimen](./handoff/polish-specimen-v11.png).
 
 ## Layout
 
@@ -40,10 +41,12 @@ decisions.md      the frozen-knob log — every value with its rationale
 handoff/          Stage 2 designer package, assembled when Stage 1 is done
 ```
 
-Coverage regression checks: `.venv/fonts/bin/python
-scripts/fonts/exciting/coverage_selftest.py --font
-fonts/exciting/handoff/Exciting-Regular-v10.ttf`.
+Current regression checks: `.venv/fonts/bin/python
+scripts/fonts/exciting/polish_selftest.py --font
+fonts/exciting/handoff/Exciting-Regular-v11.ttf`.
 Accent construction and normalization scope: [SPEC §12](./SPEC.md#12-accent-composition).
+Kerning requires shaping: it works in browsers, while the app's current
+per-character text path still uses only the base advances.
 
 ## Hard limits
 

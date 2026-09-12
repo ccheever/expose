@@ -1222,7 +1222,13 @@ def expand_glyph(
         spacing_class = spacing_spec.get(side)
         if spacing_class not in spacing:
             raise ExpansionError(f"glyph {name}: unknown {side} spacing class {spacing_class!r}")
-        sidebearings.append(_finite_number(spacing[spacing_class], f"spacing.{spacing_class}") * knobs["sidebearing"])
+        bearing = _finite_number(spacing[spacing_class], f"spacing.{spacing_class}") * knobs["sidebearing"]
+        # @ref fonts/exciting/SPEC.md#6-spacing-model — local optical offsets retain the shared spacing classes
+        bearing += evaluate_expression(spacing_spec.get(f"{side}_adjust", 0), variables,
+                                       f"glyph {name}.spacing.{side}_adjust")
+        if bearing < 0:
+            raise ExpansionError(f"glyph {name}: {side} sidebearing must not be negative")
+        sidebearings.append(bearing)
 
     source_contour_groups: List[Tuple[Contour, ...]] = []
     strokes = skeleton.get("strokes", [])
@@ -1754,6 +1760,9 @@ def write_ufo(
     nbspace.unicodes = [0xA0]
     glyph_order.append("uni00A0")
     font.lib["public.glyphOrder"] = glyph_order
+    # @ref LLP 0164#optical-polish-and-kerning — kerning includes the accented families and survives subset builds
+    import kerning
+    kerning.apply(font, config)
     font.save(destination, formatVersion=3, overwrite=True)
     return destination
 

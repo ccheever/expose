@@ -1,7 +1,7 @@
 {
   "glyph": "quotedblright",
   "codepoint": "U+201D",
-  "width": 0.43,
+  "width": 0.38,
   "spacing": {
     "left": "open",
     "right": "open"
@@ -11,35 +11,35 @@
       "kind": "diagonal",
       "path": [
         [
-          "0+((SW*1.1) * 0.58)",
-          "CAP-SW*1.05+(SW * 0.5)"
+          "0+(0.095)",
+          "CAP-.10"
         ],
         [
-          "0+((SW*1.1) * 0.42)",
-          "CAP-SW*1.05+(-0.11)"
+          "0+(0.06)",
+          "CAP-.235"
         ]
       ],
+      "width_scale": 0.65,
       "junction": [
         "start"
-      ],
-      "width_scale": 0.8
+      ]
     },
     {
       "kind": "diagonal",
       "path": [
         [
-          "0.24+((SW*1.1) * 0.58)",
-          "CAP-SW*1.05+(SW * 0.5)"
+          "0.22+(0.095)",
+          "CAP-.10"
         ],
         [
-          "0.24+((SW*1.1) * 0.42)",
-          "CAP-SW*1.05+(-0.11)"
+          "0.22+(0.06)",
+          "CAP-.235"
         ]
       ],
+      "width_scale": 0.65,
       "junction": [
         "start"
-      ],
-      "width_scale": 0.8
+      ]
     }
   ],
   "rings": [
@@ -47,21 +47,21 @@
       "kind": "ring",
       "filled": true,
       "center": [
-        "0+((SW*1.1)/2)",
-        "CAP-SW*1.05+(SW * 0.52)"
+        "0+(0.08)",
+        "CAP-.077"
       ],
-      "rx": "SW/2 * 1.05",
-      "ry": "SW/2 * 1.05"
+      "rx": 0.077,
+      "ry": 0.077
     },
     {
       "kind": "ring",
       "filled": true,
       "center": [
-        "0.24+((SW*1.1)/2)",
-        "CAP-SW*1.05+(SW * 0.52)"
+        "0.22+(0.08)",
+        "CAP-.077"
       ],
-      "rx": "SW/2 * 1.05",
-      "ry": "SW/2 * 1.05"
+      "rx": 0.077,
+      "ry": 0.077
     }
   ]
 }

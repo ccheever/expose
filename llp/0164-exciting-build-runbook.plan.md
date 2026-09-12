@@ -201,6 +201,26 @@ shipping renderer at 17–240px in both polarities. Its per-codepoint text path
 requires precomposed accents; these tests do not imply general combining-mark
 support in that renderer. The designer handoff remains pending.
 
+### Optical polish and kerning
+
+The v11 owner refinement pass follows the v10 coverage extension. Preserve
+the heavy, compact proportions and square bowls while refining local curve
+transitions, dense joins, small counters, and punctuation rhythm. Existing
+accented forms inherit corrections to their base letters.
+
+Pair spacing is an authored list of em adjustments, expanded across accented
+families and compiled from UFO kerning into GPOS. This moves a limited piece
+of Stage 3 work forward for the current review; it does not declare the
+designer handoff complete. Local sidebearing offsets retain the shared
+spacing classes. Digit/colon advances and all clock pair widths stay fixed.
+
+Review the complete display ladder in both polarities and compare with the
+preserved v10 binary. The shipping renderer still uses unshaped character
+advances, so its proofs cover outlines and base spacing. A separate shaped
+proof and HarfBuzz checks cover kerning, accented family inheritance, and
+unchanged clock widths. Do not describe the font's new GPOS table as runtime
+integration; consuming shaping positions in the app is separate work.
+
 ### 2.4 The control set — build these four first
 
 `H O n o` fixes almost every global parameter at once: stem width, round shape,

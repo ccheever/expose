@@ -39,7 +39,7 @@
           0.28
         ]
       ],
-      "width_scale": 0.57,
+      "width_scale": 0.6,
       "curve": "cubic",
       "junction": [
         "end"
@@ -55,8 +55,8 @@
       ],
       "rx": "W/2",
       "ry": 0.405,
-      "counter_rx": "W/2-.085",
-      "counter_ry": 0.32
+      "counter_rx": "W/2-.10",
+      "counter_ry": 0.305
     },
     {
       "kind": "ring",
@@ -66,8 +66,8 @@
       ],
       "rx": 0.205,
       "ry": 0.215,
-      "counter_rx": 0.105,
-      "counter_ry": 0.12
+      "counter_rx": 0.112,
+      "counter_ry": 0.128
     }
   ],
   "cuts": [

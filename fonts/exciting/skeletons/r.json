@@ -4,7 +4,8 @@
   "width": 0.4,
   "spacing": {
     "left": "flat",
-    "right": "open"
+    "right": "open",
+    "right_adjust": -0.015
   },
   "strokes": [
     {

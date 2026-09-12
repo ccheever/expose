@@ -34,70 +34,84 @@
       ]
     },
     {
-      "kind": "bar",
+      "kind": "hook",
+      "curve": "cubic",
       "path": [
         [
-          "0.06",
-          "CAP * 0.52"
+          0.06,
+          "CAP*.52"
         ],
         [
-          "W * 0.56",
-          "CAP * 0.52"
-        ]
-      ]
-    },
-    {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
-        [
-          "W - SW/2",
-          "CAP * 0.30"
+          0.17,
+          "CAP*.52"
         ],
         [
-          "W * 0.5",
-          "CAP * 0.52"
-        ]
-      ],
-      "junction": [
-        "start",
-        "end"
-      ]
-    },
-    {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
-        [
-          "W - SW/2",
-          "CAP * 0.30"
+          0.2,
+          "CAP*.52"
         ],
         [
-          "W/2",
-          "BAR/2 - OS"
-        ]
-      ],
-      "junction": [
-        "start",
-        "end"
-      ]
-    },
-    {
-      "kind": "bar",
-      "path": [
-        [
-          "W * 0.12",
-          "BAR/2 - OS"
+          "W*.46",
+          "CAP*.52"
         ],
         [
-          "W/2 + 0.02",
-          "BAR/2 - OS"
+          "W*.78",
+          "CAP*.52"
+        ],
+        [
+          "W-SW/2",
+          "CAP*.49"
+        ],
+        [
+          "W-SW/2",
+          "CAP*.30"
+        ],
+        [
+          "W-SW/2",
+          "BAR*.5-OS"
+        ],
+        [
+          "W*.76",
+          "BAR*.5-OS"
+        ],
+        [
+          "W*.48",
+          "BAR*.5-OS"
+        ],
+        [
+          "W*.27",
+          "BAR*.5-OS"
+        ],
+        [
+          0.09,
+          "BAR*.5-OS"
+        ],
+        [
+          0.09,
+          "BAR*.99-OS"
         ]
       ],
-      "junction": [
-        "end"
+      "width_scale": 0.98
+    }
+  ],
+  "cuts": [
+    {
+      "polygon": [
+        [
+          -0.05,
+          "BAR*.99-OS"
+        ],
+        [
+          "W*.48",
+          "BAR*.99-OS"
+        ],
+        [
+          "W*.48",
+          "CAP*.30"
+        ],
+        [
+          -0.05,
+          "CAP*.30"
+        ]
       ]
     }
   ]

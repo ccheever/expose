@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check v10 coverage, accent composition, and compatibility with the approved v9."""
+"""Check Latin coverage, accent composition, and declared baseline compatibility."""
 # @ref fonts/exciting/SPEC.md#12-accent-composition [tests] — accents preserve base drawing and spacing
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ def shape(font: hb.Font, text: str) -> list:
             for info, pos in zip(buffer.glyph_infos, buffer.glyph_positions)]
 
 
-def check(font_path: Path, baseline_path: Path) -> None:
+def check(font_path: Path, baseline_path: Path, allowed_changes=frozenset()) -> None:
     font = TTFont(font_path)
     baseline = TTFont(baseline_path)
     cmap = font.getBestCmap()
@@ -44,6 +44,8 @@ def check(font_path: Path, baseline_path: Path) -> None:
     assert required <= set(cmap), f"missing codepoints: {sorted(required - set(cmap))}"
     assert len(ACCENT_CHARACTERS) == 54
     for name in baseline.getGlyphOrder():
+        if name in allowed_changes:
+            continue
         assert outline(font, name) == outline(baseline, name), f"approved outline changed: {name}"
         assert font['hmtx'][name] == baseline['hmtx'][name], f"approved spacing changed: {name}"
     for codepoint, name in baseline.getBestCmap().items():
@@ -76,7 +78,8 @@ def check(font_path: Path, baseline_path: Path) -> None:
     config = expand.load_config()
     assert set(accents.recipes(config)) == {cmap[ord(c)] for c in ACCENT_CHARACTERS}
     print(f'PASS: {len(cmap)} codepoints, 54 NFC/NFD accent pairs, complete ASCII, '
-          f'{len(baseline.getGlyphOrder())} approved outlines/metrics, accent subsets, and line clearance')
+          f'{len(set(baseline.getGlyphOrder()) - set(allowed_changes))} preserved outlines/metrics, '
+          'accent subsets, and line clearance')
 
 
 if __name__ == '__main__':
