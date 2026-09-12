@@ -1,0 +1,63 @@
+{
+  "glyph": "cedilla",
+  "width": 0.36,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          0.19,
+          0.02
+        ],
+        [
+          0.155,
+          -0.055
+        ]
+      ],
+      "width_scale": 0.35,
+      "junction": [
+        "end"
+      ],
+      "joint_relief": false
+    },
+    {
+      "kind": "hook",
+      "curve": "cubic",
+      "width_scale": 0.34,
+      "path": [
+        [
+          0.155,
+          -0.055
+        ],
+        [
+          0.215,
+          -0.055
+        ],
+        [
+          0.255,
+          -0.055
+        ],
+        [
+          0.255,
+          -0.105
+        ],
+        [
+          0.255,
+          -0.15
+        ],
+        [
+          0.185,
+          -0.17
+        ],
+        [
+          0.115,
+          -0.135
+        ]
+      ]
+    }
+  ]
+}

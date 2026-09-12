@@ -1,0 +1,44 @@
+{
+  "glyph": "arrowleft",
+  "codepoint": "U+2190",
+  "width": 0.82,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "W-(0.04)",
+          "CAP*.46"
+        ],
+        [
+          "W-(0.7)",
+          "CAP*.46"
+        ]
+      ],
+      "width_scale": 0.6
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W-(0.49)",
+          "CAP*.73"
+        ],
+        [
+          "W-(0.73)",
+          "CAP*.46"
+        ],
+        [
+          "W-(0.49)",
+          "CAP*.19"
+        ]
+      ],
+      "width_scale": 0.64,
+      "joint_relief": false
+    }
+  ]
+}

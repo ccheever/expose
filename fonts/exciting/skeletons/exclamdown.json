@@ -1,0 +1,36 @@
+{
+  "glyph": "exclamdown",
+  "codepoint": "U+00A1",
+  "width": "SW",
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W-(SW/2)",
+          "CAP-(CAP * 0.30)"
+        ],
+        [
+          "W-(SW/2)",
+          "CAP-(CAP)"
+        ]
+      ]
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "W-(SW/2)",
+        "CAP-(SW * 0.52)"
+      ],
+      "rx": "SW/2 * 1.02",
+      "ry": "SW/2 * 1.02"
+    }
+  ]
+}

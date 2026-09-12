@@ -1,0 +1,25 @@
+{
+  "glyph": "quotesingle",
+  "codepoint": "U+0027",
+  "width": 0.13,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W/2",
+          "CAP*0.72"
+        ],
+        [
+          "W/2",
+          "CAP"
+        ]
+      ],
+      "width_scale": 0.6
+    }
+  ]
+}

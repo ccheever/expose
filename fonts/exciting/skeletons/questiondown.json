@@ -1,0 +1,81 @@
+{
+  "glyph": "questiondown",
+  "codepoint": "U+00BF",
+  "width": 0.5,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "hook",
+      "curve": "cubic",
+      "path": [
+        [
+          "W-(SW/2 + 0.005)",
+          "CAP-(CAP * 0.735)"
+        ],
+        [
+          "W-(SW/2 + 0.005)",
+          "CAP-(CAP * 0.85)"
+        ],
+        [
+          "W-(W * 0.30)",
+          "CAP-(CAP + OS - BAR/2)"
+        ],
+        [
+          "W-(W/2)",
+          "CAP-(CAP + OS - BAR/2)"
+        ],
+        [
+          "W-(W * 0.70)",
+          "CAP-(CAP + OS - BAR/2)"
+        ],
+        [
+          "W-(W - SW/2)",
+          "CAP-(CAP * 0.85)"
+        ],
+        [
+          "W-(W - SW/2)",
+          "CAP-(CAP * 0.72)"
+        ],
+        [
+          "W-(W - SW/2)",
+          "CAP-(CAP * 0.59)"
+        ],
+        [
+          "W-(W * 0.52)",
+          "CAP-(CAP * 0.55)"
+        ],
+        [
+          "W-(W * 0.52)",
+          "CAP-(CAP * 0.40)"
+        ],
+        [
+          "W-(W * 0.52)",
+          "CAP-(CAP * 0.37)"
+        ],
+        [
+          "W-(W * 0.52)",
+          "CAP-(CAP * 0.34)"
+        ],
+        [
+          "W-(W * 0.52)",
+          "CAP-(CAP * 0.31)"
+        ]
+      ]
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "W-(W * 0.52)",
+        "CAP-(SW * 0.52)"
+      ],
+      "rx": "SW/2 * 1.02",
+      "ry": "SW/2 * 1.02"
+    }
+  ]
+}

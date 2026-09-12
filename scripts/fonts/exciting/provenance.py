@@ -158,6 +158,7 @@ def check_provenance(
     violations.extend(_font_artifact_violations(exciting_dir, allow_output_directories=True))
     violations.extend(_font_artifact_violations(scripts_dir, allow_output_directories=False))
     violations.extend(skeleton_vocabulary_violations(skeleton_dir))
+    violations.extend(skeleton_vocabulary_violations(skeleton_dir.parent / "accents"))
     return sorted(set(violations))
 
 

@@ -1,0 +1,29 @@
+{
+  "glyph": "circumflex",
+  "width": 0.36,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          0.055,
+          0
+        ],
+        [
+          0.18,
+          0.105
+        ],
+        [
+          0.305,
+          0
+        ]
+      ],
+      "width_scale": 0.42,
+      "joint_relief": false
+    }
+  ]
+}

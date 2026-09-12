@@ -1,0 +1,84 @@
+{
+  "glyph": "yen",
+  "codepoint": "U+00A5",
+  "width": 0.62,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "DIAG * 0.6",
+          "CAP"
+        ],
+        [
+          "W/2",
+          "CAP * 0.52"
+        ]
+      ],
+      "junction": [
+        "end"
+      ]
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W - DIAG * 0.6",
+          "CAP"
+        ],
+        [
+          "W/2",
+          "CAP * 0.52"
+        ]
+      ],
+      "junction": [
+        "end"
+      ]
+    },
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W/2",
+          "0"
+        ],
+        [
+          "W/2",
+          "CAP * 0.57"
+        ]
+      ]
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "W*.16",
+          "CAP*.20"
+        ],
+        [
+          "W*.84",
+          "CAP*.20"
+        ]
+      ],
+      "width_scale": 0.48
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "W*.16",
+          "CAP*.40"
+        ],
+        [
+          "W*.84",
+          "CAP*.40"
+        ]
+      ],
+      "width_scale": 0.48
+    }
+  ]
+}

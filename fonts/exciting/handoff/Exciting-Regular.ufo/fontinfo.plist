@@ -15,9 +15,9 @@
     <key>openTypeHeadCreated</key>
     <string>2026/01/01 00:00:00</string>
     <key>openTypeHheaAscender</key>
-    <integer>780</integer>
+    <integer>980</integer>
     <key>openTypeHheaDescender</key>
-    <integer>-190</integer>
+    <integer>-210</integer>
     <key>openTypeHheaLineGap</key>
     <integer>0</integer>
     <key>openTypeNameDescription</key>
@@ -31,9 +31,9 @@
       <integer>7</integer>
     </array>
     <key>openTypeOS2TypoAscender</key>
-    <integer>780</integer>
+    <integer>980</integer>
     <key>openTypeOS2TypoDescender</key>
-    <integer>-190</integer>
+    <integer>-210</integer>
     <key>openTypeOS2TypoLineGap</key>
     <integer>0</integer>
     <key>openTypeOS2VendorID</key>
@@ -43,9 +43,9 @@
     <key>openTypeOS2WidthClass</key>
     <integer>5</integer>
     <key>openTypeOS2WinAscent</key>
-    <integer>780</integer>
+    <integer>980</integer>
     <key>openTypeOS2WinDescent</key>
-    <integer>190</integer>
+    <integer>210</integer>
     <key>postscriptFontName</key>
     <string>Exciting-Regular</string>
     <key>styleName</key>

@@ -1,0 +1,25 @@
+{
+  "glyph": "underscore",
+  "codepoint": "U+005F",
+  "width": 0.63,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "bar",
+      "path": [
+        [
+          0,
+          -0.08
+        ],
+        [
+          "W",
+          -0.08
+        ]
+      ],
+      "width_scale": 0.65
+    }
+  ]
+}

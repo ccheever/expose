@@ -1,0 +1,55 @@
+{
+  "glyph": "asterisk",
+  "codepoint": "U+002A",
+  "width": 0.46,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W/2",
+          "CAP*.46"
+        ],
+        [
+          "W/2",
+          "CAP"
+        ]
+      ],
+      "width_scale": 0.5
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          0.05,
+          "CAP*.84"
+        ],
+        [
+          "W-.05",
+          "CAP*.55"
+        ]
+      ],
+      "width_scale": 0.5,
+      "joint_relief": false
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          0.05,
+          "CAP*.55"
+        ],
+        [
+          "W-.05",
+          "CAP*.84"
+        ]
+      ],
+      "width_scale": 0.5,
+      "joint_relief": false
+    }
+  ]
+}

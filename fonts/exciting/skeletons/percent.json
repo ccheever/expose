@@ -1,0 +1,50 @@
+{
+  "glyph": "percent",
+  "codepoint": "U+0025",
+  "width": 0.73,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          0.13,
+          0
+        ],
+        [
+          0.6,
+          "CAP"
+        ]
+      ],
+      "width_scale": 0.58,
+      "joint_relief": false
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        0.145,
+        "CAP*.77"
+      ],
+      "rx": 0.125,
+      "ry": 0.15,
+      "counter_rx": 0.053,
+      "counter_ry": 0.076
+    },
+    {
+      "kind": "ring",
+      "center": [
+        "W-.145",
+        "CAP*.23"
+      ],
+      "rx": 0.125,
+      "ry": 0.15,
+      "counter_rx": 0.053,
+      "counter_ry": 0.076
+    }
+  ]
+}

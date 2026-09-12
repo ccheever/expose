@@ -1,0 +1,39 @@
+{
+  "glyph": "plus",
+  "codepoint": "U+002B",
+  "width": 0.6,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "bar",
+      "path": [
+        [
+          0.025,
+          "CAP*.45"
+        ],
+        [
+          "W-.025",
+          "CAP*.45"
+        ]
+      ],
+      "width_scale": 0.7
+    },
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W/2",
+          "CAP*.12"
+        ],
+        [
+          "W/2",
+          "CAP*.78"
+        ]
+      ],
+      "width_scale": 0.65
+    }
+  ]
+}

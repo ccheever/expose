@@ -1,0 +1,30 @@
+{
+  "glyph": "greater",
+  "codepoint": "U+003E",
+  "width": 0.57,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          0.06,
+          "CAP*.75"
+        ],
+        [
+          "W-.07",
+          "CAP*.43"
+        ],
+        [
+          0.06,
+          "CAP*.11"
+        ]
+      ],
+      "width_scale": 0.65,
+      "joint_relief": false
+    }
+  ]
+}

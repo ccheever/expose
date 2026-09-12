@@ -1,0 +1,58 @@
+{
+  "glyph": "cent",
+  "codepoint": "U+00A2",
+  "width": 0.55,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W/2",
+          -0.09
+        ],
+        [
+          "W/2",
+          "XH+.10"
+        ]
+      ],
+      "width_scale": 0.35
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "XH/2"
+      ],
+      "rx": "W/2",
+      "ry": "XH/2 + OS"
+    }
+  ],
+  "cuts": [
+    {
+      "polygon": [
+        [
+          "W * 0.66",
+          "XH * 0.28"
+        ],
+        [
+          "W + 0.05",
+          "XH * 0.28"
+        ],
+        [
+          "W + 0.05",
+          "XH * 0.72"
+        ],
+        [
+          "W * 0.66",
+          "XH * 0.72"
+        ]
+      ]
+    }
+  ]
+}

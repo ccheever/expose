@@ -1,0 +1,25 @@
+{
+  "glyph": "minus",
+  "codepoint": "U+2212",
+  "width": 0.6,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "bar",
+      "path": [
+        [
+          0.01,
+          "CAP*.43"
+        ],
+        [
+          "W-.01",
+          "CAP*.43"
+        ]
+      ],
+      "width_scale": 0.65
+    }
+  ]
+}

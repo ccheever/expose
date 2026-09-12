@@ -1,0 +1,73 @@
+{
+  "glyph": "Euro",
+  "codepoint": "U+20AC",
+  "width": 0.72,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "bar",
+      "path": [
+        [
+          0.01,
+          "CAP*.38"
+        ],
+        [
+          "W*.68",
+          "CAP*.38"
+        ]
+      ],
+      "width_scale": 0.45
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          0.01,
+          "CAP*.60"
+        ],
+        [
+          "W*.72",
+          "CAP*.60"
+        ]
+      ],
+      "width_scale": 0.45
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        "W/2+.04",
+        "CAP/2"
+      ],
+      "rx": "W/2-.04",
+      "ry": "CAP/2 + OS",
+      "counter_scale": 0.96
+    }
+  ],
+  "cuts": [
+    {
+      "polygon": [
+        [
+          "W*.74",
+          "CAP*.26"
+        ],
+        [
+          "W+.05",
+          "CAP*.26"
+        ],
+        [
+          "W+.05",
+          "CAP*.74"
+        ],
+        [
+          "W*.74",
+          "CAP*.74"
+        ]
+      ]
+    }
+  ]
+}

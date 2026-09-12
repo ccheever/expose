@@ -1,0 +1,41 @@
+{
+  "glyph": "ellipsis",
+  "codepoint": "U+2026",
+  "width": 0.75,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        0.09,
+        "SW*.52"
+      ],
+      "rx": "SW*.50",
+      "ry": "SW*.50",
+      "filled": true
+    },
+    {
+      "kind": "ring",
+      "center": [
+        0.375,
+        "SW*.52"
+      ],
+      "rx": "SW*.50",
+      "ry": "SW*.50",
+      "filled": true
+    },
+    {
+      "kind": "ring",
+      "center": [
+        0.66,
+        "SW*.52"
+      ],
+      "rx": "SW*.50",
+      "ry": "SW*.50",
+      "filled": true
+    }
+  ]
+}

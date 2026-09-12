@@ -1,0 +1,39 @@
+{
+  "glyph": "quotedbl",
+  "codepoint": "U+0022",
+  "width": 0.35,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W*0.23",
+          "CAP*0.72"
+        ],
+        [
+          "W*0.23",
+          "CAP"
+        ]
+      ],
+      "width_scale": 0.6
+    },
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W*0.77",
+          "CAP*0.72"
+        ],
+        [
+          "W*0.77",
+          "CAP"
+        ]
+      ],
+      "width_scale": 0.6
+    }
+  ]
+}

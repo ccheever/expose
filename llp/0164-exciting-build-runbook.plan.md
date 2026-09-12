@@ -174,6 +174,33 @@ another weight requires re-evaluation. They do not constitute the Stage 2
 designer handoff or final owner acceptance. Verify the display ladder in
 both polarities, counters at 17px, tabular advances, and contour integrity.
 
+### Latin accents and punctuation
+
+The v10 owner coverage pass (2026-09-12) adds 54 precomposed Latin accented
+letters and 45 punctuation/symbol glyphs. Printable ASCII is complete;
+additional symbols include curly quotes, en/em dashes, ellipsis, bullet,
+currency signs, arrows, mathematical minus, and Spanish opening punctuation.
+
+Accents use seven original shared mark skeletons. Composition retains each
+approved base drawing and advance, replacing the lowercase i dot, centering
+above marks with a stroke-relative gap, and joining cedillas to C/c. Narrow
+letters receive horizontally fitted marks. This keeps corrections to `e`
+and other bases consistent across their accented forms. The mechanics and
+normalization scope are in [SPEC §12](../fonts/exciting/SPEC.md#12-accent-composition).
+
+All v9 glyph outlines and horizontal metrics remain unchanged. Font line
+metrics grow to enclose the new accent ink; design cap/x/ascender heights
+remain at the approved values. Punctuation uses lighter stroke scales where
+full letter weight would close small counters or crowd repeated marks.
+The new symbols are original skeleton drawings, with no external font data.
+
+Verify the complete declared inventory, NFC/NFD equivalence through
+HarfBuzz, composite-only builds, dot replacement, line clearance, unchanged
+v9 shapes/spacing, and deterministic output. Judge the new forms through the
+shipping renderer at 17–240px in both polarities. Its per-codepoint text path
+requires precomposed accents; these tests do not imply general combining-mark
+support in that renderer. The designer handoff remains pending.
+
 ### 2.4 The control set — build these four first
 
 `H O n o` fixes almost every global parameter at once: stem width, round shape,

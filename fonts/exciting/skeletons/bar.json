@@ -1,0 +1,25 @@
+{
+  "glyph": "bar",
+  "codepoint": "U+007C",
+  "width": 0.14,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W/2",
+          -0.1
+        ],
+        [
+          "W/2",
+          "ASC"
+        ]
+      ],
+      "width_scale": 0.65
+    }
+  ]
+}

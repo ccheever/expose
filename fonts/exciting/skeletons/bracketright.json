@@ -1,0 +1,53 @@
+{
+  "glyph": "bracketright",
+  "codepoint": "U+005D",
+  "width": 0.27,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W-.065",
+          -0.1
+        ],
+        [
+          "W-.065",
+          "ASC"
+        ]
+      ],
+      "width_scale": 0.65
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          0.01,
+          "ASC-.051"
+        ],
+        [
+          "W-.065",
+          "ASC-.051"
+        ]
+      ],
+      "width_scale": 0.65
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          0.01,
+          -0.049
+        ],
+        [
+          "W-.065",
+          -0.049
+        ]
+      ],
+      "width_scale": 0.65
+    }
+  ]
+}

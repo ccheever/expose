@@ -355,3 +355,39 @@ existing FontBakery crash reported as SKIP; `e` retains its 9px² eye at
 [Comparison](handoff/terminal-review-v9.html) ·
 [enlarged image](handoff/terminal-comparison-v9.png) ·
 [gate report](handoff/gates-full-v9.json).
+
+## v10: Latin accents and common punctuation — 2026-09-12
+
+Owner requested accented characters (especially `é` for “Exposé”) and the
+common punctuation that was falling back to another font in the specimen.
+Add 54 precomposed Latin accented letters and 45 punctuation/symbol glyphs:
+all printable ASCII, curly quotes, en/em dashes, ellipsis, bullet, currencies,
+arrows, mathematical minus, and `¿ ¡`. The binary now maps 169 characters
+and contains 170 glyphs including `.notdef`.
+
+Seven original mark skeletons compose onto the approved base letters;
+lowercase i loses its dot, marks fit the base width, and cedillas attach to
+C/c. Accented forms inherit their bases' exact advances. Punctuation uses
+locally reduced stroke scales for small counters and repeated strokes;
+`$` and `¢` reuse the existing S/c constructions. `&` has a continuous lower
+sweep, while `@` uses nested square bowls and an open lower-right finish.
+`£` has a flush foot join; `€` crossbars project beyond the bowl's left edge.
+
+No v9 glyph outline or horizontal metric changes. Line metrics grow to
++980/−210 UPM, retaining the design cap/x heights while enclosing accents.
+Construction and scope: [SPEC §12](SPEC.md#12-accent-composition) and
+[LLP 0164](../../llp/0164-exciting-build-runbook.plan.md#latin-accents-and-punctuation).
+General combining-mark layout and further Latin extensions remain future work.
+
+Verification: complete inventory gates pass; FontBakery still reports its
+existing crash as SKIP. The 54 NFC/NFD pairs shape identically through
+HarfBuzz. Composite-only builds, i-dot replacement, cedilla attachment,
+line clearance, all ASCII mappings, and preservation of all 71 v9 glyphs
+pass `coverage_selftest.py`. Independent full TTF and UFO rebuilds are
+byte-identical. Shipping-renderer proofs cover 17–240px in both polarities,
+using precomposed text for that renderer's current per-codepoint lookup.
+
+[Interactive preview](handoff/coverage-review-v10.html) ·
+[specimen](handoff/coverage-specimen-v10.png) ·
+[size ladder](handoff/coverage-ladder-v10.png) ·
+[gate report](handoff/gates-full-v10.json).

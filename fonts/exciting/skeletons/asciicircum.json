@@ -1,0 +1,30 @@
+{
+  "glyph": "asciicircum",
+  "codepoint": "U+005E",
+  "width": 0.51,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          0.06,
+          "CAP*.59"
+        ],
+        [
+          "W/2",
+          "CAP*.93"
+        ],
+        [
+          "W-.06",
+          "CAP*.59"
+        ]
+      ],
+      "width_scale": 0.6,
+      "joint_relief": false
+    }
+  ]
+}

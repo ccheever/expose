@@ -1,0 +1,46 @@
+{
+  "glyph": "parenleft",
+  "codepoint": "U+0028",
+  "width": 0.3,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "hook",
+      "path": [
+        [
+          "W-.08",
+          "ASC"
+        ],
+        [
+          "W*.35",
+          "ASC-.16"
+        ],
+        [
+          "W*.25",
+          "CAP*.70"
+        ],
+        [
+          "W*.25",
+          "CAP*.45"
+        ],
+        [
+          "W*.25",
+          "CAP*.20"
+        ],
+        [
+          "W*.35",
+          -0.015
+        ],
+        [
+          "W-.08",
+          -0.11
+        ]
+      ],
+      "width_scale": 0.62,
+      "curve": "cubic"
+    }
+  ]
+}

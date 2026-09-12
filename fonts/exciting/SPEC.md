@@ -210,10 +210,12 @@ classes are the whole spacing model in Stage 1 — kerning is Stage 3 work.
 
 ## 7. Vertical metrics
 
-From knobs: `ASC` (default 0.75), `CAP` 0.7275 frozen, `XH` knob,
-`DESC` (default −0.19). UPM and per-face vertical metrics tables are set in
-`build_exciting.py` to match Exposure Sans conventions so the two faces align
-in one layout (LLP 0159).
+From knobs: `ASC` (default 0.78), `CAP` 0.7275 frozen, `XH` knob,
+`DESC` (default −0.19). Design heights remain independent of accent clearance.
+`write_ufo()` expands hhea/OS2 line ascenders and descenders as needed to
+enclose the generated ink, rounded outward to 10 UPM. `build_exciting.py`
+also ensures the final binary's Windows metrics enclose its bounds.
+Cap and x-height alignment with Exposure Sans remains unchanged (LLP 0159).
 
 ## 8. What the expander must reject (fail loudly)
 
@@ -249,3 +251,30 @@ language in §2 and may lie outside `[0, W]` or the vertical body box. After all
 strokes and rings have been boolean-unioned, each polygon is subtracted in
 authored order with PathOps difference. The resulting outline then undergoes
 the normal integrity, body-bound, counter, winding, and determinism checks.
+
+## 12. Accent composition
+
+`inventory.stage_accents` declares precomposed Latin glyph names. Each must
+have a canonical Unicode decomposition into an ASCII base letter and one
+supported mark: grave, acute, circumflex, tilde, dieresis, ring, or cedilla.
+The seven original mark skeletons live in the sibling `accents/` directory
+and use the same vocabulary and stroke profiles as ordinary glyphs. They
+are build helpers, with no independent character mappings in v10.
+
+The composer preserves the base outline and advance. It removes the dot
+from lowercase `i` before adding a mark. Above marks are centered on the
+base's black bounds, separated by `accent_top_gap` (default `SW * 0.30`).
+Marks wider than the advance minus 0.04 em are compressed horizontally to
+fit narrow letters. Cedillas attach at the bowl bottom and are boolean
+united with it. All composed contours pass the usual output integrity checks.
+
+Selecting a composite with `--glyphs eacute` resolves its base and mark
+internally, without adding either helper to the requested output. Isolated
+control skeleton directories without a sibling `accents/` directory retain
+their original behavior.
+
+Coverage is 54 precomposed letters: the Latin-1 canonical accent pairs plus
+`Ÿ`. HarfBuzz also composes their decomposed equivalents during shaping.
+The current shipping renderer looks up individual codepoints, so its input
+must use precomposed NFC; general combining-mark positioning and Latin
+Extended coverage are separate work.

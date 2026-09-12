@@ -2,16 +2,16 @@
 
 Prepared 2026-08-12 at the end of Stage 1 (parametric construction), per
 [LLP 0164 Part 6](../../../llp/0164-exciting-build-runbook.plan.md).
-Updated 2026-09-12 to **v9**, tidying the `2 4 e` terminals after the owner's
-v8 curve correction pass. The canonical TTF, generated UFO, and specimen now match v9.
+Updated 2026-09-12 to **v10**, adding 54 accented Latin letters and 45
+punctuation/symbol glyphs. The canonical TTF, generated UFO, and specimens match v10.
 Skeletons remain the authored source until the designer handoff actually occurs.
 
-[Interactive before/after](./terminal-review-v9.html) ·
-[comparison image](./terminal-comparison-v9.png) ·
-[size ladder](./terminal-specimen-v9.png) · [v9 TTF](./Exciting-Regular-v9.ttf).
+[Interactive preview](./coverage-review-v10.html) ·
+[coverage specimen](./coverage-specimen-v10.png) ·
+[size ladder](./coverage-ladder-v10.png) · [v10 TTF](./Exciting-Regular-v10.ttf).
 
 **Provenance:** every outline here was generated from original skeleton
-coordinates in `../skeletons/`. No Chicago, Charcoal, ChicagoFLF, or any
+coordinates in `../skeletons/` and `../accents/`. No Chicago, Charcoal, ChicagoFLF, or any
 third-party font data touched any input. The provenance gate enforces this
 mechanically and passes.
 
@@ -32,11 +32,11 @@ happened.** Two owner items are open:
 
 | File | What |
 |---|---|
-| `Exciting-Regular.ufo` | Current generated v9 output, 71 glyphs (including .notdef and spaces); source of truth AFTER handoff |
-| `Exciting-Regular.ttf` / `Exciting-Regular-v9.ttf` | Current binary at the frozen knob set |
+| `Exciting-Regular.ufo` | Current generated v10 output, 169 glyphs including spaces; source of truth AFTER handoff |
+| `Exciting-Regular.ttf` / `Exciting-Regular-v10.ttf` | Current binary at the frozen knob set; 169 mapped characters, 170 glyphs including compiler-generated .notdef |
 | `specimen-grid.png` | Labeled specimen sheet across the display ladder, both polarities |
-| `gates-full-v9.json` | Current geometry, counter, stem, tabular, provenance and core/caps/digit coverage gates pass; fontbakery SKIP (existing crash) |
-| `../skeletons/` + `../config/build-config.json` | Skeleton source and frozen knob values — diff any designer change against regenerated output |
+| `gates-full-v10.json` | Current geometry, counter, stem, tabular, provenance and all inventory coverage gates pass; fontbakery SKIP (existing crash) |
+| `../skeletons/` + `../accents/` + `../config/build-config.json` | Skeleton source and frozen knob values — diff any designer change against regenerated output |
 | `../tournament/SUMMARY.md` | What was tried, what won, why, with caveats |
 | `../decisions.md` | The frozen-knob log with full rationale |
 | [LLP 0159](../../../llp/0159-exciting-display-typeface.rfc.md) | Brief, keep/fix/reject lists, legal firewall |
@@ -53,8 +53,8 @@ review), descender −0.19.
 
 - **s / S**: v8 replaces the ring/bar seams with continuous curved skeletons.
   Review their rounder sweep against the square bowl family in the designer pass.
-- **a**: two-story structure works; upper aperture and bar relationship need
-  a designer's eye; counters run tight at 17px.
+- **a**: the compact bowl/stem relationship needs a designer's eye;
+  counters run tight at 17px.
 - **e**: v8 levels the lower terminal and thins the bar to preserve the eye
   while opening the mouth. Eye area is 9px² at 17px in both polarities,
   above the current 8px² floor.
@@ -64,6 +64,10 @@ review), descender −0.19.
 - **3 5**: quadrant-built spines/bowls remain candidates for curve refinement.
   v8 smooths `2 6 9 ?` and enlarges the closed `4` counter.
 - **Q**: tail is a plain diagonal slash; wants a drawn tail.
+- **New accents and symbols**: v10 extends the existing style and passes the
+  display ladder. Their optical weight and spacing, especially `& @ %` and
+  quote pairs, should join the designer's review. Ring/dieresis details are
+  small at the 17px floor.
 - **Diagonal caps (A V W X Y)**: horizontal-cut terminals produce angular
   corner details — deliberate Chicago-adjacent flavor, but a designer should
   own the final cut angles (`terminal_angle` knob is unconverged).
@@ -82,7 +86,16 @@ review), descender −0.19.
 - v9 repeats the size-ladder and gate checks. Exactly `two`, `four`, and `e`
   differ from v8; coverage, advances, vertical metrics, and `e`'s 9px² eye
   remain unchanged. The comparison shows the three removed ledges.
-- The full selftest passes its default and thin-square builds, then hits
+- v10 preserves every v9 outline and horizontal metric. All 54 accent pairs
+  shape identically in NFC/NFD through HarfBuzz; composite subsets, dotless
+  accented i, attached cedillas, complete ASCII and line clearance pass
+  `coverage_selftest.py`. TTF/UFO rebuild byte-for-byte. The shipping-renderer
+  review covers 17/20/24/32/48/64/96/120/240px in both polarities.
+- Line metrics now extend to +980/−210 UPM to clear accent ink; cap and
+  x-height stay unchanged. Precomposed characters work in the shipping
+  renderer. Its per-codepoint path still needs NFC input; general combining
+  mark positioning and additional Latin extensions are outside v10.
+- The v8 full selftest passed its default and thin-square builds, then hit
   the existing [heavy-round B failure](../../../issues/20260812-selftest-heavy-round-B-does-not-build.md).
   Reproduced with the unchanged pre-v8 expander. New cubic-curve regression
   checks and existing superellipse/welding/cut checks pass.

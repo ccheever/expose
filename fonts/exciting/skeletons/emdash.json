@@ -1,0 +1,25 @@
+{
+  "glyph": "emdash",
+  "codepoint": "U+2014",
+  "width": 0.95,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "bar",
+      "path": [
+        [
+          0.01,
+          "CAP*.43"
+        ],
+        [
+          "W-.01",
+          "CAP*.43"
+        ]
+      ],
+      "width_scale": 0.65
+    }
+  ]
+}

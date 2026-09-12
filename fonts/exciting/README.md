@@ -19,16 +19,18 @@ where all of it lives.
 - **Evaluation machinery:** [LLP 0160](../../llp/0160-parametric-type-design-and-tournament-evaluation.plan.md)
 - **Skeleton format / expansion semantics:** [SPEC.md](./SPEC.md)
 
-Current build: **v9** (2026-09-12), tidying the `2 4 e` terminals after the
-v8 curve refinement.
-[Before/after comparison](./handoff/terminal-review-v9.html) ·
-[TTF](./handoff/Exciting-Regular-v9.ttf) ·
-[shipping-renderer specimen](./handoff/terminal-specimen-v9.png).
+Current build: **v10** (2026-09-12), adding 54 accented Latin letters and
+45 punctuation/symbol glyphs. All printable ASCII is covered. The approved
+v9 outlines and horizontal spacing remain unchanged.
+[Interactive preview](./handoff/coverage-review-v10.html) ·
+[TTF](./handoff/Exciting-Regular-v10.ttf) ·
+[shipping-renderer specimen](./handoff/coverage-specimen-v10.png).
 
 ## Layout
 
 ```
 skeletons/        stroke skeletons — the authored source (original drawing)
+accents/          seven shared original mark skeletons for Latin composition
 config/           build-config.json: knobs, ranges, ladder, inventory, spacing
 candidates/       knob-override specs for tournament candidates
 build/            generated UFO + binaries (gitignored)
@@ -37,6 +39,11 @@ tournament/       ballots and results per round
 decisions.md      the frozen-knob log — every value with its rationale
 handoff/          Stage 2 designer package, assembled when Stage 1 is done
 ```
+
+Coverage regression checks: `.venv/fonts/bin/python
+scripts/fonts/exciting/coverage_selftest.py --font
+fonts/exciting/handoff/Exciting-Regular-v10.ttf`.
+Accent construction and normalization scope: [SPEC §12](./SPEC.md#12-accent-composition).
 
 ## Hard limits
 

@@ -1431,6 +1431,17 @@ def expand_all(
     if not paths:
         raise ExpansionError(f"no skeleton JSON files found in {skeleton_dir}")
     skeletons = [(path, load_json(path)) for path in paths]
+    names = [payload.get("glyph") for _, payload in skeletons]
+    if len(names) != len(set(names)):
+        raise ExpansionError("skeleton directory contains duplicate glyph names")
+    # @ref fonts/exciting/SPEC.md#12-accent-composition — resolve composite dependencies without exporting them in a subset
+    import accents
+    accent_dir = Path(skeleton_dir).parent / "accents"
+    accent_recipes = accents.recipes(config_payload) if accent_dir.is_dir() else {}
+    if set(names) & set(accent_recipes):
+        raise ExpansionError("accent recipe duplicates an authored glyph")
+    available = set(names) | set(accent_recipes)
+    wanted = available
     if glyph_names is not None:
         requested = list(glyph_names)
         if not requested:
@@ -1439,15 +1450,16 @@ def expand_all(
         if duplicates:
             raise ExpansionError(f"glyph selection contains duplicate name(s): {', '.join(duplicates)}")
         requested_set = set(requested)
-        available = {payload.get("glyph") for _, payload in skeletons if isinstance(payload.get("glyph"), str)}
         missing = sorted(requested_set - available)
         if missing:
             raise ExpansionError(f"requested glyph skeleton(s) not found: {', '.join(missing)}")
-        skeletons = [(path, payload) for path, payload in skeletons if payload.get("glyph") in requested_set]
-    glyphs = [expand_glyph(payload, knobs, spacing) for _, payload in skeletons]
-    names = [glyph.name for glyph in glyphs]
-    if len(names) != len(set(names)):
-        raise ExpansionError("skeleton directory contains duplicate glyph names")
+        wanted = requested_set
+    dependencies = {recipe[1] for name, recipe in accent_recipes.items() if name in wanted}
+    expanded = [expand_glyph(payload, knobs, spacing) for _, payload in skeletons
+                if payload.get("glyph") in wanted | dependencies]
+    glyphs = [glyph for glyph in expanded if glyph.name in wanted]
+    glyphs.extend(accents.expand_selected(accent_recipes, wanted, {g.name: g for g in expanded},
+                                         accent_dir, knobs, spacing, config_payload))
     if include_context:
         return glyphs, knobs, config_payload
     return glyphs
@@ -1716,6 +1728,21 @@ def write_ufo(
                 raise ExpansionError(f"glyph {expanded.name} contour {contour_index}: degenerate after UPM rounding")
             _draw_ufo_contour(pen, rounded)
         glyph_order.append(expanded.name)
+
+    # @ref LLP 0164#latin-accents-and-punctuation — line metrics must clear all accent ink
+    # Include controls: the compiled glyf bounds include quadratic controls,
+    # which can extend slightly beyond the curve's tight geometric bounds.
+    ink_y = [point.y for glyph in font for contour in glyph for point in contour]
+    maximum_y = max(ink_y, default=0)
+    minimum_y = min(ink_y, default=0)
+    line_ascender = max(ascender, int(math.ceil(maximum_y / 10.0)) * 10)
+    line_descender = min(descender, int(math.floor(minimum_y / 10.0)) * 10)
+    font.info.openTypeHheaAscender = line_ascender
+    font.info.openTypeHheaDescender = line_descender
+    font.info.openTypeOS2TypoAscender = line_ascender
+    font.info.openTypeOS2TypoDescender = line_descender
+    font.info.openTypeOS2WinAscent = max(font.info.openTypeOS2WinAscent, line_ascender)
+    font.info.openTypeOS2WinDescent = max(font.info.openTypeOS2WinDescent, abs(line_descender))
 
     space = font.newGlyph("space")
     space.width = 240

@@ -1,0 +1,40 @@
+{
+  "glyph": "quoteright",
+  "codepoint": "U+2019",
+  "width": "SW*1.1",
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "0+((SW*1.1) * 0.58)",
+          "CAP-SW*1.05+(SW * 0.5)"
+        ],
+        [
+          "0+((SW*1.1) * 0.42)",
+          "CAP-SW*1.05+(-0.11)"
+        ]
+      ],
+      "junction": [
+        "start"
+      ],
+      "width_scale": 0.8
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "0+((SW*1.1)/2)",
+        "CAP-SW*1.05+(SW * 0.52)"
+      ],
+      "rx": "SW/2 * 1.05",
+      "ry": "SW/2 * 1.05"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "glyph": "bullet",
+  "codepoint": "U+2022",
+  "width": 0.3,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "CAP*.43"
+      ],
+      "rx": 0.12,
+      "ry": 0.12,
+      "filled": true
+    }
+  ]
+}

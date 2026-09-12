@@ -1,0 +1,26 @@
+{
+  "glyph": "backslash",
+  "codepoint": "U+005C",
+  "width": 0.43,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W-.065",
+          -0.08
+        ],
+        [
+          0.065,
+          "CAP+.04"
+        ]
+      ],
+      "width_scale": 0.62,
+      "joint_relief": false
+    }
+  ]
+}

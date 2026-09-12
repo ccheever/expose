@@ -1,0 +1,21 @@
+{
+  "glyph": "ring",
+  "width": 0.36,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        0.18,
+        0.0875
+      ],
+      "rx": 0.0875,
+      "ry": 0.0875,
+      "counter_rx": 0.04,
+      "counter_ry": 0.04
+    }
+  ]
+}
