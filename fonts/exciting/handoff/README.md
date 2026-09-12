@@ -2,6 +2,13 @@
 
 Prepared 2026-08-12 at the end of Stage 1 (parametric construction), per
 [LLP 0164 Part 6](../../../llp/0164-exciting-build-runbook.plan.md).
+Updated 2026-09-12 to **v8**, including the owner's `S s 2 4 6 9 e ?`
+correction pass. The canonical TTF, generated UFO, and specimen now match v8.
+Skeletons remain the authored source until the designer handoff actually occurs.
+
+[Interactive before/after](./curve-review-v8.html) ·
+[comparison image](./curve-comparison-v8.png) ·
+[size ladder](./curve-specimen-v8.png) · [v8 TTF](./Exciting-Regular-v8.ttf).
 
 **Provenance:** every outline here was generated from original skeleton
 coordinates in `../skeletons/`. No Chicago, Charcoal, ChicagoFLF, or any
@@ -25,10 +32,10 @@ happened.** Two owner items are open:
 
 | File | What |
 |---|---|
-| `Exciting-Regular.ufo` | Full parametric output, 72 glyphs, source of truth AFTER handoff |
-| `Exciting-Regular.ttf` | Built binary at the frozen knob set |
+| `Exciting-Regular.ufo` | Current generated v8 output, 71 glyphs (including .notdef and spaces); source of truth AFTER handoff |
+| `Exciting-Regular.ttf` / `Exciting-Regular-v8.ttf` | Current binary at the frozen knob set |
 | `specimen-grid.png` | Labeled specimen sheet across the display ladder, both polarities |
-| `gates-full-v1.json` | Gate results: all hard gates pass (fontbakery SKIP — crashes on this font, tracked below) |
+| `gates-full-v8.json` | Current geometry, counter, stem, tabular, provenance and core/caps/digit coverage gates pass; fontbakery SKIP (existing crash) |
 | `../skeletons/` + `../config/build-config.json` | Skeleton source and frozen knob values — diff any designer change against regenerated output |
 | `../tournament/SUMMARY.md` | What was tried, what won, why, with caveats |
 | `../decisions.md` | The frozen-knob log with full rationale |
@@ -39,21 +46,23 @@ happened.** Two owner items are open:
 stroke_width 0.17 · squareness 3.2 · counter_size 1.05 · x_height 0.59 ·
 sidebearing 1.15 · cap_height 0.7275 (design-frozen). Defaults not yet
 converged: bar_ratio 0.93, overshoot 0.012, joint_relief 0.012,
-terminal_angle 0, width 1.0, ascender 0.75, descender −0.19.
+terminal_angle 0, width 1.0, ascender 0.78 (raised during the first glyph
+review), descender −0.19.
 
 ## Known-weak glyphs — the honest list
 
-- **s / S**: connected and legible but mechanically constructed from six
-  quadrants; the spine has stepped transitions and the aperture terminals are
-  crude. The single most designer-needy glyph.
+- **s / S**: v8 replaces the ring/bar seams with continuous curved skeletons.
+  Review their rounder sweep against the square bowl family in the designer pass.
 - **a**: two-story structure works; upper aperture and bar relationship need
   a designer's eye; counters run tight at 17px.
-- **e**: eye sits exactly at the 6px counter floor at 17px; bar height was
-  lowered to 0.40·XH to pass — wants optical rebalancing.
+- **e**: v8 levels the lower terminal and thins the bar to preserve the eye
+  while opening the mouth. Eye area is 9px² at 17px in both polarities,
+  above the current 8px² floor.
 - **g**: single-story (ring + descender hook), serviceable; the hook and
   ring join could carry more character.
 - **k / K**: arms now attach solidly but the joint geometry is blunt.
-- **2 3 5**: quadrant-built spines/bowls read slightly lumpy at 96px.
+- **3 5**: quadrant-built spines/bowls remain candidates for curve refinement.
+  v8 smooths `2 6 9 ?` and enlarges the closed `4` counter.
 - **Q**: tail is a plain diagonal slash; wants a drawn tail.
 - **Diagonal caps (A V W X Y)**: horizontal-cut terminals produce angular
   corner details — deliberate Chicago-adjacent flavor, but a designer should
@@ -66,6 +75,14 @@ terminal_angle 0, width 1.0, ascender 0.75, descender −0.19.
 - Gates: `python3 scripts/fonts/exciting/gates.py --font <ttf> --stages ...`
 - Harness renders through the SHIPPING rasterizer (`font-harness` feature of
   `expose-backend-headless`); deterministic, hashes in each manifest.
+- v8 was checked at 17/20/24/32/48/64/96px plus 120/240px in both
+  polarities, and independently with FreeType. Exactly the eight requested
+  outlines changed from v7; all advance widths, coverage, and vertical metrics
+  match v7. TTF and UFO rebuild byte-for-byte.
+- The full selftest passes its default and thin-square builds, then hits
+  the existing [heavy-round B failure](../../../issues/20260812-selftest-heavy-round-B-does-not-build.md).
+  Reproduced with the unchanged pre-v8 expander. New cubic-curve regression
+  checks and existing superellipse/welding/cut checks pass.
 - fontbakery crashes on the full font (`[] 0%` — see
   `../reports/fontbakery-full-v1.txt`); gate reports SKIP, not PASS.
   Diagnose before Stage 2 sign-off. It passed on the 29-glyph control build.

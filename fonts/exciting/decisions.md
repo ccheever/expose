@@ -288,3 +288,45 @@ Applied to r (+0.02), m (+0.010), n and h (+0.006; h's clip spares the
 ascender). Also: e's slot floor slanted (0.228→0.20 XH) to hand off to
 the sweep curve without the 0.75px shelf; 2's diagonal buried deeper
 (CAP*0.80); 4's sliver counter apex blunted with a filled stem patch.
+
+## v8: continuous curves and open counters — 2026-09-12 (owner correction pass)
+
+Owner flagged `S s`, the figures `4 6 9 2`, the bottom of `e`, and then `?`.
+The frozen global knobs, advances, and vertical metrics stay unchanged.
+
+- **S / s:** a continuous cubic centerline replaces the ring/bar waist,
+  eliminating the silhouette notches. The cases share normalized handles,
+  with stroke scales 1.07 / 0.88 for their different body heights. This
+  produces a rounder sweep; the comparison preserves v7 for owner judgment.
+- **2:** the head turns continuously into the descending stroke. Its buried
+  foot is clipped to the baseline bar, removing the corner facet and foot jog.
+- **4:** retains the closed construction, shifts the upright rightward,
+  lightens the diagonal, lowers the crossbar slightly, and removes the
+  counter-filling patch. The triangular counter now reads clearly.
+- **6 / 9:** use rotationally matched continuous hooks at 0.96 stroke scale,
+  aligned with the bowl walls. This removes the seam and stepped terminals.
+- **e:** the lower terminal is level and shortened slightly from the full
+  bowl width. A 0.70 bar scale raises its underside while preserving the
+  former top edge, so the mouth opens without shrinking the eye.
+- **?:** replaces the quadrant/stem assembly with a continuous bend into
+  the neck; the neck ends at 0.31·CAP for a clearer gap above the dot.
+
+The cubic vocabulary operates on skeletons, not filled outlines, with shared
+stroke profiles and enforced tangent continuity. Rationale and limits:
+[LLP 0164](../../llp/0164-exciting-build-runbook.plan.md#continuous-curve-refinement).
+No global knob was reconverged and no designer handoff is implied.
+
+Verification: shipping-renderer specimens at 17/20/24/32/48/64/96/120/240px,
+both polarities, plus a FreeType check. Exactly these eight outlines differ
+from v7; all 70 codepoints and every advance remain unchanged. TTF and UFO
+rebuild byte-for-byte. Geometry, provenance, core/caps/digit coverage, stem,
+and tabular gates pass; `e`'s eye is 9px² at 17px against the 8px² floor.
+New cubic subdivision/continuity/invalid-chain checks and existing
+superellipse/welding/cut regression checks pass. The full selftest passes
+default and thin-square, then reproduces the already-tracked heavy-round
+`B` failure with the pre-v8 expander; FontBakery retains its existing crash.
+
+Artifacts: [interactive comparison](handoff/curve-review-v8.html),
+[shipping-renderer comparison](handoff/curve-comparison-v8.png),
+[size ladder](handoff/curve-specimen-v8.png), and
+[gate report](handoff/gates-full-v8.json).

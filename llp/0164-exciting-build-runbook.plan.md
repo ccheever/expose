@@ -5,6 +5,7 @@
 **Systems:** Typography, Build Tooling
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-12
+**Revised:** 2026-09-12
 **Related:** LLP 0006, LLP 0016, LLP 0092, LLP 0096, LLP 0158, LLP 0159, LLP 0160
 
 ## Provenance
@@ -141,6 +142,31 @@ finished font:
 | **Joint relief** where stems meet bowls and diagonals | At this weight junctions clog into blobs |
 | **Diagonal junction narrowing** on `v w x y k A V W X Y K` | Two strokes meeting at an angle accumulate more ink than either alone |
 | **Narrowed middles** on `m w` | Prevents the centre going dark |
+
+### Continuous curve refinement
+
+The v8 owner correction pass (2026-09-12) keeps the frozen global parameters
+and the skeletons as the authored source. `S s 2 6 9 ?` now use continuous,
+expression-based cubic **centerlines** where quadrant/bar assemblies left
+visible notches, facets, or abrupt changes in direction. A chain uses the
+existing shared stroke-width profile, offset, refit, and boolean cleanup;
+its joins must have continuous tangent directions. This adds local curve
+control, not independent filled outlines or a hand-edited UFO master.
+
+The `6` and `9` hooks are rotations of the same skeleton with weight matched
+to the bowl walls. `S` and `s` share a normalized construction with optical
+weight adjustments for their heights. `2` turns continuously from its head
+into the diagonal, whose buried foot is clipped flush with the baseline bar.
+`4` retains a closed form with a larger counter and a straight diagonal;
+the counter-filling patch is removed. `e` has a level lower terminal and a
+slightly higher, thinner bar that preserves its eye. The question mark has
+a continuous bend into the neck and more separation above the dot.
+
+These are refinements for the current single weight. Their local handle
+ratios do not follow the `squareness` knob; reconverging that knob or adding
+another weight requires re-evaluation. They do not constitute the Stage 2
+designer handoff or final owner acceptance. Verify the display ladder in
+both polarities, counters at 17px, tabular advances, and contour integrity.
 
 ### 2.4 The control set — build these four first
 

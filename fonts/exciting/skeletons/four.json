@@ -11,11 +11,11 @@
       "kind": "stem",
       "path": [
         [
-          "W * 0.66",
+          "W * 0.74",
           "0"
         ],
         [
-          "W * 0.66",
+          "W * 0.74",
           "CAP"
         ]
       ]
@@ -28,40 +28,27 @@
           "CAP"
         ],
         [
-          "0.12",
-          "CAP * 0.30"
+          "0.10",
+          "CAP * 0.28"
         ]
       ],
       "junction": [
         "start",
         "end"
       ],
-      "joint_relief": false
+      "joint_relief": false,
+      "width_scale": 0.88
     },
     {
       "kind": "bar",
       "path": [
         [
           "0.02",
-          "CAP * 0.30"
+          "CAP * 0.28"
         ],
         [
           "W - 0.02",
-          "CAP * 0.30"
-        ]
-      ]
-    },
-    {
-      "kind": "stem",
-      "width_scale": 0.4,
-      "path": [
-        [
-          "W * 0.66 - SW/2",
-          "CAP * 0.53"
-        ],
-        [
-          "W * 0.66 - SW/2",
-          "CAP * 0.58"
+          "CAP * 0.28"
         ]
       ]
     }

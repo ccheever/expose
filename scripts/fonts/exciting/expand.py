@@ -457,6 +457,37 @@ def _sample_centerline(
             run = [_lerp(points[segment_index], points[segment_index + 1], index / 32.0) for index in range(33)]
             result.extend(run if not result else run[1:])
         return result
+    # @ref fonts/exciting/SPEC.md#42-geometry — inflected skeletons share one continuous stroke profile
+    if curve == "cubic":
+        if apex is not None:
+            raise ExpansionError(f"{label}: apex is only valid on a 2-point superellipse path")
+        if len(points) < 4 or (len(points) - 1) % 3:
+            raise ExpansionError(f"{label}: cubic path needs 1 + 3n points")
+        for index in range(3, len(points) - 1, 3):
+            incoming = _unit((
+                points[index][0] - points[index - 1][0],
+                points[index][1] - points[index - 1][1],
+            ))
+            outgoing = _unit((
+                points[index + 1][0] - points[index][0],
+                points[index + 1][1] - points[index][1],
+            ))
+            if incoming[0] * outgoing[0] + incoming[1] * outgoing[1] < 1.0 - 1e-6:
+                raise ExpansionError(f"{label}: cubic join {index // 3} must have continuous tangents")
+        result = [points[0]]
+        for index in range(0, len(points) - 1, 3):
+            p0, p1, p2, p3 = points[index:index + 4]
+            for step in range(1, 65):
+                t = step / 64.0
+                u = 1.0 - t
+                result.append(tuple(
+                    u**3 * p0[axis]
+                    + 3*u*u*t * p1[axis]
+                    + 3*u*t*t * p2[axis]
+                    + t**3 * p3[axis]
+                    for axis in (0, 1)
+                ))
+        return result
     if curve != "superellipse":
         raise ExpansionError(f"{label}: unsupported curve {curve!r}")
     if len(points) == 2:

@@ -8,36 +8,37 @@
   },
   "strokes": [
     {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
+      "kind": "hook",
+      "curve": "cubic",
+      "width_scale": 0.96,
       "path": [
         [
-          "W - SW/2 - 0.015",
-          "CAP * 0.50"
+          "W - (SW * 0.48)",
+          "CAP - (CAP * 0.31)"
         ],
         [
-          "W * 0.5",
-          "BAR/2 - OS"
-        ]
-      ],
-      "junction": [
-        "start",
-        "end"
-      ]
-    },
-    {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
-        [
-          "SW/2 + 0.01",
-          "CAP * 0.245"
+          "W - (SW * 0.48)",
+          "CAP - (CAP * 0.81)"
         ],
         [
-          "W * 0.5",
-          "BAR/2 - OS"
+          "W - (W * 0.29)",
+          "CAP - (CAP + OS - BAR * 0.96/2)"
+        ],
+        [
+          "W - (W/2)",
+          "CAP - (CAP + OS - BAR * 0.96/2)"
+        ],
+        [
+          "W - (W * 0.71)",
+          "CAP - (CAP + OS - BAR * 0.96/2)"
+        ],
+        [
+          "W - (W - SW * 0.48)",
+          "CAP - (CAP * 0.86)"
+        ],
+        [
+          "W - (W - SW * 0.48)",
+          "CAP - (CAP * 0.71)"
         ]
       ]
     }

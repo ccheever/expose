@@ -114,6 +114,20 @@ the narrowed middles of `m`/`w`, e.g. `0.93`).
 - A path may chain more points; each consecutive triple sharing a tangent
   alternation is treated the same way. Straight and curved runs may be mixed
   by splitting into multiple strokes instead — keep the format dumb.
+- `"curve": "cubic"` describes an inflected **centerline**, with `1 + 3n`
+  points: start, then two handles and an endpoint for each cubic. Coordinates
+  use the same expressions and global stroke profile as other skeletons;
+  they are not filled glyph outlines. Cubics are sampled at 64 intervals per
+  segment before the existing offset/refit/union pipeline. Adjacent cubics
+  must have matching tangent directions, including through an inflection;
+  zero-length handles, reversals, and kinked joins are rejected. `apex` does
+  not apply. Use a single chain for a continuous sweep; automatic welding
+  remains limited to straight and superellipse strokes.
+
+  This construction is used for `S s 2 6 9 ?` (v8). Quarter-ellipse pieces
+  plus bars left visible seams at their changing curvature; one continuous
+  skeleton preserves the shared stroke weight without those joins. See
+  [LLP 0164: continuous curve refinement](../../llp/0164-exciting-build-runbook.plan.md#continuous-curve-refinement).
 
 Superellipse arcs are realized by dense sampling (≥64 points/quadrant) and
 cubic refit with exact on-curve points and horizontal/vertical tangents at

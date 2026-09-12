@@ -8,59 +8,65 @@
   },
   "strokes": [
     {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
+      "kind": "hook",
+      "curve": "cubic",
       "path": [
         [
           "SW/2 + 0.01",
-          "CAP * 0.72"
+          "CAP * 0.70"
+        ],
+        [
+          "SW/2 + 0.01",
+          "CAP * 0.85"
+        ],
+        [
+          "W * 0.30",
+          "CAP + OS - BAR/2"
         ],
         [
           "W/2",
           "CAP + OS - BAR/2"
-        ]
-      ],
-      "junction": [
-        "end"
-      ]
-    },
-    {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
+        ],
+        [
+          "W * 0.70",
+          "CAP + OS - BAR/2"
+        ],
         [
           "W - SW/2",
-          "CAP * 0.71"
+          "CAP * 0.85"
         ],
         [
-          "W/2",
-          "CAP + OS - BAR/2"
-        ]
-      ],
-      "junction": [
-        "start",
-        "end"
-      ]
-    },
-    {
-      "kind": "diagonal",
-      "path": [
-        [
-          "W - SW/2 + 0.04",
-          "CAP * 0.80"
+          "W - SW/2",
+          "CAP * 0.74"
         ],
         [
-          "0.09",
+          "W - SW/2",
+          "CAP * 0.60"
+        ],
+        [
+          "W * 0.63",
+          "CAP * 0.46"
+        ],
+        [
+          "W * 0.50",
+          "CAP * 0.35"
+        ],
+        [
+          "W * 0.37",
+          "CAP * 0.24"
+        ],
+        [
+          "0.15",
+          "BAR/2 + 0.072"
+        ],
+        [
+          "0.08",
           "BAR/2"
         ]
       ],
       "junction": [
-        "start",
         "end"
-      ],
-      "joint_relief": false
+      ]
     },
     {
       "kind": "bar",
@@ -80,20 +86,40 @@
     {
       "polygon": [
         [
-          "W",
+          "-0.10",
           "-0.05"
         ],
         [
-          "W + 0.05",
+          "0.02",
           "-0.05"
         ],
         [
-          "W + 0.05",
-          "CAP + 0.05"
+          "0.02",
+          "BAR + 0.02"
         ],
         [
-          "W",
-          "CAP + 0.05"
+          "-0.10",
+          "BAR + 0.02"
+        ]
+      ]
+    },
+    {
+      "polygon": [
+        [
+          "-0.10",
+          "-0.10"
+        ],
+        [
+          "W + 0.10",
+          "-0.10"
+        ],
+        [
+          "W + 0.10",
+          "0"
+        ],
+        [
+          "-0.10",
+          "0"
         ]
       ]
     }

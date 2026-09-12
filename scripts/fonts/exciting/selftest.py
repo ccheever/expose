@@ -115,6 +115,44 @@ def _assert_superellipse_chain_support() -> None:
         raise AssertionError("2-point start-apex quadrant lost an endpoint")
 
 
+# @ref fonts/exciting/SPEC.md#42-geometry [tests] — a smooth inflection survives subdivision; kinked chains fail
+def _assert_cubic_curve_support() -> None:
+    points = ((0.1, 0.1), (0.1, 0.5), (0.7, 0.3), (0.7, 0.7))
+    # De Casteljau subdivision describes exactly the same curve with two cubics.
+    midpoint = lambda a, b: ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    a, b, c = [midpoint(points[i], points[i + 1]) for i in range(3)]
+    d, e = midpoint(a, b), midpoint(b, c)
+    split = (points[0], a, d, midpoint(d, e), e, c, points[-1])
+    whole = expand._sample_centerline(points, "cubic", 3.2, "whole cubic")
+    halves = expand._sample_centerline(split, "cubic", 3.2, "split cubic")
+    assert whole[0] == halves[0] == points[0]
+    assert whole[-1] == halves[-1] == points[-1]
+    assert max(expand._distance(a, b) for a, b in zip(whole, halves[::2])) < 1e-12
+
+    knobs = expand.resolve_knobs(expand.load_config())
+    glyph = expand.expand_glyph({
+        "glyph": "smoothInflection", "width": 0.8,
+        "spacing": {"left": "flat", "right": "flat"},
+        "strokes": [{"kind": "hook", "curve": "cubic", "path": [list(point) for point in split]}],
+    }, knobs)
+    assert len(glyph.contours) == 1 and not glyph.counter_areas
+    assert not expand.contour_self_intersects(expand.flatten_contour(glyph.contours[0]))
+
+    kink = list(split)
+    kink[4] = (0.3, 0.6)
+    reversal = list(split)
+    reversal[4] = split[2]
+    collapsed = list(points)
+    collapsed[1] = collapsed[0]
+    for invalid, apex in ((points[:-1], None), (kink, None), (reversal, None), (collapsed, None), (points, "end")):
+        try:
+            expand._sample_centerline(invalid, "cubic", 3.2, "invalid cubic", apex)
+        except expand.ExpansionError:
+            pass
+        else:
+            raise AssertionError(f"invalid cubic was accepted: {invalid!r}, apex={apex!r}")
+
+
 def _point_segment_distance(point: expand.Point, start: expand.Point, end: expand.Point) -> float:
     dx = end[0] - start[0]
     dy = end[1] - start[1]
@@ -400,6 +438,7 @@ def main() -> None:
         _copy_controls(skeleton_dir)
         provenance.assert_provenance(skeleton_dir=skeleton_dir)
         _assert_superellipse_chain_support()
+        _assert_cubic_curve_support()
         _assert_welding_and_cuts()
         counter_failure = _assert_counter_area_gate_rejects_clogged(Path(temporary))
 

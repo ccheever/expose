@@ -8,71 +8,60 @@
   },
   "strokes": [
     {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
+      "kind": "hook",
+      "curve": "cubic",
       "path": [
         [
-          "SW/2 + 0.01",
-          "CAP * 0.76"
+          "SW/2 + 0.005",
+          "CAP * 0.735"
+        ],
+        [
+          "SW/2 + 0.005",
+          "CAP * 0.85"
+        ],
+        [
+          "W * 0.30",
+          "CAP + OS - BAR/2"
         ],
         [
           "W/2",
           "CAP + OS - BAR/2"
-        ]
-      ],
-      "junction": [
-        "end"
-      ]
-    },
-    {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
+        ],
+        [
+          "W * 0.70",
+          "CAP + OS - BAR/2"
+        ],
+        [
+          "W - SW/2",
+          "CAP * 0.85"
+        ],
         [
           "W - SW/2",
           "CAP * 0.72"
         ],
         [
-          "W/2",
-          "CAP + OS - BAR/2"
-        ]
-      ],
-      "junction": [
-        "start",
-        "end"
-      ]
-    },
-    {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
-        [
           "W - SW/2",
-          "CAP * 0.72"
+          "CAP * 0.59"
         ],
         [
           "W * 0.52",
-          "CAP * 0.46"
-        ]
-      ],
-      "junction": [
-        "start",
-        "end"
-      ]
-    },
-    {
-      "kind": "stem",
-      "path": [
-        [
-          "W * 0.52",
-          "CAP * 0.28"
+          "CAP * 0.55"
         ],
         [
           "W * 0.52",
-          "CAP * 0.48"
+          "CAP * 0.40"
+        ],
+        [
+          "W * 0.52",
+          "CAP * 0.37"
+        ],
+        [
+          "W * 0.52",
+          "CAP * 0.34"
+        ],
+        [
+          "W * 0.52",
+          "CAP * 0.31"
         ]
       ]
     }
