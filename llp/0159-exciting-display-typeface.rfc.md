@@ -92,7 +92,14 @@ better than distributing a little of it into every label in the system.
   reads as a joint and not a blob.
 - **Spacing for antialiasing.** Chicago's spacing assumed a one-pixel gap could
   do a lot of work. Antialiased rendering needs more air, especially between
-  round-flat pairs.
+  round-flat pairs. The air is sized for the 17px floor; display sizes claw
+  it back with a size-dependent tracking rule in the renderer (0 through
+  24px, −0.03 em from 64px up; v13, LLP 0164) rather than by re-spacing the
+  font.
+- **A two-story `a`.** Chicago's most characterful lowercase letter, and at
+  this weight the only way `an` and `on` stay distinct at the floor size. The
+  v2 single-story `a` was `o` with a straight wall (2 of 66 pixels apart at
+  17px); v13 draws a real low-bowl `a` with a lighter hood.
 - **A usable size floor.** Chicago's counters close up when scaled down.
   Exciting is specified from 17px and is not to be used below it.
 

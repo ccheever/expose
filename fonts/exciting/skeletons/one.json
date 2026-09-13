@@ -2,14 +2,74 @@
   "glyph": "one",
   "codepoint": "U+0031",
   "width": 0.6,
-  "spacing": {"left": "flat", "right": "flat"},
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
   "strokes": [
-    {"kind": "stem", "path": [["W * 0.54", "0"], ["W * 0.54", "CAP"]]},
-    {"kind": "diagonal", "path": [["W * 0.22", "CAP * 0.70"], ["W * 0.56", "CAP"]],
-     "junction": ["end"]}
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W * 0.54",
+          "0"
+        ],
+        [
+          "W * 0.54",
+          "CAP"
+        ]
+      ]
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W * 0.22",
+          "CAP * 0.70"
+        ],
+        [
+          "W * 0.56",
+          "CAP"
+        ]
+      ],
+      "junction": [
+        "end"
+      ]
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "W * 0.15",
+          "BAR/2"
+        ],
+        [
+          "W * 0.93",
+          "BAR/2"
+        ]
+      ]
+    }
   ],
   "cuts": [
-    {"polygon": [["-0.05", "CAP"], ["W + 0.05", "CAP"],
-                  ["W + 0.05", "CAP + 0.1"], ["-0.05", "CAP + 0.1"]]}
+    {
+      "polygon": [
+        [
+          "-0.05",
+          "CAP"
+        ],
+        [
+          "W + 0.05",
+          "CAP"
+        ],
+        [
+          "W + 0.05",
+          "CAP + 0.1"
+        ],
+        [
+          "-0.05",
+          "CAP + 0.1"
+        ]
+      ]
+    }
   ]
 }

@@ -76,6 +76,14 @@ The harness uses the same fractional positioning at its requested pixel size.
 This replaces integer-positioned glyph masks and post-raster scaling. It does
 not implement hinting or stem darkening. See LLP 0092 § Quiet UI comparison.
 
+The harness path also accepts a per-run tracking value in em, applied
+cumulatively between shaped glyphs. `display_tracking_em` (0 through 24px,
+linear to −0.03 em at 64px, flat above) is Exciting's display rule
+(LLP 0159, LLP 0164 § Legibility and identity): the font's spacing is sized
+for the 17px floor and display sizes claw the air back. `StyledGlyphBlocks`
+carries no tracking today; when Exciting is selected at a use site the
+compositor applies this rule through the same function.
+
 The interim text blend remains the existing sRGB coverage blend in
 `blend_linear_text_pixel` (the historical name is misleading). This pass does
 not implement the eventual linear-light policy described above; comparisons

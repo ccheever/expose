@@ -768,6 +768,158 @@
         "bracketright"
       ],
       "adjust": -0.015
+    },
+    {
+      "left": [
+        "y",
+        "v",
+        "w"
+      ],
+      "right": [
+        "period",
+        "comma"
+      ],
+      "adjust": -0.03
+    },
+    {
+      "left": [
+        "r"
+      ],
+      "right": [
+        "v",
+        "w",
+        "y"
+      ],
+      "adjust": -0.01
+    },
+    {
+      "left": [
+        "P"
+      ],
+      "right": [
+        "A",
+        "AE"
+      ],
+      "adjust": -0.035
+    },
+    {
+      "left": [
+        "O",
+        "C",
+        "G",
+        "Q",
+        "D",
+        "Oslash"
+      ],
+      "right": [
+        "A",
+        "AE"
+      ],
+      "adjust": -0.015
+    },
+    {
+      "left": [
+        "O",
+        "C",
+        "G",
+        "Q",
+        "D",
+        "Oslash"
+      ],
+      "right": [
+        "V",
+        "W",
+        "Y"
+      ],
+      "adjust": -0.02
+    },
+    {
+      "left": [
+        "A",
+        "AE"
+      ],
+      "right": [
+        "O",
+        "C",
+        "G",
+        "Q",
+        "Oslash"
+      ],
+      "adjust": -0.015
+    },
+    {
+      "left": [
+        "V",
+        "W",
+        "Y"
+      ],
+      "right": [
+        "O",
+        "C",
+        "G",
+        "Q",
+        "Oslash"
+      ],
+      "adjust": -0.02
+    },
+    {
+      "left": [
+        "o",
+        "e",
+        "c",
+        "g",
+        "oslash",
+        "oe"
+      ],
+      "right": [
+        "v",
+        "w",
+        "y"
+      ],
+      "adjust": -0.012
+    },
+    {
+      "left": [
+        "v",
+        "w",
+        "y"
+      ],
+      "right": [
+        "o",
+        "e",
+        "c",
+        "g",
+        "d",
+        "q",
+        "oslash",
+        "oe"
+      ],
+      "adjust": -0.012
+    },
+    {
+      "left": [
+        "L"
+      ],
+      "right": [
+        "quoteright",
+        "quotedblright",
+        "quotesingle",
+        "quotedbl"
+      ],
+      "adjust": -0.05
     }
-  ]
+  ],
+  "display_tracking_em": {
+    "note": "Size-dependent tracking applied by the shared renderer for Exciting (display_tracking_em in product/backend-headless); the frozen sidebearing knob was set by the 17px counter test and display sizes claw tightness back. 0 at <=24px, linear to -0.03 em at 64px, flat above.",
+    "points_px_em": [
+      [
+        24,
+        0.0
+      ],
+      [
+        64,
+        -0.03
+      ]
+    ]
+  }
 }

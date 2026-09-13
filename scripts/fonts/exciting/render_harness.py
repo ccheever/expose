@@ -294,6 +294,28 @@ def parse_sizes(raw_sizes: str) -> list[float]:
     return sizes
 
 
+def parse_tracking(raw: str) -> str | float | None:
+    """'none' -> None, 'display' -> the renderer's size-dependent ramp, else an em value."""
+    value = raw.strip().lower()
+    if value == "none":
+        return None
+    if value == "display":
+        return "display"
+    try:
+        tracking = float(value)
+    except ValueError as error:
+        raise ValueError(f"--tracking must be 'none', 'display', or an em value, got {raw!r}") from error
+    if not math.isfinite(tracking):
+        raise ValueError("--tracking em value must be finite")
+    return tracking
+
+
+def tracking_field(tracking: str | float | None) -> dict:
+    """The optional per-job field; omitted entirely when tracking is off so
+    existing batches and manifests stay byte-identical."""
+    return {} if tracking is None else {"tracking": tracking}
+
+
 def load_strings(path: pathlib.Path) -> list[str]:
     strings = path.read_text(encoding="utf-8").splitlines()
     if not strings:
@@ -370,6 +392,12 @@ def main() -> None:
     parser.add_argument("--config", type=pathlib.Path, default=DEFAULT_CONFIG)
     parser.add_argument("--sizes")
     parser.add_argument("--strings-file", type=pathlib.Path)
+    parser.add_argument(
+        "--tracking",
+        default="none",
+        help="letter tracking per job: 'none' (default), 'display' for Exciting's "
+        "size-dependent ramp, or an em value such as -0.02",
+    )
     args = parser.parse_args()
 
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.candidate_id):
@@ -383,6 +411,7 @@ def main() -> None:
         raw_sizes = args.sizes or ",".join(str(size) for size in config["size_ladder_px"])
         sizes = parse_sizes(raw_sizes)
         strings = load_strings(args.strings_file.resolve()) if args.strings_file else list(DEFAULT_STRINGS)
+        tracking = parse_tracking(args.tracking)
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as error:
         parser.error(str(error))
 
@@ -407,6 +436,7 @@ def main() -> None:
                     "polarity": job.polarity,
                     "out": str(job.ppm_path),
                     "padding_px": DEFAULT_PADDING_PX,
+                    **tracking_field(tracking),
                 }
                 for job in jobs
             ]
@@ -433,6 +463,7 @@ def main() -> None:
                 "polarity": job.polarity,
                 "size_px": job.size_px,
                 "text": job.text,
+                **tracking_field(tracking),
             }
             for job in jobs
         ],

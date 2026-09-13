@@ -2,16 +2,20 @@
 
 Prepared 2026-08-12 at the end of Stage 1 (parametric construction), per
 [LLP 0164 Part 6](../../../llp/0164-exciting-build-runbook.plan.md).
-Updated 2026-09-12 to **v12**, refining I/m/w, adding 15 Latin extensions and
-utility symbols, and applying kerning in the shared app/specimen renderer.
-The canonical TTF, generated UFO, and current specimens match v12. Earlier
-versioned binaries and reviews remain available for comparison.
+Updated 2026-09-12 to **v13**: a two-story `a`, accent marks at letter
+weight, a footed `1`, a full-weight `Q` tail, deeper kerning, usWeightClass
+900, and a size-dependent display tracking rule in the shared renderer.
+The canonical TTF, generated UFO, and current specimens match v13. v12 and
+earlier versioned binaries and reviews remain available for comparison.
 Skeletons remain the authored source until the designer handoff actually occurs.
 
-[Interactive comparison](./finish-review-v12.html) ·
-[outline comparison](./finish-comparison-v12.png) ·
-[runtime kerning comparison](./runtime-kerning-v12.png) ·
-[size ladder](./finish-specimen-v12.png) · [v12 TTF](./Exciting-Regular-v12.ttf).
+[Interactive comparison](./legibility-review-v13.html) ·
+[outline comparison](./legibility-comparison-v13.png) ·
+[size ladder](./legibility-specimen-v13.png) ·
+[tracking](./tracking-comparison-v13.png) ·
+[squareness probe](./squareness-probe-v13.png) ·
+[v13 TTF](./Exciting-Regular-v13.ttf) · [v12 TTF](./Exciting-Regular-v12.ttf).
+Previous: [v12 review](./finish-review-v12.html).
 
 **Provenance:** every outline here was generated from original skeleton
 coordinates in `../skeletons/` and `../accents/`. No Chicago, Charcoal, ChicagoFLF, or any
@@ -35,10 +39,10 @@ happened.** Two owner items are open:
 
 | File | What |
 |---|---|
-| `Exciting-Regular.ufo` | Current generated v12 output, 184 glyphs including spaces, with 633 kerning pairs; source of truth AFTER handoff |
-| `Exciting-Regular.ttf` / `Exciting-Regular-v12.ttf` | Current binary at the frozen knob set; 184 mapped characters, 185 glyphs including compiler-generated .notdef |
-| `specimen-grid.png` | Labeled specimen sheet across the display ladder, both polarities |
-| `gates-full-v12.json` | Current geometry, counter, stem, tabular, provenance and all inventory coverage gates pass; fontbakery SKIP (existing crash) |
+| `Exciting-Regular.ufo` | Current generated v13 output, 184 glyphs including spaces, with 1129 kerning pairs; source of truth AFTER handoff |
+| `Exciting-Regular.ttf` / `Exciting-Regular-v13.ttf` | Current binary at the frozen knob set; 184 mapped characters, 185 glyphs including compiler-generated .notdef; usWeightClass 900 |
+| `specimen-grid.png` | Labeled specimen sheet across the display ladder, both polarities, rendered with the display tracking rule |
+| `gates-full-v13.json` | Provenance, coverage, contour, stem, and tabular gates pass; `counter_area_floor` FAILS on `e` (6px² at 17px) — pre-existing, identical for v12 under today's fractional-positioning renderer, see `issues/20260912-exciting-counter-gate-e-eye-under-fractional-positioning.md`; fontbakery SKIP (existing crash) |
 | `../skeletons/` + `../accents/` + `../config/build-config.json` | Skeleton source and frozen knob values — diff any designer change against regenerated output |
 | `../tournament/SUMMARY.md` | What was tried, what won, why, with caveats |
 | `../decisions.md` | The frozen-knob log with full rationale |
@@ -56,8 +60,12 @@ review), descender −0.19.
 
 - **s / S**: v8 replaces the ring/bar seams with continuous curved skeletons.
   Review their rounder sweep against the square bowl family in the designer pass.
-- **a / g**: v11 opens their counters modestly; the compact bowl/stem
-  relationship and g's descender hook still warrant a designer's review.
+- **a**: v13 is two-story — a lighter cubic hood over a low bowl whose ring
+  hides its far wall in the stem. The eye between hood and bowl is a slit
+  at 17px (it closes like `e`'s aperture); the hood corner's roundness
+  versus the family's superellipse corners is the designer's call.
+- **g**: v11 opens its counter modestly; the compact bowl/stem relationship
+  and the descender hook still warrant a designer's review.
 - **e**: v8 levels the lower terminal and thins the bar to preserve the eye
   while opening the mouth. Eye area is 9px² at 17px in both polarities,
   above the current 8px² floor. V11 adds 6 UPM to each inner radius while
@@ -67,12 +75,19 @@ review), descender −0.19.
   inner terminals. Compare against v10 during the next owner/designer review.
 - **New accents and symbols**: v10 extends the existing style and passes the
   display ladder. Their optical weight and spacing, especially `& @ %` and
-  quote pairs, should join the designer's review. Ring/dieresis details are
-  small at the 17px floor. V11 gives @ a stronger outside stroke, opens %/ampersand
-  counters, and reduces the size and spacing of curly quotes.
+  quote pairs, should join the designer's review. V11 gives @ a stronger
+  outside stroke, opens %/ampersand counters, and reduces the size and
+  spacing of curly quotes. V13 redraws all seven marks at 0.70–0.85 of the
+  letter stroke; at 17px the marks nearly touch their letters (the gap is
+  0.3 stroke), which is the Black-weight reality rather than a defect.
 - **Spacing**: v11 is the first authored kerning pass; 569 pairs include accent
   inheritance. V12 extends this to 633 pairs with the new joined/slashed
-  letters. Further optical spacing work remains part of Stage 3.
+  letters; v13 to 1129 with diagonal/punctuation, round/diagonal, `PA`, and
+  `L`-quote families, plus the display tracking rule for sizes above 24px.
+  Further optical spacing work remains part of Stage 3.
+- **1 / Q**: v13 gives `1` a baseline foot (Chicago's, and it fills the
+  tabular cell) and returns `Q`'s tail to letter weight. Both are one-line
+  skeleton changes if the designer prefers v12's forms.
 - **I / m / w**: v12 adds restrained bars to I and its accents, widens m/w
   modestly, and smooths their joins with slightly lighter internal strokes.
 - **Latin extensions and utility symbols**: v12 adds `Æ æ Œ œ Ø ø ß ° × ÷
@@ -133,5 +148,13 @@ review), descender −0.19.
 - fontbakery crashes on the full font (`[] 0%` — see
   `../reports/fontbakery-full-v1.txt`); gate reports SKIP, not PASS.
   Diagnose before Stage 2 sign-off. It passed on the 29-glyph control build.
+- V13 changes exactly 57 outlines (a, one, Q, and the 54 accented letters)
+  and no advances; line ascender 970, descender −210; 1129 kerning pairs.
+  `legibility_selftest.py` checks scope, the measured a/o ink difference at
+  17px, mark/foot/tail bounds, real GPOS values for the new pairs, all 121
+  digit/colon pairs, and an accented-`a` subset build. `review_sheets.py`
+  composes the versioned PNGs through the shipping renderer from a JSON
+  sheet spec; `render_harness.py --tracking display` applies the display
+  tracking rule. TTF/UFO rebuild byte-for-byte.
 - The source-of-truth handover rule (LLP 0164): once a designer edits the
   UFO, skeletons become historical. Generate any second weight BEFORE that.

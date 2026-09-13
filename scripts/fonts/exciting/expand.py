@@ -1699,7 +1699,8 @@ def write_ufo(
     font.info.openTypeOS2WinAscent = max(ascender, _round_upm(knobs["cap_height"] + knobs["overshoot"]))
     font.info.openTypeOS2WinDescent = max(abs(descender), _round_upm(knobs["overshoot"]))
     font.info.openTypeOS2Selection = [7]
-    font.info.openTypeOS2WeightClass = 700
+    # @ref LLP 0159#design — a 0.17 em stroke is a Black; 900 keeps CSS/system weight matching honest
+    font.info.openTypeOS2WeightClass = 900
     font.info.openTypeOS2WidthClass = 5
     font.info.openTypeOS2VendorID = "EXPO"
     font.info.postscriptFontName = "Exciting-Regular"

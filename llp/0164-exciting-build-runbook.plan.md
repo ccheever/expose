@@ -245,6 +245,54 @@ both polarities with the shared shipping renderer, and test its actual app
 compositor plus byte-identical fixture mode. The designer handoff is still
 pending.
 
+### Legibility and identity
+
+The v13 owner-requested pass (2026-09-12) implements every item from the
+v12 assessment while preserving v12 for comparison. The frozen knobs,
+advances, clock widths, and coverage do not change; exactly 57 outlines do
+(`a`, `1`, `Q`, and the 54 accented letters).
+
+- **Two-story `a`.** The single-story `a` shared `o`'s bounding box and
+  differed from it in 2 of 66 inked pixels at 17px, so the floor size could
+  not tell `an` from `on`. The v2 "two-story clogs" finding came from a
+  full-height ring with a bar, which reads as `e`; a low-bowl `a` had not
+  been tried. The new `a` keeps the full stem, draws the hood as one cubic
+  centerline at 0.74 stroke (a superellipse quadrant that tight folds its
+  inner offset), and centers its bowl ring left of the body so the ring's
+  far wall hides inside the stem. Bowl walls are 0.70·BAR and 0.85·SW; the
+  enclosed bowl measures 12px² at 17px against the 8px² floor, and the a/o
+  ink difference at 17px rises from 3% to 23%. The accented `a`s inherit.
+- **Marks at letter weight.** All seven marks are redrawn at 0.70–0.85 of
+  the letter stroke; the cedilla becomes a single hook starting inside the
+  base's wall. Composition rules and the accent gap are unchanged; the line
+  ascender drops to 970 because the acute and grave got shorter.
+- **Footed `1`, full-weight `Q` tail.** The `1` fills its tabular cell (the
+  clock no longer opens a hole after every `1`) and gains a second cue
+  against `l` and barred `I`; the `Q` tail returns to letter weight.
+- **Kerning depth and weight class.** Ten more rule families (1129 pairs;
+  digits and colon still untouched) and usWeightClass 900.
+- **Display tracking.** `display_tracking_em` in the shared renderer applies
+  0 through 24px, −0.03 em from 64px up, linear between. The sidebearing
+  knob was frozen by the 17px counter test and applied at every size; the
+  rule restores a compact fit at display sizes without touching advances.
+  `render_harness.py --tracking display` and `review_sheets.py` use it for
+  proofs; the app applies it once Exciting is selected at a use site
+  (LLP 0006 § Interim CPU text shaping).
+- **Squareness probe, no change.** A 2.8 build is nearly indistinguishable
+  from 3.2 at 48–120px and 2.4 no longer builds; the knob is not where the
+  Eurostile read lives. It stays frozen pending the owner.
+
+Verify with `legibility_selftest.py` (scope, advances, the measured a/o
+difference, mark/foot/tail bounds, real GPOS values, clock pairs, an
+accented-`a` subset build), the full gate suite, byte-identical rebuilds,
+the renderer's Rust tests, and shipping-renderer sheets at 17–160px in both
+polarities. Known at v13: `counter_area_floor` fails on `e` (6px² at 17px)
+for v12 and v13 alike under the fractional-positioning renderer that landed
+after the v12 gate run; the gate needs phase-aware calibration before the
+`e` is judged (see the 2026-09-12 counter-gate issue). The bitmap strike
+(LLP 0159) remains the one v12 recommendation not started; the designer
+handoff is still pending.
+
 ### 2.4 The control set — build these four first
 
 `H O n o` fixes almost every global parameter at once: stem width, round shape,

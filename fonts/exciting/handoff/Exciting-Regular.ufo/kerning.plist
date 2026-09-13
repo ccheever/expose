@@ -4,6 +4,28 @@
   <dict>
     <key>A</key>
     <dict>
+      <key>C</key>
+      <integer>-15</integer>
+      <key>Ccedilla</key>
+      <integer>-15</integer>
+      <key>G</key>
+      <integer>-15</integer>
+      <key>O</key>
+      <integer>-15</integer>
+      <key>Oacute</key>
+      <integer>-15</integer>
+      <key>Ocircumflex</key>
+      <integer>-15</integer>
+      <key>Odieresis</key>
+      <integer>-15</integer>
+      <key>Ograve</key>
+      <integer>-15</integer>
+      <key>Oslash</key>
+      <integer>-15</integer>
+      <key>Otilde</key>
+      <integer>-15</integer>
+      <key>Q</key>
+      <integer>-15</integer>
       <key>T</key>
       <integer>-35</integer>
       <key>V</key>
@@ -17,8 +39,55 @@
       <key>Ydieresis</key>
       <integer>-50</integer>
     </dict>
+    <key>AE</key>
+    <dict>
+      <key>C</key>
+      <integer>-15</integer>
+      <key>Ccedilla</key>
+      <integer>-15</integer>
+      <key>G</key>
+      <integer>-15</integer>
+      <key>O</key>
+      <integer>-15</integer>
+      <key>Oacute</key>
+      <integer>-15</integer>
+      <key>Ocircumflex</key>
+      <integer>-15</integer>
+      <key>Odieresis</key>
+      <integer>-15</integer>
+      <key>Ograve</key>
+      <integer>-15</integer>
+      <key>Oslash</key>
+      <integer>-15</integer>
+      <key>Otilde</key>
+      <integer>-15</integer>
+      <key>Q</key>
+      <integer>-15</integer>
+    </dict>
     <key>Aacute</key>
     <dict>
+      <key>C</key>
+      <integer>-15</integer>
+      <key>Ccedilla</key>
+      <integer>-15</integer>
+      <key>G</key>
+      <integer>-15</integer>
+      <key>O</key>
+      <integer>-15</integer>
+      <key>Oacute</key>
+      <integer>-15</integer>
+      <key>Ocircumflex</key>
+      <integer>-15</integer>
+      <key>Odieresis</key>
+      <integer>-15</integer>
+      <key>Ograve</key>
+      <integer>-15</integer>
+      <key>Oslash</key>
+      <integer>-15</integer>
+      <key>Otilde</key>
+      <integer>-15</integer>
+      <key>Q</key>
+      <integer>-15</integer>
       <key>T</key>
       <integer>-35</integer>
       <key>V</key>
@@ -34,6 +103,28 @@
     </dict>
     <key>Acircumflex</key>
     <dict>
+      <key>C</key>
+      <integer>-15</integer>
+      <key>Ccedilla</key>
+      <integer>-15</integer>
+      <key>G</key>
+      <integer>-15</integer>
+      <key>O</key>
+      <integer>-15</integer>
+      <key>Oacute</key>
+      <integer>-15</integer>
+      <key>Ocircumflex</key>
+      <integer>-15</integer>
+      <key>Odieresis</key>
+      <integer>-15</integer>
+      <key>Ograve</key>
+      <integer>-15</integer>
+      <key>Oslash</key>
+      <integer>-15</integer>
+      <key>Otilde</key>
+      <integer>-15</integer>
+      <key>Q</key>
+      <integer>-15</integer>
       <key>T</key>
       <integer>-35</integer>
       <key>V</key>
@@ -49,6 +140,28 @@
     </dict>
     <key>Adieresis</key>
     <dict>
+      <key>C</key>
+      <integer>-15</integer>
+      <key>Ccedilla</key>
+      <integer>-15</integer>
+      <key>G</key>
+      <integer>-15</integer>
+      <key>O</key>
+      <integer>-15</integer>
+      <key>Oacute</key>
+      <integer>-15</integer>
+      <key>Ocircumflex</key>
+      <integer>-15</integer>
+      <key>Odieresis</key>
+      <integer>-15</integer>
+      <key>Ograve</key>
+      <integer>-15</integer>
+      <key>Oslash</key>
+      <integer>-15</integer>
+      <key>Otilde</key>
+      <integer>-15</integer>
+      <key>Q</key>
+      <integer>-15</integer>
       <key>T</key>
       <integer>-35</integer>
       <key>V</key>
@@ -64,6 +177,28 @@
     </dict>
     <key>Agrave</key>
     <dict>
+      <key>C</key>
+      <integer>-15</integer>
+      <key>Ccedilla</key>
+      <integer>-15</integer>
+      <key>G</key>
+      <integer>-15</integer>
+      <key>O</key>
+      <integer>-15</integer>
+      <key>Oacute</key>
+      <integer>-15</integer>
+      <key>Ocircumflex</key>
+      <integer>-15</integer>
+      <key>Odieresis</key>
+      <integer>-15</integer>
+      <key>Ograve</key>
+      <integer>-15</integer>
+      <key>Oslash</key>
+      <integer>-15</integer>
+      <key>Otilde</key>
+      <integer>-15</integer>
+      <key>Q</key>
+      <integer>-15</integer>
       <key>T</key>
       <integer>-35</integer>
       <key>V</key>
@@ -79,6 +214,28 @@
     </dict>
     <key>Aring</key>
     <dict>
+      <key>C</key>
+      <integer>-15</integer>
+      <key>Ccedilla</key>
+      <integer>-15</integer>
+      <key>G</key>
+      <integer>-15</integer>
+      <key>O</key>
+      <integer>-15</integer>
+      <key>Oacute</key>
+      <integer>-15</integer>
+      <key>Ocircumflex</key>
+      <integer>-15</integer>
+      <key>Odieresis</key>
+      <integer>-15</integer>
+      <key>Ograve</key>
+      <integer>-15</integer>
+      <key>Oslash</key>
+      <integer>-15</integer>
+      <key>Otilde</key>
+      <integer>-15</integer>
+      <key>Q</key>
+      <integer>-15</integer>
       <key>T</key>
       <integer>-35</integer>
       <key>V</key>
@@ -94,6 +251,28 @@
     </dict>
     <key>Atilde</key>
     <dict>
+      <key>C</key>
+      <integer>-15</integer>
+      <key>Ccedilla</key>
+      <integer>-15</integer>
+      <key>G</key>
+      <integer>-15</integer>
+      <key>O</key>
+      <integer>-15</integer>
+      <key>Oacute</key>
+      <integer>-15</integer>
+      <key>Ocircumflex</key>
+      <integer>-15</integer>
+      <key>Odieresis</key>
+      <integer>-15</integer>
+      <key>Ograve</key>
+      <integer>-15</integer>
+      <key>Oslash</key>
+      <integer>-15</integer>
+      <key>Otilde</key>
+      <integer>-15</integer>
+      <key>Q</key>
+      <integer>-15</integer>
       <key>T</key>
       <integer>-35</integer>
       <key>V</key>
@@ -106,6 +285,93 @@
       <integer>-50</integer>
       <key>Ydieresis</key>
       <integer>-50</integer>
+    </dict>
+    <key>C</key>
+    <dict>
+      <key>A</key>
+      <integer>-15</integer>
+      <key>AE</key>
+      <integer>-15</integer>
+      <key>Aacute</key>
+      <integer>-15</integer>
+      <key>Acircumflex</key>
+      <integer>-15</integer>
+      <key>Adieresis</key>
+      <integer>-15</integer>
+      <key>Agrave</key>
+      <integer>-15</integer>
+      <key>Aring</key>
+      <integer>-15</integer>
+      <key>Atilde</key>
+      <integer>-15</integer>
+      <key>V</key>
+      <integer>-20</integer>
+      <key>W</key>
+      <integer>-20</integer>
+      <key>Y</key>
+      <integer>-20</integer>
+      <key>Yacute</key>
+      <integer>-20</integer>
+      <key>Ydieresis</key>
+      <integer>-20</integer>
+    </dict>
+    <key>Ccedilla</key>
+    <dict>
+      <key>A</key>
+      <integer>-15</integer>
+      <key>AE</key>
+      <integer>-15</integer>
+      <key>Aacute</key>
+      <integer>-15</integer>
+      <key>Acircumflex</key>
+      <integer>-15</integer>
+      <key>Adieresis</key>
+      <integer>-15</integer>
+      <key>Agrave</key>
+      <integer>-15</integer>
+      <key>Aring</key>
+      <integer>-15</integer>
+      <key>Atilde</key>
+      <integer>-15</integer>
+      <key>V</key>
+      <integer>-20</integer>
+      <key>W</key>
+      <integer>-20</integer>
+      <key>Y</key>
+      <integer>-20</integer>
+      <key>Yacute</key>
+      <integer>-20</integer>
+      <key>Ydieresis</key>
+      <integer>-20</integer>
+    </dict>
+    <key>D</key>
+    <dict>
+      <key>A</key>
+      <integer>-15</integer>
+      <key>AE</key>
+      <integer>-15</integer>
+      <key>Aacute</key>
+      <integer>-15</integer>
+      <key>Acircumflex</key>
+      <integer>-15</integer>
+      <key>Adieresis</key>
+      <integer>-15</integer>
+      <key>Agrave</key>
+      <integer>-15</integer>
+      <key>Aring</key>
+      <integer>-15</integer>
+      <key>Atilde</key>
+      <integer>-15</integer>
+      <key>V</key>
+      <integer>-20</integer>
+      <key>W</key>
+      <integer>-20</integer>
+      <key>Y</key>
+      <integer>-20</integer>
+      <key>Yacute</key>
+      <integer>-20</integer>
+      <key>Ydieresis</key>
+      <integer>-20</integer>
     </dict>
     <key>F</key>
     <dict>
@@ -156,6 +422,35 @@
       <key>period</key>
       <integer>-50</integer>
     </dict>
+    <key>G</key>
+    <dict>
+      <key>A</key>
+      <integer>-15</integer>
+      <key>AE</key>
+      <integer>-15</integer>
+      <key>Aacute</key>
+      <integer>-15</integer>
+      <key>Acircumflex</key>
+      <integer>-15</integer>
+      <key>Adieresis</key>
+      <integer>-15</integer>
+      <key>Agrave</key>
+      <integer>-15</integer>
+      <key>Aring</key>
+      <integer>-15</integer>
+      <key>Atilde</key>
+      <integer>-15</integer>
+      <key>V</key>
+      <integer>-20</integer>
+      <key>W</key>
+      <integer>-20</integer>
+      <key>Y</key>
+      <integer>-20</integer>
+      <key>Yacute</key>
+      <integer>-20</integer>
+      <key>Ydieresis</key>
+      <integer>-20</integer>
+    </dict>
     <key>L</key>
     <dict>
       <key>T</key>
@@ -170,9 +465,236 @@
       <integer>-45</integer>
       <key>Ydieresis</key>
       <integer>-45</integer>
+      <key>quotedbl</key>
+      <integer>-50</integer>
+      <key>quotedblright</key>
+      <integer>-50</integer>
+      <key>quoteright</key>
+      <integer>-50</integer>
+      <key>quotesingle</key>
+      <integer>-50</integer>
+    </dict>
+    <key>O</key>
+    <dict>
+      <key>A</key>
+      <integer>-15</integer>
+      <key>AE</key>
+      <integer>-15</integer>
+      <key>Aacute</key>
+      <integer>-15</integer>
+      <key>Acircumflex</key>
+      <integer>-15</integer>
+      <key>Adieresis</key>
+      <integer>-15</integer>
+      <key>Agrave</key>
+      <integer>-15</integer>
+      <key>Aring</key>
+      <integer>-15</integer>
+      <key>Atilde</key>
+      <integer>-15</integer>
+      <key>V</key>
+      <integer>-20</integer>
+      <key>W</key>
+      <integer>-20</integer>
+      <key>Y</key>
+      <integer>-20</integer>
+      <key>Yacute</key>
+      <integer>-20</integer>
+      <key>Ydieresis</key>
+      <integer>-20</integer>
+    </dict>
+    <key>Oacute</key>
+    <dict>
+      <key>A</key>
+      <integer>-15</integer>
+      <key>AE</key>
+      <integer>-15</integer>
+      <key>Aacute</key>
+      <integer>-15</integer>
+      <key>Acircumflex</key>
+      <integer>-15</integer>
+      <key>Adieresis</key>
+      <integer>-15</integer>
+      <key>Agrave</key>
+      <integer>-15</integer>
+      <key>Aring</key>
+      <integer>-15</integer>
+      <key>Atilde</key>
+      <integer>-15</integer>
+      <key>V</key>
+      <integer>-20</integer>
+      <key>W</key>
+      <integer>-20</integer>
+      <key>Y</key>
+      <integer>-20</integer>
+      <key>Yacute</key>
+      <integer>-20</integer>
+      <key>Ydieresis</key>
+      <integer>-20</integer>
+    </dict>
+    <key>Ocircumflex</key>
+    <dict>
+      <key>A</key>
+      <integer>-15</integer>
+      <key>AE</key>
+      <integer>-15</integer>
+      <key>Aacute</key>
+      <integer>-15</integer>
+      <key>Acircumflex</key>
+      <integer>-15</integer>
+      <key>Adieresis</key>
+      <integer>-15</integer>
+      <key>Agrave</key>
+      <integer>-15</integer>
+      <key>Aring</key>
+      <integer>-15</integer>
+      <key>Atilde</key>
+      <integer>-15</integer>
+      <key>V</key>
+      <integer>-20</integer>
+      <key>W</key>
+      <integer>-20</integer>
+      <key>Y</key>
+      <integer>-20</integer>
+      <key>Yacute</key>
+      <integer>-20</integer>
+      <key>Ydieresis</key>
+      <integer>-20</integer>
+    </dict>
+    <key>Odieresis</key>
+    <dict>
+      <key>A</key>
+      <integer>-15</integer>
+      <key>AE</key>
+      <integer>-15</integer>
+      <key>Aacute</key>
+      <integer>-15</integer>
+      <key>Acircumflex</key>
+      <integer>-15</integer>
+      <key>Adieresis</key>
+      <integer>-15</integer>
+      <key>Agrave</key>
+      <integer>-15</integer>
+      <key>Aring</key>
+      <integer>-15</integer>
+      <key>Atilde</key>
+      <integer>-15</integer>
+      <key>V</key>
+      <integer>-20</integer>
+      <key>W</key>
+      <integer>-20</integer>
+      <key>Y</key>
+      <integer>-20</integer>
+      <key>Yacute</key>
+      <integer>-20</integer>
+      <key>Ydieresis</key>
+      <integer>-20</integer>
+    </dict>
+    <key>Ograve</key>
+    <dict>
+      <key>A</key>
+      <integer>-15</integer>
+      <key>AE</key>
+      <integer>-15</integer>
+      <key>Aacute</key>
+      <integer>-15</integer>
+      <key>Acircumflex</key>
+      <integer>-15</integer>
+      <key>Adieresis</key>
+      <integer>-15</integer>
+      <key>Agrave</key>
+      <integer>-15</integer>
+      <key>Aring</key>
+      <integer>-15</integer>
+      <key>Atilde</key>
+      <integer>-15</integer>
+      <key>V</key>
+      <integer>-20</integer>
+      <key>W</key>
+      <integer>-20</integer>
+      <key>Y</key>
+      <integer>-20</integer>
+      <key>Yacute</key>
+      <integer>-20</integer>
+      <key>Ydieresis</key>
+      <integer>-20</integer>
+    </dict>
+    <key>Oslash</key>
+    <dict>
+      <key>A</key>
+      <integer>-15</integer>
+      <key>AE</key>
+      <integer>-15</integer>
+      <key>Aacute</key>
+      <integer>-15</integer>
+      <key>Acircumflex</key>
+      <integer>-15</integer>
+      <key>Adieresis</key>
+      <integer>-15</integer>
+      <key>Agrave</key>
+      <integer>-15</integer>
+      <key>Aring</key>
+      <integer>-15</integer>
+      <key>Atilde</key>
+      <integer>-15</integer>
+      <key>V</key>
+      <integer>-20</integer>
+      <key>W</key>
+      <integer>-20</integer>
+      <key>Y</key>
+      <integer>-20</integer>
+      <key>Yacute</key>
+      <integer>-20</integer>
+      <key>Ydieresis</key>
+      <integer>-20</integer>
+    </dict>
+    <key>Otilde</key>
+    <dict>
+      <key>A</key>
+      <integer>-15</integer>
+      <key>AE</key>
+      <integer>-15</integer>
+      <key>Aacute</key>
+      <integer>-15</integer>
+      <key>Acircumflex</key>
+      <integer>-15</integer>
+      <key>Adieresis</key>
+      <integer>-15</integer>
+      <key>Agrave</key>
+      <integer>-15</integer>
+      <key>Aring</key>
+      <integer>-15</integer>
+      <key>Atilde</key>
+      <integer>-15</integer>
+      <key>V</key>
+      <integer>-20</integer>
+      <key>W</key>
+      <integer>-20</integer>
+      <key>Y</key>
+      <integer>-20</integer>
+      <key>Yacute</key>
+      <integer>-20</integer>
+      <key>Ydieresis</key>
+      <integer>-20</integer>
     </dict>
     <key>P</key>
     <dict>
+      <key>A</key>
+      <integer>-35</integer>
+      <key>AE</key>
+      <integer>-35</integer>
+      <key>Aacute</key>
+      <integer>-35</integer>
+      <key>Acircumflex</key>
+      <integer>-35</integer>
+      <key>Adieresis</key>
+      <integer>-35</integer>
+      <key>Agrave</key>
+      <integer>-35</integer>
+      <key>Aring</key>
+      <integer>-35</integer>
+      <key>Atilde</key>
+      <integer>-35</integer>
       <key>a</key>
       <integer>-20</integer>
       <key>aacute</key>
@@ -219,6 +741,35 @@
       <integer>-20</integer>
       <key>period</key>
       <integer>-50</integer>
+    </dict>
+    <key>Q</key>
+    <dict>
+      <key>A</key>
+      <integer>-15</integer>
+      <key>AE</key>
+      <integer>-15</integer>
+      <key>Aacute</key>
+      <integer>-15</integer>
+      <key>Acircumflex</key>
+      <integer>-15</integer>
+      <key>Adieresis</key>
+      <integer>-15</integer>
+      <key>Agrave</key>
+      <integer>-15</integer>
+      <key>Aring</key>
+      <integer>-15</integer>
+      <key>Atilde</key>
+      <integer>-15</integer>
+      <key>V</key>
+      <integer>-20</integer>
+      <key>W</key>
+      <integer>-20</integer>
+      <key>Y</key>
+      <integer>-20</integer>
+      <key>Yacute</key>
+      <integer>-20</integer>
+      <key>Ydieresis</key>
+      <integer>-20</integer>
     </dict>
     <key>T</key>
     <dict>
@@ -333,6 +884,28 @@
       <integer>-45</integer>
       <key>Atilde</key>
       <integer>-45</integer>
+      <key>C</key>
+      <integer>-20</integer>
+      <key>Ccedilla</key>
+      <integer>-20</integer>
+      <key>G</key>
+      <integer>-20</integer>
+      <key>O</key>
+      <integer>-20</integer>
+      <key>Oacute</key>
+      <integer>-20</integer>
+      <key>Ocircumflex</key>
+      <integer>-20</integer>
+      <key>Odieresis</key>
+      <integer>-20</integer>
+      <key>Ograve</key>
+      <integer>-20</integer>
+      <key>Oslash</key>
+      <integer>-20</integer>
+      <key>Otilde</key>
+      <integer>-20</integer>
+      <key>Q</key>
+      <integer>-20</integer>
       <key>a</key>
       <integer>-40</integer>
       <key>aacute</key>
@@ -420,6 +993,28 @@
       <integer>-30</integer>
       <key>Atilde</key>
       <integer>-30</integer>
+      <key>C</key>
+      <integer>-20</integer>
+      <key>Ccedilla</key>
+      <integer>-20</integer>
+      <key>G</key>
+      <integer>-20</integer>
+      <key>O</key>
+      <integer>-20</integer>
+      <key>Oacute</key>
+      <integer>-20</integer>
+      <key>Ocircumflex</key>
+      <integer>-20</integer>
+      <key>Odieresis</key>
+      <integer>-20</integer>
+      <key>Ograve</key>
+      <integer>-20</integer>
+      <key>Oslash</key>
+      <integer>-20</integer>
+      <key>Otilde</key>
+      <integer>-20</integer>
+      <key>Q</key>
+      <integer>-20</integer>
       <key>a</key>
       <integer>-25</integer>
       <key>aacute</key>
@@ -507,6 +1102,28 @@
       <integer>-50</integer>
       <key>Atilde</key>
       <integer>-50</integer>
+      <key>C</key>
+      <integer>-20</integer>
+      <key>Ccedilla</key>
+      <integer>-20</integer>
+      <key>G</key>
+      <integer>-20</integer>
+      <key>O</key>
+      <integer>-20</integer>
+      <key>Oacute</key>
+      <integer>-20</integer>
+      <key>Ocircumflex</key>
+      <integer>-20</integer>
+      <key>Odieresis</key>
+      <integer>-20</integer>
+      <key>Ograve</key>
+      <integer>-20</integer>
+      <key>Oslash</key>
+      <integer>-20</integer>
+      <key>Otilde</key>
+      <integer>-20</integer>
+      <key>Q</key>
+      <integer>-20</integer>
       <key>a</key>
       <integer>-65</integer>
       <key>aacute</key>
@@ -596,6 +1213,28 @@
       <integer>-50</integer>
       <key>Atilde</key>
       <integer>-50</integer>
+      <key>C</key>
+      <integer>-20</integer>
+      <key>Ccedilla</key>
+      <integer>-20</integer>
+      <key>G</key>
+      <integer>-20</integer>
+      <key>O</key>
+      <integer>-20</integer>
+      <key>Oacute</key>
+      <integer>-20</integer>
+      <key>Ocircumflex</key>
+      <integer>-20</integer>
+      <key>Odieresis</key>
+      <integer>-20</integer>
+      <key>Ograve</key>
+      <integer>-20</integer>
+      <key>Oslash</key>
+      <integer>-20</integer>
+      <key>Otilde</key>
+      <integer>-20</integer>
+      <key>Q</key>
+      <integer>-20</integer>
       <key>a</key>
       <integer>-65</integer>
       <key>aacute</key>
@@ -685,6 +1324,28 @@
       <integer>-50</integer>
       <key>Atilde</key>
       <integer>-50</integer>
+      <key>C</key>
+      <integer>-20</integer>
+      <key>Ccedilla</key>
+      <integer>-20</integer>
+      <key>G</key>
+      <integer>-20</integer>
+      <key>O</key>
+      <integer>-20</integer>
+      <key>Oacute</key>
+      <integer>-20</integer>
+      <key>Ocircumflex</key>
+      <integer>-20</integer>
+      <key>Odieresis</key>
+      <integer>-20</integer>
+      <key>Ograve</key>
+      <integer>-20</integer>
+      <key>Oslash</key>
+      <integer>-20</integer>
+      <key>Otilde</key>
+      <integer>-20</integer>
+      <key>Q</key>
+      <integer>-20</integer>
       <key>a</key>
       <integer>-65</integer>
       <key>aacute</key>
@@ -879,6 +1540,16 @@
       <integer>-10</integer>
       <key>quoteright</key>
       <integer>-10</integer>
+      <key>v</key>
+      <integer>-12</integer>
+      <key>w</key>
+      <integer>-12</integer>
+      <key>y</key>
+      <integer>-12</integer>
+      <key>yacute</key>
+      <integer>-12</integer>
+      <key>ydieresis</key>
+      <integer>-12</integer>
     </dict>
     <key>ccedilla</key>
     <dict>
@@ -894,6 +1565,16 @@
       <integer>-10</integer>
       <key>quoteright</key>
       <integer>-10</integer>
+      <key>v</key>
+      <integer>-12</integer>
+      <key>w</key>
+      <integer>-12</integer>
+      <key>y</key>
+      <integer>-12</integer>
+      <key>yacute</key>
+      <integer>-12</integer>
+      <key>ydieresis</key>
+      <integer>-12</integer>
     </dict>
     <key>e</key>
     <dict>
@@ -911,6 +1592,16 @@
       <integer>-10</integer>
       <key>quotesingle</key>
       <integer>-15</integer>
+      <key>v</key>
+      <integer>-12</integer>
+      <key>w</key>
+      <integer>-12</integer>
+      <key>y</key>
+      <integer>-12</integer>
+      <key>yacute</key>
+      <integer>-12</integer>
+      <key>ydieresis</key>
+      <integer>-12</integer>
     </dict>
     <key>eacute</key>
     <dict>
@@ -928,6 +1619,16 @@
       <integer>-10</integer>
       <key>quotesingle</key>
       <integer>-15</integer>
+      <key>v</key>
+      <integer>-12</integer>
+      <key>w</key>
+      <integer>-12</integer>
+      <key>y</key>
+      <integer>-12</integer>
+      <key>yacute</key>
+      <integer>-12</integer>
+      <key>ydieresis</key>
+      <integer>-12</integer>
     </dict>
     <key>ecircumflex</key>
     <dict>
@@ -945,6 +1646,16 @@
       <integer>-10</integer>
       <key>quotesingle</key>
       <integer>-15</integer>
+      <key>v</key>
+      <integer>-12</integer>
+      <key>w</key>
+      <integer>-12</integer>
+      <key>y</key>
+      <integer>-12</integer>
+      <key>yacute</key>
+      <integer>-12</integer>
+      <key>ydieresis</key>
+      <integer>-12</integer>
     </dict>
     <key>edieresis</key>
     <dict>
@@ -962,6 +1673,16 @@
       <integer>-10</integer>
       <key>quotesingle</key>
       <integer>-15</integer>
+      <key>v</key>
+      <integer>-12</integer>
+      <key>w</key>
+      <integer>-12</integer>
+      <key>y</key>
+      <integer>-12</integer>
+      <key>yacute</key>
+      <integer>-12</integer>
+      <key>ydieresis</key>
+      <integer>-12</integer>
     </dict>
     <key>egrave</key>
     <dict>
@@ -979,6 +1700,16 @@
       <integer>-10</integer>
       <key>quotesingle</key>
       <integer>-15</integer>
+      <key>v</key>
+      <integer>-12</integer>
+      <key>w</key>
+      <integer>-12</integer>
+      <key>y</key>
+      <integer>-12</integer>
+      <key>yacute</key>
+      <integer>-12</integer>
+      <key>ydieresis</key>
+      <integer>-12</integer>
     </dict>
     <key>g</key>
     <dict>
@@ -986,6 +1717,16 @@
       <integer>-10</integer>
       <key>quoteright</key>
       <integer>-10</integer>
+      <key>v</key>
+      <integer>-12</integer>
+      <key>w</key>
+      <integer>-12</integer>
+      <key>y</key>
+      <integer>-12</integer>
+      <key>yacute</key>
+      <integer>-12</integer>
+      <key>ydieresis</key>
+      <integer>-12</integer>
     </dict>
     <key>i</key>
     <dict>
@@ -1038,6 +1779,16 @@
       <integer>-10</integer>
       <key>quotesingle</key>
       <integer>-15</integer>
+      <key>v</key>
+      <integer>-12</integer>
+      <key>w</key>
+      <integer>-12</integer>
+      <key>y</key>
+      <integer>-12</integer>
+      <key>yacute</key>
+      <integer>-12</integer>
+      <key>ydieresis</key>
+      <integer>-12</integer>
     </dict>
     <key>oacute</key>
     <dict>
@@ -1055,6 +1806,16 @@
       <integer>-10</integer>
       <key>quotesingle</key>
       <integer>-15</integer>
+      <key>v</key>
+      <integer>-12</integer>
+      <key>w</key>
+      <integer>-12</integer>
+      <key>y</key>
+      <integer>-12</integer>
+      <key>yacute</key>
+      <integer>-12</integer>
+      <key>ydieresis</key>
+      <integer>-12</integer>
     </dict>
     <key>ocircumflex</key>
     <dict>
@@ -1072,6 +1833,16 @@
       <integer>-10</integer>
       <key>quotesingle</key>
       <integer>-15</integer>
+      <key>v</key>
+      <integer>-12</integer>
+      <key>w</key>
+      <integer>-12</integer>
+      <key>y</key>
+      <integer>-12</integer>
+      <key>yacute</key>
+      <integer>-12</integer>
+      <key>ydieresis</key>
+      <integer>-12</integer>
     </dict>
     <key>odieresis</key>
     <dict>
@@ -1089,6 +1860,16 @@
       <integer>-10</integer>
       <key>quotesingle</key>
       <integer>-15</integer>
+      <key>v</key>
+      <integer>-12</integer>
+      <key>w</key>
+      <integer>-12</integer>
+      <key>y</key>
+      <integer>-12</integer>
+      <key>yacute</key>
+      <integer>-12</integer>
+      <key>ydieresis</key>
+      <integer>-12</integer>
     </dict>
     <key>oe</key>
     <dict>
@@ -1106,6 +1887,16 @@
       <integer>-10</integer>
       <key>quotesingle</key>
       <integer>-15</integer>
+      <key>v</key>
+      <integer>-12</integer>
+      <key>w</key>
+      <integer>-12</integer>
+      <key>y</key>
+      <integer>-12</integer>
+      <key>yacute</key>
+      <integer>-12</integer>
+      <key>ydieresis</key>
+      <integer>-12</integer>
     </dict>
     <key>ograve</key>
     <dict>
@@ -1123,6 +1914,16 @@
       <integer>-10</integer>
       <key>quotesingle</key>
       <integer>-15</integer>
+      <key>v</key>
+      <integer>-12</integer>
+      <key>w</key>
+      <integer>-12</integer>
+      <key>y</key>
+      <integer>-12</integer>
+      <key>yacute</key>
+      <integer>-12</integer>
+      <key>ydieresis</key>
+      <integer>-12</integer>
     </dict>
     <key>oslash</key>
     <dict>
@@ -1140,6 +1941,16 @@
       <integer>-10</integer>
       <key>quotesingle</key>
       <integer>-15</integer>
+      <key>v</key>
+      <integer>-12</integer>
+      <key>w</key>
+      <integer>-12</integer>
+      <key>y</key>
+      <integer>-12</integer>
+      <key>yacute</key>
+      <integer>-12</integer>
+      <key>ydieresis</key>
+      <integer>-12</integer>
     </dict>
     <key>otilde</key>
     <dict>
@@ -1157,6 +1968,16 @@
       <integer>-10</integer>
       <key>quotesingle</key>
       <integer>-15</integer>
+      <key>v</key>
+      <integer>-12</integer>
+      <key>w</key>
+      <integer>-12</integer>
+      <key>y</key>
+      <integer>-12</integer>
+      <key>yacute</key>
+      <integer>-12</integer>
+      <key>ydieresis</key>
+      <integer>-12</integer>
     </dict>
     <key>parenleft</key>
     <dict>
@@ -1401,6 +2222,16 @@
       <integer>-10</integer>
       <key>quoteright</key>
       <integer>-10</integer>
+      <key>v</key>
+      <integer>-10</integer>
+      <key>w</key>
+      <integer>-10</integer>
+      <key>y</key>
+      <integer>-10</integer>
+      <key>yacute</key>
+      <integer>-10</integer>
+      <key>ydieresis</key>
+      <integer>-10</integer>
     </dict>
     <key>u</key>
     <dict>
@@ -1427,8 +2258,134 @@
       <key>quotesingle</key>
       <integer>-15</integer>
     </dict>
+    <key>v</key>
+    <dict>
+      <key>c</key>
+      <integer>-12</integer>
+      <key>ccedilla</key>
+      <integer>-12</integer>
+      <key>comma</key>
+      <integer>-30</integer>
+      <key>d</key>
+      <integer>-12</integer>
+      <key>e</key>
+      <integer>-12</integer>
+      <key>eacute</key>
+      <integer>-12</integer>
+      <key>ecircumflex</key>
+      <integer>-12</integer>
+      <key>edieresis</key>
+      <integer>-12</integer>
+      <key>egrave</key>
+      <integer>-12</integer>
+      <key>g</key>
+      <integer>-12</integer>
+      <key>o</key>
+      <integer>-12</integer>
+      <key>oacute</key>
+      <integer>-12</integer>
+      <key>ocircumflex</key>
+      <integer>-12</integer>
+      <key>odieresis</key>
+      <integer>-12</integer>
+      <key>oe</key>
+      <integer>-12</integer>
+      <key>ograve</key>
+      <integer>-12</integer>
+      <key>oslash</key>
+      <integer>-12</integer>
+      <key>otilde</key>
+      <integer>-12</integer>
+      <key>period</key>
+      <integer>-30</integer>
+      <key>q</key>
+      <integer>-12</integer>
+    </dict>
+    <key>w</key>
+    <dict>
+      <key>c</key>
+      <integer>-12</integer>
+      <key>ccedilla</key>
+      <integer>-12</integer>
+      <key>comma</key>
+      <integer>-30</integer>
+      <key>d</key>
+      <integer>-12</integer>
+      <key>e</key>
+      <integer>-12</integer>
+      <key>eacute</key>
+      <integer>-12</integer>
+      <key>ecircumflex</key>
+      <integer>-12</integer>
+      <key>edieresis</key>
+      <integer>-12</integer>
+      <key>egrave</key>
+      <integer>-12</integer>
+      <key>g</key>
+      <integer>-12</integer>
+      <key>o</key>
+      <integer>-12</integer>
+      <key>oacute</key>
+      <integer>-12</integer>
+      <key>ocircumflex</key>
+      <integer>-12</integer>
+      <key>odieresis</key>
+      <integer>-12</integer>
+      <key>oe</key>
+      <integer>-12</integer>
+      <key>ograve</key>
+      <integer>-12</integer>
+      <key>oslash</key>
+      <integer>-12</integer>
+      <key>otilde</key>
+      <integer>-12</integer>
+      <key>period</key>
+      <integer>-30</integer>
+      <key>q</key>
+      <integer>-12</integer>
+    </dict>
     <key>y</key>
     <dict>
+      <key>c</key>
+      <integer>-12</integer>
+      <key>ccedilla</key>
+      <integer>-12</integer>
+      <key>comma</key>
+      <integer>-30</integer>
+      <key>d</key>
+      <integer>-12</integer>
+      <key>e</key>
+      <integer>-12</integer>
+      <key>eacute</key>
+      <integer>-12</integer>
+      <key>ecircumflex</key>
+      <integer>-12</integer>
+      <key>edieresis</key>
+      <integer>-12</integer>
+      <key>egrave</key>
+      <integer>-12</integer>
+      <key>g</key>
+      <integer>-12</integer>
+      <key>o</key>
+      <integer>-12</integer>
+      <key>oacute</key>
+      <integer>-12</integer>
+      <key>ocircumflex</key>
+      <integer>-12</integer>
+      <key>odieresis</key>
+      <integer>-12</integer>
+      <key>oe</key>
+      <integer>-12</integer>
+      <key>ograve</key>
+      <integer>-12</integer>
+      <key>oslash</key>
+      <integer>-12</integer>
+      <key>otilde</key>
+      <integer>-12</integer>
+      <key>period</key>
+      <integer>-30</integer>
+      <key>q</key>
+      <integer>-12</integer>
       <key>quotedblright</key>
       <integer>-10</integer>
       <key>quoteright</key>
@@ -1438,6 +2395,46 @@
     </dict>
     <key>yacute</key>
     <dict>
+      <key>c</key>
+      <integer>-12</integer>
+      <key>ccedilla</key>
+      <integer>-12</integer>
+      <key>comma</key>
+      <integer>-30</integer>
+      <key>d</key>
+      <integer>-12</integer>
+      <key>e</key>
+      <integer>-12</integer>
+      <key>eacute</key>
+      <integer>-12</integer>
+      <key>ecircumflex</key>
+      <integer>-12</integer>
+      <key>edieresis</key>
+      <integer>-12</integer>
+      <key>egrave</key>
+      <integer>-12</integer>
+      <key>g</key>
+      <integer>-12</integer>
+      <key>o</key>
+      <integer>-12</integer>
+      <key>oacute</key>
+      <integer>-12</integer>
+      <key>ocircumflex</key>
+      <integer>-12</integer>
+      <key>odieresis</key>
+      <integer>-12</integer>
+      <key>oe</key>
+      <integer>-12</integer>
+      <key>ograve</key>
+      <integer>-12</integer>
+      <key>oslash</key>
+      <integer>-12</integer>
+      <key>otilde</key>
+      <integer>-12</integer>
+      <key>period</key>
+      <integer>-30</integer>
+      <key>q</key>
+      <integer>-12</integer>
       <key>quotedblright</key>
       <integer>-10</integer>
       <key>quoteright</key>
@@ -1447,6 +2444,46 @@
     </dict>
     <key>ydieresis</key>
     <dict>
+      <key>c</key>
+      <integer>-12</integer>
+      <key>ccedilla</key>
+      <integer>-12</integer>
+      <key>comma</key>
+      <integer>-30</integer>
+      <key>d</key>
+      <integer>-12</integer>
+      <key>e</key>
+      <integer>-12</integer>
+      <key>eacute</key>
+      <integer>-12</integer>
+      <key>ecircumflex</key>
+      <integer>-12</integer>
+      <key>edieresis</key>
+      <integer>-12</integer>
+      <key>egrave</key>
+      <integer>-12</integer>
+      <key>g</key>
+      <integer>-12</integer>
+      <key>o</key>
+      <integer>-12</integer>
+      <key>oacute</key>
+      <integer>-12</integer>
+      <key>ocircumflex</key>
+      <integer>-12</integer>
+      <key>odieresis</key>
+      <integer>-12</integer>
+      <key>oe</key>
+      <integer>-12</integer>
+      <key>ograve</key>
+      <integer>-12</integer>
+      <key>oslash</key>
+      <integer>-12</integer>
+      <key>otilde</key>
+      <integer>-12</integer>
+      <key>period</key>
+      <integer>-30</integer>
+      <key>q</key>
+      <integer>-12</integer>
       <key>quotedblright</key>
       <integer>-10</integer>
       <key>quoteright</key>

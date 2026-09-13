@@ -88,7 +88,19 @@ impl<'data> RuntimeFont<'data> {
         size_px: f32,
         padding_px: u32,
     ) -> Result<CoverageBitmap, HarnessError> {
-        let layout = self.layout_text(text, size_px, padding_px)?;
+        self.rasterize_text_tracked(text, size_px, padding_px, 0.0)
+    }
+
+    /// `rasterize_text` with letter tracking: each glyph after the first is
+    /// shifted by its index times `tracking_em * size_px`.
+    pub fn rasterize_text_tracked(
+        &self,
+        text: &str,
+        size_px: f32,
+        padding_px: u32,
+        tracking_em: f32,
+    ) -> Result<CoverageBitmap, HarnessError> {
+        let layout = self.layout_text(text, size_px, padding_px, tracking_em)?;
         let mut pixels = vec![0u8; layout.pixel_count()?];
         layout.for_each_coverage(|pixel, coverage| {
             let inverse = 255 - u32::from(coverage);
@@ -109,7 +121,19 @@ impl<'data> RuntimeFont<'data> {
         padding_px: u32,
         polarity: Polarity,
     ) -> Result<RgbBitmap, HarnessError> {
-        let layout = self.layout_text(text, size_px, padding_px)?;
+        self.render_rgb_tracked(text, size_px, padding_px, polarity, 0.0)
+    }
+
+    /// `render_rgb` with letter tracking (see `rasterize_text_tracked`).
+    pub fn render_rgb_tracked(
+        &self,
+        text: &str,
+        size_px: f32,
+        padding_px: u32,
+        polarity: Polarity,
+        tracking_em: f32,
+    ) -> Result<RgbBitmap, HarnessError> {
+        let layout = self.layout_text(text, size_px, padding_px, tracking_em)?;
         let (background, foreground) = polarity_colors(polarity);
         let mut pixels = vec![
             background;
@@ -135,12 +159,17 @@ impl<'data> RuntimeFont<'data> {
         text: &str,
         size_px: f32,
         padding_px: u32,
+        tracking_em: f32,
     ) -> Result<TextLayout, HarnessError> {
         if !size_px.is_finite() || size_px <= 0.0 {
             return Err(HarnessError::new(
                 "size_px must be a finite positive number",
             ));
         }
+        if !tracking_em.is_finite() {
+            return Err(HarnessError::new("tracking_em must be a finite number"));
+        }
+        let tracking_px = tracking_em * size_px;
 
         let run = FontRun::new(&self.face, size_px);
         let baseline = run.ascender();
@@ -151,10 +180,14 @@ impl<'data> RuntimeFont<'data> {
         let mut min_y = 0i32;
         let mut max_x = 0i32;
         let mut max_y = nominal_bottom.max(0);
+        // Tracking shifts glyph i by i * tracking_px, so the run advance
+        // grows by (n - 1) * tracking_px; a negative result clamps to zero.
+        let tracked_gaps = shaped.glyphs.len().saturating_sub(1) as f32;
+        let tracked_advance = (shaped.advance + tracked_gaps * tracking_px).max(0.0);
 
-        for positioned in shaped.glyphs {
-            let glyph =
-                run.rasterize_glyph_at(positioned.id, positioned.x, baseline + positioned.y);
+        for (index, positioned) in shaped.glyphs.into_iter().enumerate() {
+            let shifted_x = positioned.x + index as f32 * tracking_px;
+            let glyph = run.rasterize_glyph_at(positioned.id, shifted_x, baseline + positioned.y);
             let glyph_x = glyph.left;
             let glyph_y = glyph.top;
             let glyph_right = glyph_x.saturating_add(glyph.width as i32);
@@ -165,7 +198,7 @@ impl<'data> RuntimeFont<'data> {
             max_y = max_y.max(glyph_bottom);
             glyphs.push((glyph_x, glyph_y, glyph));
         }
-        max_x = max_x.max(shaped.advance.ceil() as i32);
+        max_x = max_x.max(tracked_advance.ceil() as i32);
 
         let padding = i64::from(padding_px);
         let width = i64::from(max_x) - i64::from(min_x) + padding * 2;
@@ -187,6 +220,21 @@ impl<'data> RuntimeFont<'data> {
             origin_y,
         })
     }
+}
+
+/// Exciting's size-dependent tracking, in em: zero through 24 px, a linear
+/// ramp to −0.03 em at 64 px, and −0.03 em above that. Non-finite or
+/// non-positive sizes get zero.
+// @ref LLP 0159#what-to-fix — spacing for antialiasing was set at the 17px floor; display sizes claw tightness back via tracking
+pub fn display_tracking_em(size_px: f32) -> f32 {
+    const RAMP_START_PX: f32 = 24.0;
+    const RAMP_END_PX: f32 = 64.0;
+    const DISPLAY_TRACKING_EM: f32 = -0.03;
+    if !size_px.is_finite() || size_px <= 0.0 {
+        return 0.0;
+    }
+    let position = ((size_px - RAMP_START_PX) / (RAMP_END_PX - RAMP_START_PX)).clamp(0.0, 1.0);
+    position * DISPLAY_TRACKING_EM
 }
 
 struct TextLayout {
@@ -271,6 +319,46 @@ mod tests {
             .pixels
             .iter()
             .any(|coverage| (1..255).contains(coverage)));
+    }
+
+    #[test]
+    fn display_tracking_ramp_is_flat_below_24px_and_saturates_at_64px() {
+        assert_eq!(display_tracking_em(17.0), 0.0);
+        assert_eq!(display_tracking_em(24.0), 0.0);
+        assert!((display_tracking_em(44.0) - -0.015).abs() < 1e-6);
+        assert!((display_tracking_em(64.0) - -0.03).abs() < 1e-6);
+        assert!((display_tracking_em(96.0) - -0.03).abs() < 1e-6);
+        assert_eq!(display_tracking_em(f32::NAN), 0.0);
+        assert_eq!(display_tracking_em(0.0), 0.0);
+        assert_eq!(display_tracking_em(-5.0), 0.0);
+    }
+
+    #[test]
+    fn tracking_shifts_glyphs_cumulatively_and_zero_tracking_is_identity() {
+        let font = RuntimeFont::from_bytes(FIXTURE).unwrap();
+        let plain = font.rasterize_text("HOOnnoOH", 20.0, 8).unwrap();
+        assert_eq!(
+            font.rasterize_text_tracked("HOOnnoOH", 20.0, 8, 0.0)
+                .unwrap(),
+            plain
+        );
+        // 8 glyphs, 7 gaps, +0.1 em at 20 px = +14 px of advance.
+        let loose = font
+            .rasterize_text_tracked("HOOnnoOH", 20.0, 8, 0.1)
+            .unwrap();
+        assert_eq!(loose.width, plain.width + 14);
+        let tight = font
+            .rasterize_text_tracked("HOOnnoOH", 20.0, 8, -0.05)
+            .unwrap();
+        assert_eq!(tight.width, plain.width - 7);
+        assert!(font
+            .rasterize_text_tracked("HOOnnoOH", 20.0, 8, f32::NAN)
+            .is_err());
+        assert_eq!(
+            font.render_rgb_tracked("HO", 20.0, 8, Polarity::Dark, 0.0)
+                .unwrap(),
+            font.render_rgb("HO", 20.0, 8, Polarity::Dark).unwrap()
+        );
     }
 
     #[test]

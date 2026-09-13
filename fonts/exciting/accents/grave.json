@@ -10,15 +10,15 @@
       "kind": "diagonal",
       "path": [
         [
-          0.245,
+          0.26,
           0
         ],
         [
-          0.115,
-          0.14
+          0.11,
+          0.165
         ]
       ],
-      "width_scale": 0.48,
+      "width_scale": 0.85,
       "joint_relief": false
     }
   ]

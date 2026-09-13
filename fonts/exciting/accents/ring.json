@@ -10,12 +10,12 @@
       "kind": "ring",
       "center": [
         0.18,
-        0.0875
+        0.095
       ],
-      "rx": 0.0875,
-      "ry": 0.0875,
-      "counter_rx": 0.04,
-      "counter_ry": 0.04
+      "rx": 0.095,
+      "ry": 0.095,
+      "counter_rx": 0.038,
+      "counter_ry": 0.038
     }
   ]
 }

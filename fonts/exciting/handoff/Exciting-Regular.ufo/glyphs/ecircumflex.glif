@@ -53,18 +53,12 @@
       <point x="552" y="49"/>
     </contour>
     <contour>
-      <point x="202" y="742" type="line"/>
-      <point x="293" y="818" type="line" smooth="yes"/>
-      <point x="322" y="843"/>
-      <point x="343" y="833"/>
-      <point x="368" y="812" type="curve" smooth="yes"/>
-      <point x="452" y="742" type="line"/>
-      <point x="452" y="653" type="line"/>
-      <point x="327" y="758" type="line"/>
-      <point x="325" y="757"/>
-      <point x="323" y="755"/>
-      <point x="321" y="753" type="curve"/>
-      <point x="202" y="653" type="line"/>
+      <point x="166" y="653" type="line"/>
+      <point x="279" y="780" type="line"/>
+      <point x="329" y="806"/>
+      <point x="355" y="802"/>
+      <point x="390" y="764" type="curve" smooth="yes"/>
+      <point x="488" y="653" type="line"/>
     </contour>
     <contour>
       <point x="327" y="458" type="line"/>

@@ -222,6 +222,20 @@ The v12 extension lists `Æ æ Œ œ Ø ø` explicitly in rules for matching
 exposed edges. Ligatures have different left/right identities: `VÆ` receives
 the A-side adjustment, while `ÆV` does not. They are not accent recipes.
 
+The v13 pass adds ten rule families (42 rules, 1129 pairs): lowercase
+diagonals before period/comma, `r` before diagonals, `P` before `A`, round
+capitals against diagonal capitals in both orders, round lowercase against
+`v w y` in both orders, and `L` before quotes.
+
+**Display tracking** is not a font table. `build-config.json` records
+`display_tracking_em` (0 through 24px, linear to −0.03 em at 64px, flat
+above) for proofs and documentation; the runtime source of truth is
+`display_tracking_em` in `product/backend-headless/src/font_harness.rs`,
+which the harness applies with `--tracking display` and the app applies at
+Exciting's use sites. The frozen `sidebearing` knob was set by the 17px
+counter test; tracking claws that air back at display sizes without
+touching the font's advances.
+
 These adjustments require shaping. The real-text app path and font harness
 now use Rustybuzz glyph positions before rasterization; both consume GPOS.
 Browsers also apply these pairs when kerning is enabled.
@@ -311,3 +325,21 @@ by its four accents), widens m/w slightly, and matches their stroke joins.
 `finish_selftest.py` checks exact outline/advance scope against v11, extension
 coverage and independent subsets, asymmetric ligature kerning, accent
 normalization, and unchanged digit/colon spacing.
+
+The v13 pass redraws the seven marks at letter weight: acute and grave at
+0.85·DIAG, circumflex at 0.75 with a lower apex, dieresis dots 0.12 em,
+ring 0.19 em with 0.057 em walls, tilde at 0.70 and 0.46 em wide, and a
+cedilla that is one cubic hook starting inside the base's bottom wall (a
+separate neck stroke left a nub the composed `ç` could not round away).
+Marks are still centered on the base's black bounds with the same gap;
+the line ascender becomes 970. Mark composition rules are unchanged.
+
+Two constructions from v13 extend the vocabulary without new fields: the
+two-story `a` draws its hood as a single cubic centerline (a superellipse
+quadrant with a 0.095 em rise folds its inner offset at this stroke), and
+its bowl is a ring centered left of the body so the ring's far wall hides
+inside the stem — a ring need not be centered on `W/2`. `1` gains a baseline
+`bar` foot within the tabular cell. `legibility_selftest.py` checks the
+exact 57-outline scope against v12, zero advance changes, the measured a/o
+ink difference at 17px, mark and foot bounds, real GPOS values for the new
+pairs, and unchanged clock pairs.

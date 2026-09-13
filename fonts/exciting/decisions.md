@@ -477,3 +477,86 @@ actual compositor kerning, mark offsets, replacement handling, and unchanged
 [runtime kerning](handoff/runtime-kerning-v12.png) ·
 [extension ladder](handoff/extensions-specimen-v12.png) ·
 [gate report](handoff/gates-full-v12.json).
+
+## v13: two-story a, letter-weight marks, footed 1, Q tail, kerning depth, display tracking — 2026-09-12
+
+Owner asked for a new version carrying every change from the v12 assessment,
+with v12 preserved (`handoff/Exciting-Regular-v12.ttf` and the v12 skeletons
+in git history). Global knobs, advances, clock widths, and coverage are
+unchanged. Exactly 57 outlines differ from v12: `a`, `1`, `Q`, and the 54
+accented letters.
+
+- **a — two-story.** v12's `a` shared `o`'s bounding box and differed from
+  it in 2 of 66 inked pixels at 17px (3% of their union), so `an`/`on` was a
+  guess at the floor size. The v2 "two-story clogs at this weight" call was
+  drawn from a full-height ring with a bar (it read as `e`); a low-bowl `a`
+  was never tried. New construction: full stem; a hood drawn as one cubic
+  centerline at 0.74 stroke from mid-stem over a flat crest (clipped at XH,
+  the arch idiom) to a blunt terminal at 0.745·XH; a bowl ring centered left
+  of the stem so its right wall hides inside the stem, with 0.70·BAR top and
+  bottom walls, a 0.85·SW left wall, and its top at 0.661·XH. A superellipse
+  hood corner was tried first and rejected by the expander: a 0.095 em rise
+  turns tighter than the stroke's half-width and the inner offset folds.
+  Enclosed bowl measures 12px² at 17px (floor 8); a/o ink difference at 17px
+  goes 3% → 23%. Advance unchanged (0.681 em); the six accented `a`s inherit.
+- **Marks at letter weight.** Acute/grave 0.85·DIAG (was 0.48), 0.165 em
+  tall; circumflex 0.75 (was 0.42) with a lower apex so its height stays
+  0.18 em; dieresis dots 0.12 em squircles (was 0.095); ring 0.19 em with
+  0.057 walls (was 0.175/0.0475); tilde 0.70 (was 0.38), flatter and 0.46 em
+  wide so its blunt ends stay inside the mark body; cedilla one cubic hook at
+  0.50 (was 0.35) that starts inside the letter's bottom wall — the old
+  neck-plus-hook join left a nub that failed the composed `ç`. Accent gap
+  unchanged. Line ascender 980 → 970 (the acute/grave got shorter, not
+  taller); descender stays −210.
+- **1 — footed.** Baseline bar from 0.15·W to 0.93·W at full BAR. Ink now
+  spans its tabular cell (21…558 of 600 body units) instead of sitting left
+  (21…409), so `12:34` and `11:11` no longer open a hole after every `1`. It
+  is also Chicago's `1`, and a second cue against `l` and barred `I`.
+  Advance and all 121 digit/colon pair widths unchanged.
+- **Q — full-weight tail.** Stroke scale 0.70 → 0.95 (the diagonal ratio);
+  root lowered 0.015 so the tail's upper edge stays under the counter floor.
+  Lowest point −0.164 em (was −0.144). Presence from mass, per the brief.
+- **Kerning depth.** Ten new rules (42 total): `y v w` before period/comma;
+  `r` before `v w y`; `P` before `A`; round caps against `A V W Y` in both
+  orders; round lowercase against `v w y` in both orders; `L` before quotes.
+  633 → 1129 pairs after accent and ligature expansion. Digits and colon
+  still receive none.
+- **Weight class.** usWeightClass 700 → 900: a 0.17 em stroke is a Black and
+  CSS/system matching should say so. Style name stays Regular (only cut).
+- **Display tracking.** `display_tracking_em` in the shared renderer: 0
+  through 24px, linear to −0.03 em at 64px, flat above. Sidebearing 1.15 was
+  frozen by the 17px counter test and applied at every size; at 96px the
+  n–n gap measured 0.81 stroke widths against Chicago's roughly 0.5. The
+  harness applies it with `--tracking display`; the app applies it once
+  Exciting is selected at a use site (LLP 0006). The rule is recorded in
+  `build-config.json` (`display_tracking_em`) for proofs and docs; the Rust
+  function is the runtime source of truth.
+- **Squareness probe — no change.** A 2.8 build of the same skeletons is
+  nearly indistinguishable from 3.2 at 48–120px
+  ([probe](handoff/squareness-probe-v13.png)); 2.4 no longer builds (`P`).
+  The Eurostile read comes from proportion, flat terminals, and (formerly)
+  the single-story `a`, not from this knob. Left frozen; owner's call.
+- **Not done:** the bitmap strike (LLP 0159). Prototype after the owner has
+  looked at the new `a`.
+
+Verification: `legibility_selftest.py` (exact 57-outline scope, zero advance
+changes, a/o ink difference with a 15% floor, foot/tail/mark bounds, real
+GPOS values for the new pairs, all 121 clock pairs, accented-`a` subset
+build) passes. Provenance, coverage, contour integrity, stem consistency,
+and tabular stability gates pass; TTF and UFO rebuild byte-for-byte; 29
+Rust tests including the tracking ramp pass; shipping-renderer sheets cover
+17–160px in both polarities. **One hard gate fails and is pre-existing:**
+`counter_area_floor` reads `e` at 6px² at 17px. The `e` is byte-identical
+to v12, and the untouched v12 binary measures the same 6px² under today's
+renderer (its committed report said 9px²) because 5c5ff7f moved text to
+fractional device positions after the v12 gate run. Tracked in
+`issues/20260912-exciting-counter-gate-e-eye-under-fractional-positioning.md`;
+the `e` was left alone because its bar is owner-tuned and the fix belongs
+first to the gate's phase calibration.
+
+[Interactive comparison](handoff/legibility-review-v13.html) ·
+[outline comparison](handoff/legibility-comparison-v13.png) ·
+[size ladder](handoff/legibility-specimen-v13.png) ·
+[tracking](handoff/tracking-comparison-v13.png) ·
+[squareness probe](handoff/squareness-probe-v13.png) ·
+[gate report](handoff/gates-full-v13.json).

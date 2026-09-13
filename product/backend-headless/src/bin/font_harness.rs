@@ -5,7 +5,9 @@ use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
-use expose_backend_headless::font_harness::{Polarity, RgbBitmap, RuntimeFont};
+use expose_backend_headless::font_harness::{
+    display_tracking_em, Polarity, RgbBitmap, RuntimeFont,
+};
 
 #[derive(Debug)]
 struct Job {
@@ -17,6 +19,7 @@ struct Job {
     padding_px: u32,
     weight: Option<f32>,
     optical_size: Option<f32>,
+    tracking_em: f32,
 }
 
 fn main() {
@@ -66,7 +69,13 @@ fn render_job(job: &Job, fonts: &HashMap<PathBuf, Vec<u8>>) -> Result<(), String
         }
     }
     let bitmap = font
-        .render_rgb(&job.text, job.size_px, job.padding_px, job.polarity)
+        .render_rgb_tracked(
+            &job.text,
+            job.size_px,
+            job.padding_px,
+            job.polarity,
+            job.tracking_em,
+        )
         .map_err(|error| format!("text {:?} at {}px: {error}", job.text, job.size_px))?;
     write_ppm(&job.out, &bitmap)
 }
@@ -144,6 +153,28 @@ fn job_from_json(value: &JsonValue, index: usize) -> Result<Job, String> {
             })
             .transpose()
     };
+    // Optional letter tracking: an em value, or "display" for Exciting's
+    // size-dependent ramp. Absent means no tracking.
+    let tracking_em = match object.get("tracking") {
+        None => 0.0,
+        Some(JsonValue::String(mode)) if mode == "display" => display_tracking_em(size as f32),
+        Some(JsonValue::String(other)) => {
+            return Err(format!(
+                "jobs[{index}].tracking must be a number in em or \"display\", got {other:?}"
+            ))
+        }
+        Some(JsonValue::Number(value)) => {
+            if !value.is_finite() || value.abs() > f32::MAX as f64 {
+                return Err(format!("jobs[{index}].tracking must be a finite f32"));
+            }
+            *value as f32
+        }
+        Some(_) => {
+            return Err(format!(
+                "jobs[{index}].tracking must be a number in em or \"display\""
+            ))
+        }
+    };
     Ok(Job {
         font,
         text,
@@ -153,6 +184,7 @@ fn job_from_json(value: &JsonValue, index: usize) -> Result<Job, String> {
         padding_px: padding as u32,
         weight: axis("weight")?,
         optical_size: axis("optical_size")?,
+        tracking_em,
     })
 }
 
