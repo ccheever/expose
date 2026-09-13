@@ -500,6 +500,43 @@ not evidence of a preference win, independent script-specific design, complete
 production certification or physical-device acceptance. **V2 remains the
 selected embedded product baseline.**
 
+### Helvetica and San Francisco direction A3
+
+**Owner direction, 2026-09-13:** nudge the completed alphabet toward Helvetica
+and San Francisco so it is less obviously Inter. Exposure Sans A3 remains a
+modified version of Inter, © 2016 The Inter Project Authors, SIL OFL 1.1.
+Those two faces inform visual direction; their outlines are not build inputs.
+A1 and A2 remain preserved candidates.
+
+A3 combines a small proportion change with targeted contour edits. The
+Regular/Text lowercase moves from 0.53125 to 0.52686 em; capital height stays
+0.71484 em. The source optical design advances by 2.6 units at Text and 1.2 at
+Display, coordinating counters, strokes, advances, kerning and mark positioning
+instead of vertically squeezing letters. There is no added global tracking
+compression. This is an owner-directed aesthetic experiment under the revised
+rendering conditions, not reversal of the historical tournament results or a
+claim of better reading performance.
+
+At Regular, `c e s` receive level terminal cuts; the `c` opening is slightly
+quieter and `e`'s exit modestly lifted. `a` develops its curved exit a little,
+`r` loses some shoulder flare, and `t f` have more upright hook cuts. Dots
+receive a restrained rounded-square treatment, inherited by `i j`, dotted
+accents and punctuation, with their extrema retained. Explicit contour edits
+taper at weight extremes. Other constructions retain A2's treatment while
+participating in the coordinated optical design.
+
+FORM compares reconstructed A2 at 0 with A3 at 100. Unlike A2's original
+comparison, proportions and spacing intentionally vary along FORM. The
+[proof](../fonts/exposure-sans/average/a3/index.html) uses the actual preserved
+A2 font for the left paragraph, contour overlays and raster references.
+Weight and optical axes remain 100–900 and 14–32, with stable line metrics.
+Implementation is in `scripts/fonts/exposure_sans/grotesque.py`; the directory
+README, manifests and verification records describe the scope and checks.
+Four overlaps exposed by the optical shift are independently reproduced in
+unmodified Inter at those source positions; the geometry audit records them
+as inherited upstream constructions, rather than waiving unexplained crossings.
+**V2 remains the embedded product baseline.**
+
 ## Relationship to other system fonts
 
 - **Serif:** Exposure Serif (LLP 0094). Pairing should be evaluated at the chosen optical sizes; 0.527 is a

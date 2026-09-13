@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Generate A1/A2 editable proofs and product-renderer comparison sheets.
+"""Generate A1/A2/A3 editable proofs and product-renderer comparison sheets.
 
 @ref LLP 0092#fresh-letterform-study-a1 — compare actual contours at fixed metrics.
+@ref LLP 0092#helvetica-and-san-francisco-direction-a3 — include changed proportions.
 """
 import argparse
 import hashlib
@@ -18,6 +19,10 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'fonts/exposure-sans/average'
 EDITION = 'A1'
+
+def previous_font():
+    return '../a2/ExposureSans-A2.ttf' if EDITION == 'A3' else '../ExposureSans-A1.ttf'
+
 EDITS = {
     'a': ('A softer exit', 'A small curved foot replaces the square bottom corner. The upper hook has a flatter cut.'),
     'c': ('Quieter terminals', 'Flatter cuts and a slight cutback change the opening while retaining the bowl.'),
@@ -32,14 +37,17 @@ EDITS = {
 def outline_cards(edits=None):
     font = TTFont(OUT/f'ExposureSans-{EDITION}.ttf')
     sets = [font.getGlyphSet(location={'wght':400,'opsz':14,'FORM':v}) for v in [0,100]]
+    if EDITION == 'A3':
+        previous = TTFont(OUT/previous_font())
+        sets[0] = previous.getGlyphSet(location={'wght':400,'opsz':14,'FORM':100})
     cards = []
     for ch,(title,description) in (edits or EDITS).items():
         name = font.getBestCmap()[ord(ch)]
         paths=[]
         for glyphs in sets:
             pen=SVGPathPen(glyphs);glyphs[name].draw(pen);paths.append(pen.getCommands())
-        width = max(1400, font['hmtx'][name][0]+140) if EDITION == 'A2' else 1400
-        height,baseline = (2250,1750) if EDITION == 'A2' else (1750,1300)
+        width = max(1400, font['hmtx'][name][0]+140) if EDITION != 'A1' else 1400
+        height,baseline = (2250,1750) if EDITION != 'A1' else (1750,1300)
         svg = (f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="'+html.escape(ch)+' contour comparison">'
                f'<path d="M0 {baseline}H{width} M0 {baseline-1082}H{width}" stroke="var(--line)" stroke-width="5"/>'
                f'<g transform="translate(70 {baseline}) scale(1 -1)">'
@@ -113,7 +121,7 @@ document.getElementById('reset').onclick=()=>{candidate.textContent=initial;sync
 if(navigator.platform.includes('Mac'))document.getElementById('sfLabel').textContent='San Francisco · native macOS system font';
 document.getElementById('reset').click();
 </script></html>'''
-    if EDITION == 'A2':
+    if EDITION != 'A1':
         template = template.replace('A1','A2').replace("url('sources/", "url('../sources/")
         template = template.replace('</style>',
             "@font-face{font-family:A1Preserved;src:url('../ExposureSans-A1.woff2') format('woff2');font-weight:100 900}"
@@ -133,6 +141,18 @@ document.getElementById('reset').click();
             '<p class="credit"><a href="alphabet-light-1x.png">Full alphabet / 1×</a> · <a href="alphabet-dark-2x.png">Full alphabet / dark 2×</a> · <a href="glyph-inventory.json">Complete glyph inventory</a> · <a href="../index.html">Preserved A1 proof</a></p><div class="downloads">')
     else:
         template = template.replace('__CARDS__',outline_cards())
+    if EDITION == 'A3':
+        template = template.replace('A2','A3').replace('A1','A2')
+        template = template.replace("url('../ExposureSans-A2.woff2')", "url('../a2/ExposureSans-A2.woff2')")
+        template = template.replace('The same quiet voice.<br>Across the alphabet.', 'A little closer to the classics.')
+        template = template.replace('An ordinary, quiet sans with a small amount of individuality in its curves, joins and terminals. Familiar in a paragraph; a little different when you look closely.',
+            'A slightly smaller lowercase, level terminals, gentler exits and softly squared dots. A restrained step toward Helvetica and San Francisco, still familiar in a paragraph.')
+        template = template.replace('The alphabet extension preserves the seven original A2 letters.', 'A3 builds on A2, with Helvetica and San Francisco as visual references.')
+        template = template.replace('A2 · preserved first study', 'A2 · previous alphabet study')
+        template = template.replace('Both panels keep identical size, spacing and content.', 'Both panels use the same size and content; A3 has subtly different proportions and spacing.')
+        template = template.replace('A3 extends the contour treatment across Latin, Greek, Cyrillic, figures, marks and punctuation. Simple straight forms and technical symbols are deliberately retained; every glyph has a recorded disposition.',
+            'A3 combines coordinated optical proportion changes across the supported upright character set with targeted Latin terminal and dot refinements. The FORM slider moves from reconstructed A2 to A3; the left paragraph loads the preserved A2 directly.')
+        template = template.replace('href="../index.html">Preserved A2 proof', 'href="../a2/index.html">Preserved A2 proof')
     (OUT/'index.html').write_text(template)
 
 
@@ -172,7 +192,23 @@ def alphabet_cards():
     for title,characters in groups:
         edits={}
         for ch in characters:
-            if ch in A1:
+            if EDITION == 'A3':
+                descriptions_a3 = {
+                    'a':'A slightly more developed curved exit, with the lower bowl retained.',
+                    'c':'Level terminal cuts and a slightly quieter opening.',
+                    'e':'A level lower cut and a modestly lifted exit.',
+                    's':'Level cuts at both ends of the curved spine.',
+                    'r':'A steadier shoulder with less flare at its end.',
+                    't':'A more upright exit cut on the lower hook.',
+                    'f':'A more upright cut on the upper hook.',
+                    'i':'A subtly squared dot with soft corners and the same extrema.',
+                    'j':'The dot follows i; the descending hook keeps its construction.',
+                    '.':'The dot has a restrained rounded-square tendency.',
+                    ':':'Both dots inherit the period treatment.',
+                }
+                edits[ch]=('Grotesque refinement',descriptions_a3.get(ch,
+                    'Coordinated optical proportions from the source design; conventional construction retained.'))
+            elif ch in A1:
                 edits[ch]=('Preserved A1','The original owner-liked contour is unchanged.')
             elif ch in 'Il':
                 edits[ch]=('Retained straight form','A plain straight stem fits the family; no signature detail is added.')
@@ -194,7 +230,7 @@ def render():
         for polarity in ['light','dark']:
             for density in [1,2]:
                 for size in [12,14,17,24]:
-                    control_file='../ExposureSans-A1.ttf' if EDITION=='A2' else 'ExposureSans-A1-Control.ttf'
+                    control_file=previous_font() if EDITION!='A1' else 'ExposureSans-A1-Control.ttf'
                     for name,file in [('control',control_file),('a1',f'ExposureSans-{EDITION}.ttf')]:
                         jobs.append({'font':str(OUT/file),'text':text,'size_px':size*density,
                                      'weight':400,'optical_size':max(14,size),
@@ -213,7 +249,7 @@ def render():
                 draw.text((24*density,40*density),'Derived from Inter, © 2016 The Inter Project Authors · SIL OFL 1.1',fill=ink,font=label)
                 for row,size in enumerate([12,14,17,24]):
                     y=(88+row*148)*density
-                    caption = 'A1 above / A2 below' if EDITION == 'A2' else 'Control above / A1 below'
+                    caption = {'A1':'Control above / A1 below','A2':'A1 above / A2 below','A3':'A2 above / A3 below'}[EDITION]
                     draw.text((24*density,y),f'{size}px · '+caption,fill=ink,font=label)
                     for j,name in enumerate(['control','a1']):
                         with Image.open(temporary/f'{polarity}-{density}-{size}-{name}.ppm') as image:
@@ -236,7 +272,7 @@ def render_alphabet():
             for density in [1,2]:
                 for weight in [400,700]:
                     for row,text in enumerate(lines):
-                        for version,file in [('A1','../ExposureSans-A1.ttf'),('A2','ExposureSans-A2.ttf')]:
+                        for version,file in [('previous',previous_font()),('candidate',f'ExposureSans-{EDITION}.ttf')]:
                             jobs.append({'font':str(OUT/file),'text':text,'size_px':26*density,
                                 'weight':weight,'optical_size':26,'polarity':'dark' if polarity=='light' else 'light',
                                 'out':str(temporary/f'{polarity}-{density}-{weight}-{row}-{version}.ppm'),'padding_px':6*density})
@@ -246,14 +282,14 @@ def render_alphabet():
             bg,ink=('#fff','#20211f') if polarity=='light' else ('#000','#ebede8')
             for density in [1,2]:
                 canvas=Image.new('RGB',(1200*density,1500*density),bg);draw=ImageDraw.Draw(canvas)
-                label=ImageFont.truetype(str(OUT/'ExposureSans-A2-Regular.ttf'),14*density)
-                draw.text((24*density,20*density),'Exposure Sans A2 / Alphabet extension · A1 above A2 in each pair',font=label,fill=ink)
+                label=ImageFont.truetype(str(OUT/f'ExposureSans-{EDITION}-Regular.ttf'),14*density)
+                draw.text((24*density,20*density),('Exposure Sans A3 / Alphabet · A2 above A3 in each pair' if EDITION=='A3' else 'Exposure Sans A2 / Alphabet extension · A1 above A2 in each pair'),font=label,fill=ink)
                 draw.text((24*density,43*density),'Derived from Inter, © 2016 The Inter Project Authors · SIL OFL 1.1',font=label,fill=ink)
                 for wi,weight in enumerate([400,700]):
                     y=(90+wi*700)*density
                     draw.text((24*density,y),'Regular' if weight==400 else 'Bold',font=label,fill=ink)
                     for row in range(len(lines)):
-                        for vi,version in enumerate(['A1','A2']):
+                        for vi,version in enumerate(['previous','candidate']):
                             with Image.open(temporary/f'{polarity}-{density}-{weight}-{row}-{version}.ppm') as image:
                                 assert image.width<1150*density,'Alphabet proof would clip'
                                 canvas.paste(image,(24*density,y+(30+row*128+vi*56)*density))
@@ -266,12 +302,12 @@ def render_alphabet():
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--skip-render',action='store_true')
-    parser.add_argument('--edition',choices=['A1','A2'],default='A1')
+    parser.add_argument('--edition',choices=['A1','A2','A3'],default='A1')
     args=parser.parse_args()
     EDITION=args.edition
-    if EDITION=='A2':OUT=OUT/'a2'
+    if EDITION!='A1':OUT=OUT/EDITION.lower()
     write_html()
     if not args.skip_render:
         render()
-        if EDITION=='A2':render_alphabet()
+        if EDITION!='A1':render_alphabet()
     print(OUT/'index.html')

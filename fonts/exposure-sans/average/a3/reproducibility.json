@@ -1,0 +1,38 @@
+{
+  "A2": {
+    "byte_identical": true,
+    "files": {
+      "ExposureSans-A2-Bold.ttf": "707c4716e7b31b7127017c39acd1e1b96d787dca8a3bd84fc3e64156c9a28e8b",
+      "ExposureSans-A2-Control.ttf": "714556a8177b34bb504b93445e3c8f8b44eb61d1fc639566e48dfcac515fd1e2",
+      "ExposureSans-A2-Medium.ttf": "8de3cf8dbae9cc38c91b09e1fe8f720ce50e3e947f451156f53c91dd81d3b461",
+      "ExposureSans-A2-Regular.ttf": "d7f5f88491b4527ada156206f0244a82cc882487540e256c73d7df19b68b1eb9",
+      "ExposureSans-A2-SemiBold.ttf": "15e2eb6cb248cc4114e4b5ddb937fc2275aaa59746e9180c5a635d7c6c8e088a",
+      "ExposureSans-A2.ttf": "c450373683ce0182ab1252307bf6705af771c2aff0079733272cba12ae8609fd",
+      "ExposureSans-A2.woff2": "fc0b02b6f4d4b72f65b0a1c77b49de0c8e788cbdade0caf9d82a9498d6d45b65"
+    }
+  },
+  "A3": {
+    "byte_identical": true,
+    "files": {
+      "ExposureSans-A3-Bold.ttf": "a452b6157771fb1e170e3ea4a9cf7fd91749a6089f5e6dce892b334685f0dbb5",
+      "ExposureSans-A3-Control.ttf": "0a95331334a4692a9ba0104c0796dff82e49d9577a84e1982bc2b0aad521b8bd",
+      "ExposureSans-A3-Medium.ttf": "d12a56251c0aa96e622e57d8e067f09805c55f5034a21088258802b89a505bc7",
+      "ExposureSans-A3-Regular.ttf": "d911e6db3dc4695ed75e5f428003db39ebf6466b72d729dd022d23aead557b73",
+      "ExposureSans-A3-SemiBold.ttf": "ba5a7e86cce5d82d289ce9f01eb69312932182c93309baa74ef66d750e0c01a4",
+      "ExposureSans-A3.ttf": "fa8a125431f16f2ce7097f5ac87e1ad58c607fdd2fa70ea89adeae27c0c7d419",
+      "ExposureSans-A3.woff2": "d3e32b6f05dcec19b971a5e4d5d4fc24e24eb444013400bfa9d2c9fabfd3916e"
+    }
+  },
+  "A1": {
+    "byte_identical": true,
+    "files": {
+      "ExposureSans-A1-Bold.ttf": "763f64d75076fce11aa78b612c05b33cf2268702f0319a65dbf080223119fea5",
+      "ExposureSans-A1-Control.ttf": "f47ee0f455a9367aaf6c9e83050285eca2a1d679a1ecce17627b834c784111a1",
+      "ExposureSans-A1-Medium.ttf": "675480191bb512bb8a6d3afbf9eb48b7416651a05ad78b3b91ff4b5e50d0fc4c",
+      "ExposureSans-A1-Regular.ttf": "d714dda4a25f667af4a6d01b4c23dd29046e575800303a0f2782f4cbf7541d46",
+      "ExposureSans-A1-SemiBold.ttf": "e9b2f89df905442e1ed18df73bc71ab112de8b7c6c32169b8e01094fe8a90981",
+      "ExposureSans-A1.ttf": "55c74e3a78ec7cc4df213abda11d9a614ed72906fda86ca2956c4b9e907bda57",
+      "ExposureSans-A1.woff2": "f692fa27b7fe15daab16624af1310b47bef5c6581a16d7dfab73071ffaba11c8"
+    }
+  }
+}

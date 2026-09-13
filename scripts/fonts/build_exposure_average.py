@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Build the Inter-derived A1 study or A2 alphabet extension with a FORM axis.
+"""Build the Inter-derived A1/A2 studies or A3 grotesque refinement with a FORM axis.
 
 @ref LLP 0092#fresh-letterform-study-a1 — change contours, isolate proportions.
 @ref LLP 0092#alphabet-extension-a2 — extend the family while preserving A1.
+@ref LLP 0092#helvetica-and-san-francisco-direction-a3 — quieter grotesque shapes.
 @ref LLP 0158#required-surfaces — retain upstream credit and bundle the OFL.
 """
 from __future__ import annotations
@@ -132,7 +133,7 @@ def rename(font, edition='A1'):
                    'by Geist, San Francisco and Helvetica; not a literal outline average. '
                    'The FORM axis compares the unsculpted Inter-derived control (0) '
                    'with the candidate (100). No upstream endorsement.')
-    if edition == 'A2':
+    if edition in ('A2', 'A3'):
         records = {key: value.replace('A1', 'A2').replace('5.001', '5.002')
                    for key, value in records.items()}
         records[10] = (family + ' is derived from Inter by Rasmus Andersson and The Inter '
@@ -141,6 +142,14 @@ def rename(font, edition='A1'):
                        'FORM compares preserved A1 letterforms (0) with A2 (100). '
                        'Geist, San Francisco and Helvetica are design references. '
                        'No upstream endorsement.')
+    if edition == 'A3':
+        records = {key: value.replace('A2', 'A3').replace('5.002', '5.003')
+                   for key, value in records.items()}
+        records[10] = (family + ' is derived from Inter by Rasmus Andersson and The Inter '
+                       'Project Authors, SIL OFL 1.1. A quieter grotesque study informed by '
+                       'Helvetica and San Francisco, with smaller lowercase, level terminals '
+                       'and softened square dots. FORM compares A2 (0) with A3 (100). '
+                       'Inter is the sole outline source. No upstream endorsement.')
     # Preserve the pinned upstream copyright and trademark verbatim.
     for field in [0, 7]:
         records[field] = font['name'].getDebugName(field)
@@ -150,7 +159,7 @@ def rename(font, edition='A1'):
     for field, value in records.items():
         if value is not None:
             font['name'].setName(value, field, 3, 1, 0x409)
-    font['head'].fontRevision = 5.002 if edition == 'A2' else 5.001
+    font['head'].fontRevision = {'A1':5.001, 'A2':5.002, 'A3':5.003}[edition]
     font.recalcTimestamp = False
     font['fvar'].instances = []
     for weight, label in zip(range(100, 1000, 100), WEIGHT_NAMES):
@@ -173,12 +182,14 @@ def rename(font, edition='A1'):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
-    parser.add_argument('--edition', choices=['A1', 'A2'], default='A1')
+    parser.add_argument('--edition', choices=['A1', 'A2', 'A3'], default='A1')
     args = parser.parse_args()
     edition = args.edition
-    args.output = args.output or (DIRECTORY / 'a2' if edition == 'A2' else DIRECTORY)
-    if edition == 'A2':
+    args.output = args.output or (DIRECTORY / edition.lower() if edition != 'A1' else DIRECTORY)
+    if edition != 'A1':
         from exposure_sans.alphabet import sculpt_alphabet, inventory
+    if edition == 'A3':
+        from exposure_sans.grotesque import sculpt_grotesque, optical_shift, inventory_a3
     source_info = json.loads((DIRECTORY / 'sources/provenance.json').read_text())
     if sha(SOURCE) != source_info['InterVariable.ttf']['sha256']:
         raise ValueError('Pinned Inter source hash changed')
@@ -193,11 +204,13 @@ def main():
     for form in [0,100]:
         for size in [14,32]:
             for weight in [100,400,900]:
-                font = instantiateVariableFont(source, {'opsz':SOURCE_OPSZ[size], 'wght':weight},
+                font = instantiateVariableFont(source, {'opsz':SOURCE_OPSZ[size] + (optical_shift(size)*form/100 if edition == 'A3' else 0), 'wght':weight},
                                                inplace=False, optimize=False)
-                sculpt(font, 1 if edition == 'A2' else form/100, weight)
-                if edition == 'A2':
-                    sculpt_alphabet(font, form/100, weight)
+                sculpt(font, 1 if edition != 'A1' else form/100, weight)
+                if edition != 'A1':
+                    sculpt_alphabet(font, 1 if edition == 'A3' else form/100, weight)
+                if edition == 'A3':
+                    sculpt_grotesque(font, form/100, weight)
                 scale_upem(font, SCALE_UNITS)
                 font['head'].unitsPerEm = 2048
                 # Keep typography line metrics stable, independent of geometry.
@@ -224,7 +237,7 @@ def main():
                 document.addSource(master)
                 print('master',master.name,flush=True)
     font,_,_ = varLib.build(document, optimize=edition == 'A1')
-    if edition == 'A2':
+    if edition != 'A1':
         # Ordinary IUP compression allows a half-unit outline error. FORM is
         # comparison instrument: keep its deltas lossless and the Regular/Text
         # control exact. Weight/opsz retain their historical rounding policy;
@@ -264,7 +277,7 @@ def main():
         # Give each static its own legacy family except the Regular/Bold pair.
         family = 'Exposure Sans '+edition + (' '+label if weight in [500,600] else '')
         for field,value in {1:family,2:label if weight in [400,700] else 'Regular',
-                            3:('5.002' if edition == 'A2' else '5.001')+';EXPO;ExposureSans'+edition+'-'+label,
+                            3:{'A1':'5.001','A2':'5.002','A3':'5.003'}[edition]+';EXPO;ExposureSans'+edition+'-'+label,
                             4:'Exposure Sans '+edition+' '+label,
                             6:'ExposureSans'+edition+'-'+label,16:'Exposure Sans '+edition,17:label}.items():
             for record in static['name'].names:
@@ -288,6 +301,13 @@ def main():
         manifest['glyph_summary'] = report['summary']
         manifest['sculpted_glyphs'] = report['directly_edited']
         manifest['preserved_a1_glyphs'] = list(EXPECTED_TOPOLOGY)
+    if edition == 'A3':
+        report = inventory_a3(font)
+        (args.output/'glyph-inventory.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
+        manifest['glyph_summary'] = report['summary']
+        manifest['sculpted_glyphs'] = report['directly_edited']
+        manifest['source_opsz_candidate'] = {s:SOURCE_OPSZ[s]+optical_shift(s) for s in [14,32]}
+        manifest['reference_heights_em'] = {'note':'Historical A1/A2 reference mean; A3 uses the recorded shifted source optical designs'}
     (args.output/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
     print(variable)
 

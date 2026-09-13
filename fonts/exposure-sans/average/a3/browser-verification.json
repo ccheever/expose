@@ -1,0 +1,28 @@
+{
+  "fonts": [
+    {
+      "family": "A3",
+      "status": "loaded"
+    },
+    {
+      "family": "InterReference",
+      "status": "loaded"
+    },
+    {
+      "family": "GeistReference",
+      "status": "loaded"
+    },
+    {
+      "family": "A2Preserved",
+      "status": "loaded"
+    }
+  ],
+  "errors": [],
+  "slider": "\"FORM\" 0, \"opsz\" 17, \"wght\" 400",
+  "mirrored": true,
+  "baseline": {
+    "family": "A2Preserved",
+    "axes": "\"FORM\" 100, \"opsz\" 17, \"wght\" 400"
+  },
+  "mobileOverflow": false
+}
