@@ -41,6 +41,13 @@ pub(crate) struct FontFaces {
 }
 
 impl FontFaces {
+    #[cfg(feature = "font-harness")]
+    pub(crate) fn from_bytes(bytes: &'static [u8]) -> Result<Self, ttf_parser::FaceParsingError> {
+        Ok(Self {
+            variable: Face::parse(bytes, 0)?,
+        })
+    }
+
     pub(crate) fn new() -> Self {
         Self {
             variable: Face::parse(VARIABLE_BYTES, 0)

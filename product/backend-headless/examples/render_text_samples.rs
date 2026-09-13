@@ -257,7 +257,7 @@ fn exact_counter() -> (Scene, u32, u32) {
 }
 
 // @ref LLP 0092#quiet-ui-comparison — identical content and layout isolate the typography changes.
-fn quiet_ui(dark: bool, scale: u32) -> (Scene, u32, u32) {
+pub(crate) fn quiet_ui(dark: bool, scale: u32) -> (Scene, u32, u32) {
     let (background, ink, secondary, rule, accent) = if dark {
         (
             Color::rgb(24, 25, 27),
@@ -380,7 +380,7 @@ fn quiet_ui(dark: bool, scale: u32) -> (Scene, u32, u32) {
     (sample.build(), 900 * scale, 580 * scale)
 }
 
-fn write_ppm(path: &Path, frame: &Frame) -> std::io::Result<()> {
+pub(crate) fn write_ppm(path: &Path, frame: &Frame) -> std::io::Result<()> {
     let mut output = BufWriter::new(File::create(path)?);
     write!(output, "P6\n{} {}\n255\n", frame.width, frame.height)?;
     for pixel in frame.pixels.chunks_exact(4) {

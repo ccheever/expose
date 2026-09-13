@@ -1,0 +1,36 @@
+{
+  "comparison": "same compositor, layout, colors, requested weights and logical sizes; font changes only",
+  "logical_dimensions": [
+    900,
+    580
+  ],
+  "device_scales": [
+    1,
+    2
+  ],
+  "sources_sha256": {
+    "product/backend-headless/src/exposure_sans.rs": "968986588dcf878ad7ff257ddb2dca1a8fc65b872cce84f8fd0ba63a884054f2",
+    "product/backend-headless/src/font5x7.rs": "4f4618ddd263c9e027d4b5db068b21c5e67f50ee2954de3866c0f19a47bbb962",
+    "product/backend-headless/src/font_harness.rs": "d986f956e5a93e67208bca3bb1e9caba01a82486577dc78cc1d8ac42ba346e3b",
+    "product/backend-headless/src/lib.rs": "01b411e0382684c35628c37f0f0108ffa594c4b808fd1e25ff572e121bc1256a",
+    "product/backend-headless/examples/render_font_versions.rs": "c4fc3aea10542aaeae471257ce5038872f92e47f85d7a5e7fa9bfc9bda90c832",
+    "product/backend-headless/examples/render_text_samples.rs": "a68889d68e3f7a8b5012049eabe7c6077924dee02f2f67cb3f91c7d2ee64f3a9",
+    "fonts/exposure-sans/versions/ExposureSans-QuietV1.ttf": "0f0b1c0d12a6b11bbad276303b244180d3d9c3d05473174c6d84a5b6b432928a",
+    "fonts/exposure-sans/versions/ExposureSans-V2.ttf": "3b3b8bee05347277c9b75c38fd3186eda3646528649066d10240caf3f4d58816",
+    "fonts/exposure-sans/versions/ExposureSans-V3.ttf": "b1b29b157299d9148aff51dabda3d4c7d160ff74112ee48c3ace0e8ec3f86295"
+  },
+  "images_sha256": {
+    "v1-dark-1x.png": "28cb8c9cb974ff5e2d4f82bf47f3cd30ba4561c7d4f6379a3212bb8e7cf6f06c",
+    "v1-dark-2x.png": "1cff681cc36a711c67da177baf79c9e4399d3166d7986ad5c84d7ef81ab9eb4c",
+    "v1-light-1x.png": "62733a225964e0d9c5fe8e8e4bcb5ea54c02603986b78b887ca32e5ace4f9928",
+    "v1-light-2x.png": "858c867e9b162aef07bb054c575106baf188a7ea2b5e061999c7ef9119dc89eb",
+    "v2-dark-1x.png": "b261a304d76085853a7ccac58e30f41e71dfd955cf6bcd8c32241ca763c30a6e",
+    "v2-dark-2x.png": "5739cc4bf6732203d71d94e4af4b1e80a3ed630c6b1fe1d5d9e2d89ef0fab73b",
+    "v2-light-1x.png": "d3d7edd5df23ef3299ae00e4f007674a53e9274d30c7afb828e7d5365dfeca5e",
+    "v2-light-2x.png": "1dd9fd134e8e724ab8e68f0f91a1685edca3aa55c742b6cd1bbbe22ac3bfd36b",
+    "v3-dark-1x.png": "c783614b0ed04fcbc4f0b16f7d78ae2ca0775abee84df81fa30e0e159e7db882",
+    "v3-dark-2x.png": "d203985d54c82b09af301fce91ad7e20babeb0d04b0aed3760a44522eb3004cb",
+    "v3-light-1x.png": "a95467460683e35eadd21a7e185252808d642cb3f91e4b4a6572535e22c0dcec",
+    "v3-light-2x.png": "6669c09a3f1cb85732ec6446a8bfb199f4ec1132760553bac3d043abb93fe562"
+  }
+}

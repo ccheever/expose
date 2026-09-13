@@ -1,0 +1,47 @@
+//! Inter-derived Exposure Sans studies, © 2016 The Inter Project Authors, SIL OFL 1.1.
+//! @ref LLP 0092#preserved-versions-and-san-francisco-studies — identical product scenes, separate fonts.
+
+#[allow(dead_code)]
+#[path = "render_text_samples.rs"]
+mod samples;
+
+use expose_backend_headless::HeadlessBackend;
+use expose_scene::backend::RenderBackend;
+use std::path::PathBuf;
+
+fn main() -> std::io::Result<()> {
+    let output = std::env::args_os()
+        .nth(1)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("target/font-versions"));
+    std::fs::create_dir_all(&output)?;
+    let fonts: [(&str, &[u8]); 3] = [
+        (
+            "v1",
+            include_bytes!("../../../fonts/exposure-sans/versions/ExposureSans-QuietV1.ttf"),
+        ),
+        (
+            "v2",
+            include_bytes!("../../../fonts/exposure-sans/versions/ExposureSans-V2.ttf"),
+        ),
+        (
+            "v3",
+            include_bytes!("../../../fonts/exposure-sans/versions/ExposureSans-V3.ttf"),
+        ),
+    ];
+    for (version, bytes) in fonts {
+        let mut backend = HeadlessBackend::with_study_font(bytes).expect("valid study font");
+        for dark in [false, true] {
+            for density in [1, 2] {
+                let (scene, width, height) = samples::quiet_ui(dark, density);
+                let frame = backend.render(&scene, width, height);
+                let theme = if dark { "dark" } else { "light" };
+                samples::write_ppm(
+                    &output.join(format!("{version}-{theme}-{density}x.ppm")),
+                    &frame,
+                )?;
+            }
+        }
+    }
+    Ok(())
+}

@@ -20,3 +20,7 @@ rustybuzz = "0.20.1"
 name = "font_harness"
 path = "src/bin/font_harness.rs"
 required-features = ["font-harness"]
+
+[[example]]
+name = "render_font_versions"
+required-features = ["font-harness"]

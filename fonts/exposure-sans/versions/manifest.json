@@ -1,0 +1,118 @@
+{
+  "checkpoint_commit": "1b04fef750256e9e779100f9889e41626120508f",
+  "checkpoint_tag": "exposure-sans-quiet-v1",
+  "fonttools_version": "4.60.2",
+  "credit": "Derived from Inter, \u00a9 2016 The Inter Project Authors, SIL OFL 1.1",
+  "policy": "V1 stays the product font; V2 and V3 are separate owner-requested studies",
+  "exposed_axes": {
+    "opsz": [
+      14,
+      14,
+      32
+    ],
+    "wght": [
+      100,
+      400,
+      900
+    ]
+  },
+  "studies": {
+    "v2": {
+      "source_opsz": [
+        14.75,
+        29.5
+      ],
+      "scale_units": 2015
+    },
+    "v3": {
+      "source_opsz": [
+        15.5,
+        27.0
+      ],
+      "scale_units": 1983
+    }
+  },
+  "fonts": {
+    "v1": {
+      "file": "ExposureSans-QuietV1.ttf",
+      "sha256": "0f0b1c0d12a6b11bbad276303b244180d3d9c3d05473174c6d84a5b6b432928a",
+      "bytes": 878436,
+      "regular_heights_em": {
+        "14": {
+          "x": 0.545898,
+          "H": 0.727539
+        },
+        "17": {
+          "x": 0.540853,
+          "H": 0.727539
+        },
+        "24": {
+          "x": 0.52908,
+          "H": 0.727539
+        },
+        "28": {
+          "x": 0.522352,
+          "H": 0.727539
+        },
+        "32": {
+          "x": 0.515625,
+          "H": 0.727539
+        }
+      }
+    },
+    "v2": {
+      "file": "ExposureSans-V2.ttf",
+      "sha256": "3b3b8bee05347277c9b75c38fd3186eda3646528649066d10240caf3f4d58816",
+      "bytes": 884384,
+      "regular_heights_em": {
+        "14": {
+          "x": 0.535645,
+          "H": 0.71582
+        },
+        "17": {
+          "x": 0.531576,
+          "H": 0.71582
+        },
+        "24": {
+          "x": 0.522081,
+          "H": 0.71582
+        },
+        "28": {
+          "x": 0.516656,
+          "H": 0.71582
+        },
+        "32": {
+          "x": 0.51123,
+          "H": 0.71582
+        }
+      }
+    },
+    "v3": {
+      "file": "ExposureSans-V3.ttf",
+      "sha256": "b1b29b157299d9148aff51dabda3d4c7d160ff74112ee48c3ace0e8ec3f86295",
+      "bytes": 879840,
+      "regular_heights_em": {
+        "14": {
+          "x": 0.526367,
+          "H": 0.70459
+        },
+        "17": {
+          "x": 0.523193,
+          "H": 0.70459
+        },
+        "24": {
+          "x": 0.515788,
+          "H": 0.70459
+        },
+        "28": {
+          "x": 0.511556,
+          "H": 0.70459
+        },
+        "32": {
+          "x": 0.507324,
+          "H": 0.70459
+        }
+      }
+    }
+  }
+}

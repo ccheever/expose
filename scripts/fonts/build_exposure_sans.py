@@ -387,8 +387,13 @@ def name_table_report(font_path: Path) -> dict:
         elif not any("Inter" in value for value in values):
             missing_credit.append(f"nameID {name_id} does not credit Inter")
 
+    # Reproduction checks may build into a temporary directory outside the repo.
+    try:
+        report_path = font_path.resolve().relative_to(REPO_ROOT)
+    except ValueError:
+        report_path = font_path.resolve()
     return {
-        "path": str(font_path.relative_to(REPO_ROOT)),
+        "path": str(report_path),
         "identity_leaks": identity_leaks,
         "missing_attribution": missing_credit,
         "attribution_ok": not identity_leaks and not missing_credit,

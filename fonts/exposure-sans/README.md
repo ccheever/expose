@@ -4,8 +4,9 @@
 copyright (c) 2016 The Inter Project Authors, created by Rasmus Andersson and
 contributors and released under the [SIL Open Font License 1.1](https://scripts.sil.org/OFL).**
 
-The letterforms are Inter's. Expose contributes naming, integration, weight and
-optical-size selection, and rasterization; no custom outline changes have shipped. That
+The letterforms are derived from Inter. Expose contributes naming, integration,
+weight and optical-size selection, and rasterization. The product retains
+Inter's outlines; separate V2/V3 studies scale them and remap optical sizes. That
 credit is required on every surface that names this font, and the build enforces
 it — see [LLP 0158](../../llp/0158-derived-typeface-attribution.principle.md).
 The upstream license ships as `build/OFL.txt` alongside the binaries and must
@@ -19,6 +20,8 @@ the method for converging it is [LLP 0160](../../llp/0160-parametric-type-design
 
 - `config/build-config.json` — repo-local settings for the build.
 - `specimens/` — browser-viewable proofing assets pointing at generated fonts.
+- `versions/` — preserved V1 and separately named V2/V3 proportion studies,
+  with reproducible binaries, OFL, and [an interactive comparison](versions/index.html).
 
 ## Generated locally, ignored by git
 
@@ -43,7 +46,7 @@ Project Authors.**
 As of 2026-09-12 the CPU product renderer embeds the existing variable face,
 with true requested weights 100–900 and optical size selected from logical text
 size, clamped to 14–32. Fractional positions and device-scale outlines are
-rasterized directly. No custom outline transform has shipped; the text master
+rasterized directly. No custom outline transform is the product default; the text master
 retains Inter's x-height of 1118/2048. The old 0.527 target was tested and
 rejected in August, not left unstarted.
 

@@ -14,6 +14,27 @@ Result: <winner, margins, judge agreement, anchor outcomes>
 Rationale: <one paragraph>
 ```
 
+## V1 preserved; V2/V3 San Francisco proportion studies — 2026-09-12
+
+Owner requested preserving the current version and a new version two steps
+further toward San Francisco. Tag `exposure-sans-quiet-v1` and the exact font
+copy in `versions/` preserve V1. V2/V3 are separate Inter-derived binaries
+(© 2016 The Inter Project Authors, SIL OFL 1.1), not promoted product defaults.
+
+V2 scales the complete font by 2015/2048 with source optical sizes
+14.75–29.5; V3 uses 1983/2048 and 15.5–27. Each exposes 14–32. This moves
+cap/x-height proportions toward measured SF text/display references while
+keeping the optical design coordinated and all positioning data scaled with
+the outlines. Small-text spacing becomes more compact too; exact SF spacing
+and letterforms are not reproduced. The builder consumes only preserved V1.
+
+Evidence: byte-identical V1 font and four V1 product images; reproducible
+V2/V3 variable binaries; identical-scene product comparisons at 1×/2× in both
+themes; geometry and shaping checks across weight/optical coordinates.
+Visual inspection suggests a smaller, more restrained V3. No new tournament,
+human readability claim or physical-device acceptance. See LLP 0092
+§ Preserved versions and San Francisco studies and `versions/README.md`.
+
 ## Variable-font integration and device-scale positioning — 2026-09-12
 
 Owner requested an integration-first quietness pass, using San Francisco as

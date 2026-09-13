@@ -58,6 +58,17 @@ impl HeadlessBackend {
     pub fn text_rasterizer(&self) -> TextRasterizer {
         self.text_rasterizer
     }
+
+    /// Render a process-lived study font through the normal scene compositor.
+    /// Available only to font tooling; the product's embedded font is unchanged.
+    // @ref LLP 0092#preserved-versions-and-san-francisco-studies — isolate font changes in identical scenes.
+    #[cfg(feature = "font-harness")]
+    pub fn with_study_font(bytes: &'static [u8]) -> Result<Self, ttf_parser::FaceParsingError> {
+        Ok(Self {
+            text_rasterizer: TextRasterizer::ExposureSans,
+            exposure_sans_faces: Some(exposure_sans::FontFaces::from_bytes(bytes)?),
+        })
+    }
 }
 
 impl Default for HeadlessBackend {

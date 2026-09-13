@@ -170,6 +170,48 @@ phone and owner acceptance remain unmeasured. The combined comparison does not
 identify the independent aesthetic benefit of every axis; use ablations before
 claiming an optimal opsz policy or changing outlines.
 
+### Preserved versions and San Francisco studies
+
+**Owner-directed experiment, 2026-09-12:** preserve the quiet UI version and
+make another font two steps further toward San Francisco. The product font
+remains V1. Tag `exposure-sans-quiet-v1` at `1b04fef` preserves its complete
+renderer/font state; `fonts/exposure-sans/versions/ExposureSans-QuietV1.ttf`
+preserves the exact 878,436-byte binary independently. Its four comparison
+images remain pixel-identical to the original quiet UI “after” images.
+
+V2 and V3 are separately named, Inter-derived variable binaries (© 2016 The
+Inter Project Authors, SIL OFL 1.1). Their deterministic builder restricts
+Inter's source optical range to 14.75–29.5 (V2) and 15.5–27 (V3), re-exposes
+each as 14–32, and scales the complete font by 2015/2048 and 1983/2048
+respectively. Outlines, deltas, advances, kerning and anchors move together.
+This preserves coordinated optical designs; it is not the previous isolated
+lowercase shrink, and it does not freeze a new default or overturn the
+historical tournament results. Weight 100–900, named instances, coverage and
+OpenType behavior remain available. No Apple font data enters the builder.
+
+The measurable direction is smaller letterforms: regular cap height moves
+0.72754 → 0.71582 → 0.70459 em; smallest-optical-size x-height moves
+0.54590 → 0.53564 → 0.52637. The V3 endpoints approximate local SFNS.ttf
+measurements at weight 400 (text optical size 17: cap 0.70459, x 0.52637;
+display optical size 28: x 0.50781). The optical interpolation and spacing
+remain approximations. Uniform scaling also makes small text more compact
+than SF Text in some passages; do not claim an exact imitation or better
+reading from height matching alone.
+
+[`fonts/exposure-sans/versions/index.html`](../fonts/exposure-sans/versions/index.html)
+compares V1/V2/V3 with fixed compositor, layout, content, requested sizes and
+weights, both polarities and 1×/2× density. It provides font downloads and an
+editable browser proof, plus the native SF reference on macOS. The feature-gated
+`HeadlessBackend::with_study_font` selects a process-lived study font for the
+same scene pipeline without changing the product's embedded default. Build,
+restore and verification commands are in that directory's README.
+
+Geometry and shaping checks cover axis boundaries, composites, non-Latin
+glyph samples, kerning, mark offsets and tabular figures; manifests record
+parameters and source/output hashes. Visual inspection finds V3 smaller and
+more restrained, with tighter body text. This is an owner-reviewable study,
+not tournament evidence, a reading study, or physical-phone acceptance.
+
 ### Where crispness actually comes from
 
 In rough order of contribution at UI sizes:
