@@ -1,0 +1,12 @@
+{
+  "InterVariable.ttf": {
+    "url": "https://github.com/rsms/inter/blob/353b61b9f4430d5f420d56605a6e7993e0941470/docs/font-files/InterVariable.ttf",
+    "sha256": "4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf",
+    "role": "outline source"
+  },
+  "GeistVariable.ttf": {
+    "url": "https://github.com/vercel/geist-font/blob/1.4.2/packages/next/dist/fonts/geist-sans/Geist-Variable.ttf",
+    "sha256": "eb87b65261ab770efddb3965a61a2659300822980811b6ec57d61cf1e33a37e2",
+    "role": "design reference and proof only"
+  }
+}

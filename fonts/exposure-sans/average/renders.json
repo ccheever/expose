@@ -1,0 +1,10 @@
+{
+  "renderer_sha256": "3afb7b997cea3502b81c44043e44e703e8770d68209b8f01b2642636e6336da0",
+  "renderer": "Existing local font_harness binary; current worktree may contain independent renderer edits",
+  "images": {
+    "renderer-dark-2x.png": "d72388d74fa6f7a31bb0842a262cf77dc13cb4ad5cd74be6edf063a9c1be5424",
+    "renderer-light-1x.png": "63ea27ef7d651f3ea3565001f7a1567fad9c0637ee75302afe4738da442f3de6",
+    "renderer-light-2x.png": "c198ae433fa6bc0ba93456bdc28b938db76fd14867d106b8122a265f13d2e466",
+    "renderer-dark-1x.png": "cd4a2c61e5c21b8133c78c863b0d8175373046cf9e2aed8f840d452f422e0d25"
+  }
+}

@@ -5,7 +5,7 @@
 **Systems:** Typography, System UI, Compositor
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Revised:** 2026-09-12
+**Revised:** 2026-09-13
 **Related:** LLP 0006, LLP 0058, LLP 0093, LLP 0094, LLP 0096, LLP 0157, LLP 0158, LLP 0159, LLP 0160
 
 ## Attribution
@@ -14,19 +14,21 @@
 copyright (c) 2016 The Inter Project Authors, created by Rasmus Andersson and
 contributors, used under the SIL Open Font License 1.1.** The letterforms are
 derived from Inter's. Expose contributes naming, integration, weight and optical-size
-selection, rasterization, and the proportional scaling/optical remapping of the
-owner-selected V2 working baseline. This credit is mandatory on every surface that names Exposure Sans and is enforced by
+selection, rasterization, proportional scaling/optical remapping of the
+owner-selected V2 working baseline, and A1's experimental contour edits. This credit is mandatory on every surface that names Exposure Sans and is enforced by
 the build. See [LLP 0158](./0158-derived-typeface-attribution.principle.md).
 
 ## Summary
 
-Exposure Sans is Expose's system sans-serif. The design goal is **maximum
-neutrality**: it should be the least noticeable typeface we can produce while
-remaining exceptionally crisp at UI sizes. It carries no personality by design.
-Everything expressive lives in **Exciting** (LLP 0159), a separate display face
-built for the moments when the system genuinely wants attention.
+Exposure Sans is Expose's system sans-serif. The design goal is **quiet
+familiarity with a tiny amount of individuality**: plain, unobtrusive and crisp
+at UI sizes, with subtle differences in actual letterforms rather than simply
+renaming Inter. **Owner clarification, 2026-09-13:** the output should not read
+as just Inter or Geist, but must remain "plain Jane boring" and never distract
+from the screen's content. This supersedes the strict zero-personality rule.
+Expressive display typography still lives in **Exciting** (LLP 0159).
 
-The 2026-08-05 revision changes the design brief in three ways:
+The historical 2026-08-05 revision changed the design brief in three ways:
 
 1. The personality budget is **zero**, not "subtle warmth". The former Phase 4
    ("warmth and character") is deleted rather than deferred.
@@ -54,13 +56,19 @@ San Francisco guides proportion, spacing rhythm, and restrained hierarchy.
 It is not an outline source or a bundled fallback. Inter remains the source
 and the preserved reference; V2 is the working baseline. Judge running content at its actual display scale.
 
-### Why neutrality is the goal, not a compromise
+**Owner direction, 2026-09-13:** also explore a fresh Inter-based synthesis of
+Inter, Geist, San Francisco and Helvetica. Alter the actual letterforms. Their
+proportions are references, not the complete task. The fresh A1 study below is
+separate from the V2 refinement sequence and need not inherit its proportions.
+
+### Why quietness is the goal
 
 A system typeface is read millions of times and looked at almost never. It sets
-labels, timestamps, battery percentages, error messages. Anything memorable in a
-letterform becomes, at that frequency, a tic — the reader notices the `g` on the
-four-hundredth encounter and cannot stop noticing it. Personality in a UI face
-is a liability that compounds with use.
+labels, timestamps, battery percentages, error messages. A conspicuous quirk can
+become a tic with repetition. The current brief permits small, coherent changes
+to curves, joins and terminals, while rejecting features that call attention to
+themselves during ordinary reading. Tiny individuality is permitted; novelty is
+not the objective.
 
 The corollary is that suppressing personality does not make the design work
 easier or less interesting. Neutral is hard. It requires the proportions, the
@@ -69,8 +77,8 @@ to look at.
 
 ### Where the character goes instead
 
-Splitting expression into a second face (LLP 0159) is what makes zero
-personality affordable here. The system still needs to shout occasionally —
+Splitting expression into a second face (LLP 0159) lets the system sans remain
+quiet. The system still needs to shout occasionally —
 alerts, onboarding, the lock screen, recovery mode, branding. Concentrating that
 into a display face used at large sizes and low frequency is better than
 smearing a little bit of character across every label in the OS.
@@ -398,13 +406,54 @@ disambiguation forms in the Sans at all.
 Explicitly not doing these, and each is a thing a well-meaning revision might
 propose:
 
-- No signature glyph. Nothing in the face should be identifiable in isolation.
+- No conspicuous signature glyph. Subtle, consistent individuality across
+  letterforms is allowed by the 2026-09-13 owner clarification.
 - No single-story `a`, no geometric `o`, no humanist calligraphic stress.
 - No ink traps or optical tricks visible below 20px.
 - No decorative alternates enabled by default.
 - No tightening toward a "designed" look; even color beats fashionable spacing.
 - No attempt to be distinctive at display sizes — that is Exciting's job, and
   competing with it makes both faces worse.
+
+### Fresh letterform study A1
+
+**Owner-directed experiment, 2026-09-13.** Exposure Sans A1 is a modified
+version of Inter, © 2016 The Inter Project Authors, SIL OFL 1.1. It starts from
+a pinned upstream Inter binary, independently of V1–V4. Geist is a reference
+and local proof font, © 2024 The Geist Project Authors, SIL OFL 1.1. San
+Francisco and Helvetica inform proportions and visual direction; their font
+binaries and outlines are not included in the build or distribution.
+
+This is a deliberately small first contour study, not a claim to have completed
+a new alphabet or literally averaged four incompatible outline sets. Seven
+base glyphs change: `a c e g s r n`. Composite descendants inherit the edits.
+The remaining glyphs retain Inter construction. The edits establish a proposed
+shared direction: flatter terminal cuts, gentler shoulder transitions, a small
+curved exit foot on `a`, and a restrained descending bowl on `g`. `e`'s crossbar
+moves down without thinning it. `g`'s bottom stroke is lifted, not compressed.
+Detailed point groups and their guarded topology are in
+`scripts/fonts/build_exposure_average.py`.
+
+The common proportions use the arithmetic mean of reference cap and lowercase
+heights (Inter text/display, Geist Regular, SF text/display and Helvetica
+Regular), implemented using Inter's coordinated optical-size designs plus
+uniform scaling. They are design starting values, not a proven optimum.
+Advances, kerning and positioning are identical between the control and sculpted
+font at a given weight/size, so changing the contours does not change wrapping.
+The `FORM` axis moves from 0 (unsculpted control) to 100 (A1, default), isolating
+the letterform work. `wght` spans 100–900 and `opsz` spans 14–32. Edits taper at
+the weight extremes. Existing language and number features remain available.
+
+The [editable proof](../fonts/exposure-sans/average/index.html) puts paragraphs
+and UI text before enlarged contour overlays. It includes original Inter and
+Geist references, local system/Helvetica references, and fixed comparison
+sheets rendered with the available Expose font harness at 1×/2× in both
+polarities. Sources, font files, build instructions, and limitations live in
+`fonts/exposure-sans/average/`. This is an initial visual/engineering study, not
+a tournament result or proof of distinctiveness or improved readability.
+**V2 remains the selected product baseline.** The next decision is whether this
+degree and kind of contour individuality is desirable before extending it to
+the rest of the alphabet or promoting it into the product.
 
 ## Relationship to other system fonts
 
@@ -446,8 +495,8 @@ propose:
 ## Decision
 
 Adopt **Exposure Sans** — a modified version of Inter, credited per LLP 0158 —
-as the system sans-serif, designed for **maximum neutrality and maximum
-crispness, with a personality budget of zero**. Pursue the numeric proportion
-targets above, treat rasterizer work as in-scope, and route all expressive
+as the system sans-serif, designed for **quiet familiarity and crispness,
+with a tiny allowance for coherent letterform individuality**. Evaluate the
+proportion studies above, treat rasterizer work as in-scope, and route expressive
 typography to Exciting (LLP 0159). Implementation sequencing is in LLP 0096; the
 method for converging the numbers is in LLP 0160.

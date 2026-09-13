@@ -1,0 +1,59 @@
+{
+  "status": "PASS",
+  "variable_sha256": "55c74e3a78ec7cc4df213abda11d9a614ed72906fda86ca2956c4b9e907bda57",
+  "axis_locations_checked": 54,
+  "base_glyphs_checked": [
+    "a",
+    "c",
+    "e",
+    "g",
+    "s",
+    "r",
+    "n"
+  ],
+  "composite_inheritance_checked": [
+    "aacute",
+    "ccedilla",
+    "eacute",
+    "gbreve",
+    "sacute",
+    "racute",
+    "ntilde"
+  ],
+  "unchanged_controls": [
+    "o",
+    "H",
+    "zero",
+    "ampersand"
+  ],
+  "known_control_overlap_glyphs": [
+    "e",
+    "n"
+  ],
+  "checks": [
+    "attribution and names",
+    "source Unicode coverage and glyph order",
+    "stable family line metrics",
+    "no new self-intersecting contour in sampled edited glyphs",
+    "FORM-invariant shaping, kerning and combining-mark placement",
+    "tabular digits",
+    "direct and composite contour changes"
+  ],
+  "limits": "Sampled interpolation and engineering checks, not full fontbakery or production certification",
+  "identical_rebuild_files": [
+    "ExposureSans-A1-Bold.ttf",
+    "ExposureSans-A1-Control.ttf",
+    "ExposureSans-A1-Medium.ttf",
+    "ExposureSans-A1-Regular.ttf",
+    "ExposureSans-A1-SemiBold.ttf",
+    "ExposureSans-A1.ttf",
+    "ExposureSans-A1.woff2"
+  ],
+  "browser_checks": [
+    "all bundled proof fonts load",
+    "FORM slider",
+    "editable text mirrors to control",
+    "light and dark proof inspection",
+    "no overflow at 390px"
+  ]
+}

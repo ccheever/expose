@@ -1,0 +1,50 @@
+{
+  "credit": "Derived from Inter, \u00a9 2016 The Inter Project Authors, SIL OFL 1.1",
+  "status": "A1 contour experiment; V2 remains the product baseline",
+  "fonttools_version": "4.60.2",
+  "source_sha256": "4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf",
+  "scale_units": 2012,
+  "source_opsz": {
+    "14": 17.02540370679149,
+    "32": 24.41333418841787
+  },
+  "reference_heights_em": {
+    "cap": 0.714853515625,
+    "text_x": 0.5313037109375001,
+    "display_x": 0.5190966796875001
+  },
+  "sculpted_glyphs": [
+    "a",
+    "c",
+    "e",
+    "g",
+    "s",
+    "r",
+    "n"
+  ],
+  "axes": {
+    "wght": [
+      100,
+      400,
+      900
+    ],
+    "opsz": [
+      14,
+      14,
+      32
+    ],
+    "FORM": [
+      0,
+      100,
+      100
+    ]
+  },
+  "files": {
+    "ExposureSans-A1.ttf": "55c74e3a78ec7cc4df213abda11d9a614ed72906fda86ca2956c4b9e907bda57",
+    "ExposureSans-A1-Control.ttf": "f47ee0f455a9367aaf6c9e83050285eca2a1d679a1ecce17627b834c784111a1",
+    "ExposureSans-A1-Regular.ttf": "d714dda4a25f667af4a6d01b4c23dd29046e575800303a0f2782f4cbf7541d46",
+    "ExposureSans-A1-Medium.ttf": "675480191bb512bb8a6d3afbf9eb48b7416651a05ad78b3b91ff4b5e50d0fc4c",
+    "ExposureSans-A1-SemiBold.ttf": "e9b2f89df905442e1ed18df73bc71ab112de8b7c6c32169b8e01094fe8a90981",
+    "ExposureSans-A1-Bold.ttf": "763f64d75076fce11aa78b612c05b33cf2268702f0319a65dbf080223119fea5"
+  }
+}
