@@ -20,7 +20,8 @@ the method for converging it is [LLP 0160](../../llp/0160-parametric-type-design
 
 - `config/build-config.json` — repo-local settings for the build.
 - `specimens/` — browser-viewable proofing assets pointing at generated fonts.
-- `versions/` — preserved V1, the V2 working baseline, and the V3 proportion study,
+- `versions/` — preserved V1, the V2 working baseline, the V3 proportion study,
+  and the [V4 upright/italic refinement candidate](versions/V4.md),
   with reproducible binaries, OFL, and [an interactive comparison](versions/index.html).
 
 ## Generated locally, ignored by git
@@ -51,8 +52,11 @@ Fractional positions and device-scale outlines are rasterized directly.
 V1 remains preserved, and V3 remains a study. August's isolated lowercase
 experiments remain historical evidence, not a prohibition on this choice.
 
-[Compare the versions](versions/index.html), now opening on V2. Rebuild them
-with `.venv/fonts/bin/python scripts/fonts/build_exposure_versions.py`.
+[Compare the versions](versions/index.html), now opening on V4 for review.
+V4 adds optical spacing, stronger caption strokes, small punctuation/pair
+adjustments and a genuine matching italic. V2 remains the embedded baseline.
+Rebuild V1–V3 with `.venv/fonts/bin/python scripts/fonts/build_exposure_versions.py`
+and V4 with `.venv/fonts/bin/python scripts/fonts/build_exposure_v4.py`.
 The older `build_exposure_sans.py` command above rebuilds the upstream-derived
 source package; it does not select the working product baseline.
 

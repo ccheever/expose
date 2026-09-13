@@ -389,6 +389,116 @@ pub(crate) fn write_ppm(path: &Path, frame: &Frame) -> std::io::Result<()> {
     output.flush()
 }
 
+// @ref LLP 0092#v4-refinement-candidate — proof small text, weights, punctuation and supported scripts.
+pub(crate) fn font_details(dark: bool, scale: u32) -> (Scene, u32, u32) {
+    let (background, ink, secondary, rule) = if dark {
+        (
+            Color::rgb(24, 25, 27),
+            Color::rgb(237, 238, 240),
+            Color::rgb(168, 171, 177),
+            Color::rgb(59, 61, 65),
+        )
+    } else {
+        (
+            Color::rgb(250, 250, 249),
+            Color::rgb(32, 33, 36),
+            Color::rgb(105, 108, 115),
+            Color::rgb(222, 223, 225),
+        )
+    };
+    let mut sample = SceneBuilder::new(900, 820, background);
+    sample.text(32.0, 24.0, 400.0, "Caption to heading", 22.0, 600, ink);
+    for (i, size) in [11.0, 12.0, 13.0, 14.0, 16.0, 17.0, 20.0, 24.0, 28.0, 32.0]
+        .into_iter()
+        .enumerate()
+    {
+        let y = 74.0 + i as f32 * 61.0;
+        sample.text(
+            32.0,
+            y,
+            400.0,
+            &format!("{size:.0}px  Settings 09:41"),
+            size,
+            400,
+            ink,
+        );
+        sample.text(
+            32.0,
+            y + (size * 1.25 + 8.0).max(36.0),
+            400.0,
+            "Saved just now · Bluetooth connected",
+            11.0,
+            400,
+            secondary,
+        );
+    }
+    sample.layer(Rect::new(446.0, 28.0, 1.0, 722.0), Content::Solid(rule));
+    sample.text(478.0, 24.0, 390.0, "Weights and details", 22.0, 600, ink);
+    for (i, weight) in [400, 500, 600, 700].into_iter().enumerate() {
+        sample.text(
+            478.0,
+            74.0 + i as f32 * 39.0,
+            390.0,
+            &format!("{weight}  Available networks"),
+            17.0,
+            weight,
+            ink,
+        );
+    }
+    for (i, text) in [
+        "Il1 O0 · rn m · cl d · fi fl ft tt",
+        "a e c s g · o n H · ŕn ŕí ñ ï",
+        "9:41  12:34  100%  −12.50  €29",
+        "(Settings) [Saved] {Wi-Fi}",
+        "“A quiet word…” — isn't it?",
+        "café · naïve · Ångström · École",
+        "Ελληνικά · Καλημέρα · Ώρα",
+        "Кириллица · Привет · Йогурт",
+        "X\u{0301} · a\u{0308} · Z\u{0307} · e\u{0323} · r\u{0308}n",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        sample.text(478.0, 264.0 + i as f32 * 34.0, 390.0, text, 17.0, 400, ink);
+    }
+    for (i, text) in [
+        "We took the long way home.",
+        "There was nothing to hurry for.",
+        "The ordinary things were enough.",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        sample.text(478.0, 616.0 + i as f32 * 27.0, 390.0, text, 16.0, 400, ink);
+    }
+    sample.text(
+        32.0,
+        778.0,
+        830.0,
+        "Exposure Sans derives from Inter · © 2016 The Inter Project Authors · SIL OFL 1.1",
+        11.0,
+        400,
+        secondary,
+    );
+    let s = scale as f32;
+    if let Op::CreateSurface { rect, .. } = &mut sample.ops[0] {
+        rect.w *= s;
+        rect.h *= s;
+    }
+    for id in 1..sample.next_layer {
+        sample.ops.push(Op::SetTransform {
+            layer: LayerId(id),
+            transform: Transform {
+                sx: s,
+                sy: s,
+                tx: 0.0,
+                ty: 0.0,
+            },
+        });
+    }
+    (sample.build(), 900 * scale, 820 * scale)
+}
+
 fn render(path: PathBuf, scene: Scene, width: u32, height: u32) -> std::io::Result<()> {
     let mut backend = HeadlessBackend::with_text_rasterizer(TextRasterizer::ExposureSans);
     let frame = backend.render(&scene, width, height);

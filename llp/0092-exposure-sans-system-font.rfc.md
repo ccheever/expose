@@ -191,8 +191,10 @@ each as 14–32, and scales the complete font by 2015/2048 and 1983/2048
 respectively. Outlines, deltas, advances, kerning and anchors move together.
 This preserves coordinated optical designs; it is not the previous isolated
 lowercase shrink. The creation of these studies did not itself choose a
-default or overturn historical tournament results. Weight 100–900, named instances, coverage and
-OpenType behavior remain available. No Apple font data enters the builder.
+default or overturn historical tournament results. Weight 100–900, coverage and
+OpenType behavior remain available. V4's subsequent audit found unresolved
+named-instance labels in preserved V2; V4 repairs its own menu, while the
+historical binaries remain byte-identical. No Apple font data enters the builder.
 
 The measurable direction is smaller letterforms: regular cap height moves
 0.72754 → 0.71582 → 0.70459 em; smallest-optical-size x-height moves
@@ -223,7 +225,8 @@ not tournament evidence, a reading study, or physical-phone acceptance.
 CPU product font is now an exact copy of
 `fonts/exposure-sans/versions/ExposureSans-V2.ttf`, SHA-256
 `3b3b8bee05347277c9b75c38fd3186eda3646528649066d10240caf3f4d58816`,
-884,384 bytes. The comparison viewer opens on V2. V1's binary, images and
+884,384 bytes. The comparison viewer initially opened on V2; it now opens on
+the V4 candidate below. V1's binary, images and
 checkpoint tag remain preserved, and V3 remains an available study.
 
 V2 is the design starting point for further work as well as the embedded
@@ -238,7 +241,8 @@ must be rebased and its outputs namespaced before reuse for V2 work.
 
 ### Proposed refinement priorities after V2
 
-**Recommendation, not implemented or blanket-approved by the baseline choice.**
+**Initial recommendation; the owner subsequently authorized the feasible V4
+implementation described below.**
 Retain V2's overall proportions and the neutral brief. Prioritize ordinary
 labels, paragraphs and numbers over enlarged alphabet specimens. Investigate
 the following in order, keeping font, layout and renderer changes separable:
@@ -296,6 +300,57 @@ its [font overview](https://developer.apple.com/fonts/) also describes
 contextual number/punctuation behavior. These inform experiments, not copied
 outlines or target numbers. The next concrete proposal should be a small V2
 spacing ladder plus a separate small-text rendering comparison.
+
+### V4 refinement candidate
+
+**Owner-directed experiment, 2026-09-12:** implement the feasible refinement
+work now and produce V4. This authorizes a separately named font candidate,
+not acceptance of this entire RFC. **V2 stays the working product baseline.**
+V4's upright uses the preserved V2 binary; its genuine italic uses a pinned
+historical Inter-derived italic with the same V2 proportional transform.
+Both retain Inter attribution and SIL OFL 1.1. No Apple data enters the build.
+
+The candidate preserves V2's body/display geometry, adds optical spacing,
+word-space and bracket padding, and small `rn`/`ri`/`ft` adjustments that
+include accented forms and skip combining marks. A new optical master at 11
+adds modest stroke strength below 14. The upright regular caption master
+also has a guarded 3/1000 em terminal cutback; this tapers to zero at body
+sizes and weight endpoints. Inter's weight mapping, ordinary glyph defaults,
+tabular/proportional figures, contextual clock colons and language features
+remain intact. Glyph shifts are coordinated with composites and anchors.
+
+The font exposes `opsz` 11–32, default 14, and `wght` 100–900. The renderer
+now clamps optical size to the selected font's own range, so V2 still behaves
+as before while V4 can reach its caption design. Typographic/hhea line
+metrics remain V2's across weights and styles; Windows clipping metrics
+enclose the complete master control-point envelope with a rounding guard.
+V4 has complete Text/Display instance labels, STAT axis values and italic
+style linking. It repairs the older derivation's missing menu labels without
+altering any preserved font. A future promotion of V4 remains an owner choice.
+
+The [versioned comparison](../fonts/exposure-sans/versions/index.html) now
+opens on V4 and includes editable size/weight/italic/tabular controls plus
+1×/2× light/dark product sheets. The original twelve V1–V3 images stay
+unchanged. [V4's notes](../fonts/exposure-sans/versions/V4.md) record exact
+parameters, source provenance, reproduction commands, spacing ablations,
+rendering measurements and validation findings.
+
+**Evidence:** geometry/shaping tests cover axes, marks, numbers and metadata;
+every glyph is checked for clipping over a 7×4 size/weight grid in both
+styles. Both fonts pass OpenType Sanitizer. FontBakery still reports inherited
+rare case-pair gaps and mark/interpolation/internal-glyph warnings, plus its
+own update check and a manual-inspection warning for flattened `dcaron`; the
+full status is retained in the notes, not represented as a clean lint pass.
+Preserved font hashes and the V2 product selection are regression checks.
+
+Inspection of half/selected/1.5× spacing and a spacing-only ablation supports
+the selected middle setting as a restrained review candidate. No tournament
+win or human reading advantage is claimed. A separate 8×8/16×16/32×32
+antialiasing trial reduced numerical error with more samples but did not
+justify a renderer change on the visual/performance evidence gathered here.
+Keep sampling and blending fixed in the V4 comparison. Physical-device
+evaluation, hinting/grade design, expanded language coverage and full
+bidi/fallback integration remain future work.
 
 ### Where crispness actually comes from
 

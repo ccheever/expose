@@ -1,0 +1,124 @@
+{
+  "timings_seconds": {
+    "8": 27.789238584000003,
+    "16": 63.951501167,
+    "32": 83.88767604099999
+  },
+  "measurements": {
+    "details-trial-dark-1x.ppm": {
+      "8": {
+        "changed_pixels": 32771,
+        "max_channel_difference": 26,
+        "rms_all_channels": 1.0596457624247602,
+        "mean_absolute_changed_channels": 3.74001403680083
+      },
+      "16": {
+        "changed_pixels": 21776,
+        "max_channel_difference": 13,
+        "rms_all_channels": 0.6080790759445897,
+        "mean_absolute_changed_channels": 2.653517634092579
+      }
+    },
+    "details-trial-dark-2x.ppm": {
+      "8": {
+        "changed_pixels": 66634,
+        "max_channel_difference": 24,
+        "rms_all_channels": 0.7860597338301024,
+        "mean_absolute_changed_channels": 3.8235585436864064
+      },
+      "16": {
+        "changed_pixels": 40684,
+        "max_channel_difference": 13,
+        "rms_all_channels": 0.43318751455256377,
+        "mean_absolute_changed_channels": 2.771154917576115
+      }
+    },
+    "details-trial-light-1x.ppm": {
+      "8": {
+        "changed_pixels": 33442,
+        "max_channel_difference": 27,
+        "rms_all_channels": 1.0709905587232948,
+        "mean_absolute_changed_channels": 3.681159420289855
+      },
+      "16": {
+        "changed_pixels": 22953,
+        "max_channel_difference": 13,
+        "rms_all_channels": 0.6106240976393629,
+        "mean_absolute_changed_channels": 2.5153719920417084
+      }
+    },
+    "details-trial-light-2x.ppm": {
+      "8": {
+        "changed_pixels": 68561,
+        "max_channel_difference": 25,
+        "rms_all_channels": 0.7904371424990704,
+        "mean_absolute_changed_channels": 3.7270946067492208
+      },
+      "16": {
+        "changed_pixels": 43332,
+        "max_channel_difference": 14,
+        "rms_all_channels": 0.4348851721061502,
+        "mean_absolute_changed_channels": 2.607357149450752
+      }
+    },
+    "trial-dark-1x.ppm": {
+      "8": {
+        "changed_pixels": 22571,
+        "max_channel_difference": 21,
+        "rms_all_channels": 1.0811230030099686,
+        "mean_absolute_changed_channels": 3.8682232363061746
+      },
+      "16": {
+        "changed_pixels": 14625,
+        "max_channel_difference": 12,
+        "rms_all_channels": 0.6222749019845222,
+        "mean_absolute_changed_channels": 2.812672364672365
+      }
+    },
+    "trial-dark-2x.ppm": {
+      "8": {
+        "changed_pixels": 43923,
+        "max_channel_difference": 23,
+        "rms_all_channels": 0.8076282622355943,
+        "mean_absolute_changed_channels": 4.0738261654865715
+      },
+      "16": {
+        "changed_pixels": 26210,
+        "max_channel_difference": 13,
+        "rms_all_channels": 0.4174291873321529,
+        "mean_absolute_changed_channels": 2.8001271779219126
+      }
+    },
+    "trial-light-1x.ppm": {
+      "8": {
+        "changed_pixels": 23152,
+        "max_channel_difference": 22,
+        "rms_all_channels": 1.0927492365577043,
+        "mean_absolute_changed_channels": 3.7975120939875606
+      },
+      "16": {
+        "changed_pixels": 15565,
+        "max_channel_difference": 13,
+        "rms_all_channels": 0.6282184057012445,
+        "mean_absolute_changed_channels": 2.661762501338473
+      }
+    },
+    "trial-light-2x.ppm": {
+      "8": {
+        "changed_pixels": 45124,
+        "max_channel_difference": 23,
+        "rms_all_channels": 0.8159318181078407,
+        "mean_absolute_changed_channels": 3.990847442602606
+      },
+      "16": {
+        "changed_pixels": 28029,
+        "max_channel_difference": 13,
+        "rms_all_channels": 0.41958955648723495,
+        "mean_absolute_changed_channels": 2.6264820959244592
+      }
+    }
+  },
+  "method": "Debug binary, one timed invocation per setting, 8 scenes; build time excluded. Shared host, not a controlled performance benchmark. 32x32 is a numerical reference, not perceptual ground truth.",
+  "scope": "Pre-release V4 upright geometry. Subsequent edits corrected metadata, composite flags and specimen spacing; the small-text outlines are unchanged.",
+  "decision": "Keep 8x8 for this font candidate. Denser sampling reduces numerical error, with no compelling visual change at UI scale to justify a renderer change here."
+}

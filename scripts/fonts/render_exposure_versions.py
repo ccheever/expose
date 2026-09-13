@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render preserved V1 and V2/V3 studies with the same product compositor.
+"""Render preserved versions and V4 with the same product compositor.
 
 @ref LLP 0092#preserved-versions-and-san-francisco-studies — control rendering and layout.
 """
@@ -36,7 +36,7 @@ def main():
     sources += sorted(OUTPUT.glob("*.ttf"))
     manifest = {
         "comparison": "same compositor, layout, colors, requested weights and logical sizes; font changes only",
-        "logical_dimensions": [900, 580], "device_scales": [1, 2],
+        "logical_dimensions": [900, 580], "detail_dimensions": [900, 820], "device_scales": [1, 2],
         "sources_sha256": {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},
         "images_sha256": images,
     }

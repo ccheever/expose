@@ -65,8 +65,10 @@ impl FontFaces {
         );
         // Optical size follows logical text size; device density must not select a display cut.
         let size = run.scale * f32::from(run.face.units_per_em());
-        run.face
-            .set_variation(Tag::from_bytes(b"opsz"), size.clamp(14.0, 32.0));
+        // @ref LLP 0092#v4-refinement-candidate — V4 adds an 11px caption master.
+        // The font parser clamps to the selected face's declared axis range:
+        // V1–V3 still resolve below 14 to 14; V4 can use its 11–14 interval.
+        run.face.set_variation(Tag::from_bytes(b"opsz"), size);
         run
     }
 }
@@ -478,6 +480,34 @@ mod tests {
             }
         }
         assert_eq!(EMBEDDED_BYTES, VARIABLE_BYTES.len());
+    }
+
+    #[cfg(feature = "font-harness")]
+    #[test]
+    fn optical_size_uses_the_selected_fonts_declared_range() {
+        let v2 = FontFaces::new();
+        let v4 = FontFaces::from_bytes(include_bytes!(
+            "../../../fonts/exposure-sans/versions/ExposureSans-V4.ttf"
+        ))
+        .unwrap();
+        assert_eq!(v2.run(11.0, 400).face.variation_coordinates()[0].get(), 0);
+        assert_eq!(
+            v4.run(11.0, 400).face.variation_coordinates()[0].get(),
+            -16384
+        );
+        assert_eq!(v4.run(14.0, 400).face.variation_coordinates()[0].get(), 0);
+        assert_eq!(
+            v4.run(32.0, 400).face.variation_coordinates()[0].get(),
+            16384
+        );
+        assert_eq!(
+            v4.run(8.0, 400).face.variation_coordinates()[0].get(),
+            -16384
+        );
+        assert_eq!(
+            v4.run(48.0, 400).face.variation_coordinates()[0].get(),
+            16384
+        );
     }
 
     #[test]

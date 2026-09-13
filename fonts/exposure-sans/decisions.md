@@ -14,6 +14,29 @@ Result: <winner, margins, judge agreement, anchor outcomes>
 Rationale: <one paragraph>
 ```
 
+## V4 refinement candidate over V2 — 2026-09-12
+
+The owner requested the feasible next refinements as V4. V4 is a separate
+upright/italic candidate; the V2 working product baseline is preserved.
+Derived from Inter, © 2016 The Inter Project Authors, SIL OFL 1.1.
+
+Implemented optical spacing, selective mark-aware pair kerning, bracket and
+word-space padding, an 11px caption master with slightly stronger strokes,
+a small guarded upright caption aperture change, genuine italic, stable
+line metrics, expanded clipping bounds and repaired variable-font naming.
+Body/display proportions remain V2's. Existing numbers, punctuation and
+language shaping features are retained and exercised by regression tests.
+
+Evidence includes half/selected/1.5× spacing and a spacing-only ablation,
+1×/2× light/dark product sheets, all-glyph clipping checks and OpenType
+Sanitizer passes. FontBakery's remaining inherited coverage/outline warnings
+and tool-version failures are recorded explicitly. A separate sampling trial
+at 8×8/16×16/32×32 did not justify changing the renderer in this font pass.
+No new tournament win, human reading benefit or physical-device acceptance
+is claimed. The aperture intervention is still experimental, not a new
+frozen optimum. See [the V4 notes](versions/V4.md) and LLP 0092
+§ V4 refinement candidate for parameters, limitations and reproduction.
+
 ## V2 selected as working baseline — 2026-09-12
 
 Owner explicitly selected V2 after comparing the three versions. The product

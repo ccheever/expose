@@ -4,22 +4,48 @@
     900,
     580
   ],
+  "detail_dimensions": [
+    900,
+    820
+  ],
   "device_scales": [
     1,
     2
   ],
   "sources_sha256": {
-    "product/backend-headless/src/exposure_sans.rs": "2988892a4e07134907535441d6eeccfec4cdbca20ceb4e170126b047e67b5bef",
+    "product/backend-headless/src/exposure_sans.rs": "af3941d6d5b0588d2108b070b0dd5249ab00a6d3adcbcab0816e6fbcb0727282",
     "product/backend-headless/src/font5x7.rs": "4f4618ddd263c9e027d4b5db068b21c5e67f50ee2954de3866c0f19a47bbb962",
-    "product/backend-headless/src/font_harness.rs": "d986f956e5a93e67208bca3bb1e9caba01a82486577dc78cc1d8ac42ba346e3b",
+    "product/backend-headless/src/font_harness.rs": "f9f9e087c05788b0ebfa4a43462e9b291a40ceb07aa4127b82bfc730a2259aa5",
     "product/backend-headless/src/lib.rs": "01b411e0382684c35628c37f0f0108ffa594c4b808fd1e25ff572e121bc1256a",
-    "product/backend-headless/examples/render_font_versions.rs": "c4fc3aea10542aaeae471257ce5038872f92e47f85d7a5e7fa9bfc9bda90c832",
-    "product/backend-headless/examples/render_text_samples.rs": "a68889d68e3f7a8b5012049eabe7c6077924dee02f2f67cb3f91c7d2ee64f3a9",
+    "product/backend-headless/examples/render_font_versions.rs": "e1c8a39a0b4dd9266182e31bb2a5cb4e5e0c8371336ab5036e849e8d28e901a7",
+    "product/backend-headless/examples/render_text_samples.rs": "a58caaf3d9788af659fdb840ebec5d3de656e3dc593831925f2f6d1e5b724652",
     "fonts/exposure-sans/versions/ExposureSans-QuietV1.ttf": "0f0b1c0d12a6b11bbad276303b244180d3d9c3d05473174c6d84a5b6b432928a",
     "fonts/exposure-sans/versions/ExposureSans-V2.ttf": "3b3b8bee05347277c9b75c38fd3186eda3646528649066d10240caf3f4d58816",
-    "fonts/exposure-sans/versions/ExposureSans-V3.ttf": "b1b29b157299d9148aff51dabda3d4c7d160ff74112ee48c3ace0e8ec3f86295"
+    "fonts/exposure-sans/versions/ExposureSans-V3.ttf": "b1b29b157299d9148aff51dabda3d4c7d160ff74112ee48c3ace0e8ec3f86295",
+    "fonts/exposure-sans/versions/ExposureSans-V4.ttf": "f4512ce4a906d2098f78649aaa3df48bf0d873642b3fe0a4c12b466aee0e56b2",
+    "fonts/exposure-sans/versions/ExposureSans-V4Italic.ttf": "da7981d7ac4c6cc1af47137be2c2c0772036da05814c554c2fed5d0ef9cdfc5c"
   },
   "images_sha256": {
+    "details-v1-dark-1x.png": "ff5c111836bce118e0d65c383e6c679df663c69a614722ec6e01a12a2d66e3b9",
+    "details-v1-dark-2x.png": "b39219fd5fde97fa374a15c750e88b4131ec791a1c1b44008f9eceec5cbea513",
+    "details-v1-light-1x.png": "277cb1710964c8fdfa0eee1b59fa5fda8a0f8228143c0b8e6ae7f31bf7748da6",
+    "details-v1-light-2x.png": "2e3d0fe8c952fa33cb75999dfa443a7046f29fd095eb6f9828623eb6c8c9d8aa",
+    "details-v2-dark-1x.png": "948c90fd91673bfd0d3755b4718c42c3f26ce06a14313cfb2eb995750a5b2256",
+    "details-v2-dark-2x.png": "7417883d872de81e13e594681129e8e73587854a271a527b5db4081f1e62675f",
+    "details-v2-light-1x.png": "d2b52998abd019f757d00aabad06a75225016c6d984b6e75c484ab3fec4656a6",
+    "details-v2-light-2x.png": "74875da8121cdcd0decbe100f6c9a94cf2447d7fd4f11b6e032c2c26d2611835",
+    "details-v3-dark-1x.png": "f3b70b29d65aa45287c010afaedc9af8ced267ff84d0ed0fdd97656b124ee09a",
+    "details-v3-dark-2x.png": "d5dd0a33d7ef58465627180e22a8a2a1c449fce0428c22f8e4d1d8c50e153da1",
+    "details-v3-light-1x.png": "3c90b2eecc261df79f3a152485254fa93ceed206f4fa913d6466bc00add0a78b",
+    "details-v3-light-2x.png": "467333d1cd9547b6f825a4ac2cc5051688f612b30cde81a83abd7b48c24b7abb",
+    "details-v4-dark-1x.png": "b38d25e893a821719e05b861b38926a7204f783932a8901a723baf59505d2add",
+    "details-v4-dark-2x.png": "eb527c8af2222a3bdabd5b0058f685cc9ca9b4ca5042ef1e4252f885fae27e87",
+    "details-v4-italic-dark-1x.png": "27aeb46f8bbd75f748967730e12f3869e5b75cc3be6a328bab1c86785686bd6e",
+    "details-v4-italic-dark-2x.png": "73ba38576310ce6da97d84a4835eb3e454373517317ab52b6292bb04d28221c4",
+    "details-v4-italic-light-1x.png": "e2142d7cfe3cab94b34f367af66c12475037579e9a97e014944d5c68556377d8",
+    "details-v4-italic-light-2x.png": "b961ef0c7c51ea736531f346e254ca9fea912b9465ed05e8e597ca3ec8abe1a5",
+    "details-v4-light-1x.png": "1db214836397844f373faa4d9d20c41ea5d2a7fa542e07e4885a18f223bfe047",
+    "details-v4-light-2x.png": "65835ef7658f89a268912b8951f0f0928262cfddbef00573047f60db6d09c494",
     "v1-dark-1x.png": "28cb8c9cb974ff5e2d4f82bf47f3cd30ba4561c7d4f6379a3212bb8e7cf6f06c",
     "v1-dark-2x.png": "1cff681cc36a711c67da177baf79c9e4399d3166d7986ad5c84d7ef81ab9eb4c",
     "v1-light-1x.png": "62733a225964e0d9c5fe8e8e4bcb5ea54c02603986b78b887ca32e5ace4f9928",
@@ -31,6 +57,10 @@
     "v3-dark-1x.png": "c783614b0ed04fcbc4f0b16f7d78ae2ca0775abee84df81fa30e0e159e7db882",
     "v3-dark-2x.png": "d203985d54c82b09af301fce91ad7e20babeb0d04b0aed3760a44522eb3004cb",
     "v3-light-1x.png": "a95467460683e35eadd21a7e185252808d642cb3f91e4b4a6572535e22c0dcec",
-    "v3-light-2x.png": "6669c09a3f1cb85732ec6446a8bfb199f4ec1132760553bac3d043abb93fe562"
+    "v3-light-2x.png": "6669c09a3f1cb85732ec6446a8bfb199f4ec1132760553bac3d043abb93fe562",
+    "v4-dark-1x.png": "85af86d294010a33c1591d88c57f413f3300f7e91d448ffa8e9e8a23e35c2c5a",
+    "v4-dark-2x.png": "5f989084d16b10675c90d9351a25441d4dbc28a03290c80a905bb59dbcedad97",
+    "v4-light-1x.png": "ed4f08e90d0653e102a854d32d045583b65af801d9ca055101a951dc4d37fd01",
+    "v4-light-2x.png": "1e7144ac3adf2db1bec6d3114eb5138990398656d7fc1a579de6554057a89eb9"
   }
 }

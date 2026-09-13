@@ -5,8 +5,9 @@ Authors, created by Rasmus Andersson and contributors, under SIL OFL 1.1.**
 Keep the accompanying [OFL.txt](OFL.txt) with every font distribution.
 
 [Open the comparison](index.html). **V2 is the owner-selected working baseline
-and the product font as of 2026-09-12.** V1 is the saved original, and V3 is
-the “two steps further” study. V2/V3 are actual variable font binaries with
+and the product font as of 2026-09-12.** **[V4](V4.md) is the new refinement
+candidate**, with upright and genuine italic fonts; the comparison opens on V4.
+V1 is the saved original, and V3 is the “two steps further” study. These are actual variable font binaries with
 separate family and PostScript names. No Apple outlines or font files are included.
 
 | Version | File | Proportional scale | Source optical range mapped onto exposed 14–32 |
@@ -14,13 +15,16 @@ separate family and PostScript names. No Apple outlines or font files are includ
 | V1, saved original | `ExposureSans-QuietV1.ttf` | 100% | 14–32 |
 | V2, working baseline | `ExposureSans-V2.ttf` | 2015/2048 ≈ 98.39% | 14.75–29.5 |
 | V3, two steps | `ExposureSans-V3.ttf` | 1983/2048 ≈ 96.83% | 15.5–27 |
+| V4, refinement candidate | `ExposureSans-V4.ttf`, `ExposureSans-V4Italic.ttf` | V2 proportions | V2 range plus a new caption master at 11 |
 
 The transform scales outlines, variation deltas, advances, kerning and mark
 anchors together. It preserves Inter's coordinated optical designs, with a
 gentler change across sizes. It does not independently compress lowercase
 letters, thin just their crossbars, or substitute stylistic alternates.
-All versions retain `wght` 100–900, exposed `opsz` 14–32, named instances,
-glyph coverage and OpenType features. Italic is outside this study.
+V1–V3 retain `wght` 100–900, exposed `opsz` 14–32, glyph coverage and OpenType
+features. V4 extends `opsz` to 11–32 and includes italic. V4's release audit
+also found unresolved named-instance labels in preserved V2; V4 reconstructs
+its own complete Text/Display weight menu without rewriting the saved copies.
 
 At weight 400, the cap height changes from 0.72754 em (V1), through 0.71582
 (V2), to 0.70459 (V3). At the smallest optical size, x-height changes from
@@ -77,15 +81,18 @@ From the repo root, use the font environment with **fontTools 4.60.2**
 ```sh
 .venv/fonts/bin/python scripts/fonts/build_exposure_versions.py
 .venv/fonts/bin/python scripts/fonts/test_build_exposure_versions.py
+.venv/fonts/bin/python scripts/fonts/build_exposure_v4.py
+.venv/fonts/bin/python scripts/fonts/test_exposure_v4.py
 .venv/fonts/bin/python scripts/fonts/render_exposure_versions.py
 python3 -m http.server 8776 --bind 127.0.0.1 --directory fonts/exposure-sans/versions
 ```
 
 Open `http://127.0.0.1:8776/`. Build and render scripts accept `--output DIR`
 for verification without overwriting saved artifacts. The render example
-embeds the three tracked fonts, not arbitrary files from that output directory.
+embeds the five tracked font files, not arbitrary files from that output directory.
 `manifest.json` records font hashes, parameters and measured heights;
-`renders.json` records compositor inputs and all twelve image hashes.
+`v4-manifest.json` records V4's sources, parameters, masters and hashes;
+`renders.json` records compositor inputs and all 36 image hashes.
 
 The top comparison holds renderer, content, layout, sizes, colors and requested
 weights fixed at 1×/2× in light/dark themes. Its native system reference and

@@ -15,29 +15,53 @@ fn main() -> std::io::Result<()> {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("target/font-versions"));
     std::fs::create_dir_all(&output)?;
-    let fonts: [(&str, &[u8]); 3] = [
-        (
-            "v1",
-            include_bytes!("../../../fonts/exposure-sans/versions/ExposureSans-QuietV1.ttf"),
-        ),
-        (
-            "v2",
-            include_bytes!("../../../fonts/exposure-sans/versions/ExposureSans-V2.ttf"),
-        ),
-        (
-            "v3",
-            include_bytes!("../../../fonts/exposure-sans/versions/ExposureSans-V3.ttf"),
-        ),
-    ];
+    // An optional trial file is held for this short-lived proof process only.
+    // Production continues to embed its selected font and never loads a path.
+    let trial = std::env::args_os().nth(2);
+    let fonts: Vec<(&str, &'static [u8])> = if let Some(path) = trial {
+        let bytes: &'static [u8] = Box::leak(std::fs::read(path)?.into_boxed_slice());
+        vec![("trial", bytes)]
+    } else {
+        vec![
+            (
+                "v1",
+                include_bytes!("../../../fonts/exposure-sans/versions/ExposureSans-QuietV1.ttf"),
+            ),
+            (
+                "v2",
+                include_bytes!("../../../fonts/exposure-sans/versions/ExposureSans-V2.ttf"),
+            ),
+            (
+                "v3",
+                include_bytes!("../../../fonts/exposure-sans/versions/ExposureSans-V3.ttf"),
+            ),
+            (
+                "v4",
+                include_bytes!("../../../fonts/exposure-sans/versions/ExposureSans-V4.ttf"),
+            ),
+            (
+                "v4-italic",
+                include_bytes!("../../../fonts/exposure-sans/versions/ExposureSans-V4Italic.ttf"),
+            ),
+        ]
+    };
     for (version, bytes) in fonts {
         let mut backend = HeadlessBackend::with_study_font(bytes).expect("valid study font");
         for dark in [false, true] {
             for density in [1, 2] {
-                let (scene, width, height) = samples::quiet_ui(dark, density);
-                let frame = backend.render(&scene, width, height);
                 let theme = if dark { "dark" } else { "light" };
+                if version != "v4-italic" {
+                    let (scene, width, height) = samples::quiet_ui(dark, density);
+                    let frame = backend.render(&scene, width, height);
+                    samples::write_ppm(
+                        &output.join(format!("{version}-{theme}-{density}x.ppm")),
+                        &frame,
+                    )?;
+                }
+                let (scene, width, height) = samples::font_details(dark, density);
+                let frame = backend.render(&scene, width, height);
                 samples::write_ppm(
-                    &output.join(format!("{version}-{theme}-{density}x.ppm")),
+                    &output.join(format!("details-{version}-{theme}-{density}x.ppm")),
                     &frame,
                 )?;
             }

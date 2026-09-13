@@ -2,13 +2,16 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Exposure Sans — V1, V2, V3</title>
+<title>Exposure Sans — V4</title>
 <style>
   @font-face { font-family: ExposureV1; src: url('ExposureSans-QuietV1.ttf'); font-weight: 100 900; }
   @font-face { font-family: ExposureV2; src: url('ExposureSans-V2.ttf'); font-weight: 100 900; }
   @font-face { font-family: ExposureV3; src: url('ExposureSans-V3.ttf'); font-weight: 100 900; }
+  @font-face { font-family: ExposureV4; src: url('ExposureSans-V4.ttf'); font-weight: 100 900; font-style: normal; }
+  @font-face { font-family: ExposureV4; src: url('ExposureSans-V4Italic.ttf'); font-weight: 100 900; font-style: italic; }
+  #detail-image { height: 820px; }
   h2 { font: 600 18px/1.4 system-ui, sans-serif; margin: 28px 0 8px; }
-  #live-proof { font: 400 24px/1.5 ExposureV2, sans-serif; font-optical-sizing: auto; background: white; padding: 20px; border: 1px solid #d6d8db; border-radius: 10px; }
+  #live-proof { font: 400 16px/1.5 ExposureV4, sans-serif; font-optical-sizing: auto; font-synthesis: none; background: white; padding: 20px; border: 1px solid #d6d8db; border-radius: 10px; }
   #live-proof:focus-visible { outline: 3px solid #5896e8; outline-offset: 2px; }
   * { box-sizing: border-box; }
   body { margin: 0; padding: 28px; background: #f1f2f3; color: #202124; font: 15px/1.5 system-ui, sans-serif; }
@@ -39,34 +42,49 @@
   @media (max-width: 600px) { body { padding: 16px; } }
 </style>
 <main>
-  <h1>Exposure Sans: three preserved versions</h1>
+  <h1>Exposure Sans V4</h1>
   <p>Exposure Sans is derived from <a href="https://rsms.me/inter/">Inter</a>,
-    © 2016 The Inter Project Authors, under SIL OFL 1.1. Same words, layout, colors, and requested weights in all three product renders. V2 is the working baseline. V1 is preserved; V3 explores a further step.</p>
+    © 2016 The Inter Project Authors, under SIL OFL 1.1. Same words, layout, colors, and requested weights in all four product renders. V4 refines V2 with optical spacing, stronger small text, and a genuine italic. V2 remains the working product baseline.</p>
   <div class="controls">
     <div class="group" role="group" aria-label="Typography version">
       <button type="button" data-version="v1" aria-pressed="false">V1 · Saved original</button>
-      <button type="button" data-version="v2" aria-pressed="true">V2 · Working baseline</button>
+      <button type="button" data-version="v2" aria-pressed="false">V2 · Working baseline</button>
       <button type="button" data-version="v3" aria-pressed="false">V3 · Two steps</button>
+      <button type="button" data-version="v4" aria-pressed="true">V4 · Refinement</button>
       <button type="button" data-version="reference" aria-pressed="false">System reference</button>
     </div>
     <label>Theme <select id="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
     <label>Density <select id="density"><option value="1">1×</option><option value="2" selected>2×</option></select></label>
   </div>
   <div class="viewport">
-    <img id="specimen" src="v2-light-2x.png" alt="Settings and a reading passage rendered with the V2 Exposure Sans typography" width="900" height="580">
+    <img id="specimen" src="v4-light-2x.png" alt="Settings and a reading passage rendered with the V4 Exposure Sans typography" width="900" height="580">
     <div id="reference" hidden aria-label="The same content using this computer’s native system font"></div>
   </div>
   <p id="caption" aria-live="polite"></p>
   <p><a href="ExposureSans-QuietV1.ttf" download>Download V1</a> ·
     <a href="ExposureSans-V2.ttf" download>Download V2</a> ·
     <a href="ExposureSans-V3.ttf" download>Download V3</a> ·
+    <a href="ExposureSans-V4.ttf" download>Download V4</a> ·
+    <a href="ExposureSans-V4Italic.ttf" download>V4 Italic</a> ·
+    <a href="V4.md">V4 changes and checks</a> ·
     <a href="OFL.txt" download>Font license</a> · <a href="README.md">Build and restore notes</a></p>
   <section aria-label="Editable browser proof">
     <h2>Try your own words</h2>
     <p>This editable passage follows the version buttons and uses your browser’s renderer.
       The fixed images above use Expose’s renderer.</p>
+    <div class="controls">
+      <label>Size <select id="proof-size"><option>11</option><option>12</option><option>13</option><option>14</option><option selected>16</option><option>17</option><option>20</option><option>24</option><option>32</option></select></label>
+      <label>Weight <select id="proof-weight"><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option></select></label>
+      <label>Style <select id="proof-style"><option value="normal">Upright</option><option value="italic">Italic</option></select></label>
+      <label><input type="checkbox" id="tabular"> Aligned numbers</label>
+    </div>
     <div id="live-proof" role="textbox" aria-label="Editable font proof" aria-multiline="true" contenteditable="true" spellcheck="false">Settings, notifications, and the ordinary things.<br>We took the long way home along the river.<br>Aa Bb Gg Rr 0123456789 — café, naïve, Ångström</div>
   </section>
+  <details id="detail-card">
+    <summary>Sizes, weights, punctuation, and language proof</summary>
+    <p>Fixed Expose renders, 11–32px and weights 400–700. The style selector also shows V4’s italic sheet.</p>
+    <div class="viewport"><img id="detail-image" src="details-v4-light-2x.png" alt="V4 sizes, weights, punctuation, accents, Greek and Cyrillic" width="900" height="820"></div>
+  </details>
   <details>
     <summary>What to compare</summary>
     <p>Look at the heading weight, the rhythm of “Bluetooth” and “Notifications,” and the paragraph as a whole.
@@ -75,9 +93,13 @@
       spacing, and anchors together, with a remapped optical-size range. V3’s capital height is about
       3.2% smaller than V1’s. The design remains derived from Inter; these are proportion studies,
       with no Apple outlines included. They do not reproduce every San Francisco letterform or its spacing.</p>
+    <p>V4 keeps V2’s body and heading proportions, adds optical spacing and restrained pair adjustments,
+      and introduces an 11px caption master with stronger strokes. A small aperture refinement tapers
+      around the upright caption design. Its italic starts from Inter’s actual italic. Features for
+      clock colons, tabular numbers, and accents are preserved.</p>
     <p>The system reference uses San Francisco on macOS, or your platform’s default elsewhere.
       It is browser-rendered and is a visual direction reference, not a controlled renderer comparison.
-      No Apple font files are included. Density selection applies to the three product renders;
+      No Apple font files are included. Density selection applies to the four product renders;
       the reference always uses the browser’s native density.</p>
   </details>
 </main>
@@ -87,7 +109,11 @@
   const theme = document.getElementById('theme');
   const density = document.getElementById('density');
   const caption = document.getElementById('caption');
-  let version = 'v2';
+  let version = 'v4';
+  const proofSize = document.getElementById('proof-size');
+  const proofWeight = document.getElementById('proof-weight');
+  const proofStyle = document.getElementById('proof-style');
+  const tabular = document.getElementById('tabular');
   function text(x, y, size, weight, content, tone = '') {
     const el = document.createElement('span');
     el.className = 'text ' + tone;
@@ -122,10 +148,25 @@
     }
     document.querySelectorAll('[data-version]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.version===version)));
     caption.textContent = isReference ? 'Native system font, rendered by this browser. San Francisco is the direction reference on macOS.' :
-      ({v1: 'V1: the saved original, preserved as a reference.', v2: 'V2: the working baseline and product font. Slightly smaller letterforms with a gentler change from text to display proportions.', v3: 'V3: two steps toward San Francisco’s proportions. Smaller, quieter letterforms; spacing also becomes more compact.'})[version];
-    document.getElementById('live-proof').style.fontFamily = isReference ? '-apple-system, BlinkMacSystemFont, system-ui, sans-serif' : 'Exposure' + version.toUpperCase();
+      ({v1: 'V1: the saved original, preserved as a reference.', v2: 'V2: the working baseline and product font. Slightly smaller letterforms with a gentler change from text to display proportions.', v3: 'V3: two steps toward San Francisco’s proportions. Smaller, quieter letterforms; spacing also becomes more compact.', v4: 'V4: V2 proportions, more even spacing, dedicated caption behavior, and a matching italic. V2 is preserved as the product baseline.'})[version];
+    const proof = document.getElementById('live-proof');
+    const supportsItalic = version === 'v4' || isReference;
+    proofStyle.disabled = !supportsItalic;
+    if (!supportsItalic) proofStyle.value = 'normal';
+    Object.assign(proof.style, {
+      fontFamily: isReference ? '-apple-system, BlinkMacSystemFont, system-ui, sans-serif' : 'Exposure' + version.toUpperCase(),
+      fontSize: proofSize.value + 'px', fontWeight: proofWeight.value, fontStyle: proofStyle.value,
+      fontFeatureSettings: tabular.checked ? '"tnum" 1' : 'normal',
+      color: theme.value === 'dark' ? '#edeef0' : '#202124', background: theme.value === 'dark' ? '#18191b' : '#fafaf9'
+    });
+    document.getElementById('detail-card').hidden = isReference;
+    if (!isReference) {
+      const style = version === 'v4' && proofStyle.value === 'italic' ? 'v4-italic' : version;
+      document.getElementById('detail-image').src = `details-${style}-${theme.value}-${density.value}x.png`;
+      document.getElementById('detail-image').alt = `${style.toUpperCase()} sizes, weights, punctuation and language proof, ${theme.value}, ${density.value}×`;
+    }
   }
   document.querySelectorAll('[data-version]').forEach(b=>b.addEventListener('click',()=>{version=b.dataset.version;update();}));
-  theme.addEventListener('change',update); density.addEventListener('change',update); update();
+  [theme, density, proofSize, proofWeight, proofStyle, tabular].forEach(el=>el.addEventListener('change',update)); update();
 </script>
 </html>

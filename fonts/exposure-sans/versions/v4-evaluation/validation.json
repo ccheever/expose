@@ -1,0 +1,279 @@
+{
+  "fontbakery_version": "0.12.10",
+  "profile": "universal",
+  "summary": {
+    "(not finished)": 0,
+    "FAIL": 4,
+    "INFO": 6,
+    "PASS": 148,
+    "SKIP": 39,
+    "WARN": 7
+  },
+  "findings": [
+    {
+      "key": [
+        "<Section: OpenType Specification Checks>",
+        "<FontBakeryCheck:com.google.fonts/check/gdef_mark_chars>",
+        [
+          [
+            "font",
+            0
+          ]
+        ]
+      ],
+      "result": "WARN",
+      "logs": [
+        {
+          "message": {
+            "code": "mark-chars",
+            "message": "The following mark characters could be in the GDEF mark glyph class:\n\t uni0488 (U+0488), uni0489 (U+0489), uni20DD (U+20DD) and uni20DE (U+20DE)"
+          },
+          "status": "WARN"
+        }
+      ]
+    },
+    {
+      "key": [
+        "<Section: OpenType Specification Checks>",
+        "<FontBakeryCheck:com.google.fonts/check/gdef_mark_chars>",
+        [
+          [
+            "font",
+            1
+          ]
+        ]
+      ],
+      "result": "WARN",
+      "logs": [
+        {
+          "message": {
+            "code": "mark-chars",
+            "message": "The following mark characters could be in the GDEF mark glyph class:\n\t uni0488 (U+0488), uni0489 (U+0489), uni20DD (U+20DD) and uni20DE (U+20DE)"
+          },
+          "status": "WARN"
+        }
+      ]
+    },
+    {
+      "key": [
+        "<Section: Universal Profile Checks>",
+        "<FontBakeryCheck:com.google.fonts/check/alt_caron>",
+        [
+          [
+            "font",
+            0
+          ]
+        ]
+      ],
+      "result": "WARN",
+      "logs": [
+        {
+          "message": {
+            "code": "decomposed-outline",
+            "message": "dcaron is decomposed and therefore could not be checked. Please check manually."
+          },
+          "status": "WARN"
+        },
+        {
+          "message": {
+            "code": null,
+            "message": "Looks good!"
+          },
+          "status": "PASS"
+        }
+      ]
+    },
+    {
+      "key": [
+        "<Section: Universal Profile Checks>",
+        "<FontBakeryCheck:com.google.fonts/check/case_mapping>",
+        [
+          [
+            "font",
+            0
+          ]
+        ]
+      ],
+      "result": "FAIL",
+      "logs": [
+        {
+          "message": {
+            "code": "missing-case-counterparts",
+            "message": "The following glyphs lack their case-swapping counterparts:\n\n| Glyph present in the font | Missing case-swapping counterpart |\n| :--- | :--- |\n| U+01C6: LATIN SMALL LETTER DZ WITH CARON | U+01C4: LATIN CAPITAL LETTER DZ WITH CARON |\n| U+023A: LATIN CAPITAL LETTER A WITH STROKE | U+2C65: LATIN SMALL LETTER A WITH STROKE |\n| U+023E: LATIN CAPITAL LETTER T WITH DIAGONAL STROKE | U+2C66: LATIN SMALL LETTER T WITH DIAGONAL STROKE |\n| U+0265: LATIN SMALL LETTER TURNED H | U+A78D: LATIN CAPITAL LETTER TURNED H |\n| U+0266: LATIN SMALL LETTER H WITH HOOK | U+A7AA: LATIN CAPITAL LETTER H WITH HOOK |\n| U+026A: LATIN LETTER SMALL CAPITAL I | U+A7AE: LATIN CAPITAL LETTER SMALL CAPITAL I |\n| U+026C: LATIN SMALL LETTER L WITH BELT | U+A7AD: LATIN CAPITAL LETTER L WITH BELT |\n| U+029D: LATIN SMALL LETTER J WITH CROSSED-TAIL | U+A7B2: LATIN CAPITAL LETTER J WITH CROSSED-TAIL |\n| U+0376: GREEK CAPITAL LETTER PAMPHYLIAN DIGAMMA | U+0377: GREEK SMALL LETTER PAMPHYLIAN DIGAMMA |\n| U+03FA: GREEK CAPITAL LETTER SAN | U+03FB: GREEK SMALL LETTER SAN |\n| U+052F: CYRILLIC SMALL LETTER EL WITH DESCENDER | U+052E: CYRILLIC CAPITAL LETTER EL WITH DESCENDER |\n| U+2132: TURNED CAPITAL F | U+214E: TURNED SMALL F |\n\n"
+          },
+          "status": "FAIL"
+        }
+      ]
+    },
+    {
+      "key": [
+        "<Section: Universal Profile Checks>",
+        "<FontBakeryCheck:com.google.fonts/check/case_mapping>",
+        [
+          [
+            "font",
+            1
+          ]
+        ]
+      ],
+      "result": "FAIL",
+      "logs": [
+        {
+          "message": {
+            "code": "missing-case-counterparts",
+            "message": "The following glyphs lack their case-swapping counterparts:\n\n| Glyph present in the font | Missing case-swapping counterpart |\n| :--- | :--- |\n| U+01C6: LATIN SMALL LETTER DZ WITH CARON | U+01C4: LATIN CAPITAL LETTER DZ WITH CARON |\n| U+023A: LATIN CAPITAL LETTER A WITH STROKE | U+2C65: LATIN SMALL LETTER A WITH STROKE |\n| U+023E: LATIN CAPITAL LETTER T WITH DIAGONAL STROKE | U+2C66: LATIN SMALL LETTER T WITH DIAGONAL STROKE |\n| U+0265: LATIN SMALL LETTER TURNED H | U+A78D: LATIN CAPITAL LETTER TURNED H |\n| U+0266: LATIN SMALL LETTER H WITH HOOK | U+A7AA: LATIN CAPITAL LETTER H WITH HOOK |\n| U+026A: LATIN LETTER SMALL CAPITAL I | U+A7AE: LATIN CAPITAL LETTER SMALL CAPITAL I |\n| U+026C: LATIN SMALL LETTER L WITH BELT | U+A7AD: LATIN CAPITAL LETTER L WITH BELT |\n| U+029D: LATIN SMALL LETTER J WITH CROSSED-TAIL | U+A7B2: LATIN CAPITAL LETTER J WITH CROSSED-TAIL |\n| U+0376: GREEK CAPITAL LETTER PAMPHYLIAN DIGAMMA | U+0377: GREEK SMALL LETTER PAMPHYLIAN DIGAMMA |\n| U+03FA: GREEK CAPITAL LETTER SAN | U+03FB: GREEK SMALL LETTER SAN |\n| U+052F: CYRILLIC SMALL LETTER EL WITH DESCENDER | U+052E: CYRILLIC CAPITAL LETTER EL WITH DESCENDER |\n| U+2132: TURNED CAPITAL F | U+214E: TURNED SMALL F |\n\n"
+          },
+          "status": "FAIL"
+        }
+      ]
+    },
+    {
+      "key": [
+        "<Section: Universal Profile Checks>",
+        "<FontBakeryCheck:com.google.fonts/check/fontbakery_version>",
+        [
+          [
+            "font",
+            0
+          ]
+        ]
+      ],
+      "result": "FAIL",
+      "logs": [
+        {
+          "message": {
+            "code": "outdated-fontbakery",
+            "message": "Current FontBakery version is 0.12.10, while a newer 1.1.0 is already available. Please upgrade it with 'pip install -U fontbakery'"
+          },
+          "status": "FAIL"
+        }
+      ]
+    },
+    {
+      "key": [
+        "<Section: Universal Profile Checks>",
+        "<FontBakeryCheck:com.google.fonts/check/fontbakery_version>",
+        [
+          [
+            "font",
+            1
+          ]
+        ]
+      ],
+      "result": "FAIL",
+      "logs": [
+        {
+          "message": {
+            "code": "outdated-fontbakery",
+            "message": "Current FontBakery version is 0.12.10, while a newer 1.1.0 is already available. Please upgrade it with 'pip install -U fontbakery'"
+          },
+          "status": "FAIL"
+        }
+      ]
+    },
+    {
+      "key": [
+        "<Section: Universal Profile Checks>",
+        "<FontBakeryCheck:com.google.fonts/check/interpolation_issues>",
+        [
+          [
+            "font",
+            0
+          ]
+        ]
+      ],
+      "result": "WARN",
+      "logs": [
+        {
+          "message": {
+            "code": "interpolation-issues",
+            "message": "Interpolation issues were found in the font:\n\n\t- Contour 0 point 10 in glyph 'uni02B8' has a kink between location opsz=11,wght=900 and location opsz=32,wght=100"
+          },
+          "status": "WARN"
+        }
+      ]
+    },
+    {
+      "key": [
+        "<Section: Universal Profile Checks>",
+        "<FontBakeryCheck:com.google.fonts/check/interpolation_issues>",
+        [
+          [
+            "font",
+            1
+          ]
+        ]
+      ],
+      "result": "WARN",
+      "logs": [
+        {
+          "message": {
+            "code": "interpolation-issues",
+            "message": "Interpolation issues were found in the font:\n\n\t- Contour 0 point 20 in glyph 'uni0286' has a kink between location opsz=14,wght=100 and location opsz=14,wght=900\n\n\t- Contour 0 point 20 in glyph 'uni0286' has a kink between location opsz=14,wght=900 and location opsz=11,wght=100\n\n\t- Contour 0 point 20 in glyph 'uni0286' has a kink between location opsz=11,wght=100 and location opsz=11,wght=900\n\n\t- Contour 0 point 20 in glyph 'uni0286' has a kink between location opsz=11,wght=900 and location opsz=32,wght=100\n\n\t- Contour 0 point 20 in glyph 'uni0286' has a kink between location opsz=32,wght=100 and location opsz=32,wght=900\n\n\t- Contour 1 point 6 in glyph 'uni0240' has a kink between location opsz=32,wght=100 and location opsz=32,wght=900"
+          },
+          "status": "WARN"
+        }
+      ]
+    },
+    {
+      "key": [
+        "<Section: Universal Profile Checks>",
+        "<FontBakeryCheck:com.google.fonts/check/unreachable_glyphs>",
+        [
+          [
+            "font",
+            0
+          ]
+        ]
+      ],
+      "result": "WARN",
+      "logs": [
+        {
+          "message": {
+            "code": "unreachable-glyphs",
+            "message": "The following glyphs could not be reached by codepoint or substitution rules:\n\n\t- _part.t_base\n\n\t- _part.tcurl_base\n\n\t- aturn.1\n\n\t- brevegravecomb.cn\n\n\t- koronisaccentleft.cn\n\n\t- macrondieresiscomb.cn\n\n\t- tildemacroncomb.cn\n\n\t- uni0430.1\n\n\t- uni04D1.1\n\n\t- uni1DC4.cn\n\n\t- uni1DC6.cn\n"
+          },
+          "status": "WARN"
+        }
+      ]
+    },
+    {
+      "key": [
+        "<Section: Universal Profile Checks>",
+        "<FontBakeryCheck:com.google.fonts/check/unreachable_glyphs>",
+        [
+          [
+            "font",
+            1
+          ]
+        ]
+      ],
+      "result": "WARN",
+      "logs": [
+        {
+          "message": {
+            "code": "unreachable-glyphs",
+            "message": "The following glyphs could not be reached by codepoint or substitution rules:\n\n\t- _part.t_base\n\n\t- _part.tcurl_base\n\n\t- koronisaccentleft.cn\n\n\t- macrondieresiscomb.cn\n\n\t- tildemacroncomb.cn\n\n\t- uni1DC4.cn\n\n\t- uni1DC6.cn\n"
+          },
+          "status": "WARN"
+        }
+      ]
+    }
+  ],
+  "ots": {
+    "ExposureSans-V4.ttf": {
+      "version": "9.2.0",
+      "sha256": "f4512ce4a906d2098f78649aaa3df48bf0d873642b3fe0a4c12b466aee0e56b2",
+      "returncode": 0,
+      "stdout": "File sanitized successfully!\n",
+      "stderr": ""
+    },
+    "ExposureSans-V4Italic.ttf": {
+      "version": "9.2.0",
+      "sha256": "da7981d7ac4c6cc1af47137be2c2c0772036da05814c554c2fed5d0ef9cdfc5c",
+      "returncode": 0,
+      "stdout": "File sanitized successfully!\n",
+      "stderr": ""
+    }
+  }
+}

@@ -1,0 +1,317 @@
+{
+  "credit": "Derived from Inter, \u00a9 2016 The Inter Project Authors, SIL OFL 1.1",
+  "fonttools_version": "4.60.2",
+  "status": "V4 candidate; V2 remains the product baseline",
+  "sources_sha256": {
+    "fonts/exposure-sans/versions/ExposureSans-V2.ttf": "3b3b8bee05347277c9b75c38fd3186eda3646528649066d10240caf3f4d58816",
+    "fonts/exposure-sans/versions/sources/ExposureSans-UpstreamItalic.ttf": "4608fb1115171bb4298603b92f9fa8bcd9b6c433d0b569966e137cafd2448050"
+  },
+  "axes": {
+    "opsz": [
+      11,
+      14,
+      32
+    ],
+    "wght": [
+      100,
+      400,
+      900
+    ]
+  },
+  "clipping_metrics": {
+    "usWinAscent": 2275,
+    "usWinDescent": 696
+  },
+  "parameters": {
+    "spacing_strength": 1.0,
+    "caption_weight": true,
+    "aperture_per_1000em": 3.0,
+    "tracking_units": {
+      "11": 20,
+      "14": 8,
+      "32": 0
+    },
+    "space_units": {
+      "11": 28,
+      "14": 14,
+      "32": 0
+    },
+    "bracket_padding_units": {
+      "11": 10,
+      "14": 6,
+      "32": 0
+    },
+    "pair_adjustments_at_14": {
+      "rn": 4,
+      "ri": 2,
+      "ft": 2
+    }
+  },
+  "fonts": {
+    "upright": {
+      "file": "ExposureSans-V4.ttf",
+      "sha256": "f4512ce4a906d2098f78649aaa3df48bf0d873642b3fe0a4c12b466aee0e56b2",
+      "bytes": 1191688
+    },
+    "italic": {
+      "file": "ExposureSans-V4Italic.ttf",
+      "sha256": "da7981d7ac4c6cc1af47137be2c2c0772036da05814c554c2fed5d0ef9cdfc5c",
+      "bytes": 1158004
+    }
+  },
+  "masters": {
+    "upright": [
+      {
+        "opsz": 11,
+        "wght": 100,
+        "source_weight": 110
+      },
+      {
+        "opsz": 11,
+        "wght": 400,
+        "source_weight": 420,
+        "aperture": {
+          "status": "applied",
+          "value": 3.0,
+          "target_units": 6.144,
+          "moved_glyph_count": 4,
+          "moved_point_count": 56,
+          "glyphs": {
+            "c": {
+              "aperture_gap": 665.7880974702439,
+              "base_gap": 653.5000974702439,
+              "geometric_gap": 657.0689766761964,
+              "terminals": {
+                "upper_arm": {
+                  "tip": [
+                    1022.4745943515398,
+                    875.5317465334487
+                  ],
+                  "tip_before": [
+                    1028.3572998046875,
+                    873.759033203125
+                  ],
+                  "tip_index": 12,
+                  "arm_axis": [
+                    0.9574715906815812,
+                    -0.2885275602740274
+                  ],
+                  "local_stroke_width": 253.95161288846455,
+                  "R": 558.6935483546221,
+                  "cutback_distance": 6.144000000000022
+                },
+                "lower_arm": {
+                  "tip": [
+                    1027.3376835362683,
+                    218.4807664155545
+                  ],
+                  "tip_before": [
+                    1033.2132568359375,
+                    220.2769775390625
+                  ],
+                  "tip_index": 34,
+                  "arm_axis": [
+                    0.9563107584097086,
+                    0.29235207088346066
+                  ],
+                  "local_stroke_width": 260.58457597519595,
+                  "R": 573.2860671454312,
+                  "cutback_distance": 6.143999999999967
+                }
+              }
+            },
+            "e": {
+              "aperture_gap": 320.8221248566073,
+              "base_gap": 314.6781248566074,
+              "geometric_gap": 316.80892136850457,
+              "terminals": {
+                "lower_arm": {
+                  "tip": [
+                    1028.2654886607313,
+                    174.84718468484178
+                  ],
+                  "tip_before": [
+                    1034.2769775390625,
+                    176.1163330078125
+                  ],
+                  "tip_index": 37,
+                  "arm_axis": [
+                    0.9784324346242307,
+                    0.20656710985851695
+                  ],
+                  "local_stroke_width": 253.39419782057172,
+                  "R": 557.4672352052578,
+                  "cutback_distance": 6.14399999999992
+                }
+              },
+              "opposing_stroke": {
+                "point": [
+                  1077.240966796875,
+                  487.84765625
+                ],
+                "point_index": 14
+              }
+            },
+            "s": {
+              "aperture_gap": 1106.1425436964746,
+              "base_gap": 1093.8545436964746,
+              "geometric_gap": 1087.0286471719419,
+              "terminals": {
+                "upper_arm": {
+                  "tip": [
+                    914.9619552589795,
+                    923.2945256779414
+                  ],
+                  "tip_before": [
+                    920.9417724609375,
+                    921.8836669921875
+                  ],
+                  "tip_index": 25,
+                  "arm_axis": [
+                    0.9732775393811884,
+                    -0.22963194755107355
+                  ],
+                  "local_stroke_width": 248.44908052769898,
+                  "R": 546.5879771609378,
+                  "cutback_distance": 6.143999999999977
+                },
+                "lower_arm": {
+                  "tip": [
+                    128.01700369604146,
+                    173.3952504535502
+                  ],
+                  "tip_before": [
+                    122.0194091796875,
+                    174.728515625
+                  ],
+                  "tip_index": 3,
+                  "arm_axis": [
+                    -0.9761709824794836,
+                    0.2170027948323244
+                  ],
+                  "local_stroke_width": 274.2767120002536,
+                  "R": 603.408766400558,
+                  "cutback_distance": 6.144000000000008
+                }
+              }
+            },
+            "a": {
+              "aperture_gap": 195.56872733041655,
+              "base_gap": 189.42472733041657,
+              "geometric_gap": 184.92686476031074,
+              "terminals": {
+                "bowl_entry_arm": {
+                  "tip": [
+                    975.0739024838439,
+                    845.1108869569979
+                  ],
+                  "tip_before": [
+                    978.609375,
+                    850.1357421875
+                  ],
+                  "tip_index": 31,
+                  "arm_axis": [
+                    0.5754349798431131,
+                    0.8178475310062114
+                  ],
+                  "local_stroke_width": 485.38062712794124,
+                  "R": 1067.8373796814708,
+                  "cutback_distance": 6.143999999999976
+                }
+              },
+              "opposing_stroke": {
+                "point": [
+                  793.7230224609375,
+                  808.919677734375
+                ],
+                "point_index": 15
+              }
+            }
+          }
+        }
+      },
+      {
+        "opsz": 11,
+        "wght": 900,
+        "source_weight": 900
+      },
+      {
+        "opsz": 14,
+        "wght": 100,
+        "source_weight": 100
+      },
+      {
+        "opsz": 14,
+        "wght": 400,
+        "source_weight": 400
+      },
+      {
+        "opsz": 14,
+        "wght": 900,
+        "source_weight": 900
+      },
+      {
+        "opsz": 32,
+        "wght": 100,
+        "source_weight": 100
+      },
+      {
+        "opsz": 32,
+        "wght": 400,
+        "source_weight": 400
+      },
+      {
+        "opsz": 32,
+        "wght": 900,
+        "source_weight": 900
+      }
+    ],
+    "italic": [
+      {
+        "opsz": 11,
+        "wght": 100,
+        "source_weight": 110
+      },
+      {
+        "opsz": 11,
+        "wght": 400,
+        "source_weight": 420
+      },
+      {
+        "opsz": 11,
+        "wght": 900,
+        "source_weight": 900
+      },
+      {
+        "opsz": 14,
+        "wght": 100,
+        "source_weight": 100
+      },
+      {
+        "opsz": 14,
+        "wght": 400,
+        "source_weight": 400
+      },
+      {
+        "opsz": 14,
+        "wght": 900,
+        "source_weight": 900
+      },
+      {
+        "opsz": 32,
+        "wght": 100,
+        "source_weight": 100
+      },
+      {
+        "opsz": 32,
+        "wght": 400,
+        "source_weight": 400
+      },
+      {
+        "opsz": 32,
+        "wght": 900,
+        "source_weight": 900
+      }
+    ]
+  }
+}
