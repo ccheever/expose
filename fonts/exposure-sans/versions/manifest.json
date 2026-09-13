@@ -3,7 +3,8 @@
   "checkpoint_tag": "exposure-sans-quiet-v1",
   "fonttools_version": "4.60.2",
   "credit": "Derived from Inter, \u00a9 2016 The Inter Project Authors, SIL OFL 1.1",
-  "policy": "V1 stays the product font; V2 and V3 are separate owner-requested studies",
+  "working_baseline": "v2",
+  "policy": "V2 is the owner-selected product and design baseline; V1 is preserved; V3 remains a study",
   "exposed_axes": {
     "opsz": [
       14,

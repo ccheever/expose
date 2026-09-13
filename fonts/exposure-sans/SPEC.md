@@ -13,6 +13,12 @@ updated after round 01 proves the pipeline.
 
 ## Ground truth (measured 2026-08-12 from shipping statics)
 
+**Historical input:** this static pipeline still uses the upstream-derived
+variable build and August metrics. As of 2026-09-12, the working product/design
+baseline is `versions/ExposureSans-V2.ttf` (LLP 0092 § V2 working baseline).
+Rebase inputs and namespace candidate outputs before using this machinery for
+new V2 experiments; do not silently treat an old identity candidate as V2.
+
 | Quantity | Regular | Bold | Notes |
 |---|---|---|---|
 | UPM | 2048 | 2048 | |

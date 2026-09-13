@@ -73,8 +73,8 @@ is `fonts/exposure-sans/SPEC.md`. The round record is
 lost to upstream Inter on held-out material once the tournament was
 calibrated (anchor rule). `overshoot` frozen at upstream 6.8/1000 by
 measurement (sub-perceptual at v1 sizes). **No custom outline transform was promoted.** The
-2026-09-12 integration pass now embeds the existing variable font, selects real
-weights and upstream optical sizes, and fixes fractional positioning/device
+2026-09-12 V1 integration pass embedded the existing variable font, selected real
+weights and upstream optical sizes, and fixed fractional positioning/device
 scale in the rasterizer. See LLP 0092 § Quiet UI comparison. The previous
 claim that vertical hinting must gate every useful improvement was too broad:
 first evaluate the corrected unhinted renderer at the intended density.
@@ -105,19 +105,24 @@ self-tested, deterministic — see SPEC.md for contracts):
   if any face does not credit The Inter Project Authors** (LLP 0158).
 - `product/backend-headless/src/exposure_sans.rs` — the shipping rasterizer.
   Pure-Rust `ttf-parser` plus an in-tree scan converter, grayscale AA,
-  linear-light blending, no hinting (LLP 0157 rung 2).
+  sRGB coverage blending, no hinting (LLP 0157 rung 2 and LLP 0006).
 - `product/backend-headless/examples/render_text_samples.rs` — renders specimen
   scenes through that rasterizer to PPM.
 - `scripts/render-rung2-text-samples.py` — dependency-free PPM→PNG conversion.
 - Text specimens in `fonts/exposure-sans/specimens/`.
 
-**Design changes that ship: none — now by tested decision rather than by
-default.** The built metrics are identical to Inter's (x-height 1118, cap
-1490 at 2048 UPM). Exposure Sans today is Inter with a different name,
-correct credit, and a decision log proving its proportions survived a
-calibrated two-round challenge from our own alternatives. Per the fallback
-this document always carried: it is a very good font, and shipping it is not
-a failure.
+**Current working baseline, owner-selected 2026-09-12: V2.** The product now
+embeds `versions/ExposureSans-V2.ttf` (884,384 bytes): proportional scale
+2015/2048, source optical range 14.75–29.5 re-exposed as 14–32. Regular
+text-master x-height is 1097 and cap height 1466 at 2048 UPM. V1 remains
+preserved at tag `exposure-sans-quiet-v1`; August results above are historical
+evidence, not a claim that the product still uses unmodified outlines.
+
+LLP 0092 § Proposed refinement priorities after V2 records the next proposed
+sequence: spacing, small-text optical behavior and rendering first. Selection
+of V2 does not approve or implement that whole sequence. The static candidate
+pipeline below still targets the historical upstream input; rebase and
+namespace it before using it for new V2 experiments.
 
 ## Part 1 — Environment
 

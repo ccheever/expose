@@ -14,6 +14,22 @@ Result: <winner, margins, judge agreement, anchor outcomes>
 Rationale: <one paragraph>
 ```
 
+## V2 selected as working baseline — 2026-09-12
+
+Owner explicitly selected V2 after comparing the three versions. The product
+embeds the exact preserved V2 binary (SHA-256 `3b3b8bee05347277c9b75c38fd3186eda3646528649066d10240caf3f4d58816`,
+884,384 bytes), and the comparison opens on V2. V1 and V3 remain preserved.
+Exposure Sans remains derived from Inter, © 2016 The Inter Project Authors,
+under SIL OFL 1.1.
+
+This is a working design choice, not a new tournament verdict. Keep V2's
+overall proportions for the next pass, and compare future candidates against
+untouched V2 with V1 as an additional control. Proposed next priorities are
+spacing, small-text optical behavior and rendering, then weight balance,
+glyph details, numbers/punctuation, metrics and coverage. These refinements
+are recommendations, not implemented by the baseline selection. See LLP 0092
+§ V2 working baseline and § Proposed refinement priorities after V2.
+
 ## V1 preserved; V2/V3 San Francisco proportion studies — 2026-09-12
 
 Owner requested preserving the current version and a new version two steps

@@ -8,7 +8,7 @@
   @font-face { font-family: ExposureV2; src: url('ExposureSans-V2.ttf'); font-weight: 100 900; }
   @font-face { font-family: ExposureV3; src: url('ExposureSans-V3.ttf'); font-weight: 100 900; }
   h2 { font: 600 18px/1.4 system-ui, sans-serif; margin: 28px 0 8px; }
-  #live-proof { font: 400 24px/1.5 ExposureV3, sans-serif; font-optical-sizing: auto; background: white; padding: 20px; border: 1px solid #d6d8db; border-radius: 10px; }
+  #live-proof { font: 400 24px/1.5 ExposureV2, sans-serif; font-optical-sizing: auto; background: white; padding: 20px; border: 1px solid #d6d8db; border-radius: 10px; }
   #live-proof:focus-visible { outline: 3px solid #5896e8; outline-offset: 2px; }
   * { box-sizing: border-box; }
   body { margin: 0; padding: 28px; background: #f1f2f3; color: #202124; font: 15px/1.5 system-ui, sans-serif; }
@@ -41,19 +41,19 @@
 <main>
   <h1>Exposure Sans: three preserved versions</h1>
   <p>Exposure Sans is derived from <a href="https://rsms.me/inter/">Inter</a>,
-    © 2016 The Inter Project Authors, under SIL OFL 1.1. Same words, layout, colors, and requested weights in all three product renders. V3 takes two further steps toward San Francisco’s proportions.</p>
+    © 2016 The Inter Project Authors, under SIL OFL 1.1. Same words, layout, colors, and requested weights in all three product renders. V2 is the working baseline. V1 is preserved; V3 explores a further step.</p>
   <div class="controls">
     <div class="group" role="group" aria-label="Typography version">
       <button type="button" data-version="v1" aria-pressed="false">V1 · Saved original</button>
-      <button type="button" data-version="v2" aria-pressed="false">V2 · One step</button>
-      <button type="button" data-version="v3" aria-pressed="true">V3 · Two steps</button>
+      <button type="button" data-version="v2" aria-pressed="true">V2 · Working baseline</button>
+      <button type="button" data-version="v3" aria-pressed="false">V3 · Two steps</button>
       <button type="button" data-version="reference" aria-pressed="false">System reference</button>
     </div>
     <label>Theme <select id="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
     <label>Density <select id="density"><option value="1">1×</option><option value="2" selected>2×</option></select></label>
   </div>
   <div class="viewport">
-    <img id="specimen" src="v3-light-2x.png" alt="Settings and a reading passage rendered with the V3 Exposure Sans typography" width="900" height="580">
+    <img id="specimen" src="v2-light-2x.png" alt="Settings and a reading passage rendered with the V2 Exposure Sans typography" width="900" height="580">
     <div id="reference" hidden aria-label="The same content using this computer’s native system font"></div>
   </div>
   <p id="caption" aria-live="polite"></p>
@@ -87,7 +87,7 @@
   const theme = document.getElementById('theme');
   const density = document.getElementById('density');
   const caption = document.getElementById('caption');
-  let version = 'v3';
+  let version = 'v2';
   function text(x, y, size, weight, content, tone = '') {
     const el = document.createElement('span');
     el.className = 'text ' + tone;
@@ -122,7 +122,7 @@
     }
     document.querySelectorAll('[data-version]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.version===version)));
     caption.textContent = isReference ? 'Native system font, rendered by this browser. San Francisco is the direction reference on macOS.' :
-      ({v1: 'V1: the saved original, still used by the product.', v2: 'V2: slightly smaller letterforms with a gentler change from text to display proportions.', v3: 'V3: two steps toward San Francisco’s proportions. Smaller, quieter letterforms; spacing also becomes more compact.'})[version];
+      ({v1: 'V1: the saved original, preserved as a reference.', v2: 'V2: the working baseline and product font. Slightly smaller letterforms with a gentler change from text to display proportions.', v3: 'V3: two steps toward San Francisco’s proportions. Smaller, quieter letterforms; spacing also becomes more compact.'})[version];
     document.getElementById('live-proof').style.fontFamily = isReference ? '-apple-system, BlinkMacSystemFont, system-ui, sans-serif' : 'Exposure' + version.toUpperCase();
   }
   document.querySelectorAll('[data-version]').forEach(b=>b.addEventListener('click',()=>{version=b.dataset.version;update();}));

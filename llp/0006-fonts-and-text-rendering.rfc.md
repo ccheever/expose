@@ -65,8 +65,9 @@ not change the eventual FreeType/HarfBuzz/Skia direction or add hinting.
 The app continues to embed Exposure Sans; the harness can load Exciting.
 Selecting Exciting at its rationed use sites remains a separate integration.
 
-The same-day quiet-UI pass selects a single Inter-derived variable face
-(878,436 bytes) in the product, with requested `wght` clamped to 100–900 and
+The same-day quiet-UI pass selects a single Inter-derived variable face;
+the subsequent owner choice makes V2 (884,384 bytes) the working product
+baseline (LLP 0092 § V2 working baseline), with requested `wght` clamped to 100–900 and
 `opsz` set from logical text size in 14–32. The shaper and rasterizer consume
 the same variation coordinates. Shaped fractional positions and the layer's
 scale/translation are applied to the outline before scan conversion at device

@@ -4,15 +4,15 @@
 Authors, created by Rasmus Andersson and contributors, under SIL OFL 1.1.**
 Keep the accompanying [OFL.txt](OFL.txt) with every font distribution.
 
-[Open the comparison](index.html). V3 is the owner's requested “two steps
-further” study; V2 records the intermediate step. Both are actual variable
-font binaries with separate family and PostScript names. V1 remains the
-product font. No Apple outlines or font files are included.
+[Open the comparison](index.html). **V2 is the owner-selected working baseline
+and the product font as of 2026-09-12.** V1 is the saved original, and V3 is
+the “two steps further” study. V2/V3 are actual variable font binaries with
+separate family and PostScript names. No Apple outlines or font files are included.
 
 | Version | File | Proportional scale | Source optical range mapped onto exposed 14–32 |
 | --- | --- | --- | --- |
 | V1, saved original | `ExposureSans-QuietV1.ttf` | 100% | 14–32 |
-| V2, one step | `ExposureSans-V2.ttf` | 2015/2048 ≈ 98.39% | 14.75–29.5 |
+| V2, working baseline | `ExposureSans-V2.ttf` | 2015/2048 ≈ 98.39% | 14.75–29.5 |
 | V3, two steps | `ExposureSans-V3.ttf` | 1983/2048 ≈ 96.83% | 15.5–27 |
 
 The transform scales outlines, variation deltas, advances, kerning and mark
@@ -46,11 +46,22 @@ at `1b04fef750256e9e779100f9889e41626120508f`. The original before/after
 comparison remains at `docs/text-rasterization-samples/quiet-ui/index.html`.
 The four V1 images here reproduce its “after” images pixel for pixel.
 
-To restore only the product's font after a future change, from the repo root:
+To deliberately return the product font to preserved V1, from the repo root:
 
 ```sh
 cp fonts/exposure-sans/versions/ExposureSans-QuietV1.ttf product/backend-headless/fonts/ExposureSansVariable.ttf
 ```
+
+The current V2 selection is reproducible with:
+
+```sh
+cp fonts/exposure-sans/versions/ExposureSans-V2.ttf product/backend-headless/fonts/ExposureSansVariable.ttf
+```
+
+New refinements should start from V2 and compare against untouched V2. Keep
+V1 as an additional reference. The August static candidate pipeline in
+`scripts/fonts/exposure_sans/` still uses its historical upstream input;
+rebase and namespace it explicitly before using it for new V2 experiments.
 
 To inspect the full checkpoint without changing the current checkout:
 

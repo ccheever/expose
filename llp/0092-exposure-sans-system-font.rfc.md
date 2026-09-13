@@ -13,10 +13,9 @@
 **Exposure Sans is a modified version of [Inter](https://github.com/rsms/inter),
 copyright (c) 2016 The Inter Project Authors, created by Rasmus Andersson and
 contributors, used under the SIL Open Font License 1.1.** The letterforms are
-Inter's. Expose currently contributes naming, integration, weight and optical-size
-selection, and rasterization. The tested custom outline refinements remain
-unshipped. This
-credit is mandatory on every surface that names Exposure Sans and is enforced by
+derived from Inter's. Expose contributes naming, integration, weight and optical-size
+selection, rasterization, and the proportional scaling/optical remapping of the
+owner-selected V2 working baseline. This credit is mandatory on every surface that names Exposure Sans and is enforced by
 the build. See [LLP 0158](./0158-derived-typeface-attribution.principle.md).
 
 ## Summary
@@ -53,7 +52,7 @@ must be controlled before attributing that impression to the outlines.
 
 San Francisco guides proportion, spacing rhythm, and restrained hierarchy.
 It is not an outline source or a bundled fallback. Inter remains the source
-and the baseline. Judge running content at its actual display scale.
+and the preserved reference; V2 is the working baseline. Judge running content at its actual display scale.
 
 ### Why neutrality is the goal, not a compromise
 
@@ -81,11 +80,14 @@ smearing a little bit of character across every label in the OS.
 ### Measured starting point
 
 Inter's proportions are outliers among screen grotesques. Measured from the
-actual binaries on hand (glyph bounds, not declared metrics):
+historical binaries on hand (glyph bounds, not declared metrics). The Inter/V1
+entry uses its text master; the SF entry uses its default display optical size
+28. These are not matched-size readability comparisons. Current V2 metrics
+and the SF text reference are recorded in the version sections below:
 
 | | x-height/em | cap/em | x/cap | `l`-to-x gap | `o` overshoot |
 |---|---|---|---|---|---|
-| **Exposure Sans (= Inter today)** | **0.5459** | 0.7275 | **0.750** | **0.182** | **6.8**/1000 |
+| **Preserved V1 / Inter text master** | **0.5459** | 0.7275 | **0.750** | **0.182** | **6.8**/1000 |
 | SF NS | 0.5078 | 0.7046 | 0.721 | 0.197 | 9.8 |
 | Helvetica | 0.5229 | 0.7173 | 0.729 | 0.194 | 15.1 |
 | Arial | 0.5186 | 0.7158 | 0.724 | 0.197 | 11.7 |
@@ -102,7 +104,8 @@ existing optical designs, whose coordinated changes are described below.
 
 ### Design targets
 
-*Revised 2026-08-12 after tournament rounds 01–02 (LLP 0096, evidence in
+*Historical freeze, superseded as the working baseline by the owner's V2
+selection below. Revised 2026-08-12 after tournament rounds 01–02 (LLP 0096, evidence in
 `fonts/exposure-sans/decisions.md`). The proportion targets below were tested
 and did not survive contact with 12–16px through the shipping rasterizer:
 every x-height reduction lost to upstream on held-out material once the
@@ -133,9 +136,10 @@ spacing checks (LLP 0160); a metric edit alone is not an outline refinement.
 
 ### Quiet UI comparison
 
-**Implemented 2026-09-12 following the owner's request to try the integration
-pass.** Exposure Sans remains Inter-derived, with no custom outline transform
-promoted. The opt-in CPU product renderer now uses the existing variable font:
+**Historical V1 integration, implemented 2026-09-12.** This section and its
+saved comparison describe the first integration pass. The current product
+uses V2, selected below, with the same weight, exposed optical-size and
+rasterization policy. V1 used the existing Inter-derived variable font:
 
 - `wght`: the requested weight, clamped to the font's 100–900 range; 500 and
   600 are real Medium and Semibold, not aliases for 400 and 700.
@@ -174,7 +178,8 @@ claiming an optimal opsz policy or changing outlines.
 
 **Owner-directed experiment, 2026-09-12:** preserve the quiet UI version and
 make another font two steps further toward San Francisco. The product font
-remains V1. Tag `exposure-sans-quiet-v1` at `1b04fef` preserves its complete
+initially remained V1; the subsequent owner choice below promotes V2.
+Tag `exposure-sans-quiet-v1` at `1b04fef` preserves V1's complete
 renderer/font state; `fonts/exposure-sans/versions/ExposureSans-QuietV1.ttf`
 preserves the exact 878,436-byte binary independently. Its four comparison
 images remain pixel-identical to the original quiet UI “after” images.
@@ -185,8 +190,8 @@ Inter's source optical range to 14.75–29.5 (V2) and 15.5–27 (V3), re-exposes
 each as 14–32, and scales the complete font by 2015/2048 and 1983/2048
 respectively. Outlines, deltas, advances, kerning and anchors move together.
 This preserves coordinated optical designs; it is not the previous isolated
-lowercase shrink, and it does not freeze a new default or overturn the
-historical tournament results. Weight 100–900, named instances, coverage and
+lowercase shrink. The creation of these studies did not itself choose a
+default or overturn historical tournament results. Weight 100–900, named instances, coverage and
 OpenType behavior remain available. No Apple font data enters the builder.
 
 The measurable direction is smaller letterforms: regular cap height moves
@@ -211,6 +216,86 @@ glyph samples, kerning, mark offsets and tabular figures; manifests record
 parameters and source/output hashes. Visual inspection finds V3 smaller and
 more restrained, with tighter body text. This is an owner-reviewable study,
 not tournament evidence, a reading study, or physical-phone acceptance.
+
+### V2 working baseline
+
+**Owner selection, 2026-09-12:** “Let's make V2 the working baseline.” The
+CPU product font is now an exact copy of
+`fonts/exposure-sans/versions/ExposureSans-V2.ttf`, SHA-256
+`3b3b8bee05347277c9b75c38fd3186eda3646528649066d10240caf3f4d58816`,
+884,384 bytes. The comparison viewer opens on V2. V1's binary, images and
+checkpoint tag remain preserved, and V3 remains an available study.
+
+V2 is the design starting point for further work as well as the embedded
+font. Its regular text-master x-height is 1097/2048 (0.535645 em), cap height
+1466/2048 (0.715820 em). Keep these overall proportions for the next pass.
+The owner chose it following a visual preference for its balance of calmness
+and small-text presence; this is not a measured readability win or acceptance
+of the entire RFC. New candidates must identify their V2 source hash and
+compare against untouched V2; keep V1 as an additional control. The August
+static candidate tooling still targets its historical upstream input and
+must be rebased and its outputs namespaced before reuse for V2 work.
+
+### Proposed refinement priorities after V2
+
+**Recommendation, not implemented or blanket-approved by the baseline choice.**
+Retain V2's overall proportions and the neutral brief. Prioritize ordinary
+labels, paragraphs and numbers over enlarged alphabet specimens. Investigate
+the following in order, keeping font, layout and renderer changes separable:
+
+1. **Spacing and kerning.** V2 scales advances and kerning with outlines.
+   Test sidebearings, word spaces and spacing by optical size independently
+   of letter size. Start with 12–17px settings, notifications and paragraphs;
+   check ordinary pairs (`rn`, `ri`, `ft`, `tt`) as well as `To`, `Ta`, `Wa`
+   and punctuation. Seek even rhythm, not uniformly tighter text. Recheck
+   accented equivalents and wrapping before promoting a spacing change.
+2. **Small-text optical design.** The current logical `opsz` policy clamps
+   every size below 14 to the same master. Evaluate whether 11–13px needs
+   more open counters, a little more spacing or stronger fine strokes while
+   16–17px retains V2's current presence. Keep the transition to headings
+   smooth and independent of device density. No further global shrinking.
+3. **Rendering and perceived weight.** Evaluate fractional positions, stem
+   coverage, curve subdivision and coverage blending at 1×/2× and relevant
+   fractional scales. The current scan converter is unhinted and blends in
+   sRGB; neither full grid fitting nor a linear-light switch is assumed to
+   improve it. Trial vertical fitting or restrained darkening only against
+   saved V2 output, in light/dark and low-contrast contexts.
+4. **Weight hierarchy and accessibility.** Proof Regular, Medium and Semibold
+   together at actual UI sizes and test a stronger-text accessibility mode.
+   A possible later grade axis would alter ink while keeping advances stable;
+   it is not provided by the current `wght` axis and needs dedicated design.
+5. **Individual glyphs and ambiguity.** Examine `a e s c g`, round/straight
+   balance, joins and terminals where normal-size reading reveals a problem.
+   Re-test apertures only with evidence; August's openness/ink trade remains
+   relevant. Proof `I l 1`, `O 0`, `rn m`, `cl d`. Keep conventional defaults;
+   identifiers and codes use Exposure Mono per the existing policy.
+6. **Numbers and punctuation.** Proof clocks, percentages, prices, dates,
+   decimals, signs, brackets, quotes, ellipses and colons. Use existing
+   proportional/tabular features by UI role before drawing new digits.
+   Counters should not jump as numbers change; prose should keep natural
+   spacing. Feature selection is also a shaping/API task, not just a font edit.
+7. **Vertical metrics and alignment.** Check baselines, line gaps, accents,
+   descenders and icon alignment in buttons, menus and dense lists. Avoid
+   clipping or vertical movement with weight changes, text enlargement and
+   language changes. Separate font metrics from component padding/leading.
+8. **Italics and character coverage.** Produce and proof a matching V2 italic
+   when needed; the current study covers upright only. Audit accented Latin,
+   Greek, Cyrillic, combining marks, currency and symbols across weights.
+   Match fallback scale and baselines for other scripts/emoji. Paragraph bidi,
+   script itemization and fallback remain text-system work, not outline fixes.
+9. **Release quality and evaluation.** Check interpolation throughout the
+   axes, naming/OFL, glyph and anchor coverage, font validation, package size
+   and deterministic builds. Keep versioned candidates; change one factor at
+   a time and compare on held-out UI strings and real devices with enlarged
+   text and stronger-text settings. Retain changes with a visible, repeatable
+   benefit; do not manufacture differences just to make the derivative distinct.
+
+Apple's [UI typography explanation](https://developer.apple.com/videos/play/wwdc2020/10175/)
+is a useful reference for coordinating optical size, tracking and leading;
+its [font overview](https://developer.apple.com/fonts/) also describes
+contextual number/punctuation behavior. These inform experiments, not copied
+outlines or target numbers. The next concrete proposal should be a small V2
+spacing ladder plus a separate small-text rendering comparison.
 
 ### Where crispness actually comes from
 
@@ -297,7 +382,7 @@ propose:
    transform stack over Inter's masters (LLP 0160) rather than a hard fork keeps
    upstream improvements mergeable.
 5. **Variable vs. static.** Ship variable as primary, statics as fallback. The
-   CPU payload now embeds the 878,436-byte variable face (LLP 0157); the old
+   CPU payload now embeds the 884,384-byte V2 variable face (LLP 0157); the old
    statics remain as comparison fixtures.
 6. **Rendering differences across backends.** Our rasterizer, FreeType, and
    CoreText will not agree. Validation runs through the rasterizer we ship, and

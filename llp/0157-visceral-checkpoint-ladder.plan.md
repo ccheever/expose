@@ -351,7 +351,7 @@ This does not decide the eventual 2D API. LLP 0003 owns that.
 additive Exposure Sans renderer for `StyledGlyphBlocks`. The ordinary
 `HeadlessBackend::new()` path remains the byte-identical 5x7 fixture renderer;
 the Exact host selects real text explicitly with
-`EXPOSE_TEXT_RASTERIZER=exposure-sans`. The CPU payload now embeds the existing variable TTF (878,436 bytes),
+`EXPOSE_TEXT_RASTERIZER=exposure-sans`. The CPU payload now embeds the owner-selected V2 variable TTF (884,384 bytes; LLP 0092 § V2 working baseline),
 selecting requested weights 100–900 and optical sizes 14–32, and reads no font
 from the phone filesystem. The former 400/700 static pair cost 893,960 bytes. Exposure Sans is a modified version of Inter,
 copyright (c) 2016 The Inter Project Authors, used under the SIL Open Font

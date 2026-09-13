@@ -27,6 +27,7 @@ use ttf_parser::{Face, GlyphId, OutlineBuilder, Tag};
 use crate::DeviceRect;
 
 // @ref LLP 0158#required-surfaces — these bytes carry Inter's design; OFL.txt ships beside them
+// @ref LLP 0092#v2-working-baseline — embed the owner's V2 baseline, preserving V1 separately.
 const VARIABLE_BYTES: &[u8] = include_bytes!("../fonts/ExposureSansVariable.ttf");
 
 pub(crate) const EMBEDDED_BYTES: usize = VARIABLE_BYTES.len();
