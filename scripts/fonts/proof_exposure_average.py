@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Generate A1's editable contour proof and product-renderer comparison sheets.
+"""Generate A1/A2 editable proofs and product-renderer comparison sheets.
 
 @ref LLP 0092#fresh-letterform-study-a1 — compare actual contours at fixed metrics.
 """
 import argparse
 import hashlib
+import html
 import json
 from pathlib import Path
 import subprocess
@@ -16,6 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'fonts/exposure-sans/average'
+EDITION = 'A1'
 EDITS = {
     'a': ('A softer exit', 'A small curved foot replaces the square bottom corner. The upper hook has a flatter cut.'),
     'c': ('Quieter terminals', 'Flatter cuts and a slight cutback change the opening while retaining the bowl.'),
@@ -27,20 +29,23 @@ EDITS = {
 }
 
 
-def outline_cards():
-    font = TTFont(OUT/'ExposureSans-A1.ttf')
+def outline_cards(edits=None):
+    font = TTFont(OUT/f'ExposureSans-{EDITION}.ttf')
     sets = [font.getGlyphSet(location={'wght':400,'opsz':14,'FORM':v}) for v in [0,100]]
     cards = []
-    for ch,(title,description) in EDITS.items():
+    for ch,(title,description) in (edits or EDITS).items():
+        name = font.getBestCmap()[ord(ch)]
         paths=[]
         for glyphs in sets:
-            pen=SVGPathPen(glyphs);glyphs[ch].draw(pen);paths.append(pen.getCommands())
-        svg = ('<svg viewBox="0 0 1400 1750" role="img" aria-label="'+ch+' contour comparison">'
-               '<path d="M0 1300H1400 M0 218H1400" stroke="var(--line)" stroke-width="5"/>'
-               '<g transform="translate(70 1300) scale(1 -1)">'
+            pen=SVGPathPen(glyphs);glyphs[name].draw(pen);paths.append(pen.getCommands())
+        width = max(1400, font['hmtx'][name][0]+140) if EDITION == 'A2' else 1400
+        height,baseline = (2250,1750) if EDITION == 'A2' else (1750,1300)
+        svg = (f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="'+html.escape(ch)+' contour comparison">'
+               f'<path d="M0 {baseline}H{width} M0 {baseline-1082}H{width}" stroke="var(--line)" stroke-width="5"/>'
+               f'<g transform="translate(70 {baseline}) scale(1 -1)">'
                '<path class="new-outline" d="'+paths[1]+'"/>'
                '<path class="old-outline" d="'+paths[0]+'"/></g></svg>')
-        cards.append('<article class="glyph-card">'+svg+'<h3>'+ch+' · '+title+'</h3><p>'+description+'</p></article>')
+        cards.append('<article class="glyph-card">'+svg+'<h3>'+html.escape(ch)+' · '+title+'</h3><p>'+description+'</p></article>')
     return ''.join(cards)
 
 
@@ -108,7 +113,74 @@ document.getElementById('reset').onclick=()=>{candidate.textContent=initial;sync
 if(navigator.platform.includes('Mac'))document.getElementById('sfLabel').textContent='San Francisco · native macOS system font';
 document.getElementById('reset').click();
 </script></html>'''
-    (OUT/'index.html').write_text(template.replace('__CARDS__',outline_cards()))
+    if EDITION == 'A2':
+        template = template.replace('A1','A2').replace("url('sources/", "url('../sources/")
+        template = template.replace('</style>',
+            "@font-face{font-family:A1Preserved;src:url('../ExposureSans-A1.woff2') format('woff2');font-weight:100 900}"
+            ".control{font-family:A1Preserved;font-variation-settings:'wght' var(--weight),'opsz' var(--opsz),'FORM' 100}</style>")
+        template = template.replace('This is a first contour experiment.', 'The alphabet extension preserves the seven original A1 letters.')
+        template = template.replace('Control · Inter-derived proportions, original letterforms', 'A1 · preserved first study')
+        template = template.replace('Show original contour in orange', 'Show A1 contour in orange')
+        template = template.replace('Orange is the control; solid ink is A2.', 'Orange is A1; solid ink is A2.')
+        template = template.replace('control above A2 in each pair', 'A1 above A2 in each pair')
+        template = template.replace('Seven base glyphs and their dependent composites have contour edits. Remaining glyphs retain Inter\'s construction.',
+                                    'A2 extends the contour treatment across Latin, Greek, Cyrillic, figures, marks and punctuation. Simple straight forms and technical symbols are deliberately retained; every glyph has a recorded disposition.')
+        template = template.replace('<h1>Just a little of its own.</h1>', '<h1>The same quiet voice.<br>Across the alphabet.</h1>')
+        template = template.replace('<div class="section-head"><h2>Then look closely.',
+                                    alphabet_specimen()+'<div class="section-head"><h2>Then look closely.')
+        template = template.replace('<div class="glyphs">__CARDS__</div>', alphabet_cards())
+        template = template.replace('<div class="downloads">',
+            '<p class="credit"><a href="alphabet-light-1x.png">Full alphabet / 1×</a> · <a href="alphabet-dark-2x.png">Full alphabet / dark 2×</a> · <a href="glyph-inventory.json">Complete glyph inventory</a> · <a href="../index.html">Preserved A1 proof</a></p><div class="downloads">')
+    else:
+        template = template.replace('__CARDS__',outline_cards())
+    (OUT/'index.html').write_text(template)
+
+
+def alphabet_specimen():
+    passages = [
+        ('Latin','abcdefghijklmnopqrstuvwxyz\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nÀÁÂÃÄÅ Æ Ç ÈÉÊË ÌÍÎÏ Ñ ÒÓÔÕÖ Ø Œ ÙÚÛÜ ÝŸ ß'),
+        ('Greek','ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ\nαβγδεζηθικλμνξοπρστυφχψω\nΚαλημέρα κόσμε · ἄνθρωπος'),
+        ('Cyrillic','АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ\nабвгдеёжзийклмнопрстуфхцчшщъыьэюя\nПривет мир · Українська · Љубав'),
+        ('Figures and punctuation','0123456789 · 9:41 · $24.80 · 87%\n€ £ ¥ $ % ‰ & @ ? ! … “quotes” (round) [square] {braces}\nAVATAR To Wa rn ri fi fl ffi · I l 1 O 0')]
+    rows=['<div class="section-head"><h2>One family, together.</h2><p>Live A2 specimens follow the size, weight and contour controls.</p></div><div class="pair">']
+    for label,text in passages:
+        rows.append('<article class="panel"><p class="caption">'+label+'</p><p class="type">'+html.escape(text)+'</p></article>')
+    return ''.join(rows)+'</div>'
+
+
+def alphabet_cards():
+    import string
+    from exposure_sans.alphabet import A1
+    descriptions = {
+        'b':'Round bowl transitions share o\'s fuller curve approach.',
+        'd':'The bowl matches b and q while the straight ascender stays quiet.',
+        'f':'A slightly lower crossbar and flatter hook cut.',
+        'h':'The shoulder follows the preserved n treatment.',
+        'i':'The round dot receives the same restrained tangent treatment as punctuation.',
+        'j':'Dot and descending hook receive the shared curve treatment.',
+        'k':'The diagonal junction moves slightly lower; the stem stays straight.',
+        'm':'Both shoulders follow the same treatment as n and h.',
+        'o':'Longer tangents make the bowl subtly fuller without changing its extrema.',
+        'p':'A coordinated bowl; the descender stays straight.',
+        'q':'A coordinated bowl with a conventional straight descender.',
+        't':'A slightly lower crossbar and a calmer exit cut.',
+        'u':'Its turn mirrors the shoulder treatment of n.',
+    }
+    groups=[('Lowercase',string.ascii_lowercase),('Capitals',string.ascii_uppercase),
+            ('Figures and punctuation',string.digits+'&@?!.,:;()[]{}')]
+    rows=[]
+    for title,characters in groups:
+        edits={}
+        for ch in characters:
+            if ch in A1:
+                edits[ch]=('Preserved A1','The original owner-liked contour is unchanged.')
+            elif ch in 'Il':
+                edits[ch]=('Retained straight form','A plain straight stem fits the family; no signature detail is added.')
+            else:
+                edits[ch]=('Coordinated refinement',descriptions.get(ch,
+                    'Restrained adjustments to curves, joins or terminals; advance widths stay fixed.'))
+        rows.append('<details'+(' open' if title=='Lowercase' else '')+' style="margin:18px 0"><summary style="cursor:pointer;padding:12px 0">'+title+'</summary><div class="glyphs">'+outline_cards(edits)+'</div></details>')
+    return ''.join(rows)
 
 
 def render():
@@ -122,7 +194,8 @@ def render():
         for polarity in ['light','dark']:
             for density in [1,2]:
                 for size in [12,14,17,24]:
-                    for name,file in [('control','ExposureSans-A1-Control.ttf'),('a1','ExposureSans-A1.ttf')]:
+                    control_file='../ExposureSans-A1.ttf' if EDITION=='A2' else 'ExposureSans-A1-Control.ttf'
+                    for name,file in [('control',control_file),('a1',f'ExposureSans-{EDITION}.ttf')]:
                         jobs.append({'font':str(OUT/file),'text':text,'size_px':size*density,
                                      'weight':400,'optical_size':max(14,size),
                                      'polarity':'dark' if polarity=='light' else 'light',
@@ -135,12 +208,13 @@ def render():
             for density in [1,2]:
                 canvas=Image.new('RGB',(1000*density,710*density),bg)
                 draw=ImageDraw.Draw(canvas)
-                label=ImageFont.truetype(str(OUT/'ExposureSans-A1-Regular.ttf'),13*density)
-                draw.text((24*density,18*density),'Exposure Sans A1 / Inter-derived letterform study',fill=ink,font=label)
+                label=ImageFont.truetype(str(OUT/f'ExposureSans-{EDITION}-Regular.ttf'),13*density)
+                draw.text((24*density,18*density),f'Exposure Sans {EDITION} / Inter-derived letterform study',fill=ink,font=label)
                 draw.text((24*density,40*density),'Derived from Inter, © 2016 The Inter Project Authors · SIL OFL 1.1',fill=ink,font=label)
                 for row,size in enumerate([12,14,17,24]):
                     y=(88+row*148)*density
-                    draw.text((24*density,y),f'{size}px · Control above / A1 below',fill=ink,font=label)
+                    caption = 'A1 above / A2 below' if EDITION == 'A2' else 'Control above / A1 below'
+                    draw.text((24*density,y),f'{size}px · '+caption,fill=ink,font=label)
                     for j,name in enumerate(['control','a1']):
                         with Image.open(temporary/f'{polarity}-{density}-{size}-{name}.ppm') as image:
                             canvas.paste(image,(24*density,y+(24+j*51)*density))
@@ -151,10 +225,53 @@ def render():
     (OUT/'renders.json').write_text(json.dumps(report,indent=2)+'\n')
 
 
+def render_alphabet():
+    lines=['abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+           '0123456789  € £ $ % & @ ? ! … (round) [square]',
+           'αβγδεζηθικλμνξοπρστυφχψω', 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя']
+    binary=ROOT/'target/debug/font_harness'
+    with tempfile.TemporaryDirectory(prefix='exposure-a2-alphabet-') as temporary:
+        temporary=Path(temporary);jobs=[]
+        for polarity in ['light','dark']:
+            for density in [1,2]:
+                for weight in [400,700]:
+                    for row,text in enumerate(lines):
+                        for version,file in [('A1','../ExposureSans-A1.ttf'),('A2','ExposureSans-A2.ttf')]:
+                            jobs.append({'font':str(OUT/file),'text':text,'size_px':26*density,
+                                'weight':weight,'optical_size':26,'polarity':'dark' if polarity=='light' else 'light',
+                                'out':str(temporary/f'{polarity}-{density}-{weight}-{row}-{version}.ppm'),'padding_px':6*density})
+        batch=temporary/'jobs.json';batch.write_text(json.dumps({'jobs':jobs}))
+        subprocess.run([str(binary),'--batch',str(batch)],cwd=ROOT,check=True)
+        for polarity in ['light','dark']:
+            bg,ink=('#fff','#20211f') if polarity=='light' else ('#000','#ebede8')
+            for density in [1,2]:
+                canvas=Image.new('RGB',(1200*density,1500*density),bg);draw=ImageDraw.Draw(canvas)
+                label=ImageFont.truetype(str(OUT/'ExposureSans-A2-Regular.ttf'),14*density)
+                draw.text((24*density,20*density),'Exposure Sans A2 / Alphabet extension · A1 above A2 in each pair',font=label,fill=ink)
+                draw.text((24*density,43*density),'Derived from Inter, © 2016 The Inter Project Authors · SIL OFL 1.1',font=label,fill=ink)
+                for wi,weight in enumerate([400,700]):
+                    y=(90+wi*700)*density
+                    draw.text((24*density,y),'Regular' if weight==400 else 'Bold',font=label,fill=ink)
+                    for row in range(len(lines)):
+                        for vi,version in enumerate(['A1','A2']):
+                            with Image.open(temporary/f'{polarity}-{density}-{weight}-{row}-{version}.ppm') as image:
+                                assert image.width<1150*density,'Alphabet proof would clip'
+                                canvas.paste(image,(24*density,y+(30+row*128+vi*56)*density))
+                canvas.save(OUT/f'alphabet-{polarity}-{density}x.png')
+    path=OUT/'renders.json';report=json.loads(path.read_text())
+    report['images'].update({p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in OUT.glob('alphabet-*.png')})
+    path.write_text(json.dumps(report,indent=2)+'\n')
+
+
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--skip-render',action='store_true')
+    parser.add_argument('--edition',choices=['A1','A2'],default='A1')
     args=parser.parse_args()
+    EDITION=args.edition
+    if EDITION=='A2':OUT=OUT/'a2'
     write_html()
-    if not args.skip_render:render()
+    if not args.skip_render:
+        render()
+        if EDITION=='A2':render_alphabet()
     print(OUT/'index.html')

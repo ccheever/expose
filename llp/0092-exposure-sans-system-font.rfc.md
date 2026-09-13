@@ -451,9 +451,54 @@ sheets rendered with the available Expose font harness at 1×/2× in both
 polarities. Sources, font files, build instructions, and limitations live in
 `fonts/exposure-sans/average/`. This is an initial visual/engineering study, not
 a tournament result or proof of distinctiveness or improved readability.
-**V2 remains the selected product baseline.** The next decision is whether this
-degree and kind of contour individuality is desirable before extending it to
-the rest of the alphabet or promoting it into the product.
+**V2 remains the selected product baseline.** The owner subsequently liked
+this direction and requested the alphabet extension below.
+
+### Alphabet extension A2
+
+**Owner direction, 2026-09-13:** complete the remaining letterforms. Exposure
+Sans A2 remains a modified version of Inter, © 2016 The Inter Project Authors,
+SIL OFL 1.1. It preserves A1's seven original outlines and proportions while
+extending their quiet treatment across the supported upright character set.
+A1's artifacts remain preserved.
+
+The common curve rule lengthens unambiguous quadratic handles along their
+existing horizontal or vertical tangent lines, by at most 8/2048 em and 12% of
+the original handle length at Regular. Endpoints and tangent directions stay
+fixed; marks scale the change down. Explicit topology-guarded edits coordinate
+shoulders, crossbars, terminals and diagonal joins in the remaining Latin
+letters and figures. The curve rule also reaches standalone Greek, Cyrillic,
+extended Latin, mark and punctuation outlines. Composite descendants inherit
+changes through their actual component graph. This is a shared contour
+treatment, not a separate redesign of each script or a literal outline average.
+
+The inventory accounts for all 2,937 glyphs: 618 directly edited, 1,469 inheriting
+edits, seven preserved A1 bases, 489 retained constructions, 332 retained
+technical/geometric symbols, and 22 spacing/control glyphs. Plain `I` and `l`,
+and other constructions with no justified change, remain conventional.
+Completion does not require a distinguishing quirk in every letter. The
+implementation lives in `scripts/fonts/exposure_sans/alphabet.py`.
+
+A2's FORM axis compares **A1 at 0 against A2 at 100**. The seven original
+letters are preserved throughout, with stable advances, kerning, mark anchors
+and line metrics. Intentional left-edge changes update sidebearings without
+changing advances. FORM deltas use zero-error IUP compression; the historical
+weight/optical compression policy remains. The reconstructed control is exact
+at Regular/Text; tiny differences elsewhere are measured in the verification
+record. Paired paragraphs and raster sheets load preserved A1 directly.
+
+The [A2 proof](../fonts/exposure-sans/average/a2/index.html) includes paragraphs,
+UI text, Latin/Greek/Cyrillic specimens, basic-Latin contour diagrams, and
+Regular/Bold sheets through the available Expose renderer in both polarities
+and densities. The directory's README, `glyph-inventory.json`,
+`verification.json` and `renders.json` record scope, dispositions and evidence.
+Checks cover source coverage, A1 preservation, shape/spacing isolation, language
+and number features, finite closed outlines and sampled contour intersections.
+
+This completes the upright alphabet-extension request as a candidate. It is
+not evidence of a preference win, independent script-specific design, complete
+production certification or physical-device acceptance. **V2 remains the
+selected embedded product baseline.**
 
 ## Relationship to other system fonts
 
@@ -461,8 +506,8 @@ the rest of the alphabet or promoting it into the product.
   rejected Sans experiment, not a final matching requirement.
 - **Monospace:** Exposure Mono (LLP 0093), which additionally owns the
   disambiguation forms this face declines. JetBrains Mono remains the interim.
-- **Display:** Exciting (LLP 0159). Complementary by construction: Exciting
-  holds all the personality, so this face can hold none.
+- **Display:** Exciting (LLP 0159). Holds the expressive role, allowing this
+  face to retain only quiet, background individuality.
 
 ## Risks and open questions
 

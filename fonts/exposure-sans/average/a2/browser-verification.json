@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "errors": [],
+  "fonts": [
+    {
+      "family": "A2",
+      "status": "loaded"
+    },
+    {
+      "family": "InterReference",
+      "status": "loaded"
+    },
+    {
+      "family": "GeistReference",
+      "status": "loaded"
+    },
+    {
+      "family": "A1Preserved",
+      "status": "loaded"
+    }
+  ],
+  "preserved_reference": {
+    "family": "A1Preserved",
+    "axes": "\"FORM\" 100, \"opsz\" 17, \"wght\" 400"
+  },
+  "form_zero": "\"FORM\" 0, \"opsz\" 17, \"wght\" 400",
+  "checks": [
+    "editable paragraph mirrors",
+    "FORM slider",
+    "theme toggle",
+    "390px layout has no overflow"
+  ]
+}

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Build A1: an Inter-derived letterform study, with a reversible FORM axis.
+"""Build the Inter-derived A1 study or A2 alphabet extension with a FORM axis.
 
 @ref LLP 0092#fresh-letterform-study-a1 — change contours, isolate proportions.
+@ref LLP 0092#alphabet-extension-a2 — extend the family while preserving A1.
 @ref LLP 0158#required-surfaces — retain upstream credit and bundle the OFL.
 """
 from __future__ import annotations
@@ -120,8 +121,8 @@ def sculpt(font, amount, weight):
     glyph.endPtsOfContours = [end + 6 for end in glyph.endPtsOfContours]
 
 
-def rename(font):
-    family = 'Exposure Sans A1'
+def rename(font, edition='A1'):
+    family = 'Exposure Sans ' + edition
     records = dict(ATTRIBUTION_STRINGS)
     records.update({1: family, 2: 'Regular', 3: '5.001;EXPO;ExposureSansA1-Regular',
                     4: family, 5: 'Version 5.001', 6: 'ExposureSansA1-Regular',
@@ -131,6 +132,15 @@ def rename(font):
                    'by Geist, San Francisco and Helvetica; not a literal outline average. '
                    'The FORM axis compares the unsculpted Inter-derived control (0) '
                    'with the candidate (100). No upstream endorsement.')
+    if edition == 'A2':
+        records = {key: value.replace('A1', 'A2').replace('5.001', '5.002')
+                   for key, value in records.items()}
+        records[10] = (family + ' is derived from Inter by Rasmus Andersson and The Inter '
+                       'Project Authors, SIL OFL 1.1. Extends A1 with coordinated contour '
+                       'refinements across the supported alphabet, figures and punctuation. '
+                       'FORM compares preserved A1 letterforms (0) with A2 (100). '
+                       'Geist, San Francisco and Helvetica are design references. '
+                       'No upstream endorsement.')
     # Preserve the pinned upstream copyright and trademark verbatim.
     for field in [0, 7]:
         records[field] = font['name'].getDebugName(field)
@@ -140,7 +150,7 @@ def rename(font):
     for field, value in records.items():
         if value is not None:
             font['name'].setName(value, field, 3, 1, 0x409)
-    font['head'].fontRevision = 5.001
+    font['head'].fontRevision = 5.002 if edition == 'A2' else 5.001
     font.recalcTimestamp = False
     font['fvar'].instances = []
     for weight, label in zip(range(100, 1000, 100), WEIGHT_NAMES):
@@ -162,8 +172,13 @@ def rename(font):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=DIRECTORY)
+    parser.add_argument('--output', type=Path)
+    parser.add_argument('--edition', choices=['A1', 'A2'], default='A1')
     args = parser.parse_args()
+    edition = args.edition
+    args.output = args.output or (DIRECTORY / 'a2' if edition == 'A2' else DIRECTORY)
+    if edition == 'A2':
+        from exposure_sans.alphabet import sculpt_alphabet, inventory
     source_info = json.loads((DIRECTORY / 'sources/provenance.json').read_text())
     if sha(SOURCE) != source_info['InterVariable.ttf']['sha256']:
         raise ValueError('Pinned Inter source hash changed')
@@ -180,7 +195,9 @@ def main():
             for weight in [100,400,900]:
                 font = instantiateVariableFont(source, {'opsz':SOURCE_OPSZ[size], 'wght':weight},
                                                inplace=False, optimize=False)
-                sculpt(font, form/100, weight)
+                sculpt(font, 1 if edition == 'A2' else form/100, weight)
+                if edition == 'A2':
+                    sculpt_alphabet(font, form/100, weight)
                 scale_upem(font, SCALE_UNITS)
                 font['head'].unitsPerEm = 2048
                 # Keep typography line metrics stable, independent of geometry.
@@ -206,26 +223,37 @@ def main():
                 master.font = font
                 document.addSource(master)
                 print('master',master.name,flush=True)
-    font,_,_ = varLib.build(document, optimize=True)
+    font,_,_ = varLib.build(document, optimize=edition == 'A1')
+    if edition == 'A2':
+        # Ordinary IUP compression allows a half-unit outline error. FORM is
+        # comparison instrument: keep its deltas lossless and the Regular/Text
+        # control exact. Weight/opsz retain their historical rounding policy;
+        # the test records the resulting tiny differences away from default.
+        for name, variations in font['gvar'].variations.items():
+            coordinates, controls = font['glyf']._getCoordinatesAndControls(name, font['hmtx'].metrics)
+            for variation in variations:
+                variation.optimize(coordinates, controls.endPts,
+                                   tolerance=0 if 'FORM' in variation.axes else .5,
+                                   isComposite=font['glyf'][name].isComposite())
     font['avar'] = copy.deepcopy(source['avar'])
     font['avar'].segments['FORM'] = {-1.0:-1.0,0.0:0.0,1.0:1.0}
     font['OS/2'].fsSelection |= 1 << 7
     font['OS/2'].usWinAscent = bounds[0]+2
     font['OS/2'].usWinDescent = -bounds[1]+2
-    rename(font)
+    rename(font, edition)
     args.output.mkdir(parents=True,exist_ok=True)
     paths = []
-    variable = args.output/'ExposureSans-A1.ttf'
+    variable = args.output/f'ExposureSans-{edition}.ttf'
     font.save(variable)
     paths.append(variable)
     font.flavor = 'woff2'
-    font.save(args.output/'ExposureSans-A1.woff2')
+    font.save(args.output/f'ExposureSans-{edition}.woff2')
     font.flavor = None
     control = instantiateVariableFont(font, {'FORM':0}, inplace=False)
     for record in control['name'].names:
         if record.nameID in [1,3,4,6,16,25]:
-            record.string = record.toUnicode().replace('A1','A1Control').encode(record.getEncoding())
-    path = args.output/'ExposureSans-A1-Control.ttf'
+            record.string = record.toUnicode().replace(edition,edition+'Control').encode(record.getEncoding())
+    path = args.output/f'ExposureSans-{edition}-Control.ttf'
     control.save(path)
     paths.append(path)
     for weight,label in [(400,'Regular'),(500,'Medium'),(600,'SemiBold'),(700,'Bold')]:
@@ -234,25 +262,32 @@ def main():
         static['OS/2'].fsSelection |= 1 << (5 if weight == 700 else 6)
         static['head'].macStyle = (static['head'].macStyle & ~1) | int(weight == 700)
         # Give each static its own legacy family except the Regular/Bold pair.
-        family = 'Exposure Sans A1' + (' '+label if weight in [500,600] else '')
+        family = 'Exposure Sans '+edition + (' '+label if weight in [500,600] else '')
         for field,value in {1:family,2:label if weight in [400,700] else 'Regular',
-                            3:'5.001;EXPO;ExposureSansA1-'+label,4:'Exposure Sans A1 '+label,
-                            6:'ExposureSansA1-'+label,16:'Exposure Sans A1',17:label}.items():
+                            3:('5.002' if edition == 'A2' else '5.001')+';EXPO;ExposureSans'+edition+'-'+label,
+                            4:'Exposure Sans '+edition+' '+label,
+                            6:'ExposureSans'+edition+'-'+label,16:'Exposure Sans '+edition,17:label}.items():
             for record in static['name'].names:
                 if record.nameID == field: record.string = value.encode(record.getEncoding())
-        path = args.output/f'ExposureSans-A1-{label}.ttf'
+        path = args.output/f'ExposureSans-{edition}-{label}.ttf'
         static.save(path)
         paths.append(path)
     enforce_attribution([name_table_report(p) for p in paths])
     (args.output/'OFL.txt').write_bytes((DIRECTORY/'sources/OFL-Inter.txt').read_bytes())
     manifest = {'credit':'Derived from Inter, © 2016 The Inter Project Authors, SIL OFL 1.1',
-                'status':'A1 contour experiment; V2 remains the product baseline',
+                'status':edition+' contour experiment; V2 remains the product baseline',
                 'fonttools_version':fontTools.__version__,'source_sha256':sha(SOURCE),
                 'scale_units':SCALE_UNITS,'source_opsz':SOURCE_OPSZ,
                 'reference_heights_em':{'cap':CAP_EM,'text_x':TEXT_X_EM,'display_x':DISPLAY_X_EM},
                 'sculpted_glyphs':list(EXPECTED_TOPOLOGY),
                 'axes':{'wght':[100,400,900],'opsz':[14,14,32],'FORM':[0,100,100]},
                 'files':{p.name:sha(p) for p in paths}}
+    if edition == 'A2':
+        report = inventory(font)
+        (args.output/'glyph-inventory.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
+        manifest['glyph_summary'] = report['summary']
+        manifest['sculpted_glyphs'] = report['directly_edited']
+        manifest['preserved_a1_glyphs'] = list(EXPECTED_TOPOLOGY)
     (args.output/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
     print(variable)
 

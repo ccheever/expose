@@ -1,0 +1,14 @@
+{
+  "renderer_sha256": "3afb7b997cea3502b81c44043e44e703e8770d68209b8f01b2642636e6336da0",
+  "renderer": "Existing local font_harness binary; current worktree may contain independent renderer edits",
+  "images": {
+    "renderer-dark-2x.png": "61a476563eac5136e59fc4cfc99df249d87d239fb8071b66d52caa0de1391be2",
+    "renderer-light-1x.png": "95a9a8cdc1dc581e7f0d8bb39bb691d37b53fd7891ae89cd1ae25c661915ac73",
+    "renderer-light-2x.png": "532b1bc80ecc1b61ecffd7afde89516da6e13e673fe2ae6772e0bd9583ee17c8",
+    "renderer-dark-1x.png": "a43469b74efd7d9b790f712a3e48fa3e854d6edd8ef0acca1de5d03d1e72c5dd",
+    "alphabet-dark-2x.png": "4467550591f4915105654db37834abd1cf805cf374c509673cf3aa67affd779e",
+    "alphabet-light-1x.png": "177707abdd8a92a5e9c8977ddd6d5ab2aab4f3202931f5538910bf8a6d75c344",
+    "alphabet-light-2x.png": "fb845e6f5128567868c0b5fed8d62270299a01e62df497a114c73304d195ae36",
+    "alphabet-dark-1x.png": "63f018e744b4cf85141bcb64287050073571e345ecfaa6c3afbc093cefe4e2b2"
+  }
+}

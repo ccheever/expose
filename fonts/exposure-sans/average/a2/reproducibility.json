@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "identical_fonts": {
+    "A1": [
+      "ExposureSans-A1-Bold.ttf",
+      "ExposureSans-A1-Control.ttf",
+      "ExposureSans-A1-Medium.ttf",
+      "ExposureSans-A1-Regular.ttf",
+      "ExposureSans-A1-SemiBold.ttf",
+      "ExposureSans-A1.ttf",
+      "ExposureSans-A1.woff2"
+    ],
+    "A2": [
+      "ExposureSans-A2-Bold.ttf",
+      "ExposureSans-A2-Control.ttf",
+      "ExposureSans-A2-Medium.ttf",
+      "ExposureSans-A2-Regular.ttf",
+      "ExposureSans-A2-SemiBold.ttf",
+      "ExposureSans-A2.ttf",
+      "ExposureSans-A2.woff2"
+    ]
+  }
+}
