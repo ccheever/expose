@@ -160,6 +160,8 @@ def main() -> None:
     pairs = [tuple(sorted(pair)) for pair in itertools.combinations(cands, 2)]
     pairs += [tuple(sorted((candidate, anchor))) for candidate in cands for anchor in anchors]
     pairs = sorted(set(pairs))
+    # @ref LLP 0160#the-tournament — an identical-image control must permit an honest tie.
+    pairs.append((cands[0], cands[0]))
 
     round_dir = TOURNAMENT / args.round
     blind = round_dir / "blind"

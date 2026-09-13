@@ -199,6 +199,16 @@ Output is a labeled PNG grid per candidate, plus an unlabeled grid for judging.
   between the two orders measures position bias directly.
 - **Aggregated** with Bradley-Terry (or Elo for incremental updates).
 
+**2026-09-12 calibration amendment:** judges may abstain with `TIE` when
+there is no reliable visible difference. New Sans ballots include identical
+candidate images on both sides in both orders. A judge choosing a winner on
+that control is excluded for the round; the report lists failed judges and
+excluded votes. The collector preserves ties, and the shared aggregator counts
+them separately from decisive wins. Disconnected decisive-comparison graphs
+produce no ranking. Visual preferences are screening evidence, not measured
+human reading speed. Previous forced-choice results do not pass this new gate
+retroactively.
+
 ### Judges
 
 **Models judge every round. The owner reviews at checkpoints, not rounds.**

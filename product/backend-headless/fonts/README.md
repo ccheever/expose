@@ -7,18 +7,17 @@ work these files are built from; Expose's changes are refinements on top of it.
 The full license and the upstream copyright notice are in `OFL.txt`, which must
 ship wherever these binaries ship. See [LLP 0158](../../../llp/0158-derived-typeface-attribution.principle.md).
 
-LLP 0157 rung 2 embeds two static Exposure Sans instances in the headless
-renderer so the static stage0 payload never reads a host or phone filesystem:
+The CPU product renderer embeds `ExposureSansVariable.ttf`, copied without
+outline changes from `fonts/exposure-sans/build/ExposureSansVariable.ttf`.
+Its uncompressed payload cost is **878,436 bytes**, 15,524 fewer than the old
+Regular/Bold pair. Weight uses the requested 100–900 value; optical size is
+logical text size clamped to 14–32, independent of device scale. Both shaping
+and rasterization use those same coordinates.
 
-- `ExposureSans-Regular.ttf` (weight 400), 443,436 bytes, copied from
-  `fonts/exposure-sans/build/static/ExposureSans-Regular.ttf`
-- `ExposureSans-Bold.ttf` (weight 700), 450,524 bytes, copied from
-  `fonts/exposure-sans/build/static/ExposureSans-Bold.ttf`
-
-The total uncompressed payload cost is 893,960 bytes. These are the two weights
-the admitted Exact counter actually requests. Other CSS weights select the
-nearest embedded instance; a later text stack can replace that quantization
-with a variable `wght` axis.
+The old `ExposureSans-Regular.ttf` and `ExposureSans-Bold.ttf` are retained as
+static regression/comparison fixtures; they are not embedded by the product
+renderer. `OFL.txt` accompanies all three binaries. The variable face passes
+the existing build's name-table attribution gate.
 
 <!-- @ref LLP 0157#2-real-text — filesystem-independent CPU text payload -->
-<!-- @ref LLP 0092#decision — Exposure Sans is the system UI face -->
+<!-- @ref LLP 0092#quiet-ui-comparison — variable weight and size policy -->

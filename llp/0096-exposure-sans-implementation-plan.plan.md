@@ -5,7 +5,7 @@
 **Systems:** Typography, Build Tooling
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Revised:** 2026-08-12
+**Revised:** 2026-09-12
 **Related:** LLP 0006, LLP 0092, LLP 0157, LLP 0158, LLP 0159, LLP 0160, LLP 0164
 
 ## Attribution
@@ -72,11 +72,13 @@ is `fonts/exposure-sans/SPEC.md`. The round record is
 **Phase 1 outcome:** `x_height` frozen at upstream 0.5459 — every reduction
 lost to upstream Inter on held-out material once the tournament was
 calibrated (anchor rule). `overshoot` frozen at upstream 6.8/1000 by
-measurement (sub-perceptual at v1 sizes). **The shipped binaries are
-therefore unchanged for now**, and the empirical headline is that rasterizer
-vertical grid fitting (LLP 0157 rung-2 territory) gates every font-side
-proportion knob at UI sizes. Next font-side work: the `aperture` knob
-(Phase 2), which judge evidence supports independently of grid fitting.
+measurement (sub-perceptual at v1 sizes). **No custom outline transform was promoted.** The
+2026-09-12 integration pass now embeds the existing variable font, selects real
+weights and upstream optical sizes, and fixes fractional positioning/device
+scale in the rasterizer. See LLP 0092 § Quiet UI comparison. The previous
+claim that vertical hinting must gate every useful improvement was too broad:
+first evaluate the corrected unhinted renderer at the intended density.
+Aperture was subsequently tested in round 03 and frozen at upstream too.
 
 **Stage A–D machinery** (all under `scripts/fonts/exposure_sans/`,
 self-tested, deterministic — see SPEC.md for contracts):
@@ -173,22 +175,13 @@ build directory, specimen grid, ballots — keys off it.
 
 ### 3.1 The blocker
 
-`product/backend-headless/src/exposure_sans.rs` embeds its faces as
-compile-time constants:
-
-```rust
-const REGULAR_BYTES: &[u8] = include_bytes!("../fonts/ExposureSans-Regular.ttf");
-const BOLD_BYTES: &[u8] = include_bytes!("../fonts/ExposureSans-Bold.ttf");
-```
-
-The rasterizer can therefore only render the two faces compiled into it. A
-harness that evaluates arbitrary candidates needs a path-loading variant.
-
-**Add a `dev-harness` cargo feature** that introduces a `FontSource` capable of
-loading from a path, leaving the `const` path and `EMBEDDED_BYTES` untouched so
-the stage0 payload and every existing golden hash are unaffected. The feature is
-off in all shipping builds. This is additive in exactly the way LLP 0157's rung-2
-work was, and for the same reason.
+`product/backend-headless/src/exposure_sans.rs` embeds the variable face as
+`VARIABLE_BYTES`. The existing `font-harness` Cargo feature exposes
+`RuntimeFont` for path-loaded candidates without adding runtime file access to
+the product. Both paths shape and scan-convert with the same variation and
+fractional-position machinery. Optional `weight` and `optical_size` fields in
+a harness batch select existing font axes; absent fields preserve the font's
+or static instance's own defaults.
 
 ### 3.2 The harness
 
@@ -393,26 +386,28 @@ outcome (rounds 01–02: grid alignment dominates proportion at UI sizes):
 | 2b — Crispness | `flat_tangent` | Gated on rasterizer vertical grid fitting, same as the Phase 1 re-test |
 | 3 — Digits + tracking | tabular metrics, `tracking_curve` | tracking after Phase 2a |
 | 4 — *(deleted)* | — | Personality budget is zero (LLP 0092); the absence is the decision |
-| 5 — Optical sizing | `opsz` axis | Deferred past v1; overshoot decision parked here too |
+| 5 — Optical sizing | `opsz` axis | Existing upstream axis integrated 2026-09-12: logical size clamped to 14–32; custom optical masters and policy optimization remain open |
 
-**Rasterizer vertical grid fitting is now the load-bearing external
-dependency** (it was "Phase 0.4" as a grid-module question; rounds 01–02
-promoted it): snapping baseline/x-height/cap to whole pixels in
-`exposure_sans.rs` is compositor work (LLP 0157 rung 2) and gates Phase 2b
-and any proportion re-test. Tracked in
+**Rasterizer checkpoint, 2026-09-12:** fractional glyph placement and actual
+device-scale outline rendering now land before any new hinting. The August
+ballots used the previous renderer; they do not establish that vertical grid
+fitting is necessary at high density. Re-evaluate the corrected pipeline
+before choosing that trade. Remaining work is in
 `issues/20260812-exposure-sans-phase2-residue.md`.
 
 ## Part 10 — Release
 
 1. `python3 scripts/fonts/build_exposure_sans.py all` with frozen knob values in
    `build-config.json`. Attribution check must pass for all 22 faces.
-2. Copy the two static instances into `product/backend-headless/fonts/`, verify
+2. Copy `build/ExposureSansVariable.ttf` into `product/backend-headless/fonts/`, verify
    `OFL.txt` sits beside them, and update the byte counts in that directory's
    README and in LLP 0157.
 3. `cargo test -p expose-backend-headless` — outline changes *will* move golden
    hashes on the Exposure Sans path. Regenerate deliberately and review the
    diffs; the 5x7 fixture path must stay byte-identical.
-4. Regenerate `docs/text-rasterization-samples/` and look at them.
+4. Run `.venv/fonts/bin/python scripts/fonts/render_quiet_ui_comparison.py`
+   for reproducible same-scene before/after renders, then inspect both densities
+   and polarities. The base revision and source/image hashes are recorded.
 5. Owner acceptance on a real device (LLP 0160 § The owner's checkpoints).
 
 ## When the loop stalls

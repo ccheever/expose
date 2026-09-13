@@ -7,7 +7,7 @@ use std::error::Error;
 use std::fmt;
 
 use expose_scene::Color;
-use ttf_parser::Face;
+use ttf_parser::{Face, Tag};
 
 use crate::exposure_sans::{FontRun, RasterizedGlyph};
 
@@ -64,8 +64,24 @@ impl<'data> RuntimeFont<'data> {
         Ok(Self { face })
     }
 
+    /// Select a variable-font axis for both shaping and rasterization.
+    /// Values outside the font's range clamp according to the font table.
+    pub fn set_variation(&mut self, tag: [u8; 4], value: f32) -> Result<(), HarnessError> {
+        if !value.is_finite()
+            || self
+                .face
+                .set_variation(Tag::from_bytes(&tag), value)
+                .is_none()
+        {
+            return Err(HarnessError::new(
+                "axis is missing or its value is not finite",
+            ));
+        }
+        Ok(())
+    }
+
     /// Compose a string exactly like `render_exposure_sans`: ascender baseline,
-    /// shaped glyph positions, and independently rounded pixel edges.
+    /// fractional shaped glyph positions, with coverage computed at those positions.
     pub fn rasterize_text(
         &self,
         text: &str,
@@ -137,9 +153,10 @@ impl<'data> RuntimeFont<'data> {
         let mut max_y = nominal_bottom.max(0);
 
         for positioned in shaped.glyphs {
-            let glyph = run.rasterize_glyph(positioned.id);
-            let glyph_x = (positioned.x + glyph.left as f32).round() as i32;
-            let glyph_y = (baseline + positioned.y + glyph.top as f32).round() as i32;
+            let glyph =
+                run.rasterize_glyph_at(positioned.id, positioned.x, baseline + positioned.y);
+            let glyph_x = glyph.left;
+            let glyph_y = glyph.top;
             let glyph_right = glyph_x.saturating_add(glyph.width as i32);
             let glyph_bottom = glyph_y.saturating_add(glyph.height as i32);
             min_x = min_x.min(glyph_x);
@@ -148,7 +165,7 @@ impl<'data> RuntimeFont<'data> {
             max_y = max_y.max(glyph_bottom);
             glyphs.push((glyph_x, glyph_y, glyph));
         }
-        max_x = max_x.max(shaped.advance.round() as i32);
+        max_x = max_x.max(shaped.advance.ceil() as i32);
 
         let padding = i64::from(padding_px);
         let width = i64::from(max_x) - i64::from(min_x) + padding * 2;
@@ -214,7 +231,7 @@ impl TextLayout {
     }
 }
 
-/// Blend a coverage mask using the compositor's shipping linear-light text math.
+/// Blend a coverage mask using the compositor's shipping text coverage math.
 pub fn blend_coverage(coverage: &CoverageBitmap, polarity: Polarity) -> RgbBitmap {
     let (background, foreground) = polarity_colors(polarity);
     let mut pixels = Vec::with_capacity(coverage.pixels.len() * 3);
@@ -247,7 +264,8 @@ mod tests {
     fn runtime_fixture_has_stable_dimensions_and_real_coverage() {
         let font = RuntimeFont::from_bytes(FIXTURE).unwrap();
         let bitmap = font.rasterize_text("HOOnnoOH", 20.0, 8).unwrap();
-        assert_eq!((bitmap.width, bitmap.height), (127, 40));
+        // The fractional final advance is enclosed, not rounded down.
+        assert_eq!((bitmap.width, bitmap.height), (128, 40));
         assert!(bitmap.pixels.contains(&255));
         assert!(bitmap
             .pixels
@@ -270,11 +288,62 @@ mod tests {
         let bitmap = font.rasterize_text("AV", 100.0, 8).unwrap();
         assert_eq!(
             bitmap.width,
-            ((f32::from(advance) - 45.0) * 0.1).round() as u32 + 16
+            ((f32::from(advance) - 45.0) * 0.1).ceil() as u32 + 16
         );
         assert_eq!(
             font.rasterize_text("Exposé", 48.0, 8).unwrap(),
             font.rasterize_text("Expose\u{0301}", 48.0, 8).unwrap()
         );
+    }
+
+    #[test]
+    fn variable_specimen_matches_the_product_compositor() {
+        use crate::{HeadlessBackend, TextRasterizer};
+        use expose_scene::backend::RenderBackend;
+        use expose_scene::{Content, LayerId, Op, Rect, Scene, SurfaceId, Transaction};
+
+        let mut font =
+            RuntimeFont::from_bytes(include_bytes!("../fonts/ExposureSansVariable.ttf")).unwrap();
+        font.set_variation(*b"wght", 500.0).unwrap();
+        font.set_variation(*b"opsz", 14.0).unwrap();
+        let text = "AV, office X\u{0301}";
+        let specimen = font.render_rgb(text, 14.0, 8, Polarity::Light).unwrap();
+        let mut scene = Scene::new();
+        scene
+            .apply(
+                &Transaction::new()
+                    .push(Op::CreateSurface {
+                        surface: SurfaceId(1),
+                        rect: Rect::new(0.0, 0.0, specimen.width as f32, specimen.height as f32),
+                    })
+                    .push(Op::CreateLayer {
+                        surface: SurfaceId(1),
+                        layer: LayerId(1),
+                        rect: Rect::new(
+                            8.0,
+                            8.0,
+                            specimen.width as f32 - 8.0,
+                            specimen.height as f32 - 8.0,
+                        ),
+                        content: Content::StyledGlyphBlocks {
+                            text: text.to_owned(),
+                            color: Color::rgb(255, 255, 255),
+                            font_size: 14.0,
+                            font_weight: 500,
+                        },
+                    }),
+            )
+            .unwrap();
+        let frame = HeadlessBackend::with_text_rasterizer(TextRasterizer::ExposureSans).render(
+            &scene,
+            specimen.width,
+            specimen.height,
+        );
+        let rgb: Vec<u8> = frame
+            .pixels
+            .chunks_exact(4)
+            .flat_map(|p| p[..3].iter().copied())
+            .collect();
+        assert_eq!(rgb, specimen.pixels);
     }
 }

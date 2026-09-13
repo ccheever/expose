@@ -21,63 +21,50 @@
 
 use std::cmp::Ordering;
 
-use ttf_parser::{Face, GlyphId, OutlineBuilder};
+use expose_scene::Transform;
+use ttf_parser::{Face, GlyphId, OutlineBuilder, Tag};
+
+use crate::DeviceRect;
 
 // @ref LLP 0158#required-surfaces — these bytes carry Inter's design; OFL.txt ships beside them
-const REGULAR_BYTES: &[u8] = include_bytes!("../fonts/ExposureSans-Regular.ttf");
-const BOLD_BYTES: &[u8] = include_bytes!("../fonts/ExposureSans-Bold.ttf");
+const VARIABLE_BYTES: &[u8] = include_bytes!("../fonts/ExposureSansVariable.ttf");
 
-pub(crate) const EMBEDDED_BYTES: usize = REGULAR_BYTES.len() + BOLD_BYTES.len();
+pub(crate) const EMBEDDED_BYTES: usize = VARIABLE_BYTES.len();
 
 const SUBPIXEL_SAMPLES: i32 = 8;
 const MAX_FONT_SIZE: f32 = 256.0;
 const CURVE_SEGMENT_LENGTH: f32 = 0.25;
 const MAX_CURVE_STEPS: usize = 64;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum FaceWeight {
-    Regular,
-    Bold,
-}
-
-impl FaceWeight {
-    fn for_css_weight(weight: u16) -> Self {
-        // Rung 2 embeds the two instances the admitted Exact counter uses.
-        // Intermediate CSS weights select the nearest of 400 and 700.
-        if weight < 550 {
-            Self::Regular
-        } else {
-            Self::Bold
-        }
-    }
-}
-
 pub(crate) struct FontFaces {
-    regular: Face<'static>,
-    bold: Face<'static>,
+    variable: Face<'static>,
 }
 
 impl FontFaces {
     pub(crate) fn new() -> Self {
         Self {
-            regular: Face::parse(REGULAR_BYTES, 0)
-                .expect("embedded Exposure Sans Regular must remain a valid TTF"),
-            bold: Face::parse(BOLD_BYTES, 0)
-                .expect("embedded Exposure Sans Bold must remain a valid TTF"),
+            variable: Face::parse(VARIABLE_BYTES, 0)
+                .expect("embedded Exposure Sans Variable must remain a valid TTF"),
         }
     }
 
-    pub(crate) fn run(&self, font_size: f32, font_weight: u16) -> FontRun<'_, 'static> {
-        let face = match FaceWeight::for_css_weight(font_weight) {
-            FaceWeight::Regular => &self.regular,
-            FaceWeight::Bold => &self.bold,
-        };
-        FontRun::new(face, font_size)
+    pub(crate) fn run(&self, font_size: f32, font_weight: u16) -> FontRun<'static> {
+        let mut run = FontRun::new(&self.variable, font_size);
+        // @ref LLP 0092#quiet-ui-comparison — real weight and optical-size axes, from the same Inter outlines.
+        run.face.set_variation(
+            Tag::from_bytes(b"wght"),
+            f32::from(font_weight.clamp(100, 900)),
+        );
+        // Optical size follows logical text size; device density must not select a display cut.
+        let size = run.scale * f32::from(run.face.units_per_em());
+        run.face
+            .set_variation(Tag::from_bytes(b"opsz"), size.clamp(14.0, 32.0));
+        run
     }
 }
 
-pub(crate) struct FontRun<'face, 'data> {
-    face: &'face Face<'data>,
+pub(crate) struct FontRun<'data> {
+    face: Face<'data>,
     scale: f32,
 }
 
@@ -94,15 +81,18 @@ pub(crate) struct ShapedRun {
     pub(crate) advance: f32,
 }
 
-impl<'face, 'data> FontRun<'face, 'data> {
-    pub(crate) fn new(face: &'face Face<'data>, font_size: f32) -> Self {
+impl<'data> FontRun<'data> {
+    pub(crate) fn new(face: &Face<'data>, font_size: f32) -> Self {
         let font_size = if font_size.is_finite() {
             font_size.clamp(1.0, MAX_FONT_SIZE)
         } else {
             1.0
         };
         let scale = font_size / f32::from(face.units_per_em());
-        Self { face, scale }
+        Self {
+            face: face.clone(),
+            scale,
+        }
     }
 
     pub(crate) fn ascender(&self) -> f32 {
@@ -158,16 +148,27 @@ impl<'face, 'data> FontRun<'face, 'data> {
 
     #[cfg(test)]
     pub(crate) fn rasterize(&self, character: char) -> RasterizedGlyph {
-        self.rasterize_glyph(self.glyph_id(character))
+        self.rasterize_glyph_at(self.glyph_id(character), 0.0, 0.0)
     }
 
-    pub(crate) fn rasterize_glyph(&self, glyph_id: GlyphId) -> RasterizedGlyph {
-        let mut outline = EdgeBuilder::new(self.scale);
+    #[cfg(any(test, feature = "font-harness"))]
+    pub(crate) fn rasterize_glyph_at(&self, glyph_id: GlyphId, x: f32, y: f32) -> RasterizedGlyph {
+        self.rasterize_glyph_transformed(glyph_id, Transform::translate(x, y), None)
+    }
+
+    // @ref LLP 0006#interim-cpu-text-shaping — rasterize at the actual fractional device origin.
+    pub(crate) fn rasterize_glyph_transformed(
+        &self,
+        glyph_id: GlyphId,
+        transform: Transform,
+        clip: Option<DeviceRect>,
+    ) -> RasterizedGlyph {
+        let mut outline = EdgeBuilder::new(self.scale, transform);
         if self.face.outline_glyph(glyph_id, &mut outline).is_none() {
             return RasterizedGlyph::empty();
         }
         outline.finish();
-        let Some(mask) = rasterize_edges(&outline.edges) else {
+        let Some(mask) = rasterize_edges(&outline.edges, clip) else {
             return RasterizedGlyph::empty();
         };
         mask
@@ -222,15 +223,17 @@ struct Edge {
 
 struct EdgeBuilder {
     scale: f32,
+    transform: Transform,
     start: Option<Point>,
     current: Option<Point>,
     edges: Vec<Edge>,
 }
 
 impl EdgeBuilder {
-    fn new(scale: f32) -> Self {
+    fn new(scale: f32, transform: Transform) -> Self {
         Self {
             scale,
+            transform,
             start: None,
             current: None,
             edges: Vec::new(),
@@ -238,11 +241,9 @@ impl EdgeBuilder {
     }
 
     fn point(&self, x: f32, y: f32) -> Point {
-        Point {
-            x: x * self.scale,
-            // Font coordinates grow upward; RGBA8 device coordinates grow down.
-            y: -y * self.scale,
-        }
+        // Font coordinates grow upward; RGBA8 device coordinates grow down.
+        let (x, y) = self.transform.apply(x * self.scale, -y * self.scale);
+        Point { x, y }
     }
 
     fn push_to(&mut self, to: Point) {
@@ -347,7 +348,7 @@ struct Intersection {
     winding_delta: i32,
 }
 
-fn rasterize_edges(edges: &[Edge]) -> Option<RasterizedGlyph> {
+fn rasterize_edges(edges: &[Edge], clip: Option<DeviceRect>) -> Option<RasterizedGlyph> {
     let first = edges.first()?;
     let mut min_x = first.from.x.min(first.to.x);
     let mut min_y = first.from.y.min(first.to.y);
@@ -360,10 +361,21 @@ fn rasterize_edges(edges: &[Edge]) -> Option<RasterizedGlyph> {
         max_y = max_y.max(edge.from.y).max(edge.to.y);
     }
 
-    let left = min_x.floor() as i32;
-    let top = min_y.floor() as i32;
-    let right = max_x.ceil() as i32;
-    let bottom = max_y.ceil() as i32;
+    if ![min_x, min_y, max_x, max_y].iter().all(|v| v.is_finite()) {
+        return None;
+    }
+    let bounds = DeviceRect {
+        x0: min_x.floor() as i32,
+        y0: min_y.floor() as i32,
+        x1: max_x.ceil() as i32,
+        y1: max_y.ceil() as i32,
+    };
+    // Clip before allocation: a transformed outline may be much larger than the screen.
+    let bounds = clip.map_or(bounds, |clip| bounds.intersect(clip));
+    if bounds.is_empty() {
+        return None;
+    }
+    let (left, top, right, bottom) = (bounds.x0, bounds.y0, bounds.x1, bounds.y1);
     let width = usize::try_from(right.checked_sub(left)?).ok()?;
     let height = usize::try_from(bottom.checked_sub(top)?).ok()?;
     if width == 0 || height == 0 {
@@ -451,13 +463,13 @@ mod tests {
     #[test]
     fn embedded_faces_parse_and_cover_latin_ui_text() {
         let faces = FontFaces::new();
-        for weight in [400, 700] {
+        for weight in [400, 500, 600, 700] {
             let run = faces.run(16.0, weight);
             for character in "Expose Count: 01 Increment".chars() {
                 assert_ne!(run.glyph_id(character), GlyphId(0));
             }
         }
-        assert_eq!(EMBEDDED_BYTES, REGULAR_BYTES.len() + BOLD_BYTES.len());
+        assert_eq!(EMBEDDED_BYTES, VARIABLE_BYTES.len());
     }
 
     #[test]
@@ -473,6 +485,77 @@ mod tests {
             .coverage
             .iter()
             .any(|coverage| (1..255).contains(coverage)));
+    }
+
+    #[test]
+    fn medium_and_semibold_have_their_own_ink_weights() {
+        let faces = FontFaces::new();
+        let ink: Vec<u32> = [400, 500, 600, 700]
+            .into_iter()
+            .map(|weight| {
+                faces
+                    .run(14.0, weight)
+                    .rasterize('H')
+                    .coverage
+                    .iter()
+                    .map(|v| u32::from(*v))
+                    .sum()
+            })
+            .collect();
+        assert!(ink.windows(2).all(|p| p[0] < p[1]), "{ink:?}");
+    }
+
+    #[test]
+    fn fractional_origin_changes_coverage_without_rounding_the_position() {
+        let faces = FontFaces::new();
+        let run = faces.run(14.0, 400);
+        let id = run.glyph_id('H');
+        let a = run.rasterize_glyph_at(id, 0.0, 0.0);
+        let b = run.rasterize_glyph_at(id, 0.25, 0.375);
+        let translated = run.rasterize_glyph_at(id, 4.25, 7.375);
+        assert_ne!(a.coverage, b.coverage);
+        assert_eq!(b.coverage, translated.coverage);
+        assert_eq!((translated.left, translated.top), (b.left + 4, b.top + 7));
+    }
+
+    #[test]
+    fn device_scale_rasterizes_outlines_and_bounds_allocation_by_clip() {
+        let faces = FontFaces::new();
+        // Both logical sizes select opsz 14; doubling density must not select opsz 28.
+        let small = faces.run(7.0, 500);
+        let large = faces.run(14.0, 500);
+        let scaled = small.rasterize_glyph_transformed(
+            small.glyph_id('S'),
+            Transform {
+                sx: 2.0,
+                sy: 2.0,
+                tx: 0.0,
+                ty: 0.0,
+            },
+            None,
+        );
+        let native = large.rasterize('S');
+        assert_eq!(
+            (scaled.left, scaled.top, scaled.width, scaled.height),
+            (native.left, native.top, native.width, native.height)
+        );
+        assert_eq!(scaled.coverage, native.coverage);
+        let clipped = large.rasterize_glyph_transformed(
+            large.glyph_id('H'),
+            Transform {
+                sx: 1000.0,
+                sy: 1000.0,
+                tx: -2000.0,
+                ty: 0.0,
+            },
+            Some(DeviceRect {
+                x0: 0,
+                y0: -16,
+                x1: 16,
+                y1: 0,
+            }),
+        );
+        assert_eq!(clipped.coverage.len(), 16 * 16);
     }
 
     #[test]

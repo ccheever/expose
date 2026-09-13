@@ -14,7 +14,7 @@ Vote file format (one JSON with a list of vote records):
      "order": "AB",             # AB = canonical order, BA = flipped presentation
      "judge": "opus-primary",
      "question": "presence",    # which decomposed question this vote answers
-     "winner": "left"}          # "left"/"right" as PRESENTED
+     "winner": "left"}          # "left"/"right" as PRESENTED, or "tie"
   ]
 }
 """
@@ -32,8 +32,10 @@ def normalize_votes(votes: list) -> list:
     out = []
     for v in votes:
         a, b = v["left"], v["right"]
-        winner = a if v["winner"] == "left" else b
-        loser = b if winner == a else a
+        if v["winner"] not in ("left", "right", "tie"):
+            raise ValueError("unknown vote winner: %r" % v["winner"])
+        winner = None if v["winner"] == "tie" else a if v["winner"] == "left" else b
+        loser = None if winner is None else b if winner == a else a
         out.append({**v, "winner_id": winner, "loser_id": loser})
     return out
 
@@ -45,6 +47,8 @@ def bradley_terry(wins: dict, ids: list, iters: int = 2000, tol: float = 1e-10) 
     A tiny prior (0.05 pseudo-wins each way per observed pair) keeps strengths
     finite when a candidate never loses.
     """
+    if not ids:
+        return {}
     pseudo = defaultdict(float)
     for (i, j), n in wins.items():
         pseudo[(i, j)] += n + 0.05
@@ -73,15 +77,32 @@ def bradley_terry(wins: dict, ids: list, iters: int = 2000, tol: float = 1e-10) 
 
 def analyze(vote_file: Path) -> dict:
     data = json.loads(vote_file.read_text())
-    votes = normalize_votes(data["votes"])
-    ids = sorted({v["winner_id"] for v in votes} | {v["loser_id"] for v in votes})
+    all_votes = normalize_votes(data["votes"])
+    controls = [v for v in all_votes if v["left"] == v["right"]]
+    failed_judges = {v["judge"] for v in controls if v["winner_id"] is not None}
+    votes = [v for v in all_votes if v["left"] != v["right"] and v["judge"] not in failed_judges]
+    ids = sorted({v["left"] for v in votes} | {v["right"] for v in votes})
 
     wins = defaultdict(float)
+    ties = defaultdict(int)
     for v in votes:
-        wins[(v["winner_id"], v["loser_id"])] += 1.0
+        if v["winner_id"] is None:
+            ties[tuple(sorted((v["left"], v["right"])))] += 1
+        else:
+            wins[(v["winner_id"], v["loser_id"])] += 1.0
 
-    strengths = bradley_terry(dict(wins), ids)
-    ranking = sorted(ids, key=lambda i: -strengths[i])
+    # Abstentions must not manufacture equal-strength evidence. Only rank a
+    # connected graph of decisive comparisons; disconnected components have
+    # no identifiable relative scale under Bradley-Terry.
+    reached = set(ids[:1])
+    while True:
+        extended = reached | {j for i, j in wins if i in reached} | {i for i, j in wins if j in reached}
+        if extended == reached:
+            break
+        reached = extended
+    identified = bool(wins) and reached == set(ids)
+    strengths = bradley_terry(dict(wins), ids) if identified else {}
+    ranking = sorted(strengths, key=lambda i: -strengths[i])
 
     # Position bias: for each (pair, judge, question) seen in both orders,
     # disagreement rate between the AB and BA presentations.
@@ -100,9 +121,14 @@ def analyze(vote_file: Path) -> dict:
     for _, picks in judge_pick.items():
         if len(picks) < 2:
             continue
-        maj = [max(set(w), key=w.count) for w in picks.values()]
+        # A tied order vote has no majority; never let set iteration choose one.
+        def majority(values):
+            count = max(values.count(v) for v in values)
+            leaders = [v for v in set(values) if values.count(v) == count]
+            return leaders[0] if len(leaders) == 1 else "order-disagreement"
+        maj = [majority(w) for w in picks.values()]
         agree_n += 1
-        if len(set(maj)) == 1:
+        if len(set(maj)) == 1 and "order-disagreement" not in maj:
             agree_yes += 1
 
     pair_tally = {
@@ -111,6 +137,17 @@ def analyze(vote_file: Path) -> dict:
     return {
         "round": data.get("round"),
         "n_votes": len(votes),
+        "ranking_identified": identified,
+        "unranked_candidates": [] if identified else ids,
+        "n_ties": sum(ties.values()),
+        "n_decisive_votes": int(sum(wins.values())),
+        "tie_tally": {"%s=%s" % pair: n for pair, n in sorted(ties.items())},
+        "identity_controls": {
+            "votes": len(controls),
+            "correct_ties": sum(v["winner_id"] is None for v in controls),
+            "failed_judges": sorted(failed_judges),
+            "excluded_comparison_votes": sum(v["left"] != v["right"] and v["judge"] in failed_judges for v in all_votes),
+        },
         "ranking": ranking,
         "strengths": {i: round(strengths[i], 6) for i in ranking},
         "log_strength_span": round(

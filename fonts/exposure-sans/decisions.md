@@ -14,6 +14,31 @@ Result: <winner, margins, judge agreement, anchor outcomes>
 Rationale: <one paragraph>
 ```
 
+## Variable-font integration and device-scale positioning — 2026-09-12
+
+Owner requested an integration-first quietness pass, using San Francisco as
+the direction when choices are close. Exposure Sans remains derived from
+Inter (© 2016 The Inter Project Authors, SIL OFL 1.1).
+
+Implementation: the existing 878,436-byte variable face replaces the 893,960-byte
+embedded 400/700 pair. Requested weights 100–900 and logical optical sizes
+14–32 are passed to both shaping and rasterization. Fractional glyph origins
+and layer scale reach the outline scan converter before rasterization; masks
+are no longer enlarged after rendering. No custom outline transform is frozen.
+
+Evidence: actual compositor comparisons hold scene content, requested styles,
+layout, colors, and sizes fixed at 1× and 2× in both polarities. New regression
+checks cover intermediate weights, fractional translations, scaled outlines,
+clipped allocation, and harness/product pixel equality. The reviewer-facing
+artifact and reproduction command are in LLP 0092 § Quiet UI comparison.
+
+Visual assessment: headings are less heavy with real 600; device-density text
+has finer edges; body changes are subtle. This is not a tournament or human
+reading study, and the combined comparison does not isolate every axis's
+benefit. Optical-size mapping remains a policy to refine, not an optimum.
+Owner and physical-device validation remain outstanding. August no-change
+outline decisions remain historical evidence under the old renderer.
+
 ## aperture = 0 (upstream terminals, unchanged) — 2026-08-12 (round 03)
 
 Ladder: terminal cutback at 0 / 15 / 30 / 45 em·1000 on `c e s a` (mechanism

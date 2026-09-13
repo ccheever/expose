@@ -15,6 +15,8 @@ struct Job {
     polarity: Polarity,
     out: PathBuf,
     padding_px: u32,
+    weight: Option<f32>,
+    optical_size: Option<f32>,
 }
 
 fn main() {
@@ -55,8 +57,14 @@ fn render_job(job: &Job, fonts: &HashMap<PathBuf, Vec<u8>>) -> Result<(), String
     let bytes = fonts
         .get(&job.font)
         .ok_or_else(|| format!("font bytes disappeared for {}", job.font.display()))?;
-    let font = RuntimeFont::from_bytes(bytes)
+    let mut font = RuntimeFont::from_bytes(bytes)
         .map_err(|error| format!("{}: {error}", job.font.display()))?;
+    for (tag, value) in [(*b"wght", job.weight), (*b"opsz", job.optical_size)] {
+        if let Some(value) = value {
+            font.set_variation(tag, value)
+                .map_err(|error| error.to_string())?;
+        }
+    }
     let bitmap = font
         .render_rgb(&job.text, job.size_px, job.padding_px, job.polarity)
         .map_err(|error| format!("text {:?} at {}px: {error}", job.text, job.size_px))?;
@@ -124,6 +132,18 @@ fn job_from_json(value: &JsonValue, index: usize) -> Result<Job, String> {
     if padding < 0.0 || padding > u32::MAX as f64 || padding.fract() != 0.0 {
         return Err(format!("jobs[{index}].padding_px must be a u32"));
     }
+    let axis = |name: &str| -> Result<Option<f32>, String> {
+        object
+            .get(name)
+            .map(|value| {
+                let value = value.number(name)? as f32;
+                if !value.is_finite() {
+                    return Err(format!("jobs[{index}].{name} must be finite"));
+                }
+                Ok(value)
+            })
+            .transpose()
+    };
     Ok(Job {
         font,
         text,
@@ -131,6 +151,8 @@ fn job_from_json(value: &JsonValue, index: usize) -> Result<Job, String> {
         polarity,
         out,
         padding_px: padding as u32,
+        weight: axis("weight")?,
+        optical_size: axis("optical_size")?,
     })
 }
 

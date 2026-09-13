@@ -65,6 +65,22 @@ not change the eventual FreeType/HarfBuzz/Skia direction or add hinting.
 The app continues to embed Exposure Sans; the harness can load Exciting.
 Selecting Exciting at its rationed use sites remains a separate integration.
 
+The same-day quiet-UI pass selects a single Inter-derived variable face
+(878,436 bytes) in the product, with requested `wght` clamped to 100–900 and
+`opsz` set from logical text size in 14–32. The shaper and rasterizer consume
+the same variation coordinates. Shaped fractional positions and the layer's
+scale/translation are applied to the outline before scan conversion at device
+resolution. Glyph allocation is clipped to the visible text rectangle first.
+The harness uses the same fractional positioning at its requested pixel size.
+This replaces integer-positioned glyph masks and post-raster scaling. It does
+not implement hinting or stem darkening. See LLP 0092 § Quiet UI comparison.
+
+The interim text blend remains the existing sRGB coverage blend in
+`blend_linear_text_pixel` (the historical name is misleading). This pass does
+not implement the eventual linear-light policy described above; comparisons
+hold the existing blend fixed.
+
+
 ### Font families
 
 The primary direction for Expose's branded font families now lives in LLP 0092-0095. This section retains the fallback launch stack plus the international coverage strategy:

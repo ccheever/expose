@@ -15,7 +15,7 @@ mod font5x7;
 pub mod font_harness;
 
 use expose_scene::backend::{Frame, RenderBackend};
-use expose_scene::{Color, Content, Layer, Rect, Scene, Surface};
+use expose_scene::{Color, Content, Layer, Rect, Scene, Surface, Transform};
 
 /// Background color the framebuffer is cleared to before compositing.
 pub const CLEAR_COLOR: Color = Color::rgb(0, 0, 0);
@@ -302,7 +302,9 @@ fn render_exposure_sans(
     layer_alpha: u32,
     faces: &exposure_sans::FontFaces,
 ) {
-    let text_clip = clip_device.intersect(local_rect_to_device(layer, surface, layer.rect));
+    let text_clip = clip_device
+        .intersect(local_rect_to_device(layer, surface, layer.rect))
+        .intersect(frame_bounds(frame));
     if text_clip.is_empty() {
         return;
     }
@@ -310,20 +312,32 @@ fn render_exposure_sans(
     let run = faces.run(font_size, font_weight);
     let baseline = layer.rect.y + run.ascender();
     for positioned in run.shape(text).glyphs {
-        let glyph = run.rasterize_glyph(positioned.id);
+        let (x, y) = layer
+            .transform
+            .apply(layer.rect.x + positioned.x, baseline + positioned.y);
+        // @ref LLP 0006#interim-cpu-text-shaping — preserve fractional positions and render outlines at device scale.
+        let glyph = run.rasterize_glyph_transformed(
+            positioned.id,
+            Transform {
+                sx: layer.transform.sx,
+                sy: layer.transform.sy,
+                tx: x + surface.rect.x,
+                ty: y + surface.rect.y,
+            },
+            Some(text_clip),
+        );
         for y in 0..glyph.height {
             for x in 0..glyph.width {
                 let coverage = glyph.coverage[y * glyph.width + x];
                 if coverage == 0 {
                     continue;
                 }
-                let logical_pixel = Rect::new(
-                    layer.rect.x + positioned.x + glyph.left as f32 + x as f32,
-                    baseline + positioned.y + glyph.top as f32 + y as f32,
-                    1.0,
-                    1.0,
-                );
-                let device = local_rect_to_device(layer, surface, logical_pixel);
+                let device = DeviceRect {
+                    x0: glyph.left + x as i32,
+                    y0: glyph.top + y as i32,
+                    x1: glyph.left + x as i32 + 1,
+                    y1: glyph.top + y as i32 + 1,
+                };
                 blend_text_mask(frame, device, text_clip, color, layer_alpha, coverage);
             }
         }
@@ -854,6 +868,57 @@ mod tests {
         assert!(non_black_pixels(&large_regular) > non_black_pixels(&small_regular));
         assert_ne!(large_regular, large_bold);
         assert!(non_black_pixels(&large_bold) > non_black_pixels(&large_regular));
+    }
+
+    #[test]
+    fn real_text_scale_and_fractional_translation_reach_the_device_rasterizer() {
+        fn scene(scale: f32) -> Scene {
+            // 7px at 2x and 14px at 1x both select the text optical design.
+            let mut scene = Scene::new();
+            scene
+                .apply(
+                    &Transaction::new()
+                        .push(Op::CreateSurface {
+                            surface: SurfaceId(1),
+                            rect: Rect::new(0.0, 0.0, 320.0, 128.0),
+                        })
+                        .push(Op::CreateLayer {
+                            surface: SurfaceId(1),
+                            layer: LayerId(1),
+                            rect: Rect::new(
+                                8.25 / scale,
+                                8.5 / scale,
+                                300.0 / scale,
+                                100.0 / scale,
+                            ),
+                            content: Content::StyledGlyphBlocks {
+                                text: "AV, office X\u{0301}".to_owned(),
+                                color: Color::rgb(200, 210, 220),
+                                font_size: 14.0 / scale,
+                                font_weight: 500,
+                            },
+                        })
+                        .push(Op::SetTransform {
+                            layer: LayerId(1),
+                            transform: Transform {
+                                sx: scale,
+                                sy: scale,
+                                tx: 0.0,
+                                ty: 0.0,
+                            },
+                        })
+                        .push(Op::SetOpacity {
+                            layer: LayerId(1),
+                            opacity: 0.75,
+                        }),
+                )
+                .unwrap();
+            scene
+        }
+        let mut backend = HeadlessBackend::with_text_rasterizer(TextRasterizer::ExposureSans);
+        let native = backend.render(&scene(1.0), 320, 128);
+        assert!(non_black_pixels(&native) > 0);
+        assert_eq!(native, backend.render(&scene(2.0), 320, 128));
     }
 
     #[test]

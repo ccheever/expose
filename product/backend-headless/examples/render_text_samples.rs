@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use expose_backend_headless::{HeadlessBackend, TextRasterizer};
 use expose_scene::backend::{Frame, RenderBackend};
-use expose_scene::{Color, Content, LayerId, Op, Rect, Scene, SurfaceId, Transaction};
+use expose_scene::{Color, Content, LayerId, Op, Rect, Scene, SurfaceId, Transaction, Transform};
 
 struct SceneBuilder {
     width: u32,
@@ -91,7 +91,7 @@ fn specimen() -> (Scene, u32, u32) {
         60.0,
         100.0,
         840.0,
-        "Pure-Rust CPU outlines · grayscale antialiasing · embedded static faces",
+        "Pure-Rust CPU outlines · grayscale antialiasing · variable face",
         16.0,
         400,
         secondary,
@@ -118,7 +118,7 @@ fn specimen() -> (Scene, u32, u32) {
         520.0,
         168.0,
         380.0,
-        "Static weight instances",
+        "Variable weight instances",
         14.0,
         700,
         accent,
@@ -155,7 +155,7 @@ fn specimen() -> (Scene, u32, u32) {
         "Readable text is the first point where",
         "the panel stops looking like a hardware",
         "test and starts looking like a phone.",
-        "Exposure Sans keeps that moment ours.",
+        "The words should be what we remember.",
     ]
     .into_iter()
     .enumerate()
@@ -201,6 +201,15 @@ fn specimen() -> (Scene, u32, u32) {
         Color::rgb(255, 255, 255),
     );
 
+    sample.text(
+        60.0,
+        680.0,
+        840.0,
+        "Derived from Inter · © 2016 The Inter Project Authors · SIL OFL 1.1",
+        12.0,
+        400,
+        secondary,
+    );
     let dimensions = sample.dimensions();
     (sample.build(), dimensions.0, dimensions.1)
 }
@@ -247,6 +256,130 @@ fn exact_counter() -> (Scene, u32, u32) {
     (sample.build(), dimensions.0, dimensions.1)
 }
 
+// @ref LLP 0092#quiet-ui-comparison — identical content and layout isolate the typography changes.
+fn quiet_ui(dark: bool, scale: u32) -> (Scene, u32, u32) {
+    let (background, ink, secondary, rule, accent) = if dark {
+        (
+            Color::rgb(24, 25, 27),
+            Color::rgb(237, 238, 240),
+            Color::rgb(168, 171, 177),
+            Color::rgb(59, 61, 65),
+            Color::rgb(120, 177, 255),
+        )
+    } else {
+        (
+            Color::rgb(250, 250, 249),
+            Color::rgb(32, 33, 36),
+            Color::rgb(105, 108, 115),
+            Color::rgb(222, 223, 225),
+            Color::rgb(32, 99, 187),
+        )
+    };
+    let mut sample = SceneBuilder::new(900, 580, background);
+    sample.text(36.0, 26.0, 350.0, "Settings", 28.0, 600, ink);
+    sample.text(36.0, 70.0, 350.0, "Connections", 13.0, 500, secondary);
+    for (i, (label, value)) in [
+        ("Wi-Fi", "Home network"),
+        ("Bluetooth", "Connected"),
+        ("Mobile service", "Personal"),
+        ("Notifications", "Sounds and badges"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let y = 108.0 + i as f32 * 68.0;
+        sample.text(36.0, y, 350.0, label, 17.0, 500, ink);
+        sample.text(36.0, y + 25.0, 350.0, value, 14.0, 400, secondary);
+        sample.layer(Rect::new(36.0, y + 55.0, 344.0, 1.0), Content::Solid(rule));
+    }
+    sample.text(36.0, 405.0, 344.0, "Available networks", 17.0, 600, ink);
+    sample.text(36.0, 443.0, 220.0, "Studio", 17.0, 400, ink);
+    sample.text(297.0, 444.0, 83.0, "Connect", 15.0, 500, accent);
+    sample.text(
+        36.0,
+        487.0,
+        344.0,
+        "Last checked just now",
+        12.0,
+        400,
+        secondary,
+    );
+    sample.layer(Rect::new(420.0, 32.0, 1.0, 480.0), Content::Solid(rule));
+    sample.text(464.0, 27.0, 400.0, "A little room to think", 24.0, 600, ink);
+    sample.text(
+        464.0,
+        70.0,
+        400.0,
+        "Notes · Today, 9:41",
+        13.0,
+        400,
+        secondary,
+    );
+    for (i, line) in [
+        "We took the long way home along the river.",
+        "The shops were closing, and someone had",
+        "left a bicycle beside the bakery window.",
+        "There was nothing particular to hurry for.",
+        "",
+        "I want to remember the ordinary things:",
+        "the light on the water, a conversation that",
+        "wandered, the feeling of having enough time.",
+        "",
+        "Tomorrow can have its own list. For now,",
+        "there is dinner to make and a book to finish.",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        sample.text(464.0, 112.0 + i as f32 * 25.0, 400.0, line, 16.0, 400, ink);
+    }
+    sample.text(
+        464.0,
+        431.0,
+        400.0,
+        "Bring bread, coffee, and something for lunch.",
+        14.0,
+        400,
+        ink,
+    );
+    sample.text(
+        464.0,
+        466.0,
+        400.0,
+        "Saved on this device",
+        12.0,
+        400,
+        secondary,
+    );
+    sample.text(
+        36.0,
+        545.0,
+        830.0,
+        "Exposure Sans derives from Inter · © 2016 The Inter Project Authors · SIL OFL 1.1",
+        11.0,
+        400,
+        secondary,
+    );
+    // Render the scene at device density, including text outlines, rather than resizing a bitmap.
+    let s = scale as f32;
+    if let Op::CreateSurface { rect, .. } = &mut sample.ops[0] {
+        rect.w *= s;
+        rect.h *= s;
+    }
+    for id in 1..sample.next_layer {
+        sample.ops.push(Op::SetTransform {
+            layer: LayerId(id),
+            transform: Transform {
+                sx: s,
+                sy: s,
+                tx: 0.0,
+                ty: 0.0,
+            },
+        });
+    }
+    (sample.build(), 900 * scale, 580 * scale)
+}
+
 fn write_ppm(path: &Path, frame: &Frame) -> std::io::Result<()> {
     let mut output = BufWriter::new(File::create(path)?);
     write!(output, "P6\n{} {}\n255\n", frame.width, frame.height)?;
@@ -268,6 +401,18 @@ fn main() -> std::io::Result<()> {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("target/rung2-text-samples"));
     fs::create_dir_all(&output)?;
+    for dark in [false, true] {
+        for scale in [1, 2] {
+            let (scene, width, height) = quiet_ui(dark, scale);
+            let polarity = if dark { "dark" } else { "light" };
+            render(
+                output.join(format!("quiet-ui-{polarity}-{scale}x.ppm")),
+                scene,
+                width,
+                height,
+            )?;
+        }
+    }
     let (scene, width, height) = specimen();
     render(
         output.join("exposure-sans-specimen.ppm"),

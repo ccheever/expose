@@ -13,7 +13,7 @@ font-harness = []
 
 [dependencies]
 expose-scene = { path = "../scene" }
-ttf-parser = { version = "0.25.1", default-features = false, features = ["std"] }
+ttf-parser = { version = "0.25.1", default-features = false, features = ["std", "variable-fonts"] }
 rustybuzz = "0.20.1"
 
 [[bin]]

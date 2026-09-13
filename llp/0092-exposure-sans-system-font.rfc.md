@@ -5,7 +5,7 @@
 **Systems:** Typography, System UI, Compositor
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Revised:** 2026-08-12
+**Revised:** 2026-09-12
 **Related:** LLP 0006, LLP 0058, LLP 0093, LLP 0094, LLP 0096, LLP 0157, LLP 0158, LLP 0159, LLP 0160
 
 ## Attribution
@@ -13,9 +13,9 @@
 **Exposure Sans is a modified version of [Inter](https://github.com/rsms/inter),
 copyright (c) 2016 The Inter Project Authors, created by Rasmus Andersson and
 contributors, used under the SIL Open Font License 1.1.** The letterforms are
-Inter's. Expose's contribution is a set of refinements to proportions,
-apertures, spacing, and default character variants — meaningful for a system
-font, small next to the work of drawing the typeface in the first place. This
+Inter's. Expose currently contributes naming, integration, weight and optical-size
+selection, and rasterization. The tested custom outline refinements remain
+unshipped. This
 credit is mandatory on every surface that names Exposure Sans and is enforced by
 the build. See [LLP 0158](./0158-derived-typeface-attribution.principle.md).
 
@@ -42,22 +42,18 @@ it is a very good typeface and shipping it is not a failure.
 
 ## Motivation
 
-### The real problem is not the gap to San Francisco
+### Familiar and effortless
 
-The original version of this RFC framed the goal as closing the polish gap to
-SF. That framing is available but not the sharpest one. The sharper problem:
+**Owner direction, 2026-09-12:** pursue an ordinary, unobtrusive face; when
+choices are close, use San Francisco as the direction reference. Familiarity
+is useful. Removing Inter's recognizability is not itself a success criterion.
+The previous motivation treated association with web dashboards as a defect
+of the typeface; weight hierarchy, layout, and rendering also contribute and
+must be controlled before attributing that impression to the outlines.
 
-**Inter is now the most recognizable typeface in software.** Figma, Linear,
-Vercel, Mozilla, GitHub's marketing, and a decade of startup landing pages. It
-has become the visual default of a particular industry aesthetic. Look at the
-rendered specimen in `docs/text-rasterization-samples/exposure-sans-specimen.png`
-— the Wi-Fi card with its blue Connect button reads as a web dashboard, and the
-typeface is a large part of why.
-
-"Not attention-grabbing" does not mean generic. It means **unplaceable**. A
-system font should feel like it belongs to the device and to nothing else. Inter
-is extremely placeable, and shipping it unmodified means the OS wears someone
-else's house style.
+San Francisco guides proportion, spacing rhythm, and restrained hierarchy.
+It is not an outline source or a bundled fallback. Inter remains the source
+and the baseline. Judge running content at its actual display scale.
 
 ### Why neutrality is the goal, not a compromise
 
@@ -117,8 +113,9 @@ and did not survive contact with 12–16px through the shipping rasterizer:
 every x-height reduction lost to upstream on held-out material once the
 tournament was calibrated, and the judges' evidence shows sub-pixel grid
 alignment dominating proportion at UI sizes. The proportion direction is
-parked, not disproven — re-test only after rasterizer vertical grid fitting
-lands.*
+parked, not disproven. The 2026-09-12 integration pass below changes the
+rendering conditions; re-test that corrected pipeline before deciding whether
+vertical grid fitting is necessary.*
 
 | Property | Current | Target | Status / rationale |
 |---|---|---|---|
@@ -128,23 +125,55 @@ lands.*
 | `l`-to-x gap | 0.182 | **hold** | Follows x-height freeze; the word-shape benefit was real at 12–14px in round 01 but cannot beat upstream pre-grid-fitting |
 | `o` overshoot | 6.8/1000 | **6.8/1000 (hold)** | **Frozen 2026-08-12 by measurement:** the 10/1000 target alters ≤0.15% of pixels at 12–14px — sub-perceptual through the shipping rasterizer. Deferred to the `opsz` phase |
 | Descender (`p`) | −0.2041 | **hold** | Already between SF and Helvetica |
-| Apertures on `c e s a g` | Inter default | **hold (for v1)** | **Frozen 2026-08-12, round 03:** opening buys counter survival at 12px/w700 but costs typographic color almost one-for-one (terminal ink keeps round-heavy words at stem density); best cutback only tied upstream 8–8. Knob proven and live — re-test after grid fitting and at opsz sizes |
+| Apertures on `c e s a g` | Inter default | **hold (for v1)** | **Frozen 2026-08-12, round 03:** old-renderer judgments traded counter survival against typographic color; best cutback tied upstream 8–8. Re-test under the revised rendering conditions |
 | Flat tangent at round extrema | Inter default | **extended** | Untested; the crispness lever, see below |
 
-The honest trade: lowering the x-height costs small-size legibility, which is
-exactly what the old Phase 3 wanted to increase. The resolution is to **buy
-legibility back with apertures rather than with size**. Inter's `c`, `e`, `s`,
-and `a` are fairly closed, which is what makes dense UI look spotty at 12–14px;
-opening them recovers more than the 3.5% body reduction costs.
+The proposed trade between smaller lowercase and wider apertures remains a
+hypothesis. The old claim that opening apertures would recover more legibility
+than reducing x-height costs was not established by the tournaments. Do not
+reinstate the old numeric target on that reasoning alone.
 
-Two consequences to handle rather than discover later:
+Any future lowercase scaling still needs horizontal-stroke compensation and
+spacing checks (LLP 0160); a metric edit alone is not an outline refinement.
 
-- Scaling lowercase vertically at constant advance width thins horizontal
-  strokes by ~3.5% while leaving vertical stems untouched. Stroke weight must be
-  compensated or the face gets subtly lighter and its stress goes wrong. This is
-  a parametric operation with a gate, not a one-line metric edit — see LLP 0160.
-- Shorter lowercase at unchanged widths makes letters relatively wider, so
-  spacing needs a compensating pass to keep the color even.
+### Quiet UI comparison
+
+**Implemented 2026-09-12 following the owner's request to try the integration
+pass.** Exposure Sans remains Inter-derived, with no custom outline transform
+promoted. The opt-in CPU product renderer now uses the existing variable font:
+
+- `wght`: the requested weight, clamped to the font's 100–900 range; 500 and
+  600 are real Medium and Semibold, not aliases for 400 and 700.
+- `opsz`: logical font size clamped to 14–32. This is a first integration
+  policy to evaluate, not a measured optimum. Device scale does not change it.
+  The prior x-height freeze refers to the text master at opsz 14. Measured
+  from the embedded variable face at weight 400, x-height/em is 0.545898
+  at opsz 14, 0.542536 at 16, 0.529080 at 24, 0.522353 at 28, and
+  0.515625 at 32. Upstream's coordinated design supplies the quieter large-size
+  proportions; we do not apply a separate lowercase scaling transform.
+- Positions: shaped fractional origins reach the outline scan converter.
+  Layer scaling applies to outlines before rasterization, at device density,
+  with clipping before allocating glyph coverage. No horizontal grid snapping,
+  synthetic weight, new hinting, or coverage-gamma change is added.
+
+The identical-scene comparison is
+[`docs/text-rasterization-samples/quiet-ui/index.html`](../docs/text-rasterization-samples/quiet-ui/index.html).
+It holds content, layout, requested weights, colors, and logical sizes fixed
+and shows before/after at 1× and 2× in both polarities. Settings use 500 labels,
+600 headings, and 400 descriptions/body text. These are specimen roles, not a
+new global app style override. Its optional native system-font view provides
+San Francisco on macOS using the browser; it is a visual reference, not a
+controlled cross-rasterizer experiment. No Apple font binaries or reference
+screenshots are distributed.
+
+**Evidence and limits:** automated checks establish genuine intermediate ink
+weights, fractional coverage, device-scale rendering, shaping/raster variation
+agreement, and harness/product pixel parity. Visual review finds less heavy
+headings and finer 2× edges; paragraph changes are small. This is an engineering
+comparison, not a new tournament or evidence of faster human reading. Physical
+phone and owner acceptance remain unmeasured. The combined comparison does not
+identify the independent aesthetic benefit of every axis; use ablations before
+claiming an optimal opsz policy or changing outlines.
 
 ### Where crispness actually comes from
 
@@ -166,8 +195,8 @@ said nothing about (1) or (2). We ship our own rasterizer
 (`product/backend-headless/src/exposure_sans.rs`, per LLP 0157), so we control
 both halves — a position almost nobody designing a typeface is in. The
 rasterizer requirements now live in LLP 0096 Phase 0, and vertical-only grid
-fitting is expected to fix more of the observed 12px softness than any amount of
-outline editing.
+fitting remains an experiment after the fractional-position/device-density
+corrections above; its benefit is not established on the revised pipeline.
 
 ### Character variants: default to Inter's defaults
 
@@ -202,9 +231,8 @@ propose:
 
 ## Relationship to other system fonts
 
-- **Serif:** Exposure Serif (LLP 0094). Its x-height must match Exposure Sans's
-  *final* target of 0.527, not Inter's 0.5459 — a constraint that changes with
-  this revision and needs to reach LLP 0094 before serif work starts.
+- **Serif:** Exposure Serif (LLP 0094). Pairing should be evaluated at the chosen optical sizes; 0.527 is a
+  rejected Sans experiment, not a final matching requirement.
 - **Monospace:** Exposure Mono (LLP 0093), which additionally owns the
   disambiguation forms this face declines. JetBrains Mono remains the interim.
 - **Display:** Exciting (LLP 0159). Complementary by construction: Exciting
@@ -232,8 +260,8 @@ propose:
    transform stack over Inter's masters (LLP 0160) rather than a hard fork keeps
    upstream improvements mergeable.
 5. **Variable vs. static.** Ship variable as primary, statics as fallback. The
-   stage0 payload currently embeds two statics for size reasons (LLP 0157);
-   that is an interim constraint, not a decision against the variable font.
+   CPU payload now embeds the 878,436-byte variable face (LLP 0157); the old
+   statics remain as comparison fixtures.
 6. **Rendering differences across backends.** Our rasterizer, FreeType, and
    CoreText will not agree. Validation runs through the rasterizer we ship, and
    the others are checked for absence of disasters, not for parity.

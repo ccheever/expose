@@ -1,0 +1,30 @@
+{
+  "before_commit": "94fab63cdad58e849c6de5b10bc67f27a96bd64a",
+  "comparison": "same scene, requested weights, layout, colors, and logical sizes",
+  "logical_dimensions": [
+    900,
+    580
+  ],
+  "device_scales": [
+    1,
+    2
+  ],
+  "after_sources_sha256": {
+    "product/backend-headless/examples/render_text_samples.rs": "ad1f8e8b8f1eef79bea0bc77d0400aab7a642ce56ba106c84c479a0d699329c0",
+    "product/backend-headless/fonts/ExposureSansVariable.ttf": "0f0b1c0d12a6b11bbad276303b244180d3d9c3d05473174c6d84a5b6b432928a",
+    "product/backend-headless/src/exposure_sans.rs": "7fd90ac19bed2c39508282452ab2e105bad12bef4f3240bbadf73e29455b68fa",
+    "product/backend-headless/src/font5x7.rs": "4f4618ddd263c9e027d4b5db068b21c5e67f50ee2954de3866c0f19a47bbb962",
+    "product/backend-headless/src/font_harness.rs": "d986f956e5a93e67208bca3bb1e9caba01a82486577dc78cc1d8ac42ba346e3b",
+    "product/backend-headless/src/lib.rs": "0decc680a8ffb14313ec88a265aaaae9bf3e1f60313ebec6e196c36bb0658393"
+  },
+  "images_sha256": {
+    "after-dark-1x.png": "28cb8c9cb974ff5e2d4f82bf47f3cd30ba4561c7d4f6379a3212bb8e7cf6f06c",
+    "after-dark-2x.png": "1cff681cc36a711c67da177baf79c9e4399d3166d7986ad5c84d7ef81ab9eb4c",
+    "after-light-1x.png": "62733a225964e0d9c5fe8e8e4bcb5ea54c02603986b78b887ca32e5ace4f9928",
+    "after-light-2x.png": "858c867e9b162aef07bb054c575106baf188a7ea2b5e061999c7ef9119dc89eb",
+    "before-dark-1x.png": "2296c41170f955c533104952dddf24005d29f7c5738f64cd456529611a42faba",
+    "before-dark-2x.png": "642744a1e7a56b8ac62926dc8c643c31d85a7483466820f123a757249f028b1c",
+    "before-light-1x.png": "ddd3bc847cf9ca0ddff56ae7cc1cb8332efa1a8c1b7e4ae5f936a80cba825f3c",
+    "before-light-2x.png": "b16080944d8a6886e5f916395fa1750b317a1dd019bebb1acf0ae3b01fc32c70"
+  }
+}

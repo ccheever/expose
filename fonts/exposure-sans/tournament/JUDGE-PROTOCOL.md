@@ -29,7 +29,7 @@ Examine closely and repeatedly; the differences are small vertical
 proportions, stroke-weight balance, and counter openness, and detecting them
 is exactly your job.
 
-Answer EVERY question with exactly "A" or "B" (no ties), plus one sentence
+Answer EVERY question with "A", "B", or "TIE" (no reliable visible difference), plus one sentence
 of evidence naming the specific words, letters, or regions that decided you:
 
 1. **invisibility** — Read both paragraph samples. In which does the
@@ -45,8 +45,9 @@ of evidence naming the specific words, letters, or regions that decided you:
 
 Never answer on overall beauty or personal preference; a sample that looks
 more "designed" or more fashionable is not thereby better — neutrality is
-the goal. If A and B appear pixel-identical on some question, still pick the
-one with any edge, however small, and say the difference was marginal.
+the goal. If A and B appear identical, or the evidence is too weak to choose, answer
+"TIE". Do not invent an edge. These visual judgments do not measure human
+reading speed; report visible evidence rather than an asserted reading-time gain.
 
 Return strict JSON:
 
@@ -54,7 +55,7 @@ Return strict JSON:
 {"invisibility": {"winner": "A", "evidence": "..."},
  "wordshape": {"winner": "B", "evidence": "..."},
  "color": {"winner": "A", "evidence": "..."},
- "openness": {"winner": "A", "evidence": "..."}}
+ "openness": {"winner": "TIE", "evidence": "No reliable visible difference."}}
 ```
 
 ## Panel
@@ -67,6 +68,15 @@ Return strict JSON:
 Fable (the orchestrating session) never votes; it only aggregates.
 
 ## Round hygiene
+
+- Since 2026-09-12, new ballots include an identical-candidate pair in both
+  orders. A judge must answer TIE on these controls; a forced winner excludes
+  that judge's comparison votes. The aggregator reports the failures explicitly.
+- TIE is an abstention, counted separately rather than assigned to a side.
+  A disconnected decisive-comparison graph has no overall ranking. Historical
+  rounds 01–03 used forced choices and are not retroactively relabeled as
+  passing these controls.
+
 
 - Every pair is presented in both orders (AB and BA); disagreement between
   the two orders measures position bias (reported by bradley_terry.py).

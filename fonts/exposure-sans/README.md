@@ -4,8 +4,8 @@
 copyright (c) 2016 The Inter Project Authors, created by Rasmus Andersson and
 contributors and released under the [SIL Open Font License 1.1](https://scripts.sil.org/OFL).**
 
-The letterforms are Inter's. Expose's contribution is a set of refinements to
-vertical proportions, apertures, spacing, and default character variants. That
+The letterforms are Inter's. Expose contributes naming, integration, weight and
+optical-size selection, and rasterization; no custom outline changes have shipped. That
 credit is required on every surface that names this font, and the build enforces
 it — see [LLP 0158](../../llp/0158-derived-typeface-attribution.principle.md).
 The upstream license ships as `build/OFL.txt` alongside the binaries and must
@@ -40,12 +40,17 @@ Project Authors.**
 
 ## Current state
 
-No design change has been made yet. `metric_override.enabled` is `false` and the
-built metrics are identical to Inter's — ascender 1984, descender −494, x-height
-1118, cap height 1490 at 2048 UPM. Exposure Sans today is Inter with a different
-name and correct credit.
+As of 2026-09-12 the CPU product renderer embeds the existing variable face,
+with true requested weights 100–900 and optical size selected from logical text
+size, clamped to 14–32. Fractional positions and device-scale outlines are
+rasterized directly. No custom outline transform has shipped; the text master
+retains Inter's x-height of 1118/2048. The old 0.527 target was tested and
+rejected in August, not left unstarted.
 
-The design targets in LLP 0092 (x-height 0.5459 → 0.527 em, overshoot 6.8 →
-10/1000, opened apertures) are unstarted. LLP 0096 Phase 0 — the rasterizer
-contract and the specimen harness — comes first, because the current validation
-path renders through FreeType while the product ships its own Rust rasterizer.
+[Compare the actual before/after UI renders](../../docs/text-rasterization-samples/quiet-ui/index.html)
+at 1× and 2× in light and dark themes. The optional native system-font view is
+San Francisco on macOS, a direction reference only. Reproduce the product
+renders with `.venv/fonts/bin/python scripts/fonts/render_quiet_ui_comparison.py`.
+
+See LLP 0092 § Quiet UI comparison for the policy and evidence limits, and
+`decisions.md` for the previous outline experiments.

@@ -41,12 +41,15 @@ def main() -> None:
                 problems.append("%s: duplicate %s for %s" % (raw.name, pres_id, judge))
                 continue
             seen.add(key)
+            missing = questions - answers.keys()
+            if missing:
+                problems.append("%s: %s missing questions %s" % (raw.name, pres_id, sorted(missing)))
             for question, answer in answers.items():
                 if question not in questions:
                     problems.append("%s: unknown question %r" % (raw.name, question))
                     continue
                 winner = answer.get("winner", "").strip().upper()
-                if winner not in ("A", "B"):
+                if winner not in ("A", "B", "TIE"):
                     problems.append(
                         "%s: %s/%s bad winner %r"
                         % (raw.name, pres_id, question, winner)
@@ -59,22 +62,27 @@ def main() -> None:
                     "order": presentation["order"],
                     "judge": judge,
                     "question": question,
-                    "winner": "left" if winner == "A" else "right",
+                    "winner": {"A": "left", "B": "right", "TIE": "tie"}[winner],
                     "evidence": answer.get("evidence", ""),
                     "pres_id": pres_id,
                 })
 
     expected = len(by_pres) * len(questions)
+    judges = sorted({judge for judge, _ in seen})
+    if not judges:
+        problems.append("no judge presentations received")
+    for judge in judges:
+        missing = set(by_pres) - {pres for who, pres in seen if who == judge}
+        if missing:
+            problems.append("%s: missing presentations %s" % (judge, sorted(missing)))
+    if problems:
+        raise SystemExit("Incomplete or invalid votes; no output written:\n" + "\n".join(problems))
     out = {"round": args.round, "votes": votes}
     (round_dir / "votes.json").write_text(json.dumps(out, indent=2) + "\n")
     judges = sorted({vote["judge"] for vote in votes})
     for judge in judges:
         count = sum(1 for vote in votes if vote["judge"] == judge)
         print("%s: %d votes (expected %d)" % (judge, count, expected))
-    if problems:
-        print("PROBLEMS:")
-        for problem in problems:
-            print("  " + problem)
     print("wrote %d votes to %s" % (len(votes), round_dir / "votes.json"))
 
 
