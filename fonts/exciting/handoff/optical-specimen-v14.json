@@ -1,0 +1,149 @@
+{
+  "out": "optical-specimen-v14.png",
+  "rows": [
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e é æ œ s S g",
+      "size": 17,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V14 - 17PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e é æ œ s S g",
+      "size": 17,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V14 - 17PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e é æ œ s S g",
+      "size": 20,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V14 - 20PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e é æ œ s S g",
+      "size": 20,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V14 - 20PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e é æ œ s S g",
+      "size": 24,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V14 - 24PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e é æ œ s S g",
+      "size": 24,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V14 - 24PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e é æ œ s S g",
+      "size": 32,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V14 - 32PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e é æ œ s S g",
+      "size": 32,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V14 - 32PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e é æ œ s S g",
+      "size": 48,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V14 - 48PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e é æ œ s S g",
+      "size": 48,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V14 - 48PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e é æ œ s S g",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V14 - 64PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e é æ œ s S g",
+      "size": 64,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V14 - 64PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e é æ œ s S g",
+      "size": 96,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V14 - 96PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e é æ œ s S g",
+      "size": 96,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V14 - 96PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e æ S g",
+      "size": 120,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V14 - 120PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e æ S g",
+      "size": 120,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V14 - 120PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e æ S g",
+      "size": 240,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V14 - 240PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e æ S g",
+      "size": 240,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V14 - 240PX light"
+    }
+  ]
+}

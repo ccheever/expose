@@ -185,7 +185,7 @@ are parametric superellipse annuli:
   them.
 - `counter_rx` / `counter_ry` (expressions, optional) override the derived
   counter radii directly. Use where wall weights must be anisotropic — the
-  serpentine `s`/`S` rings need horizontal walls thinner than the sides, which
+  `e` opening and two-story `a` bowl need horizontal walls thinner than the sides, which
   uniform `counter_scale` cannot express without pushing the counter past the
   ring sides. When present they take precedence over `counter_scale`.
 - `"filled": true` makes the ring a solid superellipse with **no counter**
@@ -226,6 +226,10 @@ The v13 pass adds ten rule families (42 rules, 1129 pairs): lowercase
 diagonals before period/comma, `r` before diagonals, `P` before `A`, round
 capitals against diagonal capitals in both orders, round lowercase against
 `v w y` in both orders, and `L` before quotes.
+
+V14 preserves these pairs and every advance. Its two-story `æ` keeps the
+existing 0.93 em body; the changed bowl's left bound rounds from 51 to 52
+UPM in the compiled font, with no change to its 1022 UPM advance.
 
 **Display tracking** is not a font table. `build-config.json` records
 `display_tracking_em` (0 through 24px, linear to −0.03 em at 64px, flat
@@ -325,6 +329,20 @@ by its four accents), widens m/w slightly, and matches their stroke joins.
 `finish_selftest.py` checks exact outline/advance scope against v11, extension
 coverage and independent subsets, asymmetric ligature kerning, accent
 normalization, and unchanged digit/colon spacing.
+
+V14 rebuilds `æ` with the two-story `a` hood and low bowl, fitted to the
+existing 0.55 em left half and sharing an upright with `e`. The hood's
+top-clipping polygon stops at the shared upright: allowing it to extend
+across `e` would shave that bowl's overshoot. Both `æ` and `œ` carry the
+same enlarged inner radii as the standalone `e`. Their authored skeletons
+contain that geometry explicitly; subsequent `e` edits must update all
+three. Likewise `$` carries the revised `S` sweep explicitly.
+
+`optical_selftest.py` pins v14's eleven-outline scope against v13, all
+advances and kerning, 54 NFC/NFD accent pairs, independent subsets,
+`æ/œ` distinction, and counter survival across fractional pixel origins.
+The curve changes and phase-aware gate are specified in
+[LLP 0164](../../llp/0164-exciting-build-runbook.plan.md#counter-opening-and-curve-finish).
 
 The v13 pass redraws the seven marks at letter weight: acute and grave at
 0.85·DIAG, circumflex at 0.75 with a lower apex, dieresis dots 0.12 em,

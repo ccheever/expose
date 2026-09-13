@@ -2,20 +2,18 @@
 
 Prepared 2026-08-12 at the end of Stage 1 (parametric construction), per
 [LLP 0164 Part 6](../../../llp/0164-exciting-build-runbook.plan.md).
-Updated 2026-09-12 to **v13**: a two-story `a`, accent marks at letter
-weight, a footed `1`, a full-weight `Q` tail, deeper kerning, usWeightClass
-900, and a size-dependent display tracking rule in the shared renderer.
-The canonical TTF, generated UFO, and current specimens match v13. v12 and
-earlier versioned binaries and reviews remain available for comparison.
-Skeletons remain the authored source until the designer handoff actually occurs.
+Updated 2026-09-13 to **v14**: a more open `e`, a two-story `æ`, squarer
+`s/S`, and a smoother, slightly lighter `g` hook, with the related accent,
+`œ`, and `$` changes. The canonical TTF, generated UFO, and current
+specimens match v14. v13 and earlier versioned binaries remain available.
+Skeletons remain the authored source until the designer handoff occurs.
 
-[Interactive comparison](./legibility-review-v13.html) ·
-[outline comparison](./legibility-comparison-v13.png) ·
-[size ladder](./legibility-specimen-v13.png) ·
-[tracking](./tracking-comparison-v13.png) ·
-[squareness probe](./squareness-probe-v13.png) ·
-[v13 TTF](./Exciting-Regular-v13.ttf) · [v12 TTF](./Exciting-Regular-v12.ttf).
-Previous: [v12 review](./finish-review-v12.html).
+[Interactive comparison](./optical-review-v14.html) ·
+[outline comparison](./optical-comparison-v14.png) ·
+[size ladder](./optical-specimen-v14.png) ·
+[full specimen](./optical-grid-v14.png) ·
+[v14 TTF](./Exciting-Regular-v14.ttf) · [v13 TTF](./Exciting-Regular-v13.ttf).
+Previous: [v13 review](./legibility-review-v13.html).
 
 **Provenance:** every outline here was generated from original skeleton
 coordinates in `../skeletons/` and `../accents/`. No Chicago, Charcoal, ChicagoFLF, or any
@@ -39,10 +37,10 @@ happened.** Two owner items are open:
 
 | File | What |
 |---|---|
-| `Exciting-Regular.ufo` | Current generated v13 output, 184 glyphs including spaces, with 1129 kerning pairs; source of truth AFTER handoff |
-| `Exciting-Regular.ttf` / `Exciting-Regular-v13.ttf` | Current binary at the frozen knob set; 184 mapped characters, 185 glyphs including compiler-generated .notdef; usWeightClass 900 |
+| `Exciting-Regular.ufo` | Current generated v14 output, 184 glyphs including spaces, with 1129 kerning pairs; source of truth AFTER handoff |
+| `Exciting-Regular.ttf` / `Exciting-Regular-v14.ttf` | Current binary at the frozen knob set; 184 mapped characters, 185 glyphs including compiler-generated .notdef; usWeightClass 900 |
 | `specimen-grid.png` | Labeled specimen sheet across the display ladder, both polarities, rendered with the display tracking rule |
-| `gates-full-v13.json` | Provenance, coverage, contour, stem, and tabular gates pass; `counter_area_floor` FAILS on `e` (6px² at 17px) — pre-existing, identical for v12 under today's fractional-positioning renderer, see `issues/20260912-exciting-counter-gate-e-eye-under-fractional-positioning.md`; fontbakery SKIP (existing crash) |
+| `gates-full-v14.json` | Provenance, coverage, contour, stem, tabular, and 16-phase counter gates pass; `e` minimum 8px² at 17px in both polarities; FontBakery remains SKIP (existing crash) |
 | `../skeletons/` + `../accents/` + `../config/build-config.json` | Skeleton source and frozen knob values — diff any designer change against regenerated output |
 | `../tournament/SUMMARY.md` | What was tried, what won, why, with caveats |
 | `../decisions.md` | The frozen-knob log with full rationale |
@@ -58,18 +56,22 @@ review), descender −0.19.
 
 ## Known-weak glyphs — the honest list
 
-- **s / S**: v8 replaces the ring/bar seams with continuous curved skeletons.
-  Review their rounder sweep against the square bowl family in the designer pass.
+- **s / S**: v14 lengthens the outer cubic handles from 0.62 to 0.72 of
+  each span, giving the continuous sweeps squarer extrema. `$` inherits S.
+  The designer can compare the preserved v13 curves.
 - **a**: v13 is two-story — a lighter cubic hood over a low bowl whose ring
   hides its far wall in the stem. The eye between hood and bowl is a slit
   at 17px (it closes like `e`'s aperture); the hood corner's roundness
   versus the family's superellipse corners is the designer's call.
-- **g**: v11 opens its counter modestly; the compact bowl/stem relationship
-  and the descender hook still warrant a designer's review.
-- **e**: v8 levels the lower terminal and thins the bar to preserve the eye
-  while opening the mouth. Eye area is 9px² at 17px in both polarities,
-  above the current 8px² floor. V11 adds 6 UPM to each inner radius while
-  retaining the level lower lip; the measured 17px eye remains 9px².
+- **g**: v14 replaces the superellipse descender with one continuous cubic
+  at 0.82 stroke (was 0.85), opening the turn under the unchanged bowl.
+  Its final silhouette remains part of the designer review.
+- **e / æ / œ**: v14 opens e's inner radii while preserving its outer
+  bowl, bar, and level lower lip. The 17px minimum is 8px² across the
+  quarter-pixel x/y grid, replacing the obsolete 9px² integer-origin claim.
+  Accents and joined e halves inherit. `æ` now has the two-story a hood
+  and low bowl, with its top cut confined to the shared upright.
+
 - **k / K, Q, 3 5**: v11 lightens the diagonal joins, gives Q a thinner curved
   tail, and replaces 3/5's assembled bowls with continuous curves and level
   inner terminals. Compare against v10 during the next owner/designer review.
@@ -158,3 +160,16 @@ review), descender −0.19.
   tracking rule. TTF/UFO rebuild byte-for-byte.
 - The source-of-truth handover rule (LLP 0164): once a designer edits the
   UFO, skeletons become historical. Generate any second weight BEFORE that.
+
+- V14 changes exactly eleven outlines and no advances, kerning, coverage,
+  clock widths, or line metrics. `optical_selftest.py` checks the scope,
+  accent/subset consistency, 54 NFC/NFD pairs, 121 clock pairs, æ/œ ink
+  distinction, and the phase-aware counter floor. `phase_selftest.py`
+  tests the gate and rejects stale harness binaries. Batch jobs accept
+  optional `origin_x_px` / `origin_y_px` in [0,1), applied to the outlines.
+  Default-origin rendering retains the prior behavior.
+- The v14 JSON sheet specifications beside the PNGs can be rerendered with
+  `.venv/fonts/bin/python scripts/fonts/exciting/review_sheets.py --sheet
+  fonts/exciting/handoff/optical-comparison-v14.json` (or the specimen/grid
+  JSON). The live HTML embeds both fonts; it applies identical kerning and
+  display-spacing settings to v13 and v14.

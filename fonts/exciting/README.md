@@ -19,16 +19,17 @@ where all of it lives.
 - **Evaluation machinery:** [LLP 0160](../../llp/0160-parametric-type-design-and-tournament-evaluation.plan.md)
 - **Skeleton format / expansion semantics:** [SPEC.md](./SPEC.md)
 
-Current build: **v13** (2026-09-12): a two-story `a` (v12's differed from
-`o` in 2 of 66 pixels at 17px), accent marks at letter weight, a footed `1`
-that fills its clock cell, a full-weight `Q` tail, ten more kerning rules
-(1129 pairs), usWeightClass 900, and a size-dependent display tracking rule
-in the shared renderer. Coverage is 184 mapped characters; advances, clock
-widths, and the frozen knobs are unchanged. v12 is preserved alongside.
-[Interactive before/after](./handoff/legibility-review-v13.html) ·
-[TTF](./handoff/Exciting-Regular-v13.ttf) ·
-[shipping-renderer ladder](./handoff/legibility-specimen-v13.png).
-Previous: [v12](./handoff/finish-review-v12.html).
+Current build: **v14** (2026-09-13): a more open `e`, a two-story `æ`
+that is distinct from `œ`, squarer `s/S` sweeps, and a smoother, slightly
+lighter `g` descender. Related accents, `œ`, and `$` inherit the changes.
+The 17px counter gate now checks 16 fractional x/y positions: `e`'s minimum
+rises from 6px² in v13 to 8px² in v14, with the threshold unchanged.
+Eleven outlines change; all advance widths, GPOS kerning, clock widths,
+coverage (184 mapped characters), line metrics, and global knobs are preserved.
+[Interactive before/after](./handoff/optical-review-v14.html) ·
+[TTF](./handoff/Exciting-Regular-v14.ttf) ·
+[shipping-renderer ladder](./handoff/optical-specimen-v14.png).
+Previous: [v13](./handoff/legibility-review-v13.html), preserved alongside.
 
 ## Layout
 
@@ -45,9 +46,10 @@ handoff/          Stage 2 designer package, assembled when Stage 1 is done
 ```
 
 Current regression checks: `.venv/fonts/bin/python
-scripts/fonts/exciting/legibility_selftest.py --font
-fonts/exciting/handoff/Exciting-Regular-v13.ttf` (run from
-`scripts/fonts/exciting/`). Each earlier `*_selftest.py` pins its own
+scripts/fonts/exciting/optical_selftest.py --font
+fonts/exciting/handoff/Exciting-Regular-v14.ttf` and `.venv/fonts/bin/python
+scripts/fonts/exciting/phase_selftest.py --font
+fonts/exciting/handoff/Exciting-Regular-v14.ttf` (run from the repo root). Each earlier `*_selftest.py` pins its own
 version's scope against its predecessor and stays as history.
 Accent construction and normalization scope: [SPEC §12](./SPEC.md#12-accent-composition).
 Renderer checks: `cargo test --offline -p expose-backend-headless --features

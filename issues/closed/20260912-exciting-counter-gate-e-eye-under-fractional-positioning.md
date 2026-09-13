@@ -1,6 +1,8 @@
 # counter_area_floor: `e` measures 6px² at 17px under fractional glyph positioning
 
 **Opened:** 2026-09-12
+**Closed:** 2026-09-13
+**Status:** Resolved in Exciting v14
 **Area:** Typography / build gates / CPU text renderer
 **Refs:** LLP 0164 Part 4, LLP 0006 § Interim CPU text shaping, LLP 0092 § Quiet UI comparison,
 `issues/20260812-counter-area-floor-gate-not-enforcing.md`
@@ -47,3 +49,22 @@ touch the `e`.
 Until then `gates-full-v13.json` (and any re-run of the v12 gates) shows this
 FAIL. The a's new bowl is not gated by this check; measured directly it is
 12px² at 17px at integer placement.
+
+## Resolution — 2026-09-13
+
+The owner authorized opening e and testing fractional positioning. The gate
+now samples all 16 Cartesian quarter-pixel x/y origins at 17px and reports
+every measurement plus the minimum. The 8px² threshold is unchanged; light
+polarity remains separately reported and advisory. Stale harness binaries
+are rejected through an explicit origin-offset capability check.
+
+V14 enlarges e's inner radii while retaining the 0.70-scale bar and flat
+lower lip. The four accents and the e halves of æ/œ inherit the change.
+The minimum sampled eye is **8px² in both polarities**, versus **6px²**
+for the preserved v13 negative control. A denser 64-position probe also
+measures a minimum of 8px². The unchanged o minimum is 18px².
+
+Evidence: `fonts/exciting/handoff/gates-full-v14.json`,
+`optical-comparison-v14.png`, and `optical-specimen-v14.png`;
+`scripts/fonts/exciting/phase_selftest.py` and `optical_selftest.py` cover
+the regression. Design rationale: LLP 0164#counter-opening-and-curve-finish.

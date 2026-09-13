@@ -42,6 +42,9 @@ COUNTER_SIZE_PX = 17.0
 # Floor 8 sits between them with margin on both sides (e's eye, the tightest
 # healthy counter, measures 9px²).
 COUNTER_MINIMUM_PIXELS = 8
+# The text layer may land at any fractional device position. Keep the existing
+# floor and half-coverage classification, and require it at every sampled phase.
+COUNTER_ORIGIN_OFFSETS_PX = (0.0, 0.25, 0.5, 0.75)
 # Cutoffs classify a pixel as background when its geometric coverage is below
 # ~50%. The harness blends text in sRGB (perceptual) space as of 2026-08-12
 # (blend_linear_text_pixel), where pixel value maps linearly to coverage, so
@@ -381,29 +384,37 @@ def counter_area_gate(font_path: Path, font: TTFont) -> dict:
                 "failed_glyphs": ["o"],
                 "glyphs": {},
                 "minimum_counter_area_px2": COUNTER_MINIMUM_PIXELS,
+                "origin_offsets_px": list(COUNTER_ORIGIN_OFFSETS_PX),
                 "size_px": COUNTER_SIZE_PX,
             },
         )
     glyphs = ["o"]
     if ord("e") in cmap:
         glyphs.append("e")
-    measurements: Dict[str, Dict[str, dict]] = {glyph: {} for glyph in glyphs}
+    measurements: Dict[str, Dict[str, dict]] = {
+        glyph: {polarity: {"samples": []} for polarity in ("dark", "light")}
+        for glyph in glyphs
+    }
     with tempfile.TemporaryDirectory(prefix="exciting-gates-counter-") as temporary:
         temporary_dir = Path(temporary)
         jobs = []
         for glyph in glyphs:
             for polarity in ("dark", "light"):
-                output_path = temporary_dir / f"{glyph}-{polarity}.ppm"
-                jobs.append(
-                    {
-                        "font": str(font_path),
-                        "out": str(output_path),
-                        "padding_px": render_harness.DEFAULT_PADDING_PX,
-                        "polarity": polarity,
-                        "size_px": COUNTER_SIZE_PX,
-                        "text": glyph,
-                    }
-                )
+                for origin_y in COUNTER_ORIGIN_OFFSETS_PX:
+                    for origin_x in COUNTER_ORIGIN_OFFSETS_PX:
+                        output_path = temporary_dir / f"{glyph}-{polarity}-{len(jobs)}.ppm"
+                        jobs.append(
+                            {
+                                "font": str(font_path),
+                                "out": str(output_path),
+                                "padding_px": render_harness.DEFAULT_PADDING_PX,
+                                "polarity": polarity,
+                                "size_px": COUNTER_SIZE_PX,
+                                "text": glyph,
+                                "origin_x_px": origin_x,
+                                "origin_y_px": origin_y,
+                            }
+                        )
         batch_path = temporary_dir / "jobs.json"
         batch_path.write_text(
             json.dumps({"jobs": jobs}, ensure_ascii=False, sort_keys=True),
@@ -413,6 +424,20 @@ def counter_area_gate(font_path: Path, font: TTFont) -> dict:
             binary = render_harness.harness_binary()
         except SystemExit as error:
             raise RuntimeError(f"could not build shipping font-harness (exit {error.code})") from error
+        # Older binaries ignore unfamiliar JSON fields. Require an explicit
+        # capability so a stale binary cannot label 16 default-origin repeats
+        # as phase samples and silently admit a candidate.
+        capabilities = subprocess.run(
+            [str(binary), "--capabilities"],
+            cwd=str(REPO_ROOT),
+            text=True,
+            capture_output=True,
+        )
+        if capabilities.returncode != 0 or json.loads(capabilities.stdout).get("origin_offsets_px") is not True:
+            raise RuntimeError(
+                "shipping font-harness lacks fractional origins; rebuild with "
+                "cargo build --offline -p expose-backend-headless --features font-harness --bin font_harness"
+            )
         completed = subprocess.run(
             [str(binary), "--batch", str(batch_path)],
             cwd=str(REPO_ROOT),
@@ -425,20 +450,40 @@ def counter_area_gate(font_path: Path, font: TTFont) -> dict:
         for job in jobs:
             glyph = str(job["text"])
             polarity = str(job["polarity"])
-            measurements[glyph][polarity] = _background_components(Path(str(job["out"])), polarity)
+            measurements[glyph][polarity]["samples"].append(
+                {
+                    **_background_components(Path(str(job["out"])), polarity),
+                    "origin_x_px": job["origin_x_px"],
+                    "origin_y_px": job["origin_y_px"],
+                }
+            )
+
+    for polarities in measurements.values():
+        for measurement in polarities.values():
+            samples = measurement["samples"]
+            minimum = min(sample["largest_enclosed_counter_area_px2"] for sample in samples)
+            measurement["minimum_sampled_counter_area_px2"] = minimum
+            measurement["minimum_origins_px"] = [
+                {"x": sample["origin_x_px"], "y": sample["origin_y_px"]}
+                for sample in samples
+                if sample["largest_enclosed_counter_area_px2"] == minimum
+            ]
 
     failed = [
         glyph
         for glyph in glyphs
-        if measurements[glyph]["dark"]["largest_enclosed_counter_area_px2"] < COUNTER_MINIMUM_PIXELS
+        if measurements[glyph]["dark"]["minimum_sampled_counter_area_px2"] < COUNTER_MINIMUM_PIXELS
     ]
     status = "PASS" if not failed else "FAIL"
     parts = []
     for glyph in glyphs:
-        dark = measurements[glyph]["dark"]["largest_enclosed_counter_area_px2"]
-        light = measurements[glyph]["light"]["largest_enclosed_counter_area_px2"]
-        parts.append(f"{glyph}:dark={dark}px² light-advisory={light}px²")
-    summary = f"minimum_counter_area={COUNTER_MINIMUM_PIXELS}px²; " + "; ".join(parts)
+        dark = measurements[glyph]["dark"]["minimum_sampled_counter_area_px2"]
+        light = measurements[glyph]["light"]["minimum_sampled_counter_area_px2"]
+        parts.append(f"{glyph}:dark-min={dark}px² light-advisory-min={light}px²")
+    summary = (
+        f"minimum_counter_area={COUNTER_MINIMUM_PIXELS}px²; "
+        f"phases={len(COUNTER_ORIGIN_OFFSETS_PX) ** 2}; " + "; ".join(parts)
+    )
     if failed:
         summary += "; below floor=" + " ".join(failed)
     return _result(
@@ -448,6 +493,10 @@ def counter_area_gate(font_path: Path, font: TTFont) -> dict:
             "failed_glyphs": failed,
             "glyphs": measurements,
             "minimum_counter_area_px2": COUNTER_MINIMUM_PIXELS,
+            "origin_offsets_px": list(COUNTER_ORIGIN_OFFSETS_PX),
+            "phase_sampling": "Cartesian x/y origin offsets in device pixels before scan conversion",
+            "admission_polarity": "dark",
+            "light_polarity_rule": "advisory; reported with the same threshold and phase grid",
             "size_px": COUNTER_SIZE_PX,
         },
     )

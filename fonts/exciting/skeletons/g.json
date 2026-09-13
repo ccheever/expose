@@ -9,19 +9,26 @@
   "strokes": [
     {
       "kind": "hook",
-      "width_scale": 0.85,
+      "width_scale": 0.82,
+      "curve": "cubic",
       "path": [
         [
-          "W - SW * 0.425",
+          "W - SW * 0.41",
           "XH * 0.5"
         ],
         [
+          "W - SW * 0.41",
+          "XH * 0.5 - (XH * 0.5 - (DESC - OS + BAR * 0.41)) * 0.76"
+        ],
+        [
+          "W * 0.14 + (W - SW * 0.41 - W * 0.14) * 0.76",
+          "DESC - OS + BAR * 0.41"
+        ],
+        [
           "W * 0.14",
-          "DESC - OS + BAR * 0.425"
+          "DESC - OS + BAR * 0.41"
         ]
-      ],
-      "curve": "superellipse",
-      "apex": "end"
+      ]
     }
   ],
   "rings": [

@@ -1,0 +1,107 @@
+{
+  "out": "optical-comparison-v14.png",
+  "rows": [
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v13.ttf",
+      "text": "e é ae æ œ",
+      "size": 120,
+      "tracking": "display",
+      "label": "BEFORE - V13 - 120PX"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "e é ae æ œ",
+      "size": 120,
+      "tracking": "display",
+      "label": "AFTER - V14 - 120PX"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v13.ttf",
+      "text": "s S g o n $",
+      "size": 120,
+      "tracking": "display",
+      "label": "BEFORE - V13 - 120PX"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "s S g o n $",
+      "size": 120,
+      "tracking": "display",
+      "label": "AFTER - V14 - 120PX"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v13.ttf",
+      "text": "Exposé: a modern operating system",
+      "size": 48,
+      "tracking": "display",
+      "label": "BEFORE - V13 - 48PX"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "Exposé: a modern operating system",
+      "size": 48,
+      "tracking": "display",
+      "label": "AFTER - V14 - 48PX"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v13.ttf",
+      "text": "Sassafras goes swimming",
+      "size": 48,
+      "tracking": "display",
+      "label": "BEFORE - V13 - 48PX"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "Sassafras goes swimming",
+      "size": 48,
+      "tracking": "display",
+      "label": "AFTER - V14 - 48PX"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v13.ttf",
+      "text": "encyclopædia • œuvre",
+      "size": 48,
+      "tracking": "display",
+      "label": "BEFORE - V13 - 48PX"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "encyclopædia • œuvre",
+      "size": 48,
+      "tracking": "display",
+      "label": "AFTER - V14 - 48PX"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v13.ttf",
+      "text": "Exposé. Try again. æ œ",
+      "size": 17,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "BEFORE - V13 - 17PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "Exposé. Try again. æ œ",
+      "size": 17,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "AFTER - V14 - 17PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v13.ttf",
+      "text": "Exposé. Try again. æ œ",
+      "size": 17,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "BEFORE - V13 - 17PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "Exposé. Try again. æ œ",
+      "size": 17,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "AFTER - V14 - 17PX light"
+    }
+  ]
+}

@@ -6,7 +6,7 @@ use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 use expose_backend_headless::font_harness::{
-    display_tracking_em, Polarity, RgbBitmap, RuntimeFont,
+    display_tracking_em, OriginOffset, Polarity, RgbBitmap, RuntimeFont,
 };
 
 #[derive(Debug)]
@@ -20,6 +20,7 @@ struct Job {
     weight: Option<f32>,
     optical_size: Option<f32>,
     tracking_em: f32,
+    origin: OriginOffset,
 }
 
 fn main() {
@@ -31,8 +32,12 @@ fn main() {
 
 fn run() -> Result<(), String> {
     let arguments: Vec<_> = env::args_os().collect();
+    if arguments.len() == 2 && arguments[1] == OsStr::new("--capabilities") {
+        println!("{{\"origin_offsets_px\":true}}");
+        return Ok(());
+    }
     if arguments.len() != 3 || arguments[1] != OsStr::new("--batch") {
-        return Err("usage: font_harness --batch jobs.json".to_owned());
+        return Err("usage: font_harness --batch jobs.json | --capabilities".to_owned());
     }
     let batch_path = PathBuf::from(&arguments[2]);
     let batch_bytes = fs::read(&batch_path)
@@ -69,12 +74,13 @@ fn render_job(job: &Job, fonts: &HashMap<PathBuf, Vec<u8>>) -> Result<(), String
         }
     }
     let bitmap = font
-        .render_rgb_tracked(
+        .render_rgb_tracked_at(
             &job.text,
             job.size_px,
             job.padding_px,
             job.polarity,
             job.tracking_em,
+            job.origin,
         )
         .map_err(|error| format!("text {:?} at {}px: {error}", job.text, job.size_px))?;
     write_ppm(&job.out, &bitmap)
@@ -175,6 +181,21 @@ fn job_from_json(value: &JsonValue, index: usize) -> Result<Job, String> {
             ))
         }
     };
+    // Optional origin phases are device pixels, applied before scan conversion.
+    let origin_coordinate = |name: &str| -> Result<f32, String> {
+        let value = object
+            .get(name)
+            .map(|value| value.number(name))
+            .transpose()?
+            .unwrap_or(0.0);
+        if !value.is_finite()
+            || !(0.0..1.0).contains(&value)
+            || !(0.0..1.0).contains(&(value as f32))
+        {
+            return Err(format!("jobs[{index}].{name} must be finite and in [0, 1)"));
+        }
+        Ok(value as f32)
+    };
     Ok(Job {
         font,
         text,
@@ -185,6 +206,10 @@ fn job_from_json(value: &JsonValue, index: usize) -> Result<Job, String> {
         weight: axis("weight")?,
         optical_size: axis("optical_size")?,
         tracking_em,
+        origin: OriginOffset {
+            x_px: origin_coordinate("origin_x_px")?,
+            y_px: origin_coordinate("origin_y_px")?,
+        },
     })
 }
 
@@ -463,5 +488,67 @@ impl<'input> JsonParser<'input> {
 
     fn error<T>(&self, message: &str) -> Result<T, String> {
         Err(format!("JSON error at byte {}: {message}", self.offset))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn job_with_fields(fields: &str) -> Result<Job, String> {
+        let json = format!(
+            r#"{{"font":"fixture.ttf","text":"e","size_px":17,"polarity":"dark","out":"specimen.ppm","padding_px":12{fields}}}"#
+        );
+        job_from_json(&JsonParser::new(&json).parse()?, 1)
+    }
+
+    #[test]
+    fn batch_origins_default_to_zero_and_accept_independent_fractional_coordinates() {
+        assert_eq!(job_with_fields("").unwrap().origin, OriginOffset::default());
+        for (fields, origin) in [
+            (
+                r#", "origin_x_px": 0.25"#,
+                OriginOffset {
+                    x_px: 0.25,
+                    y_px: 0.0,
+                },
+            ),
+            (
+                r#", "origin_y_px": 0.5"#,
+                OriginOffset {
+                    x_px: 0.0,
+                    y_px: 0.5,
+                },
+            ),
+            (
+                r#", "origin_x_px": 0.75, "origin_y_px": 0.25"#,
+                OriginOffset {
+                    x_px: 0.75,
+                    y_px: 0.25,
+                },
+            ),
+        ] {
+            assert_eq!(job_with_fields(fields).unwrap().origin, origin);
+        }
+    }
+
+    #[test]
+    fn batch_origins_reject_wrong_types_and_values_outside_the_fractional_domain() {
+        for field in ["origin_x_px", "origin_y_px"] {
+            for value in [
+                "1",
+                "-0.25",
+                "-1e-100",
+                "1e999",
+                "0.99999999999",
+                "null",
+                "true",
+                "\"0.25\"",
+            ] {
+                let fields = format!(", {field:?}: {value}");
+                let error = job_with_fields(&fields).unwrap_err();
+                assert!(error.contains(field), "{fields}: {error}");
+            }
+        }
     }
 }

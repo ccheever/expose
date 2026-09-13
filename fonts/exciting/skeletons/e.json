@@ -31,8 +31,8 @@
       ],
       "rx": "W/2",
       "ry": "XH/2 + OS",
-      "counter_rx": "(W/2-SW)*CS+.006",
-      "counter_ry": "(XH/2+OS-BAR)*CS+.006"
+      "counter_rx": "(W/2-SW)*CS+0.016",
+      "counter_ry": "(XH/2+OS-BAR)*CS+0.034"
     }
   ],
   "cuts": [
@@ -40,11 +40,11 @@
       "polygon": [
         [
           "W/2",
-          "XH/2 - ((XH/2+OS-BAR)*CS+.006)"
+          "XH/2 - ((XH/2+OS-BAR)*CS+0.034)"
         ],
         [
           "W + 0.05",
-          "XH/2 - ((XH/2+OS-BAR)*CS+.006)"
+          "XH/2 - ((XH/2+OS-BAR)*CS+0.034)"
         ],
         [
           "W + 0.05",

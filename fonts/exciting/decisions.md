@@ -560,3 +560,57 @@ first to the gate's phase calibration.
 [tracking](handoff/tracking-comparison-v13.png) ·
 [squareness probe](handoff/squareness-probe-v13.png) ·
 [gate report](handoff/gates-full-v13.json).
+
+
+## v14: open counters, two-story æ, and curve finish — 2026-09-13
+
+Owner asked to implement the three recommendations from the v13 assessment:
+open e at the 17px floor, bring æ into line with the two-story a, and refine
+s/S/g. v13 is preserved alongside v14. Frozen global knobs, all advances,
+1129 kerning pairs, tabular clock widths, coverage, and line metrics remain
+unchanged. Exactly eleven outlines change, including inherited forms.
+
+- **e:** inner x/y radii gain 10/28 UPM (the additive terms go from 6/6
+  to 16/34 UPM). The bar remains at 0.70 scale in its approved position.
+  The lower cut tracks the new inner bowl floor, retaining the flat lip.
+  The outer bowl is unchanged; four accented e forms and the e halves of
+  æ/œ receive the same correction.
+- **æ:** the current two-story a hood and low bowl fit the old 0.55 em
+  left half, meeting e on one shared upright. Limit a's top cut to that
+  upright to retain e's overshoot. The advance stays 1022 UPM; the new
+  left bound rounds 51 → 52 UPM. FreeType's 17px æ/œ ink difference goes
+  from 6% to 15%, with a 12% regression floor.
+- **s/S/$:** outer quarter-cubic handles go 0.62 → 0.72 of their spans.
+  This squares the extrema while retaining the continuous waist and
+  stroke weights. The authored dollar sweep inherits capital S.
+- **g:** the hook becomes one cubic with 0.76-span handles and 0.82 stroke
+  scale (was 0.85). Its gentler turn and lighter stroke open the wedge
+  beneath the unchanged bowl; the outside terminal extent is retained.
+  Reviewed against both v13 and a simpler 0.80-scale superellipse probe.
+
+The renderer harness accepts fractional x/y origins, applied to outlines
+before scan conversion. The counter gate samples all 16 quarter-pixel
+phase combinations and admits on the minimum dark-polarity area; light
+remains advisory and separately reported. The **8px² threshold is not
+lowered**. e goes from a 6px² minimum in v13 to 8px² in v14, in both
+polarities; o stays at 18px². A denser 64-position e probe also retains
+8px². This closes the fractional-positioning issue from 2026-09-12.
+Old binaries lacking the explicit origin-offset capability fail the gate.
+
+Verification: the full font gates pass except the existing FontBakery
+crash/SKIP. `optical_selftest.py` passes: exact eleven-outline scope,
+unchanged advances/GPOS/coverage/line metrics, 54 NFC/NFD accent pairs,
+independent subsets, æ/œ distinction, both-polarity phase minima, and
+all 121 digit/colon pairs. TTF and UFO rebuild byte-for-byte. The phase
+regressions check negative-control v13, the inclusive 8px² threshold,
+a single failing phase, and stale-binary rejection. Default-origin
+rendering matches 24 captured pre-change specimens byte-for-byte.
+Shipping-renderer sheets cover 17–240px in both polarities; the HTML
+comparison embeds v13/v14 and applies identical tracking to both.
+The designer handoff remains pending.
+
+[Interactive comparison](handoff/optical-review-v14.html) ·
+[outline comparison](handoff/optical-comparison-v14.png) ·
+[size ladder](handoff/optical-specimen-v14.png) ·
+[full specimen](handoff/optical-grid-v14.png) ·
+[gate report](handoff/gates-full-v14.json).

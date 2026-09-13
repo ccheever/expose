@@ -5,7 +5,7 @@
 **Systems:** Typography, Build Tooling
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-12
-**Revised:** 2026-09-12
+**Revised:** 2026-09-13
 **Related:** LLP 0006, LLP 0016, LLP 0092, LLP 0096, LLP 0158, LLP 0159, LLP 0160
 
 ## Provenance
@@ -293,6 +293,51 @@ after the v12 gate run; the gate needs phase-aware calibration before the
 (LLP 0159) remains the one v12 recommendation not started; the designer
 handoff is still pending.
 
+### Counter opening and curve finish
+
+The v14 owner-requested pass (2026-09-13) finishes three local refinements
+while preserving v13 and the frozen global parameters:
+
+- **`e` counter:** enlarge the explicit inner radii by 10 UPM horizontally
+  and 28 UPM vertically. The 0.70-scale bar stays in place; the lower
+  terminal cut follows the enlarged inner bowl so its lip remains level.
+  The outer bowl and advance are unchanged. The four accented `e`s and
+  the `e` halves of `æ/œ` inherit the opening.
+- **Two-story `æ`:** join the current `a` hood and low bowl to `e`, using
+  a shared upright and retaining the existing 0.93 em body. Limit the
+  hood's top cut to that upright so it cannot clip `e`'s overshoot.
+  This gives `æ` its own silhouette instead of the former `œ`-like pair
+  of full-height bowls. At 17px the independent FreeType ink difference
+  between `æ/œ` rises from about 6% to 15%.
+- **`s/S/g`:** lengthen the outer quarter-curve handles of `s/S` from
+  0.62 to 0.72 of their spans, preserving the continuous middle sweep and
+  stroke weights while making the extrema squarer. `$` inherits `S`.
+  Draw `g`'s descender as one cubic with 0.76-span handles and a slightly
+  lighter 0.82 stroke (formerly 0.85), opening the turn beneath its bowl
+  while keeping the original bowl, terminal extent, and advance.
+
+Exactly eleven outlines change: `e`, its four accents, `æ`, `œ`, `s`,
+`S`, `$`, and `g`. No advance, GPOS pair, clock width, coverage, or line
+metric changes. The new `æ` outline's left bound rounds one UPM farther
+right; its advance remains 1022 UPM.
+
+The counter gate now samples the Cartesian product of x/y origins
+`0, 0.25, 0.5, 0.75` device pixels at 17px, through the shipping renderer.
+Offsets translate the outlines before scan conversion. Gate admission uses
+the minimum sampled dark-on-light counter, retaining the **8px²** floor;
+light-on-dark remains separately reported and advisory. v13 measures a
+minimum of 6px² for `e`; v14 measures 8px² in both polarities. A denser
+64-position probe of v14 also retains the 8px² minimum. `o` stays at 18px².
+This resolves the 2026-09-12 fractional-positioning counter issue without
+lowering the threshold. The harness advertises `origin_offsets_px: true` via `--capabilities`; phase
+checks reject older binaries that would silently ignore the new fields.
+
+Verify with `optical_selftest.py`, `phase_selftest.py`, the full font gates,
+reproducible TTF/UFO rebuilds, and the renderer tests. Review v13/v14 sheets
+in both polarities at 17–240px, including real words and ligatures. The
+FontBakery crash remains a reported SKIP, and the designer handoff remains
+pending.
+
 ### 2.4 The control set — build these four first
 
 `H O n o` fixes almost every global parameter at once: stem width, round shape,
@@ -363,7 +408,7 @@ new:
 | Attribution | **Replaced by the provenance gate** — see below |
 | Coverage | Compare against the declared inventory in `build-config.json`, not against an upstream |
 | Contour integrity | **Load-bearing here.** Self-intersection after boolean union is the characteristic stroke-expansion failure |
-| Counter area floor | **New.** Measured at 17px through the shipping rasterizer. Heavy display faces clog; this is the gate that catches it |
+| Counter area floor | **New.** Measured at 17px through the shipping rasterizer at 16 fractional x/y origins. Admit on the minimum dark counter ≥8px²; report light separately |
 | Stem consistency | Unchanged, and matters more — a monolinear face with drifting stems has no excuse |
 | Tabular stability | Unchanged |
 | Interpolation | Applies once a second weight exists |
