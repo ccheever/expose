@@ -90,20 +90,15 @@ actual binaries on hand (glyph bounds, not declared metrics):
 | Helvetica | 0.5229 | 0.7173 | 0.729 | 0.194 | 15.1 |
 | Arial | 0.5186 | 0.7158 | 0.724 | 0.197 | 11.7 |
 
-Inter is large on the body, short in the ascender gap, and almost flat in
-overshoot. That combination is what makes it feel dense and slightly insistent:
-a tall x-height with little clearance above it flattens word shapes, so every
-word tends toward the same rectangle and the reader loses the outline cues that
-make text scannable.
+Inter's text master has the tallest lowercase in this measured group and a
+smaller ascender gap. Those numbers motivated the earlier proportion ladder;
+they do not establish a reading disadvantage or a need to remove Inter's
+recognizability. The updated brief values familiar, effortless reading.
 
-Useful structural note: in all four faces, `l` and `H` are the same height. The
-ascender does not need to move. **The `l`-to-x gap opens by lowering the
-x-height alone**, which makes the primary change a single coordinated
-adjustment rather than a redraw of the ascending letters.
-
-And conveniently: the proportions above are precisely where Inter's
-recognizability lives. The change that makes the face calmer is the same change
-that makes it stop looking like a SaaS product.
+In these measured faces, `l` and `H` are the same height. Lowering x-height
+would open the ascender gap without moving ascenders, but that remains a
+custom-outline experiment. The current integration instead uses Inter's
+existing optical designs, whose coordinated changes are described below.
 
 ### Design targets
 
@@ -253,9 +248,9 @@ propose:
    the mildest reduction lost 0–16 to upstream on held-out material once the
    tournament was calibrated. The empirical mechanism: at UI sizes through
    our unhinted rasterizer, sub-pixel proportion changes mostly re-roll
-   pixel-grid alignment of the x-line — grid fitting (rasterizer work, item
-   1 of the crispness list above) gates any proportion change. Re-test after
-   it lands.
+   pixel-grid alignment of the x-line. This was evidence under the old
+   rendering conditions; re-test fractional positioning and device-density
+   output before deciding whether vertical grid fitting is needed.
 4. **Maintenance against upstream.** Keeping modifications as a parametric
    transform stack over Inter's masters (LLP 0160) rather than a hard fork keeps
    upstream improvements mergeable.

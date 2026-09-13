@@ -381,9 +381,9 @@ outcome (rounds 01–02: grid alignment dominates proportion at UI sizes):
 | Phase | Knobs | Status / depends on |
 |---|---|---|
 | 0 — Foundations | none | **Complete** — harness, gates, knob layer, tournament all exist |
-| 1 — Proportions | `x_height`+`bar_weight`, `overshoot` | **Frozen at upstream** (decisions.md); re-test gated on rasterizer grid fitting |
+| 1 — Proportions | `x_height`+`bar_weight`, `overshoot` | **Frozen at upstream** (decisions.md); re-test after evaluating the corrected fractional/device-density renderer |
 | 2a — Apertures | `aperture` | **Frozen at upstream** (round 03: real but exactly offsetting trade, ties don't beat the anchor); knob proven, re-test with 2b |
-| 2b — Crispness | `flat_tangent` | Gated on rasterizer vertical grid fitting, same as the Phase 1 re-test |
+| 2b — Crispness | `flat_tangent` | Unmeasured; first evaluate the corrected renderer, as for the Phase 1 re-test |
 | 3 — Digits + tracking | tabular metrics, `tracking_curve` | tracking after Phase 2a |
 | 4 — *(deleted)* | — | Personality budget is zero (LLP 0092); the absence is the decision |
 | 5 — Optical sizing | `opsz` axis | Existing upstream axis integrated 2026-09-12: logical size clamped to 14–32; custom optical masters and policy optimization remain open |
