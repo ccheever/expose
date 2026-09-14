@@ -184,7 +184,8 @@ def coverage_gate(font: TTFont, config: Mapping[str, object], stages: Sequence[s
 
 def _glyph_path(font: TTFont, glyph_name: str) -> pathops.Path:
     path = pathops.Path()
-    font.getGlyphSet()[glyph_name].draw(path.getPen())
+    glyph_set = font.getGlyphSet()
+    glyph_set[glyph_name].draw(path.getPen(glyph_set))
     return path
 
 

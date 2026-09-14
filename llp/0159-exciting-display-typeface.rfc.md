@@ -5,7 +5,7 @@
 **Systems:** Typography, System UI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-05
-**Revised:** 2026-08-12
+**Revised:** 2026-09-14
 **Related:** LLP 0006, LLP 0016, LLP 0092, LLP 0093, LLP 0094, LLP 0158, LLP 0160, LLP 0164
 
 > **2026-08-12:** Construction method decided — **hybrid: parametric
@@ -241,3 +241,57 @@ Chicago, heavy and compact and built for attention, scoped to Latin, one weight,
 typographic personality in the system, which is what allows Exposure Sans
 (LLP 0092) to have none. Construction method and evaluation are governed by
 LLP 0160.
+
+
+## Alternate concept: Exciting Lilt
+
+**Owner-directed study, 2026-09-14.** The owner asked for a new font from scratch
+that could fill Exciting's role as the beautiful, functional complement to
+**Exposure Sans, a modified version of Inter** by Rasmus Andersson and The Inter
+Project Authors, copyright (c) 2016 The Inter Project Authors, SIL OFL 1.1.
+The alternate may establish its own design direction; it is not a refinement of
+the Chicago-inspired drawing or a selection to replace it.
+
+The resulting **Exciting Lilt** concept is in
+[`fonts/exciting-lilt/`](../fonts/exciting-lilt/README.md), with an
+[interactive pairing specimen](../fonts/exciting-lilt/specimen.html).
+Its visual hypothesis is warmth through round bowls, gentle flares on the
+uprights, moderate stroke contrast, open counters, and flowing exits on `R/g/y`.
+A two-storey `a`, distinct `I/l/1`, and open-top `4` retain ordinary reading cues.
+
+The original coordinate source is
+[`scripts/fonts/exciting_lilt/build.py`](../scripts/fonts/exciting_lilt/build.py).
+It authors contours and shared construction primitives directly; no existing
+font, old Exciting skeleton, traced bitmap, or third-party outline enters the
+build. This independent construction is the scope of the fresh study, not a
+retroactive change to LLP 0164's skeleton pipeline. It uses the repository MIT
+license. The editable UFO and TTF/OTF/WOFF2 files are reproducible outputs.
+
+The prototype has one Bold weight, 351 mapped characters, 352 glyphs, and 2,772
+kerning pairs, including accent inheritance. Cap height is **716/1000**, aligned
+with the current V2 counterpart rather than the older 727.5/1000 target above;
+x-height is **548/1000**. Line metrics are +1000/−260, with Windows clearance
++1000/−280. The ordinary size floor stays **17px** and the rationed use-site list
+above still governs. Start with native kerning and **zero tracking**; the older
+Exciting's display tracking was fitted to a different spacing design.
+
+Every digit advances 651 units, the centred colon advances 290, and all 1,440
+`HH:MM` times shape to 2,894 units. Canonical Latin compositions, combining marks,
+and dot removal are supported; Romanian comma accents, Latvian forms, and
+Czech/Slovak side carons receive explicit drawings. Coverage remains selected
+Latin, not a claim of full localization or non-Latin support.
+
+Validation covers format loading, coverage, line clearance, normalization,
+kerning, clocks, contour integrity, and byte-identical rebuilding. The shared
+contour gate now gives PathPen its glyph set so genuine composite glyphs can be
+resolved; the validation exercises this separately from flattened final outlines.
+The shipping renderer's 17px quarter-pixel grid passes the existing `o/e/A/B/8`
+counter floors in both polarities. `4` has an open top and is visually reviewed,
+so the enclosed-triangle gate is inapplicable. Exact minima and binary hashes
+are in the [validation report](../fonts/exciting-lilt/validation.json).
+
+This is a **reviewable alternate concept**, not a tournament winner, designer
+handoff, completed production family, or product-font change. The colour proof
+uses HarfBuzz/FreeType; a separate unscaled 17–96px ladder uses the shipping
+renderer. Owner preference, physical-device and native-language review, and
+hinting remain production questions. The existing Exciting v15 is preserved.

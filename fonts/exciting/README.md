@@ -33,6 +33,13 @@ metrics and global knobs are preserved.
 [shipping-renderer ladder](./handoff/counter-specimen-v15.png).
 Previous: [v14](./handoff/optical-review-v14.html), preserved alongside.
 
+## Alternate concept
+
+[**Exciting Lilt**](../exciting-lilt/README.md) is a separate, original drawing
+from the owner’s 2026-09-14 fresh-concept brief: rounder, gently flared, and
+more open. [Compare the concepts](../exciting-lilt/specimen.html). It does not
+replace v15 or reuse its skeletons.
+
 ## Layout
 
 ```
