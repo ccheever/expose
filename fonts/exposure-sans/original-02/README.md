@@ -1,5 +1,7 @@
 # Exposure Sans Original 02
 
+**Preserved baseline.** The current original family is [Original 03](../original-03/README.md). This page documents the 02 delivery; its font binaries remain unchanged. Original 01 is retired from active comparisons.
+
 An original sans for quiet everyday text, refined around phone UI sizes.
 
 [Try the font](specimen.html) · [Product comparisons](comparisons/index.html) ·
@@ -127,29 +129,27 @@ live interaction check.
 
 ## Sources and reproduction
 
-The canonical coordinate sources are
-[drawing.py](../../../scripts/fonts/exposure_original_v2/drawing.py) and the
-Regular/Bold JSON coordinate files beside it. Those independent master inputs
-continue our own Original 01 drawing. No third-party typeface outline is a build
-input. The compatibility pass splits existing Bézier arcs exactly at paired
-landmarks; it does not trace a bitmap or approximate the drawing with polygons.
+The 02 drawing and build environment are preserved in the downloadable archive
+under `build-source/` and at repository commit `fcc80a4d`. That historical
+builder used `drawing.py` plus Regular/Bold JSON coordinate inputs. They have
+been retired from the active source tree. The original 02 generated UFOs
+remain in [sources/](sources/) as a frozen record.
 
-From the repository root, with the existing font environment:
+**For ongoing edits, use the four authoritative UFO masters and compiler in
+[Original 03](../original-03/README.md#sources-and-reproduction).** Building 03
+reads those files and never regenerates or overwrites them from Python/JSON.
 
-```sh
-.venv/fonts/bin/python scripts/fonts/exposure_original_v2/build.py
-.venv/fonts/bin/python scripts/fonts/exposure_original_v2/validate.py
-.venv/fonts/bin/python scripts/fonts/exposure_original_v2/proof.py
-.venv/fonts/bin/python scripts/fonts/exposure_original_v2/measure.py
-.venv/fonts/bin/python scripts/fonts/exposure_original_v2/product_proof.py
-.venv/fonts/bin/python scripts/fonts/exposure_original_v2/package.py
-```
+To reproduce historical 02, use an isolated checkout of `fcc80a4d` and its
+`scripts/fonts/exposure_original_v2/build.py` and `validate.py`. The preserved
+archive also contains that version's coordinate inputs and build scripts;
+the complete historical workflow uses the repository's font and Rust tools.
+Its byte-for-byte validation applies to the original 02 toolchain and sources.
 
-`build.py --out /some/directory` makes an isolated build. `--x-height` and
-`--quick` support the study ladder. The archive includes coordinate inputs,
-build scripts and generated UFOs; the scripts' full workflow uses the repository
-and its existing font and Rust tools. Rebuilding replaces generated sources
-and fonts, so preserve hand edits to UFOs separately.
+The current evaluation JSON was reanalyzed on 2026-09-14 with the shared
+24-decisive-vote / 8-per-connecting-edge reporting floor. It withholds rankings
+for sparse evidence. Font binaries, proof images and raw judge responses were
+not changed. The archive includes this correction; the original delivery is
+recoverable from `fcc80a4d`.
 
 Original 01 and 02 use the repository's [MIT license](LICENSE.txt). V2 is a
 modified Inter by Rasmus Andersson and The Inter Project Authors, © 2016,
@@ -157,6 +157,6 @@ modified Inter by Rasmus Andersson and The Inter Project Authors, © 2016,
 folder is solely a reference. The historical scene's unchanged footer credits
 that reference, not the provenance of our original drawings.
 
-This is an owner-review candidate. V2 remains the product's embedded font.
+This is the preserved 02 candidate baseline. V2 remains the product's embedded font.
 Design context: [LLP 0092](../../../llp/0092-exposure-sans-system-font.rfc.md#original-02-optical-masters)
 and [LLP 0158](../../../llp/0158-derived-typeface-attribution.principle.md).

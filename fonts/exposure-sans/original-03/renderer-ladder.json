@@ -1,0 +1,398 @@
+{
+  "out": "renderer-ladder.png",
+  "rows": [
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Regular - 12px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Regular - 14px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Regular - 16px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 17,
+      "polarity": "dark",
+      "label": "Regular - 17px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Regular - 18px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 20,
+      "polarity": "dark",
+      "label": "Regular - 20px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 28,
+      "polarity": "dark",
+      "label": "Regular - 28px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Bold - 12px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Bold - 14px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Bold - 16px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 17,
+      "polarity": "dark",
+      "label": "Bold - 17px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Bold - 18px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 20,
+      "polarity": "dark",
+      "label": "Bold - 20px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 28,
+      "polarity": "dark",
+      "label": "Bold - 28px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Italic - 12px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Italic - 14px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Italic - 16px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 17,
+      "polarity": "dark",
+      "label": "Italic - 17px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Italic - 18px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 20,
+      "polarity": "dark",
+      "label": "Italic - 20px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 28,
+      "polarity": "dark",
+      "label": "Italic - 28px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 12,
+      "polarity": "dark",
+      "label": "BoldItalic - 12px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 14,
+      "polarity": "dark",
+      "label": "BoldItalic - 14px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 16,
+      "polarity": "dark",
+      "label": "BoldItalic - 16px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 17,
+      "polarity": "dark",
+      "label": "BoldItalic - 17px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 18,
+      "polarity": "dark",
+      "label": "BoldItalic - 18px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 20,
+      "polarity": "dark",
+      "label": "BoldItalic - 20px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 28,
+      "polarity": "dark",
+      "label": "BoldItalic - 28px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 12,
+      "polarity": "light",
+      "label": "Regular - 12px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 14,
+      "polarity": "light",
+      "label": "Regular - 14px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 16,
+      "polarity": "light",
+      "label": "Regular - 16px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 17,
+      "polarity": "light",
+      "label": "Regular - 17px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 18,
+      "polarity": "light",
+      "label": "Regular - 18px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 20,
+      "polarity": "light",
+      "label": "Regular - 20px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 28,
+      "polarity": "light",
+      "label": "Regular - 28px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 12,
+      "polarity": "light",
+      "label": "Bold - 12px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 14,
+      "polarity": "light",
+      "label": "Bold - 14px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 16,
+      "polarity": "light",
+      "label": "Bold - 16px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 17,
+      "polarity": "light",
+      "label": "Bold - 17px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 18,
+      "polarity": "light",
+      "label": "Bold - 18px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 20,
+      "polarity": "light",
+      "label": "Bold - 20px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 28,
+      "polarity": "light",
+      "label": "Bold - 28px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 12,
+      "polarity": "light",
+      "label": "Italic - 12px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 14,
+      "polarity": "light",
+      "label": "Italic - 14px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 16,
+      "polarity": "light",
+      "label": "Italic - 16px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 17,
+      "polarity": "light",
+      "label": "Italic - 17px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 18,
+      "polarity": "light",
+      "label": "Italic - 18px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 20,
+      "polarity": "light",
+      "label": "Italic - 20px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 28,
+      "polarity": "light",
+      "label": "Italic - 28px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 12,
+      "polarity": "light",
+      "label": "BoldItalic - 12px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 14,
+      "polarity": "light",
+      "label": "BoldItalic - 14px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 16,
+      "polarity": "light",
+      "label": "BoldItalic - 16px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 17,
+      "polarity": "light",
+      "label": "BoldItalic - 17px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 18,
+      "polarity": "light",
+      "label": "BoldItalic - 18px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 20,
+      "polarity": "light",
+      "label": "BoldItalic - 20px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 28,
+      "polarity": "light",
+      "label": "BoldItalic - 28px - light - original drawing"
+    }
+  ],
+  "note": "Native, unscaled output from the available Expose font harness; font hints are not interpreted by this rasterizer."
+}

@@ -1,0 +1,117 @@
+{
+  "out": "multilingual-ladder-Regular-light.png",
+  "rows": [
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 12,
+      "polarity": "light",
+      "label": "Regular - vi - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 12,
+      "polarity": "light",
+      "label": "Regular - el - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 12,
+      "polarity": "light",
+      "label": "Regular - cyrl - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 12,
+      "polarity": "light",
+      "label": "Regular - latin - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 14,
+      "polarity": "light",
+      "label": "Regular - vi - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 14,
+      "polarity": "light",
+      "label": "Regular - el - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 14,
+      "polarity": "light",
+      "label": "Regular - cyrl - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 14,
+      "polarity": "light",
+      "label": "Regular - latin - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 16,
+      "polarity": "light",
+      "label": "Regular - vi - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 16,
+      "polarity": "light",
+      "label": "Regular - el - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 16,
+      "polarity": "light",
+      "label": "Regular - cyrl - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 16,
+      "polarity": "light",
+      "label": "Regular - latin - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 18,
+      "polarity": "light",
+      "label": "Regular - vi - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 18,
+      "polarity": "light",
+      "label": "Regular - el - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 18,
+      "polarity": "light",
+      "label": "Regular - cyrl - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 18,
+      "polarity": "light",
+      "label": "Regular - latin - 18px - light"
+    }
+  ]
+}

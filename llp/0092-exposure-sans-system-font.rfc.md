@@ -626,10 +626,11 @@ above capitals, modest t/a details, and coherent bowl/shoulder construction.
 
 The new **Exposure Sans Original 02** is a separately named family in
 [`fonts/exposure-sans/original-02/`](../fonts/exposure-sans/original-02/).
-Original 01 stays preserved. Its original coordinates are the starting point
+Original 01 is superseded and retained only as history; it is retired from active comparisons. Its original coordinates were the starting point
 for independently editable Regular and Bold coordinate masters; no Inter or
-other third-party outline is used by the builder. The new canonical sources
-are `scripts/fonts/exposure_original_v2/drawing.py` and its `masters/*.json`.
+other third-party outline is used by the builder. The historical coordinate builder used `drawing.py` and `masters/*.json`.
+Those inputs are preserved in the 02 archive and commit `fcc80a4d`; the active
+source tree now uses the authoritative 03 UFO masters described below.
 Only two endpoint weights are drawn. Medium, Semibold, and the continuous
 `wght` 400–700 axis interpolate geometry, advances, anchors and GPOS kerning.
 The first version's scattered stroke-delta coefficients are absent from this
@@ -694,6 +695,77 @@ Bold e retains 1.955 pixel² and 82.7% brightest eligible background, versus
 failures/errors and 18 retained soft-hyphen/side-caron warnings. No italic,
 non-Latin design, human reading study, physical-device acceptance, or product
 font promotion is claimed by this candidate delivery.
+
+### Original 03 multilingual family
+
+**2026-09-14 — scope:** the owner requested a focused Bold revision and then
+explicitly included Vietnamese, Greek, Cyrillic and italic in this delivery.
+[Original 03](../fonts/exposure-sans/original-03/README.md) is the current
+original-drawing candidate. Original 02 remains the baseline; Original 01 is
+superseded. The embedded product font remains the Inter-derived V2, credited
+under LLP 0158. This revision does not accept this RFC or promote a system font.
+
+Regular retains the 535-unit x-height, 710-unit caps, 734-unit ascenders and
+86-unit stem. Bold retains 144-unit stems and independent advances, while the
+e bar becomes 92 units, shoulder joins open further, and Ж/ж lose excess join
+weight. The @ becomes smaller without shrinking its inner eye; the Bold word
+space narrows to 248 units. These changes target evenness in running text.
+
+The family has four upright weights and four corresponding true italics, plus
+separate upright and italic `wght` 400–700 variable fonts. The 10-degree italic
+has an independently drawn single-storey a, descending f, footed l and contained
+g return, plus Cyrillic running forms and Serbian/Macedonian `locl` variants.
+Macedonian precomposed ѓ and decomposed г + acute select the same localized
+body. Script-specific accent positions remain interpolatable.
+
+All styles map **1,093 characters**. Coverage includes all Vietnamese vowel/tone
+forms and O/U horns, modern and polytonic Greek letters with their combining
+and standalone accents, and Cyrillic U+0400–045F plus Ґ/ґ and additional
+canonically composed letters. The documented Cyrillic scope covers Russian,
+Ukrainian, Belarusian, Bulgarian, Serbian and Macedonian alphabets; it does not
+claim all extended Cyrillic or the entire V2 inventory. No optical-size axis is
+included. A final Vietnamese pass lengthens the U-specific horn above and
+beyond the stem, with dependent advances adjusted; native 16/18px diagnostic
+pairs compare ư against plain u. Unicode and typographic references informed
+orthography, never the outline data.
+
+Four integer-coordinate UFO masters and two designspaces are authoritative.
+The active Original 02 Python drawing generator and path-string JSON masters
+are retired; its corrected historical archive and git history retain them.
+The Original 03 compiler reads UFOs, resolves joined components on export
+copies, and preserves the sources. Medium/Semibold, advances, anchors and
+kerning interpolate from two endpoints for each style. Continuous cedilla and
+ogonek outlines avoid topology errors found in intermediate-weight testing.
+
+Hhea and typographic metrics stay **953 / −237 / 0**. Windows ink-clearance
+metrics increase to 1160 / 290 for the expanded accent inventory. The 1.190em
+line box preserves Latin UI leading, but tightly set lines containing tall
+accent stacks and descenders need more leading. Dedicated multiline proofs
+show both 1.19em and 1.45em. Matching metrics does not promise identical wrapping.
+
+The delivered validation report covers all 28 binaries, NFC/NFD shaping,
+localized forms, tabular clocks, marks, kerning, source integrity and a fresh
+byte-for-byte rebuild. It exercises 26 variable outline instances and 12,288
+counter rasters across four sizes, both polarities and sixteen pixel origins,
+including @ and representative Greek/Cyrillic counters. FontBakery reports are
+preserved separately. These checks establish mechanical properties, not reading
+speed, native orthographic approval or an aesthetic advantage over V2.
+
+The [review record](../fonts/exposure-sans/original-03/reviews/README.md) preserves
+frozen visual inputs and actual GPT/Codex and Claude Opus responses. These are
+qualitative reviews from different model families, not a new blinded tournament.
+The first review caught Greek breathing orientation/placement, Macedonian ѓ,
+italic џ tail, Vietnamese accent separation and Bold symbol/join issues; the
+focused proof suite records the corrections and their small-text behavior.
+Historical Original 02 vote files now withhold rankings below LLP 0160's
+explicit decisive-vote floors; no preference win is inferred from mostly ties.
+
+Identical 1×/2× product scenes compare 02, 03 and V2. The available bench had
+no verified phone-camera setup, so this delivery contains rendered evidence,
+not device photographs. A physical-device photo pass, native-reader review
+and an explicit promotion decision remain before treating this original
+family as the system font. The reproducible font milestone is separately
+reviewable through the specimen, language proofs and editable source package.
 
 ## Relationship to other system fonts
 

@@ -1,0 +1,117 @@
+{
+  "out": "multilingual-ladder-Italic-light.png",
+  "rows": [
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 12,
+      "polarity": "light",
+      "label": "Italic - vi - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 12,
+      "polarity": "light",
+      "label": "Italic - el - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 12,
+      "polarity": "light",
+      "label": "Italic - cyrl - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 12,
+      "polarity": "light",
+      "label": "Italic - latin - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 14,
+      "polarity": "light",
+      "label": "Italic - vi - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 14,
+      "polarity": "light",
+      "label": "Italic - el - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 14,
+      "polarity": "light",
+      "label": "Italic - cyrl - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 14,
+      "polarity": "light",
+      "label": "Italic - latin - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 16,
+      "polarity": "light",
+      "label": "Italic - vi - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 16,
+      "polarity": "light",
+      "label": "Italic - el - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 16,
+      "polarity": "light",
+      "label": "Italic - cyrl - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 16,
+      "polarity": "light",
+      "label": "Italic - latin - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 18,
+      "polarity": "light",
+      "label": "Italic - vi - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 18,
+      "polarity": "light",
+      "label": "Italic - el - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 18,
+      "polarity": "light",
+      "label": "Italic - cyrl - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 18,
+      "polarity": "light",
+      "label": "Italic - latin - 18px - light"
+    }
+  ]
+}

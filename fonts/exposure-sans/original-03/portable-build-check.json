@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "procedure": "Full rebuild from a temporary extracted-package layout outside the repository, using copied compiler, canonical UFOs/designspaces and MIT license. No reference fonts.",
+  "font_binaries_matched_byte_for_byte": 28,
+  "compiler_sha256": {
+    "build.py": "11724387ef2cf97fa81bd0d2da923123b2f834307e3caccf716794d831e7a837",
+    "edit_geometry.py": "71eb3d04b81f4db0d3b2985a7460c5489d69dde36171add4d26476cc5672f859",
+    "source_checks.py": "708b20007f6e25955af71855f057a09eace36aece0fe3c924f5b518d45760e4a"
+  }
+}

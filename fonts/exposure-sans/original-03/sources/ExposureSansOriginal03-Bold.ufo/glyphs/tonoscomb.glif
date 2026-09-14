@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="tonoscomb" format="2">
+  <anchor x="0" y="0" name="_top"/>
+  <anchor x="0" y="165" name="top"/>
+  <outline>
+    <contour>
+      <point x="-42" y="0" type="curve"/>
+      <point x="-19" y="0"/>
+      <point x="5" y="0"/>
+      <point x="28" y="0" type="curve"/>
+      <point x="49" y="48"/>
+      <point x="70" y="95"/>
+      <point x="91" y="143" type="curve"/>
+      <point x="64" y="143"/>
+      <point x="37" y="143"/>
+      <point x="10" y="143" type="curve"/>
+      <point x="-7" y="95"/>
+      <point x="-25" y="48"/>
+    </contour>
+  </outline>
+</glyph>

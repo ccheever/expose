@@ -1,0 +1,117 @@
+{
+  "out": "multilingual-ladder-Italic-dark.png",
+  "rows": [
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Italic - vi - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Italic - el - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Italic - cyrl - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Italic - latin - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Italic - vi - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Italic - el - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Italic - cyrl - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Italic - latin - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Italic - vi - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Italic - el - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Italic - cyrl - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Italic - latin - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Italic - vi - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Italic - el - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Italic - cyrl - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Italic - latin - 18px - dark"
+    }
+  ]
+}

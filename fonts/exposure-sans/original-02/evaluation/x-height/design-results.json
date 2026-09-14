@@ -1,8 +1,26 @@
 {
   "round": "x-height",
   "n_votes": 160,
-  "ranking_identified": true,
-  "unranked_candidates": [],
+  "ranking_identified": false,
+  "decisive_graph_connected": true,
+  "ranking_withheld_reasons": [
+    "below_decisive_vote_floor",
+    "insufficient_pair_support"
+  ],
+  "ranking_policy": {
+    "minimum_decisive_votes": 24,
+    "minimum_decisive_votes_per_connecting_pair": 8,
+    "note": "A reporting floor, not a statistical significance test. Repeated questions, orders and same-family judges are correlated."
+  },
+  "unranked_candidates": [
+    "h520",
+    "h527",
+    "h535",
+    "h542",
+    "h550",
+    "original01",
+    "v2"
+  ],
   "n_ties": 149,
   "n_decisive_votes": 11,
   "tie_tally": {
@@ -23,25 +41,9 @@
     "failed_judges": [],
     "excluded_comparison_votes": 0
   },
-  "ranking": [
-    "h520",
-    "h527",
-    "h535",
-    "h542",
-    "h550",
-    "v2",
-    "original01"
-  ],
-  "strengths": {
-    "h520": 0.220401,
-    "h527": 0.220401,
-    "h535": 0.220401,
-    "h542": 0.220401,
-    "h550": 0.112888,
-    "v2": 0.005376,
-    "original01": 0.000131
-  },
-  "log_strength_span": 7.427,
+  "ranking": [],
+  "strengths": {},
+  "log_strength_span": null,
   "position_bias": {
     "pairs_seen_both_orders": 80,
     "disagreements": 1,

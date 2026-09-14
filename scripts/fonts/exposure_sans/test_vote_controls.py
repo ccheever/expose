@@ -72,11 +72,41 @@ class VoteControls(unittest.TestCase):
             path = Path(temporary) / "votes.json"
             path.write_text(json.dumps(data))
             result = bt.analyze(path)
-        self.assertEqual(result["ranking"], ["a", "b"])
+        self.assertEqual(result["ranking"], [])
+        self.assertFalse(result["ranking_identified"])
+        self.assertTrue(result["decisive_graph_connected"])
+        self.assertIn("below_decisive_vote_floor", result["ranking_withheld_reasons"])
         self.assertEqual(result["pair_tally"], {"a>b": 2})
         self.assertEqual(result["position_bias"]["rate"], 0)
         self.assertEqual(result["identity_controls"]["failed_judges"], ["bad"])
         self.assertEqual(result["identity_controls"]["excluded_comparison_votes"], 1)
+
+    def analyze_votes(self, votes):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "votes.json"
+            path.write_text(json.dumps({"votes": votes}))
+            return bt.analyze(path)
+
+    def test_six_decisions_cannot_publish_extreme_strengths(self):
+        votes = [dict(pair_id="p", left="a", right="b", winner="left", judge="one", order="AB") for _ in range(6)]
+        votes += [dict(pair_id="p", left="a", right="b", winner="tie", judge="two", order="AB") for _ in range(90)]
+        result = self.analyze_votes(votes)
+        self.assertEqual(result["n_decisive_votes"], 6)
+        self.assertEqual(result["n_ties"], 90)
+        self.assertEqual(result["ranking"], [])
+        self.assertEqual(result["strengths"], {})
+        self.assertIsNone(result["log_strength_span"])
+
+    def test_well_supported_graph_can_rank_but_weak_bridge_cannot(self):
+        def edge(a,b,n):
+            return [dict(pair_id=a+b,left=a,right=b,winner="left",judge="one",order="AB") for _ in range(n)]
+        weak = self.analyze_votes(edge("a","b",30)+edge("b","c",2))
+        self.assertTrue(weak["decisive_graph_connected"])
+        self.assertFalse(weak["ranking_identified"])
+        self.assertIn("insufficient_pair_support",weak["ranking_withheld_reasons"])
+        supported = self.analyze_votes(edge("a","b",16)+edge("b","c",16))
+        self.assertTrue(supported["ranking_identified"])
+        self.assertEqual(supported["ranking"],["a","b","c"])
 
 
 if __name__ == "__main__":

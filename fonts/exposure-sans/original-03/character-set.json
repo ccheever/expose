@@ -1,0 +1,5467 @@
+[
+  {
+    "codepoint": 32,
+    "character": " ",
+    "glyph": "space"
+  },
+  {
+    "codepoint": 33,
+    "character": "!",
+    "glyph": "exclam"
+  },
+  {
+    "codepoint": 34,
+    "character": "\"",
+    "glyph": "quotedbl"
+  },
+  {
+    "codepoint": 35,
+    "character": "#",
+    "glyph": "numbersign"
+  },
+  {
+    "codepoint": 36,
+    "character": "$",
+    "glyph": "dollar"
+  },
+  {
+    "codepoint": 37,
+    "character": "%",
+    "glyph": "percent"
+  },
+  {
+    "codepoint": 38,
+    "character": "&",
+    "glyph": "ampersand"
+  },
+  {
+    "codepoint": 39,
+    "character": "'",
+    "glyph": "quotesingle"
+  },
+  {
+    "codepoint": 40,
+    "character": "(",
+    "glyph": "parenleft"
+  },
+  {
+    "codepoint": 41,
+    "character": ")",
+    "glyph": "parenright"
+  },
+  {
+    "codepoint": 42,
+    "character": "*",
+    "glyph": "asterisk"
+  },
+  {
+    "codepoint": 43,
+    "character": "+",
+    "glyph": "plus"
+  },
+  {
+    "codepoint": 44,
+    "character": ",",
+    "glyph": "comma"
+  },
+  {
+    "codepoint": 45,
+    "character": "-",
+    "glyph": "hyphen"
+  },
+  {
+    "codepoint": 46,
+    "character": ".",
+    "glyph": "period"
+  },
+  {
+    "codepoint": 47,
+    "character": "/",
+    "glyph": "slash"
+  },
+  {
+    "codepoint": 48,
+    "character": "0",
+    "glyph": "zero"
+  },
+  {
+    "codepoint": 49,
+    "character": "1",
+    "glyph": "one"
+  },
+  {
+    "codepoint": 50,
+    "character": "2",
+    "glyph": "two"
+  },
+  {
+    "codepoint": 51,
+    "character": "3",
+    "glyph": "three"
+  },
+  {
+    "codepoint": 52,
+    "character": "4",
+    "glyph": "four"
+  },
+  {
+    "codepoint": 53,
+    "character": "5",
+    "glyph": "five"
+  },
+  {
+    "codepoint": 54,
+    "character": "6",
+    "glyph": "six"
+  },
+  {
+    "codepoint": 55,
+    "character": "7",
+    "glyph": "seven"
+  },
+  {
+    "codepoint": 56,
+    "character": "8",
+    "glyph": "eight"
+  },
+  {
+    "codepoint": 57,
+    "character": "9",
+    "glyph": "nine"
+  },
+  {
+    "codepoint": 58,
+    "character": ":",
+    "glyph": "colon"
+  },
+  {
+    "codepoint": 59,
+    "character": ";",
+    "glyph": "semicolon"
+  },
+  {
+    "codepoint": 60,
+    "character": "<",
+    "glyph": "less"
+  },
+  {
+    "codepoint": 61,
+    "character": "=",
+    "glyph": "equal"
+  },
+  {
+    "codepoint": 62,
+    "character": ">",
+    "glyph": "greater"
+  },
+  {
+    "codepoint": 63,
+    "character": "?",
+    "glyph": "question"
+  },
+  {
+    "codepoint": 64,
+    "character": "@",
+    "glyph": "at"
+  },
+  {
+    "codepoint": 65,
+    "character": "A",
+    "glyph": "A"
+  },
+  {
+    "codepoint": 66,
+    "character": "B",
+    "glyph": "B"
+  },
+  {
+    "codepoint": 67,
+    "character": "C",
+    "glyph": "C"
+  },
+  {
+    "codepoint": 68,
+    "character": "D",
+    "glyph": "D"
+  },
+  {
+    "codepoint": 69,
+    "character": "E",
+    "glyph": "E"
+  },
+  {
+    "codepoint": 70,
+    "character": "F",
+    "glyph": "F"
+  },
+  {
+    "codepoint": 71,
+    "character": "G",
+    "glyph": "G"
+  },
+  {
+    "codepoint": 72,
+    "character": "H",
+    "glyph": "H"
+  },
+  {
+    "codepoint": 73,
+    "character": "I",
+    "glyph": "I"
+  },
+  {
+    "codepoint": 74,
+    "character": "J",
+    "glyph": "J"
+  },
+  {
+    "codepoint": 75,
+    "character": "K",
+    "glyph": "K"
+  },
+  {
+    "codepoint": 76,
+    "character": "L",
+    "glyph": "L"
+  },
+  {
+    "codepoint": 77,
+    "character": "M",
+    "glyph": "M"
+  },
+  {
+    "codepoint": 78,
+    "character": "N",
+    "glyph": "N"
+  },
+  {
+    "codepoint": 79,
+    "character": "O",
+    "glyph": "O"
+  },
+  {
+    "codepoint": 80,
+    "character": "P",
+    "glyph": "P"
+  },
+  {
+    "codepoint": 81,
+    "character": "Q",
+    "glyph": "Q"
+  },
+  {
+    "codepoint": 82,
+    "character": "R",
+    "glyph": "R"
+  },
+  {
+    "codepoint": 83,
+    "character": "S",
+    "glyph": "S"
+  },
+  {
+    "codepoint": 84,
+    "character": "T",
+    "glyph": "T"
+  },
+  {
+    "codepoint": 85,
+    "character": "U",
+    "glyph": "U"
+  },
+  {
+    "codepoint": 86,
+    "character": "V",
+    "glyph": "V"
+  },
+  {
+    "codepoint": 87,
+    "character": "W",
+    "glyph": "W"
+  },
+  {
+    "codepoint": 88,
+    "character": "X",
+    "glyph": "X"
+  },
+  {
+    "codepoint": 89,
+    "character": "Y",
+    "glyph": "Y"
+  },
+  {
+    "codepoint": 90,
+    "character": "Z",
+    "glyph": "Z"
+  },
+  {
+    "codepoint": 91,
+    "character": "[",
+    "glyph": "bracketleft"
+  },
+  {
+    "codepoint": 92,
+    "character": "\\",
+    "glyph": "backslash"
+  },
+  {
+    "codepoint": 93,
+    "character": "]",
+    "glyph": "bracketright"
+  },
+  {
+    "codepoint": 94,
+    "character": "^",
+    "glyph": "asciicircum"
+  },
+  {
+    "codepoint": 95,
+    "character": "_",
+    "glyph": "underscore"
+  },
+  {
+    "codepoint": 96,
+    "character": "`",
+    "glyph": "grave"
+  },
+  {
+    "codepoint": 97,
+    "character": "a",
+    "glyph": "a"
+  },
+  {
+    "codepoint": 98,
+    "character": "b",
+    "glyph": "b"
+  },
+  {
+    "codepoint": 99,
+    "character": "c",
+    "glyph": "c"
+  },
+  {
+    "codepoint": 100,
+    "character": "d",
+    "glyph": "d"
+  },
+  {
+    "codepoint": 101,
+    "character": "e",
+    "glyph": "e"
+  },
+  {
+    "codepoint": 102,
+    "character": "f",
+    "glyph": "f"
+  },
+  {
+    "codepoint": 103,
+    "character": "g",
+    "glyph": "g"
+  },
+  {
+    "codepoint": 104,
+    "character": "h",
+    "glyph": "h"
+  },
+  {
+    "codepoint": 105,
+    "character": "i",
+    "glyph": "i"
+  },
+  {
+    "codepoint": 106,
+    "character": "j",
+    "glyph": "j"
+  },
+  {
+    "codepoint": 107,
+    "character": "k",
+    "glyph": "k"
+  },
+  {
+    "codepoint": 108,
+    "character": "l",
+    "glyph": "l"
+  },
+  {
+    "codepoint": 109,
+    "character": "m",
+    "glyph": "m"
+  },
+  {
+    "codepoint": 110,
+    "character": "n",
+    "glyph": "n"
+  },
+  {
+    "codepoint": 111,
+    "character": "o",
+    "glyph": "o"
+  },
+  {
+    "codepoint": 112,
+    "character": "p",
+    "glyph": "p"
+  },
+  {
+    "codepoint": 113,
+    "character": "q",
+    "glyph": "q"
+  },
+  {
+    "codepoint": 114,
+    "character": "r",
+    "glyph": "r"
+  },
+  {
+    "codepoint": 115,
+    "character": "s",
+    "glyph": "s"
+  },
+  {
+    "codepoint": 116,
+    "character": "t",
+    "glyph": "t"
+  },
+  {
+    "codepoint": 117,
+    "character": "u",
+    "glyph": "u"
+  },
+  {
+    "codepoint": 118,
+    "character": "v",
+    "glyph": "v"
+  },
+  {
+    "codepoint": 119,
+    "character": "w",
+    "glyph": "w"
+  },
+  {
+    "codepoint": 120,
+    "character": "x",
+    "glyph": "x"
+  },
+  {
+    "codepoint": 121,
+    "character": "y",
+    "glyph": "y"
+  },
+  {
+    "codepoint": 122,
+    "character": "z",
+    "glyph": "z"
+  },
+  {
+    "codepoint": 123,
+    "character": "{",
+    "glyph": "braceleft"
+  },
+  {
+    "codepoint": 124,
+    "character": "|",
+    "glyph": "bar"
+  },
+  {
+    "codepoint": 125,
+    "character": "}",
+    "glyph": "braceright"
+  },
+  {
+    "codepoint": 126,
+    "character": "~",
+    "glyph": "asciitilde"
+  },
+  {
+    "codepoint": 160,
+    "character": " ",
+    "glyph": "uni00A0"
+  },
+  {
+    "codepoint": 161,
+    "character": "¡",
+    "glyph": "exclamdown"
+  },
+  {
+    "codepoint": 162,
+    "character": "¢",
+    "glyph": "cent"
+  },
+  {
+    "codepoint": 163,
+    "character": "£",
+    "glyph": "sterling"
+  },
+  {
+    "codepoint": 164,
+    "character": "¤",
+    "glyph": "currency"
+  },
+  {
+    "codepoint": 165,
+    "character": "¥",
+    "glyph": "yen"
+  },
+  {
+    "codepoint": 166,
+    "character": "¦",
+    "glyph": "brokenbar"
+  },
+  {
+    "codepoint": 167,
+    "character": "§",
+    "glyph": "section"
+  },
+  {
+    "codepoint": 168,
+    "character": "¨",
+    "glyph": "dieresis"
+  },
+  {
+    "codepoint": 169,
+    "character": "©",
+    "glyph": "copyright"
+  },
+  {
+    "codepoint": 170,
+    "character": "ª",
+    "glyph": "ordfeminine"
+  },
+  {
+    "codepoint": 171,
+    "character": "«",
+    "glyph": "guillemotleft"
+  },
+  {
+    "codepoint": 172,
+    "character": "¬",
+    "glyph": "logicalnot"
+  },
+  {
+    "codepoint": 173,
+    "character": "­",
+    "glyph": "uni00AD"
+  },
+  {
+    "codepoint": 174,
+    "character": "®",
+    "glyph": "registered"
+  },
+  {
+    "codepoint": 175,
+    "character": "¯",
+    "glyph": "macron"
+  },
+  {
+    "codepoint": 176,
+    "character": "°",
+    "glyph": "degree"
+  },
+  {
+    "codepoint": 177,
+    "character": "±",
+    "glyph": "plusminus"
+  },
+  {
+    "codepoint": 178,
+    "character": "²",
+    "glyph": "uni00B2"
+  },
+  {
+    "codepoint": 179,
+    "character": "³",
+    "glyph": "uni00B3"
+  },
+  {
+    "codepoint": 180,
+    "character": "´",
+    "glyph": "acute"
+  },
+  {
+    "codepoint": 181,
+    "character": "µ",
+    "glyph": "mu"
+  },
+  {
+    "codepoint": 182,
+    "character": "¶",
+    "glyph": "paragraph"
+  },
+  {
+    "codepoint": 183,
+    "character": "·",
+    "glyph": "periodcentered"
+  },
+  {
+    "codepoint": 184,
+    "character": "¸",
+    "glyph": "cedilla"
+  },
+  {
+    "codepoint": 185,
+    "character": "¹",
+    "glyph": "uni00B9"
+  },
+  {
+    "codepoint": 186,
+    "character": "º",
+    "glyph": "ordmasculine"
+  },
+  {
+    "codepoint": 187,
+    "character": "»",
+    "glyph": "guillemotright"
+  },
+  {
+    "codepoint": 188,
+    "character": "¼",
+    "glyph": "onequarter"
+  },
+  {
+    "codepoint": 189,
+    "character": "½",
+    "glyph": "onehalf"
+  },
+  {
+    "codepoint": 190,
+    "character": "¾",
+    "glyph": "threequarters"
+  },
+  {
+    "codepoint": 191,
+    "character": "¿",
+    "glyph": "questiondown"
+  },
+  {
+    "codepoint": 192,
+    "character": "À",
+    "glyph": "Agrave"
+  },
+  {
+    "codepoint": 193,
+    "character": "Á",
+    "glyph": "Aacute"
+  },
+  {
+    "codepoint": 194,
+    "character": "Â",
+    "glyph": "Acircumflex"
+  },
+  {
+    "codepoint": 195,
+    "character": "Ã",
+    "glyph": "Atilde"
+  },
+  {
+    "codepoint": 196,
+    "character": "Ä",
+    "glyph": "Adieresis"
+  },
+  {
+    "codepoint": 197,
+    "character": "Å",
+    "glyph": "Aring"
+  },
+  {
+    "codepoint": 198,
+    "character": "Æ",
+    "glyph": "AE"
+  },
+  {
+    "codepoint": 199,
+    "character": "Ç",
+    "glyph": "Ccedilla"
+  },
+  {
+    "codepoint": 200,
+    "character": "È",
+    "glyph": "Egrave"
+  },
+  {
+    "codepoint": 201,
+    "character": "É",
+    "glyph": "Eacute"
+  },
+  {
+    "codepoint": 202,
+    "character": "Ê",
+    "glyph": "Ecircumflex"
+  },
+  {
+    "codepoint": 203,
+    "character": "Ë",
+    "glyph": "Edieresis"
+  },
+  {
+    "codepoint": 204,
+    "character": "Ì",
+    "glyph": "Igrave"
+  },
+  {
+    "codepoint": 205,
+    "character": "Í",
+    "glyph": "Iacute"
+  },
+  {
+    "codepoint": 206,
+    "character": "Î",
+    "glyph": "Icircumflex"
+  },
+  {
+    "codepoint": 207,
+    "character": "Ï",
+    "glyph": "Idieresis"
+  },
+  {
+    "codepoint": 208,
+    "character": "Ð",
+    "glyph": "Eth"
+  },
+  {
+    "codepoint": 209,
+    "character": "Ñ",
+    "glyph": "Ntilde"
+  },
+  {
+    "codepoint": 210,
+    "character": "Ò",
+    "glyph": "Ograve"
+  },
+  {
+    "codepoint": 211,
+    "character": "Ó",
+    "glyph": "Oacute"
+  },
+  {
+    "codepoint": 212,
+    "character": "Ô",
+    "glyph": "Ocircumflex"
+  },
+  {
+    "codepoint": 213,
+    "character": "Õ",
+    "glyph": "Otilde"
+  },
+  {
+    "codepoint": 214,
+    "character": "Ö",
+    "glyph": "Odieresis"
+  },
+  {
+    "codepoint": 215,
+    "character": "×",
+    "glyph": "multiply"
+  },
+  {
+    "codepoint": 216,
+    "character": "Ø",
+    "glyph": "Oslash"
+  },
+  {
+    "codepoint": 217,
+    "character": "Ù",
+    "glyph": "Ugrave"
+  },
+  {
+    "codepoint": 218,
+    "character": "Ú",
+    "glyph": "Uacute"
+  },
+  {
+    "codepoint": 219,
+    "character": "Û",
+    "glyph": "Ucircumflex"
+  },
+  {
+    "codepoint": 220,
+    "character": "Ü",
+    "glyph": "Udieresis"
+  },
+  {
+    "codepoint": 221,
+    "character": "Ý",
+    "glyph": "Yacute"
+  },
+  {
+    "codepoint": 222,
+    "character": "Þ",
+    "glyph": "Thorn"
+  },
+  {
+    "codepoint": 223,
+    "character": "ß",
+    "glyph": "germandbls"
+  },
+  {
+    "codepoint": 224,
+    "character": "à",
+    "glyph": "agrave"
+  },
+  {
+    "codepoint": 225,
+    "character": "á",
+    "glyph": "aacute"
+  },
+  {
+    "codepoint": 226,
+    "character": "â",
+    "glyph": "acircumflex"
+  },
+  {
+    "codepoint": 227,
+    "character": "ã",
+    "glyph": "atilde"
+  },
+  {
+    "codepoint": 228,
+    "character": "ä",
+    "glyph": "adieresis"
+  },
+  {
+    "codepoint": 229,
+    "character": "å",
+    "glyph": "aring"
+  },
+  {
+    "codepoint": 230,
+    "character": "æ",
+    "glyph": "ae"
+  },
+  {
+    "codepoint": 231,
+    "character": "ç",
+    "glyph": "ccedilla"
+  },
+  {
+    "codepoint": 232,
+    "character": "è",
+    "glyph": "egrave"
+  },
+  {
+    "codepoint": 233,
+    "character": "é",
+    "glyph": "eacute"
+  },
+  {
+    "codepoint": 234,
+    "character": "ê",
+    "glyph": "ecircumflex"
+  },
+  {
+    "codepoint": 235,
+    "character": "ë",
+    "glyph": "edieresis"
+  },
+  {
+    "codepoint": 236,
+    "character": "ì",
+    "glyph": "igrave"
+  },
+  {
+    "codepoint": 237,
+    "character": "í",
+    "glyph": "iacute"
+  },
+  {
+    "codepoint": 238,
+    "character": "î",
+    "glyph": "icircumflex"
+  },
+  {
+    "codepoint": 239,
+    "character": "ï",
+    "glyph": "idieresis"
+  },
+  {
+    "codepoint": 240,
+    "character": "ð",
+    "glyph": "eth"
+  },
+  {
+    "codepoint": 241,
+    "character": "ñ",
+    "glyph": "ntilde"
+  },
+  {
+    "codepoint": 242,
+    "character": "ò",
+    "glyph": "ograve"
+  },
+  {
+    "codepoint": 243,
+    "character": "ó",
+    "glyph": "oacute"
+  },
+  {
+    "codepoint": 244,
+    "character": "ô",
+    "glyph": "ocircumflex"
+  },
+  {
+    "codepoint": 245,
+    "character": "õ",
+    "glyph": "otilde"
+  },
+  {
+    "codepoint": 246,
+    "character": "ö",
+    "glyph": "odieresis"
+  },
+  {
+    "codepoint": 247,
+    "character": "÷",
+    "glyph": "divide"
+  },
+  {
+    "codepoint": 248,
+    "character": "ø",
+    "glyph": "oslash"
+  },
+  {
+    "codepoint": 249,
+    "character": "ù",
+    "glyph": "ugrave"
+  },
+  {
+    "codepoint": 250,
+    "character": "ú",
+    "glyph": "uacute"
+  },
+  {
+    "codepoint": 251,
+    "character": "û",
+    "glyph": "ucircumflex"
+  },
+  {
+    "codepoint": 252,
+    "character": "ü",
+    "glyph": "udieresis"
+  },
+  {
+    "codepoint": 253,
+    "character": "ý",
+    "glyph": "yacute"
+  },
+  {
+    "codepoint": 254,
+    "character": "þ",
+    "glyph": "thorn"
+  },
+  {
+    "codepoint": 255,
+    "character": "ÿ",
+    "glyph": "ydieresis"
+  },
+  {
+    "codepoint": 256,
+    "character": "Ā",
+    "glyph": "Amacron"
+  },
+  {
+    "codepoint": 257,
+    "character": "ā",
+    "glyph": "amacron"
+  },
+  {
+    "codepoint": 258,
+    "character": "Ă",
+    "glyph": "Abreve"
+  },
+  {
+    "codepoint": 259,
+    "character": "ă",
+    "glyph": "abreve"
+  },
+  {
+    "codepoint": 260,
+    "character": "Ą",
+    "glyph": "Aogonek"
+  },
+  {
+    "codepoint": 261,
+    "character": "ą",
+    "glyph": "aogonek"
+  },
+  {
+    "codepoint": 262,
+    "character": "Ć",
+    "glyph": "Cacute"
+  },
+  {
+    "codepoint": 263,
+    "character": "ć",
+    "glyph": "cacute"
+  },
+  {
+    "codepoint": 264,
+    "character": "Ĉ",
+    "glyph": "Ccircumflex"
+  },
+  {
+    "codepoint": 265,
+    "character": "ĉ",
+    "glyph": "ccircumflex"
+  },
+  {
+    "codepoint": 266,
+    "character": "Ċ",
+    "glyph": "Cdotaccent"
+  },
+  {
+    "codepoint": 267,
+    "character": "ċ",
+    "glyph": "cdotaccent"
+  },
+  {
+    "codepoint": 268,
+    "character": "Č",
+    "glyph": "Ccaron"
+  },
+  {
+    "codepoint": 269,
+    "character": "č",
+    "glyph": "ccaron"
+  },
+  {
+    "codepoint": 270,
+    "character": "Ď",
+    "glyph": "Dcaron"
+  },
+  {
+    "codepoint": 271,
+    "character": "ď",
+    "glyph": "dcaron"
+  },
+  {
+    "codepoint": 272,
+    "character": "Đ",
+    "glyph": "Dcroat"
+  },
+  {
+    "codepoint": 273,
+    "character": "đ",
+    "glyph": "dcroat"
+  },
+  {
+    "codepoint": 274,
+    "character": "Ē",
+    "glyph": "Emacron"
+  },
+  {
+    "codepoint": 275,
+    "character": "ē",
+    "glyph": "emacron"
+  },
+  {
+    "codepoint": 276,
+    "character": "Ĕ",
+    "glyph": "Ebreve"
+  },
+  {
+    "codepoint": 277,
+    "character": "ĕ",
+    "glyph": "ebreve"
+  },
+  {
+    "codepoint": 278,
+    "character": "Ė",
+    "glyph": "Edotaccent"
+  },
+  {
+    "codepoint": 279,
+    "character": "ė",
+    "glyph": "edotaccent"
+  },
+  {
+    "codepoint": 280,
+    "character": "Ę",
+    "glyph": "Eogonek"
+  },
+  {
+    "codepoint": 281,
+    "character": "ę",
+    "glyph": "eogonek"
+  },
+  {
+    "codepoint": 282,
+    "character": "Ě",
+    "glyph": "Ecaron"
+  },
+  {
+    "codepoint": 283,
+    "character": "ě",
+    "glyph": "ecaron"
+  },
+  {
+    "codepoint": 284,
+    "character": "Ĝ",
+    "glyph": "Gcircumflex"
+  },
+  {
+    "codepoint": 285,
+    "character": "ĝ",
+    "glyph": "gcircumflex"
+  },
+  {
+    "codepoint": 286,
+    "character": "Ğ",
+    "glyph": "Gbreve"
+  },
+  {
+    "codepoint": 287,
+    "character": "ğ",
+    "glyph": "gbreve"
+  },
+  {
+    "codepoint": 288,
+    "character": "Ġ",
+    "glyph": "Gdotaccent"
+  },
+  {
+    "codepoint": 289,
+    "character": "ġ",
+    "glyph": "gdotaccent"
+  },
+  {
+    "codepoint": 290,
+    "character": "Ģ",
+    "glyph": "uni0122"
+  },
+  {
+    "codepoint": 291,
+    "character": "ģ",
+    "glyph": "uni0123"
+  },
+  {
+    "codepoint": 292,
+    "character": "Ĥ",
+    "glyph": "Hcircumflex"
+  },
+  {
+    "codepoint": 293,
+    "character": "ĥ",
+    "glyph": "hcircumflex"
+  },
+  {
+    "codepoint": 294,
+    "character": "Ħ",
+    "glyph": "Hbar"
+  },
+  {
+    "codepoint": 295,
+    "character": "ħ",
+    "glyph": "hbar"
+  },
+  {
+    "codepoint": 296,
+    "character": "Ĩ",
+    "glyph": "Itilde"
+  },
+  {
+    "codepoint": 297,
+    "character": "ĩ",
+    "glyph": "itilde"
+  },
+  {
+    "codepoint": 298,
+    "character": "Ī",
+    "glyph": "Imacron"
+  },
+  {
+    "codepoint": 299,
+    "character": "ī",
+    "glyph": "imacron"
+  },
+  {
+    "codepoint": 300,
+    "character": "Ĭ",
+    "glyph": "Ibreve"
+  },
+  {
+    "codepoint": 301,
+    "character": "ĭ",
+    "glyph": "ibreve"
+  },
+  {
+    "codepoint": 302,
+    "character": "Į",
+    "glyph": "Iogonek"
+  },
+  {
+    "codepoint": 303,
+    "character": "į",
+    "glyph": "iogonek"
+  },
+  {
+    "codepoint": 304,
+    "character": "İ",
+    "glyph": "Idotaccent"
+  },
+  {
+    "codepoint": 305,
+    "character": "ı",
+    "glyph": "dotlessi"
+  },
+  {
+    "codepoint": 306,
+    "character": "Ĳ",
+    "glyph": "IJ"
+  },
+  {
+    "codepoint": 307,
+    "character": "ĳ",
+    "glyph": "ij"
+  },
+  {
+    "codepoint": 308,
+    "character": "Ĵ",
+    "glyph": "Jcircumflex"
+  },
+  {
+    "codepoint": 309,
+    "character": "ĵ",
+    "glyph": "jcircumflex"
+  },
+  {
+    "codepoint": 310,
+    "character": "Ķ",
+    "glyph": "uni0136"
+  },
+  {
+    "codepoint": 311,
+    "character": "ķ",
+    "glyph": "uni0137"
+  },
+  {
+    "codepoint": 312,
+    "character": "ĸ",
+    "glyph": "kgreenlandic"
+  },
+  {
+    "codepoint": 313,
+    "character": "Ĺ",
+    "glyph": "Lacute"
+  },
+  {
+    "codepoint": 314,
+    "character": "ĺ",
+    "glyph": "lacute"
+  },
+  {
+    "codepoint": 315,
+    "character": "Ļ",
+    "glyph": "uni013B"
+  },
+  {
+    "codepoint": 316,
+    "character": "ļ",
+    "glyph": "uni013C"
+  },
+  {
+    "codepoint": 317,
+    "character": "Ľ",
+    "glyph": "Lcaron"
+  },
+  {
+    "codepoint": 318,
+    "character": "ľ",
+    "glyph": "lcaron"
+  },
+  {
+    "codepoint": 319,
+    "character": "Ŀ",
+    "glyph": "Ldot"
+  },
+  {
+    "codepoint": 320,
+    "character": "ŀ",
+    "glyph": "ldot"
+  },
+  {
+    "codepoint": 321,
+    "character": "Ł",
+    "glyph": "Lslash"
+  },
+  {
+    "codepoint": 322,
+    "character": "ł",
+    "glyph": "lslash"
+  },
+  {
+    "codepoint": 323,
+    "character": "Ń",
+    "glyph": "Nacute"
+  },
+  {
+    "codepoint": 324,
+    "character": "ń",
+    "glyph": "nacute"
+  },
+  {
+    "codepoint": 325,
+    "character": "Ņ",
+    "glyph": "uni0145"
+  },
+  {
+    "codepoint": 326,
+    "character": "ņ",
+    "glyph": "uni0146"
+  },
+  {
+    "codepoint": 327,
+    "character": "Ň",
+    "glyph": "Ncaron"
+  },
+  {
+    "codepoint": 328,
+    "character": "ň",
+    "glyph": "ncaron"
+  },
+  {
+    "codepoint": 329,
+    "character": "ŉ",
+    "glyph": "napostrophe"
+  },
+  {
+    "codepoint": 330,
+    "character": "Ŋ",
+    "glyph": "Eng"
+  },
+  {
+    "codepoint": 331,
+    "character": "ŋ",
+    "glyph": "eng"
+  },
+  {
+    "codepoint": 332,
+    "character": "Ō",
+    "glyph": "Omacron"
+  },
+  {
+    "codepoint": 333,
+    "character": "ō",
+    "glyph": "omacron"
+  },
+  {
+    "codepoint": 334,
+    "character": "Ŏ",
+    "glyph": "Obreve"
+  },
+  {
+    "codepoint": 335,
+    "character": "ŏ",
+    "glyph": "obreve"
+  },
+  {
+    "codepoint": 336,
+    "character": "Ő",
+    "glyph": "Ohungarumlaut"
+  },
+  {
+    "codepoint": 337,
+    "character": "ő",
+    "glyph": "ohungarumlaut"
+  },
+  {
+    "codepoint": 338,
+    "character": "Œ",
+    "glyph": "OE"
+  },
+  {
+    "codepoint": 339,
+    "character": "œ",
+    "glyph": "oe"
+  },
+  {
+    "codepoint": 340,
+    "character": "Ŕ",
+    "glyph": "Racute"
+  },
+  {
+    "codepoint": 341,
+    "character": "ŕ",
+    "glyph": "racute"
+  },
+  {
+    "codepoint": 342,
+    "character": "Ŗ",
+    "glyph": "uni0156"
+  },
+  {
+    "codepoint": 343,
+    "character": "ŗ",
+    "glyph": "uni0157"
+  },
+  {
+    "codepoint": 344,
+    "character": "Ř",
+    "glyph": "Rcaron"
+  },
+  {
+    "codepoint": 345,
+    "character": "ř",
+    "glyph": "rcaron"
+  },
+  {
+    "codepoint": 346,
+    "character": "Ś",
+    "glyph": "Sacute"
+  },
+  {
+    "codepoint": 347,
+    "character": "ś",
+    "glyph": "sacute"
+  },
+  {
+    "codepoint": 348,
+    "character": "Ŝ",
+    "glyph": "Scircumflex"
+  },
+  {
+    "codepoint": 349,
+    "character": "ŝ",
+    "glyph": "scircumflex"
+  },
+  {
+    "codepoint": 350,
+    "character": "Ş",
+    "glyph": "Scedilla"
+  },
+  {
+    "codepoint": 351,
+    "character": "ş",
+    "glyph": "scedilla"
+  },
+  {
+    "codepoint": 352,
+    "character": "Š",
+    "glyph": "Scaron"
+  },
+  {
+    "codepoint": 353,
+    "character": "š",
+    "glyph": "scaron"
+  },
+  {
+    "codepoint": 354,
+    "character": "Ţ",
+    "glyph": "uni0162"
+  },
+  {
+    "codepoint": 355,
+    "character": "ţ",
+    "glyph": "uni0163"
+  },
+  {
+    "codepoint": 356,
+    "character": "Ť",
+    "glyph": "Tcaron"
+  },
+  {
+    "codepoint": 357,
+    "character": "ť",
+    "glyph": "tcaron"
+  },
+  {
+    "codepoint": 358,
+    "character": "Ŧ",
+    "glyph": "Tbar"
+  },
+  {
+    "codepoint": 359,
+    "character": "ŧ",
+    "glyph": "tbar"
+  },
+  {
+    "codepoint": 360,
+    "character": "Ũ",
+    "glyph": "Utilde"
+  },
+  {
+    "codepoint": 361,
+    "character": "ũ",
+    "glyph": "utilde"
+  },
+  {
+    "codepoint": 362,
+    "character": "Ū",
+    "glyph": "Umacron"
+  },
+  {
+    "codepoint": 363,
+    "character": "ū",
+    "glyph": "umacron"
+  },
+  {
+    "codepoint": 364,
+    "character": "Ŭ",
+    "glyph": "Ubreve"
+  },
+  {
+    "codepoint": 365,
+    "character": "ŭ",
+    "glyph": "ubreve"
+  },
+  {
+    "codepoint": 366,
+    "character": "Ů",
+    "glyph": "Uring"
+  },
+  {
+    "codepoint": 367,
+    "character": "ů",
+    "glyph": "uring"
+  },
+  {
+    "codepoint": 368,
+    "character": "Ű",
+    "glyph": "Uhungarumlaut"
+  },
+  {
+    "codepoint": 369,
+    "character": "ű",
+    "glyph": "uhungarumlaut"
+  },
+  {
+    "codepoint": 370,
+    "character": "Ų",
+    "glyph": "Uogonek"
+  },
+  {
+    "codepoint": 371,
+    "character": "ų",
+    "glyph": "uogonek"
+  },
+  {
+    "codepoint": 372,
+    "character": "Ŵ",
+    "glyph": "Wcircumflex"
+  },
+  {
+    "codepoint": 373,
+    "character": "ŵ",
+    "glyph": "wcircumflex"
+  },
+  {
+    "codepoint": 374,
+    "character": "Ŷ",
+    "glyph": "Ycircumflex"
+  },
+  {
+    "codepoint": 375,
+    "character": "ŷ",
+    "glyph": "ycircumflex"
+  },
+  {
+    "codepoint": 376,
+    "character": "Ÿ",
+    "glyph": "Ydieresis"
+  },
+  {
+    "codepoint": 377,
+    "character": "Ź",
+    "glyph": "Zacute"
+  },
+  {
+    "codepoint": 378,
+    "character": "ź",
+    "glyph": "zacute"
+  },
+  {
+    "codepoint": 379,
+    "character": "Ż",
+    "glyph": "Zdotaccent"
+  },
+  {
+    "codepoint": 380,
+    "character": "ż",
+    "glyph": "zdotaccent"
+  },
+  {
+    "codepoint": 381,
+    "character": "Ž",
+    "glyph": "Zcaron"
+  },
+  {
+    "codepoint": 382,
+    "character": "ž",
+    "glyph": "zcaron"
+  },
+  {
+    "codepoint": 383,
+    "character": "ſ",
+    "glyph": "longs"
+  },
+  {
+    "codepoint": 416,
+    "character": "Ơ",
+    "glyph": "Ohorn"
+  },
+  {
+    "codepoint": 417,
+    "character": "ơ",
+    "glyph": "ohorn"
+  },
+  {
+    "codepoint": 431,
+    "character": "Ư",
+    "glyph": "Uhorn"
+  },
+  {
+    "codepoint": 432,
+    "character": "ư",
+    "glyph": "uhorn"
+  },
+  {
+    "codepoint": 461,
+    "character": "Ǎ",
+    "glyph": "uni01CD"
+  },
+  {
+    "codepoint": 462,
+    "character": "ǎ",
+    "glyph": "uni01CE"
+  },
+  {
+    "codepoint": 463,
+    "character": "Ǐ",
+    "glyph": "uni01CF"
+  },
+  {
+    "codepoint": 464,
+    "character": "ǐ",
+    "glyph": "uni01D0"
+  },
+  {
+    "codepoint": 465,
+    "character": "Ǒ",
+    "glyph": "uni01D1"
+  },
+  {
+    "codepoint": 466,
+    "character": "ǒ",
+    "glyph": "uni01D2"
+  },
+  {
+    "codepoint": 467,
+    "character": "Ǔ",
+    "glyph": "uni01D3"
+  },
+  {
+    "codepoint": 468,
+    "character": "ǔ",
+    "glyph": "uni01D4"
+  },
+  {
+    "codepoint": 469,
+    "character": "Ǖ",
+    "glyph": "uni01D5"
+  },
+  {
+    "codepoint": 470,
+    "character": "ǖ",
+    "glyph": "uni01D6"
+  },
+  {
+    "codepoint": 471,
+    "character": "Ǘ",
+    "glyph": "uni01D7"
+  },
+  {
+    "codepoint": 472,
+    "character": "ǘ",
+    "glyph": "uni01D8"
+  },
+  {
+    "codepoint": 473,
+    "character": "Ǚ",
+    "glyph": "uni01D9"
+  },
+  {
+    "codepoint": 474,
+    "character": "ǚ",
+    "glyph": "uni01DA"
+  },
+  {
+    "codepoint": 475,
+    "character": "Ǜ",
+    "glyph": "uni01DB"
+  },
+  {
+    "codepoint": 476,
+    "character": "ǜ",
+    "glyph": "uni01DC"
+  },
+  {
+    "codepoint": 478,
+    "character": "Ǟ",
+    "glyph": "uni01DE"
+  },
+  {
+    "codepoint": 479,
+    "character": "ǟ",
+    "glyph": "uni01DF"
+  },
+  {
+    "codepoint": 480,
+    "character": "Ǡ",
+    "glyph": "uni01E0"
+  },
+  {
+    "codepoint": 481,
+    "character": "ǡ",
+    "glyph": "uni01E1"
+  },
+  {
+    "codepoint": 482,
+    "character": "Ǣ",
+    "glyph": "uni01E2"
+  },
+  {
+    "codepoint": 483,
+    "character": "ǣ",
+    "glyph": "uni01E3"
+  },
+  {
+    "codepoint": 486,
+    "character": "Ǧ",
+    "glyph": "Gcaron"
+  },
+  {
+    "codepoint": 487,
+    "character": "ǧ",
+    "glyph": "gcaron"
+  },
+  {
+    "codepoint": 488,
+    "character": "Ǩ",
+    "glyph": "uni01E8"
+  },
+  {
+    "codepoint": 489,
+    "character": "ǩ",
+    "glyph": "uni01E9"
+  },
+  {
+    "codepoint": 490,
+    "character": "Ǫ",
+    "glyph": "uni01EA"
+  },
+  {
+    "codepoint": 491,
+    "character": "ǫ",
+    "glyph": "uni01EB"
+  },
+  {
+    "codepoint": 492,
+    "character": "Ǭ",
+    "glyph": "uni01EC"
+  },
+  {
+    "codepoint": 493,
+    "character": "ǭ",
+    "glyph": "uni01ED"
+  },
+  {
+    "codepoint": 496,
+    "character": "ǰ",
+    "glyph": "uni01F0"
+  },
+  {
+    "codepoint": 500,
+    "character": "Ǵ",
+    "glyph": "uni01F4"
+  },
+  {
+    "codepoint": 501,
+    "character": "ǵ",
+    "glyph": "uni01F5"
+  },
+  {
+    "codepoint": 504,
+    "character": "Ǹ",
+    "glyph": "uni01F8"
+  },
+  {
+    "codepoint": 505,
+    "character": "ǹ",
+    "glyph": "uni01F9"
+  },
+  {
+    "codepoint": 506,
+    "character": "Ǻ",
+    "glyph": "Aringacute"
+  },
+  {
+    "codepoint": 507,
+    "character": "ǻ",
+    "glyph": "aringacute"
+  },
+  {
+    "codepoint": 508,
+    "character": "Ǽ",
+    "glyph": "AEacute"
+  },
+  {
+    "codepoint": 509,
+    "character": "ǽ",
+    "glyph": "aeacute"
+  },
+  {
+    "codepoint": 510,
+    "character": "Ǿ",
+    "glyph": "Oslashacute"
+  },
+  {
+    "codepoint": 511,
+    "character": "ǿ",
+    "glyph": "oslashacute"
+  },
+  {
+    "codepoint": 536,
+    "character": "Ș",
+    "glyph": "uni0218"
+  },
+  {
+    "codepoint": 537,
+    "character": "ș",
+    "glyph": "uni0219"
+  },
+  {
+    "codepoint": 538,
+    "character": "Ț",
+    "glyph": "uni021A"
+  },
+  {
+    "codepoint": 539,
+    "character": "ț",
+    "glyph": "uni021B"
+  },
+  {
+    "codepoint": 542,
+    "character": "Ȟ",
+    "glyph": "uni021E"
+  },
+  {
+    "codepoint": 543,
+    "character": "ȟ",
+    "glyph": "uni021F"
+  },
+  {
+    "codepoint": 550,
+    "character": "Ȧ",
+    "glyph": "uni0226"
+  },
+  {
+    "codepoint": 551,
+    "character": "ȧ",
+    "glyph": "uni0227"
+  },
+  {
+    "codepoint": 552,
+    "character": "Ȩ",
+    "glyph": "uni0228"
+  },
+  {
+    "codepoint": 553,
+    "character": "ȩ",
+    "glyph": "uni0229"
+  },
+  {
+    "codepoint": 554,
+    "character": "Ȫ",
+    "glyph": "uni022A"
+  },
+  {
+    "codepoint": 555,
+    "character": "ȫ",
+    "glyph": "uni022B"
+  },
+  {
+    "codepoint": 556,
+    "character": "Ȭ",
+    "glyph": "uni022C"
+  },
+  {
+    "codepoint": 557,
+    "character": "ȭ",
+    "glyph": "uni022D"
+  },
+  {
+    "codepoint": 558,
+    "character": "Ȯ",
+    "glyph": "uni022E"
+  },
+  {
+    "codepoint": 559,
+    "character": "ȯ",
+    "glyph": "uni022F"
+  },
+  {
+    "codepoint": 560,
+    "character": "Ȱ",
+    "glyph": "uni0230"
+  },
+  {
+    "codepoint": 561,
+    "character": "ȱ",
+    "glyph": "uni0231"
+  },
+  {
+    "codepoint": 562,
+    "character": "Ȳ",
+    "glyph": "uni0232"
+  },
+  {
+    "codepoint": 563,
+    "character": "ȳ",
+    "glyph": "uni0233"
+  },
+  {
+    "codepoint": 567,
+    "character": "ȷ",
+    "glyph": "uni0237"
+  },
+  {
+    "codepoint": 710,
+    "character": "ˆ",
+    "glyph": "circumflex"
+  },
+  {
+    "codepoint": 711,
+    "character": "ˇ",
+    "glyph": "caron"
+  },
+  {
+    "codepoint": 728,
+    "character": "˘",
+    "glyph": "breve"
+  },
+  {
+    "codepoint": 729,
+    "character": "˙",
+    "glyph": "dotaccent"
+  },
+  {
+    "codepoint": 730,
+    "character": "˚",
+    "glyph": "ring"
+  },
+  {
+    "codepoint": 731,
+    "character": "˛",
+    "glyph": "ogonek"
+  },
+  {
+    "codepoint": 732,
+    "character": "˜",
+    "glyph": "tilde"
+  },
+  {
+    "codepoint": 733,
+    "character": "˝",
+    "glyph": "hungarumlaut"
+  },
+  {
+    "codepoint": 768,
+    "character": "̀",
+    "glyph": "gravecomb"
+  },
+  {
+    "codepoint": 769,
+    "character": "́",
+    "glyph": "acutecomb"
+  },
+  {
+    "codepoint": 770,
+    "character": "̂",
+    "glyph": "uni0302"
+  },
+  {
+    "codepoint": 771,
+    "character": "̃",
+    "glyph": "tildecomb"
+  },
+  {
+    "codepoint": 772,
+    "character": "̄",
+    "glyph": "uni0304"
+  },
+  {
+    "codepoint": 774,
+    "character": "̆",
+    "glyph": "uni0306"
+  },
+  {
+    "codepoint": 775,
+    "character": "̇",
+    "glyph": "uni0307"
+  },
+  {
+    "codepoint": 776,
+    "character": "̈",
+    "glyph": "uni0308"
+  },
+  {
+    "codepoint": 777,
+    "character": "̉",
+    "glyph": "hookabovecomb"
+  },
+  {
+    "codepoint": 778,
+    "character": "̊",
+    "glyph": "uni030A"
+  },
+  {
+    "codepoint": 779,
+    "character": "̋",
+    "glyph": "uni030B"
+  },
+  {
+    "codepoint": 780,
+    "character": "̌",
+    "glyph": "uni030C"
+  },
+  {
+    "codepoint": 787,
+    "character": "̓",
+    "glyph": "uni0313"
+  },
+  {
+    "codepoint": 788,
+    "character": "̔",
+    "glyph": "uni0314"
+  },
+  {
+    "codepoint": 795,
+    "character": "̛",
+    "glyph": "uni031B"
+  },
+  {
+    "codepoint": 803,
+    "character": "̣",
+    "glyph": "dotbelowcomb"
+  },
+  {
+    "codepoint": 806,
+    "character": "̦",
+    "glyph": "uni0326"
+  },
+  {
+    "codepoint": 807,
+    "character": "̧",
+    "glyph": "uni0327"
+  },
+  {
+    "codepoint": 808,
+    "character": "̨",
+    "glyph": "uni0328"
+  },
+  {
+    "codepoint": 834,
+    "character": "͂",
+    "glyph": "uni0342"
+  },
+  {
+    "codepoint": 837,
+    "character": "ͅ",
+    "glyph": "uni0345"
+  },
+  {
+    "codepoint": 894,
+    "character": ";",
+    "glyph": "uni037E"
+  },
+  {
+    "codepoint": 900,
+    "character": "΄",
+    "glyph": "tonos"
+  },
+  {
+    "codepoint": 901,
+    "character": "΅",
+    "glyph": "dieresistonos"
+  },
+  {
+    "codepoint": 902,
+    "character": "Ά",
+    "glyph": "Alphatonos"
+  },
+  {
+    "codepoint": 903,
+    "character": "·",
+    "glyph": "anoteleia"
+  },
+  {
+    "codepoint": 904,
+    "character": "Έ",
+    "glyph": "Epsilontonos"
+  },
+  {
+    "codepoint": 905,
+    "character": "Ή",
+    "glyph": "Etatonos"
+  },
+  {
+    "codepoint": 906,
+    "character": "Ί",
+    "glyph": "Iotatonos"
+  },
+  {
+    "codepoint": 908,
+    "character": "Ό",
+    "glyph": "Omicrontonos"
+  },
+  {
+    "codepoint": 910,
+    "character": "Ύ",
+    "glyph": "Upsilontonos"
+  },
+  {
+    "codepoint": 911,
+    "character": "Ώ",
+    "glyph": "Omegatonos"
+  },
+  {
+    "codepoint": 912,
+    "character": "ΐ",
+    "glyph": "iotadieresistonos"
+  },
+  {
+    "codepoint": 913,
+    "character": "Α",
+    "glyph": "Alpha"
+  },
+  {
+    "codepoint": 914,
+    "character": "Β",
+    "glyph": "Beta"
+  },
+  {
+    "codepoint": 915,
+    "character": "Γ",
+    "glyph": "Gamma"
+  },
+  {
+    "codepoint": 916,
+    "character": "Δ",
+    "glyph": "uni0394"
+  },
+  {
+    "codepoint": 917,
+    "character": "Ε",
+    "glyph": "Epsilon"
+  },
+  {
+    "codepoint": 918,
+    "character": "Ζ",
+    "glyph": "Zeta"
+  },
+  {
+    "codepoint": 919,
+    "character": "Η",
+    "glyph": "Eta"
+  },
+  {
+    "codepoint": 920,
+    "character": "Θ",
+    "glyph": "Theta"
+  },
+  {
+    "codepoint": 921,
+    "character": "Ι",
+    "glyph": "Iota"
+  },
+  {
+    "codepoint": 922,
+    "character": "Κ",
+    "glyph": "Kappa"
+  },
+  {
+    "codepoint": 923,
+    "character": "Λ",
+    "glyph": "Lambda"
+  },
+  {
+    "codepoint": 924,
+    "character": "Μ",
+    "glyph": "Mu"
+  },
+  {
+    "codepoint": 925,
+    "character": "Ν",
+    "glyph": "Nu"
+  },
+  {
+    "codepoint": 926,
+    "character": "Ξ",
+    "glyph": "Xi"
+  },
+  {
+    "codepoint": 927,
+    "character": "Ο",
+    "glyph": "Omicron"
+  },
+  {
+    "codepoint": 928,
+    "character": "Π",
+    "glyph": "Pi"
+  },
+  {
+    "codepoint": 929,
+    "character": "Ρ",
+    "glyph": "Rho"
+  },
+  {
+    "codepoint": 931,
+    "character": "Σ",
+    "glyph": "Sigma"
+  },
+  {
+    "codepoint": 932,
+    "character": "Τ",
+    "glyph": "Tau"
+  },
+  {
+    "codepoint": 933,
+    "character": "Υ",
+    "glyph": "Upsilon"
+  },
+  {
+    "codepoint": 934,
+    "character": "Φ",
+    "glyph": "Phi"
+  },
+  {
+    "codepoint": 935,
+    "character": "Χ",
+    "glyph": "Chi"
+  },
+  {
+    "codepoint": 936,
+    "character": "Ψ",
+    "glyph": "Psi"
+  },
+  {
+    "codepoint": 937,
+    "character": "Ω",
+    "glyph": "uni03A9"
+  },
+  {
+    "codepoint": 938,
+    "character": "Ϊ",
+    "glyph": "Iotadieresis"
+  },
+  {
+    "codepoint": 939,
+    "character": "Ϋ",
+    "glyph": "Upsilondieresis"
+  },
+  {
+    "codepoint": 940,
+    "character": "ά",
+    "glyph": "alphatonos"
+  },
+  {
+    "codepoint": 941,
+    "character": "έ",
+    "glyph": "epsilontonos"
+  },
+  {
+    "codepoint": 942,
+    "character": "ή",
+    "glyph": "etatonos"
+  },
+  {
+    "codepoint": 943,
+    "character": "ί",
+    "glyph": "iotatonos"
+  },
+  {
+    "codepoint": 944,
+    "character": "ΰ",
+    "glyph": "upsilondieresistonos"
+  },
+  {
+    "codepoint": 945,
+    "character": "α",
+    "glyph": "alpha"
+  },
+  {
+    "codepoint": 946,
+    "character": "β",
+    "glyph": "beta"
+  },
+  {
+    "codepoint": 947,
+    "character": "γ",
+    "glyph": "gamma"
+  },
+  {
+    "codepoint": 948,
+    "character": "δ",
+    "glyph": "delta"
+  },
+  {
+    "codepoint": 949,
+    "character": "ε",
+    "glyph": "epsilon"
+  },
+  {
+    "codepoint": 950,
+    "character": "ζ",
+    "glyph": "zeta"
+  },
+  {
+    "codepoint": 951,
+    "character": "η",
+    "glyph": "eta"
+  },
+  {
+    "codepoint": 952,
+    "character": "θ",
+    "glyph": "theta"
+  },
+  {
+    "codepoint": 953,
+    "character": "ι",
+    "glyph": "iota"
+  },
+  {
+    "codepoint": 954,
+    "character": "κ",
+    "glyph": "kappa"
+  },
+  {
+    "codepoint": 955,
+    "character": "λ",
+    "glyph": "lambda"
+  },
+  {
+    "codepoint": 956,
+    "character": "μ",
+    "glyph": "uni03BC"
+  },
+  {
+    "codepoint": 957,
+    "character": "ν",
+    "glyph": "nu"
+  },
+  {
+    "codepoint": 958,
+    "character": "ξ",
+    "glyph": "xi"
+  },
+  {
+    "codepoint": 959,
+    "character": "ο",
+    "glyph": "omicron"
+  },
+  {
+    "codepoint": 960,
+    "character": "π",
+    "glyph": "pi"
+  },
+  {
+    "codepoint": 961,
+    "character": "ρ",
+    "glyph": "rho"
+  },
+  {
+    "codepoint": 962,
+    "character": "ς",
+    "glyph": "sigma1"
+  },
+  {
+    "codepoint": 963,
+    "character": "σ",
+    "glyph": "sigma"
+  },
+  {
+    "codepoint": 964,
+    "character": "τ",
+    "glyph": "tau"
+  },
+  {
+    "codepoint": 965,
+    "character": "υ",
+    "glyph": "upsilon"
+  },
+  {
+    "codepoint": 966,
+    "character": "φ",
+    "glyph": "phi"
+  },
+  {
+    "codepoint": 967,
+    "character": "χ",
+    "glyph": "chi"
+  },
+  {
+    "codepoint": 968,
+    "character": "ψ",
+    "glyph": "psi"
+  },
+  {
+    "codepoint": 969,
+    "character": "ω",
+    "glyph": "omega"
+  },
+  {
+    "codepoint": 970,
+    "character": "ϊ",
+    "glyph": "iotadieresis"
+  },
+  {
+    "codepoint": 971,
+    "character": "ϋ",
+    "glyph": "upsilondieresis"
+  },
+  {
+    "codepoint": 972,
+    "character": "ό",
+    "glyph": "omicrontonos"
+  },
+  {
+    "codepoint": 973,
+    "character": "ύ",
+    "glyph": "upsilontonos"
+  },
+  {
+    "codepoint": 974,
+    "character": "ώ",
+    "glyph": "omegatonos"
+  },
+  {
+    "codepoint": 976,
+    "character": "ϐ",
+    "glyph": "uni03D0"
+  },
+  {
+    "codepoint": 981,
+    "character": "ϕ",
+    "glyph": "phi1"
+  },
+  {
+    "codepoint": 982,
+    "character": "ϖ",
+    "glyph": "omega1"
+  },
+  {
+    "codepoint": 1008,
+    "character": "ϰ",
+    "glyph": "uni03F0"
+  },
+  {
+    "codepoint": 1009,
+    "character": "ϱ",
+    "glyph": "uni03F1"
+  },
+  {
+    "codepoint": 1013,
+    "character": "ϵ",
+    "glyph": "uni03F5"
+  },
+  {
+    "codepoint": 1024,
+    "character": "Ѐ",
+    "glyph": "uni0400"
+  },
+  {
+    "codepoint": 1025,
+    "character": "Ё",
+    "glyph": "uni0401"
+  },
+  {
+    "codepoint": 1026,
+    "character": "Ђ",
+    "glyph": "uni0402"
+  },
+  {
+    "codepoint": 1027,
+    "character": "Ѓ",
+    "glyph": "uni0403"
+  },
+  {
+    "codepoint": 1028,
+    "character": "Є",
+    "glyph": "uni0404"
+  },
+  {
+    "codepoint": 1029,
+    "character": "Ѕ",
+    "glyph": "uni0405"
+  },
+  {
+    "codepoint": 1030,
+    "character": "І",
+    "glyph": "uni0406"
+  },
+  {
+    "codepoint": 1031,
+    "character": "Ї",
+    "glyph": "uni0407"
+  },
+  {
+    "codepoint": 1032,
+    "character": "Ј",
+    "glyph": "uni0408"
+  },
+  {
+    "codepoint": 1033,
+    "character": "Љ",
+    "glyph": "uni0409"
+  },
+  {
+    "codepoint": 1034,
+    "character": "Њ",
+    "glyph": "uni040A"
+  },
+  {
+    "codepoint": 1035,
+    "character": "Ћ",
+    "glyph": "uni040B"
+  },
+  {
+    "codepoint": 1036,
+    "character": "Ќ",
+    "glyph": "uni040C"
+  },
+  {
+    "codepoint": 1037,
+    "character": "Ѝ",
+    "glyph": "uni040D"
+  },
+  {
+    "codepoint": 1038,
+    "character": "Ў",
+    "glyph": "uni040E"
+  },
+  {
+    "codepoint": 1039,
+    "character": "Џ",
+    "glyph": "uni040F"
+  },
+  {
+    "codepoint": 1040,
+    "character": "А",
+    "glyph": "uni0410"
+  },
+  {
+    "codepoint": 1041,
+    "character": "Б",
+    "glyph": "uni0411"
+  },
+  {
+    "codepoint": 1042,
+    "character": "В",
+    "glyph": "uni0412"
+  },
+  {
+    "codepoint": 1043,
+    "character": "Г",
+    "glyph": "uni0413"
+  },
+  {
+    "codepoint": 1044,
+    "character": "Д",
+    "glyph": "uni0414"
+  },
+  {
+    "codepoint": 1045,
+    "character": "Е",
+    "glyph": "uni0415"
+  },
+  {
+    "codepoint": 1046,
+    "character": "Ж",
+    "glyph": "uni0416"
+  },
+  {
+    "codepoint": 1047,
+    "character": "З",
+    "glyph": "uni0417"
+  },
+  {
+    "codepoint": 1048,
+    "character": "И",
+    "glyph": "uni0418"
+  },
+  {
+    "codepoint": 1049,
+    "character": "Й",
+    "glyph": "uni0419"
+  },
+  {
+    "codepoint": 1050,
+    "character": "К",
+    "glyph": "uni041A"
+  },
+  {
+    "codepoint": 1051,
+    "character": "Л",
+    "glyph": "uni041B"
+  },
+  {
+    "codepoint": 1052,
+    "character": "М",
+    "glyph": "uni041C"
+  },
+  {
+    "codepoint": 1053,
+    "character": "Н",
+    "glyph": "uni041D"
+  },
+  {
+    "codepoint": 1054,
+    "character": "О",
+    "glyph": "uni041E"
+  },
+  {
+    "codepoint": 1055,
+    "character": "П",
+    "glyph": "uni041F"
+  },
+  {
+    "codepoint": 1056,
+    "character": "Р",
+    "glyph": "uni0420"
+  },
+  {
+    "codepoint": 1057,
+    "character": "С",
+    "glyph": "uni0421"
+  },
+  {
+    "codepoint": 1058,
+    "character": "Т",
+    "glyph": "uni0422"
+  },
+  {
+    "codepoint": 1059,
+    "character": "У",
+    "glyph": "uni0423"
+  },
+  {
+    "codepoint": 1060,
+    "character": "Ф",
+    "glyph": "uni0424"
+  },
+  {
+    "codepoint": 1061,
+    "character": "Х",
+    "glyph": "uni0425"
+  },
+  {
+    "codepoint": 1062,
+    "character": "Ц",
+    "glyph": "uni0426"
+  },
+  {
+    "codepoint": 1063,
+    "character": "Ч",
+    "glyph": "uni0427"
+  },
+  {
+    "codepoint": 1064,
+    "character": "Ш",
+    "glyph": "uni0428"
+  },
+  {
+    "codepoint": 1065,
+    "character": "Щ",
+    "glyph": "uni0429"
+  },
+  {
+    "codepoint": 1066,
+    "character": "Ъ",
+    "glyph": "uni042A"
+  },
+  {
+    "codepoint": 1067,
+    "character": "Ы",
+    "glyph": "uni042B"
+  },
+  {
+    "codepoint": 1068,
+    "character": "Ь",
+    "glyph": "uni042C"
+  },
+  {
+    "codepoint": 1069,
+    "character": "Э",
+    "glyph": "uni042D"
+  },
+  {
+    "codepoint": 1070,
+    "character": "Ю",
+    "glyph": "uni042E"
+  },
+  {
+    "codepoint": 1071,
+    "character": "Я",
+    "glyph": "uni042F"
+  },
+  {
+    "codepoint": 1072,
+    "character": "а",
+    "glyph": "uni0430"
+  },
+  {
+    "codepoint": 1073,
+    "character": "б",
+    "glyph": "uni0431"
+  },
+  {
+    "codepoint": 1074,
+    "character": "в",
+    "glyph": "uni0432"
+  },
+  {
+    "codepoint": 1075,
+    "character": "г",
+    "glyph": "uni0433"
+  },
+  {
+    "codepoint": 1076,
+    "character": "д",
+    "glyph": "uni0434"
+  },
+  {
+    "codepoint": 1077,
+    "character": "е",
+    "glyph": "uni0435"
+  },
+  {
+    "codepoint": 1078,
+    "character": "ж",
+    "glyph": "uni0436"
+  },
+  {
+    "codepoint": 1079,
+    "character": "з",
+    "glyph": "uni0437"
+  },
+  {
+    "codepoint": 1080,
+    "character": "и",
+    "glyph": "uni0438"
+  },
+  {
+    "codepoint": 1081,
+    "character": "й",
+    "glyph": "uni0439"
+  },
+  {
+    "codepoint": 1082,
+    "character": "к",
+    "glyph": "uni043A"
+  },
+  {
+    "codepoint": 1083,
+    "character": "л",
+    "glyph": "uni043B"
+  },
+  {
+    "codepoint": 1084,
+    "character": "м",
+    "glyph": "uni043C"
+  },
+  {
+    "codepoint": 1085,
+    "character": "н",
+    "glyph": "uni043D"
+  },
+  {
+    "codepoint": 1086,
+    "character": "о",
+    "glyph": "uni043E"
+  },
+  {
+    "codepoint": 1087,
+    "character": "п",
+    "glyph": "uni043F"
+  },
+  {
+    "codepoint": 1088,
+    "character": "р",
+    "glyph": "uni0440"
+  },
+  {
+    "codepoint": 1089,
+    "character": "с",
+    "glyph": "uni0441"
+  },
+  {
+    "codepoint": 1090,
+    "character": "т",
+    "glyph": "uni0442"
+  },
+  {
+    "codepoint": 1091,
+    "character": "у",
+    "glyph": "uni0443"
+  },
+  {
+    "codepoint": 1092,
+    "character": "ф",
+    "glyph": "uni0444"
+  },
+  {
+    "codepoint": 1093,
+    "character": "х",
+    "glyph": "uni0445"
+  },
+  {
+    "codepoint": 1094,
+    "character": "ц",
+    "glyph": "uni0446"
+  },
+  {
+    "codepoint": 1095,
+    "character": "ч",
+    "glyph": "uni0447"
+  },
+  {
+    "codepoint": 1096,
+    "character": "ш",
+    "glyph": "uni0448"
+  },
+  {
+    "codepoint": 1097,
+    "character": "щ",
+    "glyph": "uni0449"
+  },
+  {
+    "codepoint": 1098,
+    "character": "ъ",
+    "glyph": "uni044A"
+  },
+  {
+    "codepoint": 1099,
+    "character": "ы",
+    "glyph": "uni044B"
+  },
+  {
+    "codepoint": 1100,
+    "character": "ь",
+    "glyph": "uni044C"
+  },
+  {
+    "codepoint": 1101,
+    "character": "э",
+    "glyph": "uni044D"
+  },
+  {
+    "codepoint": 1102,
+    "character": "ю",
+    "glyph": "uni044E"
+  },
+  {
+    "codepoint": 1103,
+    "character": "я",
+    "glyph": "uni044F"
+  },
+  {
+    "codepoint": 1104,
+    "character": "ѐ",
+    "glyph": "uni0450"
+  },
+  {
+    "codepoint": 1105,
+    "character": "ё",
+    "glyph": "uni0451"
+  },
+  {
+    "codepoint": 1106,
+    "character": "ђ",
+    "glyph": "uni0452"
+  },
+  {
+    "codepoint": 1107,
+    "character": "ѓ",
+    "glyph": "uni0453"
+  },
+  {
+    "codepoint": 1108,
+    "character": "є",
+    "glyph": "uni0454"
+  },
+  {
+    "codepoint": 1109,
+    "character": "ѕ",
+    "glyph": "uni0455"
+  },
+  {
+    "codepoint": 1110,
+    "character": "і",
+    "glyph": "uni0456"
+  },
+  {
+    "codepoint": 1111,
+    "character": "ї",
+    "glyph": "uni0457"
+  },
+  {
+    "codepoint": 1112,
+    "character": "ј",
+    "glyph": "uni0458"
+  },
+  {
+    "codepoint": 1113,
+    "character": "љ",
+    "glyph": "uni0459"
+  },
+  {
+    "codepoint": 1114,
+    "character": "њ",
+    "glyph": "uni045A"
+  },
+  {
+    "codepoint": 1115,
+    "character": "ћ",
+    "glyph": "uni045B"
+  },
+  {
+    "codepoint": 1116,
+    "character": "ќ",
+    "glyph": "uni045C"
+  },
+  {
+    "codepoint": 1117,
+    "character": "ѝ",
+    "glyph": "uni045D"
+  },
+  {
+    "codepoint": 1118,
+    "character": "ў",
+    "glyph": "uni045E"
+  },
+  {
+    "codepoint": 1119,
+    "character": "џ",
+    "glyph": "uni045F"
+  },
+  {
+    "codepoint": 1168,
+    "character": "Ґ",
+    "glyph": "uni0490"
+  },
+  {
+    "codepoint": 1169,
+    "character": "ґ",
+    "glyph": "uni0491"
+  },
+  {
+    "codepoint": 1217,
+    "character": "Ӂ",
+    "glyph": "uni04C1"
+  },
+  {
+    "codepoint": 1218,
+    "character": "ӂ",
+    "glyph": "uni04C2"
+  },
+  {
+    "codepoint": 1232,
+    "character": "Ӑ",
+    "glyph": "uni04D0"
+  },
+  {
+    "codepoint": 1233,
+    "character": "ӑ",
+    "glyph": "uni04D1"
+  },
+  {
+    "codepoint": 1234,
+    "character": "Ӓ",
+    "glyph": "uni04D2"
+  },
+  {
+    "codepoint": 1235,
+    "character": "ӓ",
+    "glyph": "uni04D3"
+  },
+  {
+    "codepoint": 1238,
+    "character": "Ӗ",
+    "glyph": "uni04D6"
+  },
+  {
+    "codepoint": 1239,
+    "character": "ӗ",
+    "glyph": "uni04D7"
+  },
+  {
+    "codepoint": 1244,
+    "character": "Ӝ",
+    "glyph": "uni04DC"
+  },
+  {
+    "codepoint": 1245,
+    "character": "ӝ",
+    "glyph": "uni04DD"
+  },
+  {
+    "codepoint": 1246,
+    "character": "Ӟ",
+    "glyph": "uni04DE"
+  },
+  {
+    "codepoint": 1247,
+    "character": "ӟ",
+    "glyph": "uni04DF"
+  },
+  {
+    "codepoint": 1250,
+    "character": "Ӣ",
+    "glyph": "uni04E2"
+  },
+  {
+    "codepoint": 1251,
+    "character": "ӣ",
+    "glyph": "uni04E3"
+  },
+  {
+    "codepoint": 1252,
+    "character": "Ӥ",
+    "glyph": "uni04E4"
+  },
+  {
+    "codepoint": 1253,
+    "character": "ӥ",
+    "glyph": "uni04E5"
+  },
+  {
+    "codepoint": 1254,
+    "character": "Ӧ",
+    "glyph": "uni04E6"
+  },
+  {
+    "codepoint": 1255,
+    "character": "ӧ",
+    "glyph": "uni04E7"
+  },
+  {
+    "codepoint": 1260,
+    "character": "Ӭ",
+    "glyph": "uni04EC"
+  },
+  {
+    "codepoint": 1261,
+    "character": "ӭ",
+    "glyph": "uni04ED"
+  },
+  {
+    "codepoint": 1262,
+    "character": "Ӯ",
+    "glyph": "uni04EE"
+  },
+  {
+    "codepoint": 1263,
+    "character": "ӯ",
+    "glyph": "uni04EF"
+  },
+  {
+    "codepoint": 1264,
+    "character": "Ӱ",
+    "glyph": "uni04F0"
+  },
+  {
+    "codepoint": 1265,
+    "character": "ӱ",
+    "glyph": "uni04F1"
+  },
+  {
+    "codepoint": 1266,
+    "character": "Ӳ",
+    "glyph": "uni04F2"
+  },
+  {
+    "codepoint": 1267,
+    "character": "ӳ",
+    "glyph": "uni04F3"
+  },
+  {
+    "codepoint": 1268,
+    "character": "Ӵ",
+    "glyph": "uni04F4"
+  },
+  {
+    "codepoint": 1269,
+    "character": "ӵ",
+    "glyph": "uni04F5"
+  },
+  {
+    "codepoint": 1272,
+    "character": "Ӹ",
+    "glyph": "uni04F8"
+  },
+  {
+    "codepoint": 1273,
+    "character": "ӹ",
+    "glyph": "uni04F9"
+  },
+  {
+    "codepoint": 7682,
+    "character": "Ḃ",
+    "glyph": "uni1E02"
+  },
+  {
+    "codepoint": 7683,
+    "character": "ḃ",
+    "glyph": "uni1E03"
+  },
+  {
+    "codepoint": 7684,
+    "character": "Ḅ",
+    "glyph": "uni1E04"
+  },
+  {
+    "codepoint": 7685,
+    "character": "ḅ",
+    "glyph": "uni1E05"
+  },
+  {
+    "codepoint": 7688,
+    "character": "Ḉ",
+    "glyph": "uni1E08"
+  },
+  {
+    "codepoint": 7689,
+    "character": "ḉ",
+    "glyph": "uni1E09"
+  },
+  {
+    "codepoint": 7690,
+    "character": "Ḋ",
+    "glyph": "uni1E0A"
+  },
+  {
+    "codepoint": 7691,
+    "character": "ḋ",
+    "glyph": "uni1E0B"
+  },
+  {
+    "codepoint": 7692,
+    "character": "Ḍ",
+    "glyph": "uni1E0C"
+  },
+  {
+    "codepoint": 7693,
+    "character": "ḍ",
+    "glyph": "uni1E0D"
+  },
+  {
+    "codepoint": 7696,
+    "character": "Ḑ",
+    "glyph": "uni1E10"
+  },
+  {
+    "codepoint": 7697,
+    "character": "ḑ",
+    "glyph": "uni1E11"
+  },
+  {
+    "codepoint": 7700,
+    "character": "Ḕ",
+    "glyph": "uni1E14"
+  },
+  {
+    "codepoint": 7701,
+    "character": "ḕ",
+    "glyph": "uni1E15"
+  },
+  {
+    "codepoint": 7702,
+    "character": "Ḗ",
+    "glyph": "uni1E16"
+  },
+  {
+    "codepoint": 7703,
+    "character": "ḗ",
+    "glyph": "uni1E17"
+  },
+  {
+    "codepoint": 7708,
+    "character": "Ḝ",
+    "glyph": "uni1E1C"
+  },
+  {
+    "codepoint": 7709,
+    "character": "ḝ",
+    "glyph": "uni1E1D"
+  },
+  {
+    "codepoint": 7710,
+    "character": "Ḟ",
+    "glyph": "uni1E1E"
+  },
+  {
+    "codepoint": 7711,
+    "character": "ḟ",
+    "glyph": "uni1E1F"
+  },
+  {
+    "codepoint": 7712,
+    "character": "Ḡ",
+    "glyph": "uni1E20"
+  },
+  {
+    "codepoint": 7713,
+    "character": "ḡ",
+    "glyph": "uni1E21"
+  },
+  {
+    "codepoint": 7714,
+    "character": "Ḣ",
+    "glyph": "uni1E22"
+  },
+  {
+    "codepoint": 7715,
+    "character": "ḣ",
+    "glyph": "uni1E23"
+  },
+  {
+    "codepoint": 7716,
+    "character": "Ḥ",
+    "glyph": "uni1E24"
+  },
+  {
+    "codepoint": 7717,
+    "character": "ḥ",
+    "glyph": "uni1E25"
+  },
+  {
+    "codepoint": 7718,
+    "character": "Ḧ",
+    "glyph": "uni1E26"
+  },
+  {
+    "codepoint": 7719,
+    "character": "ḧ",
+    "glyph": "uni1E27"
+  },
+  {
+    "codepoint": 7720,
+    "character": "Ḩ",
+    "glyph": "uni1E28"
+  },
+  {
+    "codepoint": 7721,
+    "character": "ḩ",
+    "glyph": "uni1E29"
+  },
+  {
+    "codepoint": 7726,
+    "character": "Ḯ",
+    "glyph": "uni1E2E"
+  },
+  {
+    "codepoint": 7727,
+    "character": "ḯ",
+    "glyph": "uni1E2F"
+  },
+  {
+    "codepoint": 7728,
+    "character": "Ḱ",
+    "glyph": "uni1E30"
+  },
+  {
+    "codepoint": 7729,
+    "character": "ḱ",
+    "glyph": "uni1E31"
+  },
+  {
+    "codepoint": 7730,
+    "character": "Ḳ",
+    "glyph": "uni1E32"
+  },
+  {
+    "codepoint": 7731,
+    "character": "ḳ",
+    "glyph": "uni1E33"
+  },
+  {
+    "codepoint": 7734,
+    "character": "Ḷ",
+    "glyph": "uni1E36"
+  },
+  {
+    "codepoint": 7735,
+    "character": "ḷ",
+    "glyph": "uni1E37"
+  },
+  {
+    "codepoint": 7736,
+    "character": "Ḹ",
+    "glyph": "uni1E38"
+  },
+  {
+    "codepoint": 7737,
+    "character": "ḹ",
+    "glyph": "uni1E39"
+  },
+  {
+    "codepoint": 7742,
+    "character": "Ḿ",
+    "glyph": "uni1E3E"
+  },
+  {
+    "codepoint": 7743,
+    "character": "ḿ",
+    "glyph": "uni1E3F"
+  },
+  {
+    "codepoint": 7744,
+    "character": "Ṁ",
+    "glyph": "uni1E40"
+  },
+  {
+    "codepoint": 7745,
+    "character": "ṁ",
+    "glyph": "uni1E41"
+  },
+  {
+    "codepoint": 7746,
+    "character": "Ṃ",
+    "glyph": "uni1E42"
+  },
+  {
+    "codepoint": 7747,
+    "character": "ṃ",
+    "glyph": "uni1E43"
+  },
+  {
+    "codepoint": 7748,
+    "character": "Ṅ",
+    "glyph": "uni1E44"
+  },
+  {
+    "codepoint": 7749,
+    "character": "ṅ",
+    "glyph": "uni1E45"
+  },
+  {
+    "codepoint": 7750,
+    "character": "Ṇ",
+    "glyph": "uni1E46"
+  },
+  {
+    "codepoint": 7751,
+    "character": "ṇ",
+    "glyph": "uni1E47"
+  },
+  {
+    "codepoint": 7756,
+    "character": "Ṍ",
+    "glyph": "uni1E4C"
+  },
+  {
+    "codepoint": 7757,
+    "character": "ṍ",
+    "glyph": "uni1E4D"
+  },
+  {
+    "codepoint": 7758,
+    "character": "Ṏ",
+    "glyph": "uni1E4E"
+  },
+  {
+    "codepoint": 7759,
+    "character": "ṏ",
+    "glyph": "uni1E4F"
+  },
+  {
+    "codepoint": 7760,
+    "character": "Ṑ",
+    "glyph": "uni1E50"
+  },
+  {
+    "codepoint": 7761,
+    "character": "ṑ",
+    "glyph": "uni1E51"
+  },
+  {
+    "codepoint": 7762,
+    "character": "Ṓ",
+    "glyph": "uni1E52"
+  },
+  {
+    "codepoint": 7763,
+    "character": "ṓ",
+    "glyph": "uni1E53"
+  },
+  {
+    "codepoint": 7764,
+    "character": "Ṕ",
+    "glyph": "uni1E54"
+  },
+  {
+    "codepoint": 7765,
+    "character": "ṕ",
+    "glyph": "uni1E55"
+  },
+  {
+    "codepoint": 7766,
+    "character": "Ṗ",
+    "glyph": "uni1E56"
+  },
+  {
+    "codepoint": 7767,
+    "character": "ṗ",
+    "glyph": "uni1E57"
+  },
+  {
+    "codepoint": 7768,
+    "character": "Ṙ",
+    "glyph": "uni1E58"
+  },
+  {
+    "codepoint": 7769,
+    "character": "ṙ",
+    "glyph": "uni1E59"
+  },
+  {
+    "codepoint": 7770,
+    "character": "Ṛ",
+    "glyph": "uni1E5A"
+  },
+  {
+    "codepoint": 7771,
+    "character": "ṛ",
+    "glyph": "uni1E5B"
+  },
+  {
+    "codepoint": 7772,
+    "character": "Ṝ",
+    "glyph": "uni1E5C"
+  },
+  {
+    "codepoint": 7773,
+    "character": "ṝ",
+    "glyph": "uni1E5D"
+  },
+  {
+    "codepoint": 7776,
+    "character": "Ṡ",
+    "glyph": "uni1E60"
+  },
+  {
+    "codepoint": 7777,
+    "character": "ṡ",
+    "glyph": "uni1E61"
+  },
+  {
+    "codepoint": 7778,
+    "character": "Ṣ",
+    "glyph": "uni1E62"
+  },
+  {
+    "codepoint": 7779,
+    "character": "ṣ",
+    "glyph": "uni1E63"
+  },
+  {
+    "codepoint": 7780,
+    "character": "Ṥ",
+    "glyph": "uni1E64"
+  },
+  {
+    "codepoint": 7781,
+    "character": "ṥ",
+    "glyph": "uni1E65"
+  },
+  {
+    "codepoint": 7782,
+    "character": "Ṧ",
+    "glyph": "uni1E66"
+  },
+  {
+    "codepoint": 7783,
+    "character": "ṧ",
+    "glyph": "uni1E67"
+  },
+  {
+    "codepoint": 7784,
+    "character": "Ṩ",
+    "glyph": "uni1E68"
+  },
+  {
+    "codepoint": 7785,
+    "character": "ṩ",
+    "glyph": "uni1E69"
+  },
+  {
+    "codepoint": 7786,
+    "character": "Ṫ",
+    "glyph": "uni1E6A"
+  },
+  {
+    "codepoint": 7787,
+    "character": "ṫ",
+    "glyph": "uni1E6B"
+  },
+  {
+    "codepoint": 7788,
+    "character": "Ṭ",
+    "glyph": "uni1E6C"
+  },
+  {
+    "codepoint": 7789,
+    "character": "ṭ",
+    "glyph": "uni1E6D"
+  },
+  {
+    "codepoint": 7800,
+    "character": "Ṹ",
+    "glyph": "uni1E78"
+  },
+  {
+    "codepoint": 7801,
+    "character": "ṹ",
+    "glyph": "uni1E79"
+  },
+  {
+    "codepoint": 7802,
+    "character": "Ṻ",
+    "glyph": "uni1E7A"
+  },
+  {
+    "codepoint": 7803,
+    "character": "ṻ",
+    "glyph": "uni1E7B"
+  },
+  {
+    "codepoint": 7804,
+    "character": "Ṽ",
+    "glyph": "uni1E7C"
+  },
+  {
+    "codepoint": 7805,
+    "character": "ṽ",
+    "glyph": "uni1E7D"
+  },
+  {
+    "codepoint": 7806,
+    "character": "Ṿ",
+    "glyph": "uni1E7E"
+  },
+  {
+    "codepoint": 7807,
+    "character": "ṿ",
+    "glyph": "uni1E7F"
+  },
+  {
+    "codepoint": 7808,
+    "character": "Ẁ",
+    "glyph": "Wgrave"
+  },
+  {
+    "codepoint": 7809,
+    "character": "ẁ",
+    "glyph": "wgrave"
+  },
+  {
+    "codepoint": 7810,
+    "character": "Ẃ",
+    "glyph": "Wacute"
+  },
+  {
+    "codepoint": 7811,
+    "character": "ẃ",
+    "glyph": "wacute"
+  },
+  {
+    "codepoint": 7812,
+    "character": "Ẅ",
+    "glyph": "Wdieresis"
+  },
+  {
+    "codepoint": 7813,
+    "character": "ẅ",
+    "glyph": "wdieresis"
+  },
+  {
+    "codepoint": 7814,
+    "character": "Ẇ",
+    "glyph": "uni1E86"
+  },
+  {
+    "codepoint": 7815,
+    "character": "ẇ",
+    "glyph": "uni1E87"
+  },
+  {
+    "codepoint": 7816,
+    "character": "Ẉ",
+    "glyph": "uni1E88"
+  },
+  {
+    "codepoint": 7817,
+    "character": "ẉ",
+    "glyph": "uni1E89"
+  },
+  {
+    "codepoint": 7818,
+    "character": "Ẋ",
+    "glyph": "uni1E8A"
+  },
+  {
+    "codepoint": 7819,
+    "character": "ẋ",
+    "glyph": "uni1E8B"
+  },
+  {
+    "codepoint": 7820,
+    "character": "Ẍ",
+    "glyph": "uni1E8C"
+  },
+  {
+    "codepoint": 7821,
+    "character": "ẍ",
+    "glyph": "uni1E8D"
+  },
+  {
+    "codepoint": 7822,
+    "character": "Ẏ",
+    "glyph": "uni1E8E"
+  },
+  {
+    "codepoint": 7823,
+    "character": "ẏ",
+    "glyph": "uni1E8F"
+  },
+  {
+    "codepoint": 7824,
+    "character": "Ẑ",
+    "glyph": "uni1E90"
+  },
+  {
+    "codepoint": 7825,
+    "character": "ẑ",
+    "glyph": "uni1E91"
+  },
+  {
+    "codepoint": 7826,
+    "character": "Ẓ",
+    "glyph": "uni1E92"
+  },
+  {
+    "codepoint": 7827,
+    "character": "ẓ",
+    "glyph": "uni1E93"
+  },
+  {
+    "codepoint": 7831,
+    "character": "ẗ",
+    "glyph": "uni1E97"
+  },
+  {
+    "codepoint": 7832,
+    "character": "ẘ",
+    "glyph": "uni1E98"
+  },
+  {
+    "codepoint": 7833,
+    "character": "ẙ",
+    "glyph": "uni1E99"
+  },
+  {
+    "codepoint": 7835,
+    "character": "ẛ",
+    "glyph": "uni1E9B"
+  },
+  {
+    "codepoint": 7840,
+    "character": "Ạ",
+    "glyph": "uni1EA0"
+  },
+  {
+    "codepoint": 7841,
+    "character": "ạ",
+    "glyph": "uni1EA1"
+  },
+  {
+    "codepoint": 7842,
+    "character": "Ả",
+    "glyph": "uni1EA2"
+  },
+  {
+    "codepoint": 7843,
+    "character": "ả",
+    "glyph": "uni1EA3"
+  },
+  {
+    "codepoint": 7844,
+    "character": "Ấ",
+    "glyph": "uni1EA4"
+  },
+  {
+    "codepoint": 7845,
+    "character": "ấ",
+    "glyph": "uni1EA5"
+  },
+  {
+    "codepoint": 7846,
+    "character": "Ầ",
+    "glyph": "uni1EA6"
+  },
+  {
+    "codepoint": 7847,
+    "character": "ầ",
+    "glyph": "uni1EA7"
+  },
+  {
+    "codepoint": 7848,
+    "character": "Ẩ",
+    "glyph": "uni1EA8"
+  },
+  {
+    "codepoint": 7849,
+    "character": "ẩ",
+    "glyph": "uni1EA9"
+  },
+  {
+    "codepoint": 7850,
+    "character": "Ẫ",
+    "glyph": "uni1EAA"
+  },
+  {
+    "codepoint": 7851,
+    "character": "ẫ",
+    "glyph": "uni1EAB"
+  },
+  {
+    "codepoint": 7852,
+    "character": "Ậ",
+    "glyph": "uni1EAC"
+  },
+  {
+    "codepoint": 7853,
+    "character": "ậ",
+    "glyph": "uni1EAD"
+  },
+  {
+    "codepoint": 7854,
+    "character": "Ắ",
+    "glyph": "uni1EAE"
+  },
+  {
+    "codepoint": 7855,
+    "character": "ắ",
+    "glyph": "uni1EAF"
+  },
+  {
+    "codepoint": 7856,
+    "character": "Ằ",
+    "glyph": "uni1EB0"
+  },
+  {
+    "codepoint": 7857,
+    "character": "ằ",
+    "glyph": "uni1EB1"
+  },
+  {
+    "codepoint": 7858,
+    "character": "Ẳ",
+    "glyph": "uni1EB2"
+  },
+  {
+    "codepoint": 7859,
+    "character": "ẳ",
+    "glyph": "uni1EB3"
+  },
+  {
+    "codepoint": 7860,
+    "character": "Ẵ",
+    "glyph": "uni1EB4"
+  },
+  {
+    "codepoint": 7861,
+    "character": "ẵ",
+    "glyph": "uni1EB5"
+  },
+  {
+    "codepoint": 7862,
+    "character": "Ặ",
+    "glyph": "uni1EB6"
+  },
+  {
+    "codepoint": 7863,
+    "character": "ặ",
+    "glyph": "uni1EB7"
+  },
+  {
+    "codepoint": 7864,
+    "character": "Ẹ",
+    "glyph": "uni1EB8"
+  },
+  {
+    "codepoint": 7865,
+    "character": "ẹ",
+    "glyph": "uni1EB9"
+  },
+  {
+    "codepoint": 7866,
+    "character": "Ẻ",
+    "glyph": "uni1EBA"
+  },
+  {
+    "codepoint": 7867,
+    "character": "ẻ",
+    "glyph": "uni1EBB"
+  },
+  {
+    "codepoint": 7868,
+    "character": "Ẽ",
+    "glyph": "uni1EBC"
+  },
+  {
+    "codepoint": 7869,
+    "character": "ẽ",
+    "glyph": "uni1EBD"
+  },
+  {
+    "codepoint": 7870,
+    "character": "Ế",
+    "glyph": "uni1EBE"
+  },
+  {
+    "codepoint": 7871,
+    "character": "ế",
+    "glyph": "uni1EBF"
+  },
+  {
+    "codepoint": 7872,
+    "character": "Ề",
+    "glyph": "uni1EC0"
+  },
+  {
+    "codepoint": 7873,
+    "character": "ề",
+    "glyph": "uni1EC1"
+  },
+  {
+    "codepoint": 7874,
+    "character": "Ể",
+    "glyph": "uni1EC2"
+  },
+  {
+    "codepoint": 7875,
+    "character": "ể",
+    "glyph": "uni1EC3"
+  },
+  {
+    "codepoint": 7876,
+    "character": "Ễ",
+    "glyph": "uni1EC4"
+  },
+  {
+    "codepoint": 7877,
+    "character": "ễ",
+    "glyph": "uni1EC5"
+  },
+  {
+    "codepoint": 7878,
+    "character": "Ệ",
+    "glyph": "uni1EC6"
+  },
+  {
+    "codepoint": 7879,
+    "character": "ệ",
+    "glyph": "uni1EC7"
+  },
+  {
+    "codepoint": 7880,
+    "character": "Ỉ",
+    "glyph": "uni1EC8"
+  },
+  {
+    "codepoint": 7881,
+    "character": "ỉ",
+    "glyph": "uni1EC9"
+  },
+  {
+    "codepoint": 7882,
+    "character": "Ị",
+    "glyph": "uni1ECA"
+  },
+  {
+    "codepoint": 7883,
+    "character": "ị",
+    "glyph": "uni1ECB"
+  },
+  {
+    "codepoint": 7884,
+    "character": "Ọ",
+    "glyph": "uni1ECC"
+  },
+  {
+    "codepoint": 7885,
+    "character": "ọ",
+    "glyph": "uni1ECD"
+  },
+  {
+    "codepoint": 7886,
+    "character": "Ỏ",
+    "glyph": "uni1ECE"
+  },
+  {
+    "codepoint": 7887,
+    "character": "ỏ",
+    "glyph": "uni1ECF"
+  },
+  {
+    "codepoint": 7888,
+    "character": "Ố",
+    "glyph": "uni1ED0"
+  },
+  {
+    "codepoint": 7889,
+    "character": "ố",
+    "glyph": "uni1ED1"
+  },
+  {
+    "codepoint": 7890,
+    "character": "Ồ",
+    "glyph": "uni1ED2"
+  },
+  {
+    "codepoint": 7891,
+    "character": "ồ",
+    "glyph": "uni1ED3"
+  },
+  {
+    "codepoint": 7892,
+    "character": "Ổ",
+    "glyph": "uni1ED4"
+  },
+  {
+    "codepoint": 7893,
+    "character": "ổ",
+    "glyph": "uni1ED5"
+  },
+  {
+    "codepoint": 7894,
+    "character": "Ỗ",
+    "glyph": "uni1ED6"
+  },
+  {
+    "codepoint": 7895,
+    "character": "ỗ",
+    "glyph": "uni1ED7"
+  },
+  {
+    "codepoint": 7896,
+    "character": "Ộ",
+    "glyph": "uni1ED8"
+  },
+  {
+    "codepoint": 7897,
+    "character": "ộ",
+    "glyph": "uni1ED9"
+  },
+  {
+    "codepoint": 7898,
+    "character": "Ớ",
+    "glyph": "uni1EDA"
+  },
+  {
+    "codepoint": 7899,
+    "character": "ớ",
+    "glyph": "uni1EDB"
+  },
+  {
+    "codepoint": 7900,
+    "character": "Ờ",
+    "glyph": "uni1EDC"
+  },
+  {
+    "codepoint": 7901,
+    "character": "ờ",
+    "glyph": "uni1EDD"
+  },
+  {
+    "codepoint": 7902,
+    "character": "Ở",
+    "glyph": "uni1EDE"
+  },
+  {
+    "codepoint": 7903,
+    "character": "ở",
+    "glyph": "uni1EDF"
+  },
+  {
+    "codepoint": 7904,
+    "character": "Ỡ",
+    "glyph": "uni1EE0"
+  },
+  {
+    "codepoint": 7905,
+    "character": "ỡ",
+    "glyph": "uni1EE1"
+  },
+  {
+    "codepoint": 7906,
+    "character": "Ợ",
+    "glyph": "uni1EE2"
+  },
+  {
+    "codepoint": 7907,
+    "character": "ợ",
+    "glyph": "uni1EE3"
+  },
+  {
+    "codepoint": 7908,
+    "character": "Ụ",
+    "glyph": "uni1EE4"
+  },
+  {
+    "codepoint": 7909,
+    "character": "ụ",
+    "glyph": "uni1EE5"
+  },
+  {
+    "codepoint": 7910,
+    "character": "Ủ",
+    "glyph": "uni1EE6"
+  },
+  {
+    "codepoint": 7911,
+    "character": "ủ",
+    "glyph": "uni1EE7"
+  },
+  {
+    "codepoint": 7912,
+    "character": "Ứ",
+    "glyph": "uni1EE8"
+  },
+  {
+    "codepoint": 7913,
+    "character": "ứ",
+    "glyph": "uni1EE9"
+  },
+  {
+    "codepoint": 7914,
+    "character": "Ừ",
+    "glyph": "uni1EEA"
+  },
+  {
+    "codepoint": 7915,
+    "character": "ừ",
+    "glyph": "uni1EEB"
+  },
+  {
+    "codepoint": 7916,
+    "character": "Ử",
+    "glyph": "uni1EEC"
+  },
+  {
+    "codepoint": 7917,
+    "character": "ử",
+    "glyph": "uni1EED"
+  },
+  {
+    "codepoint": 7918,
+    "character": "Ữ",
+    "glyph": "uni1EEE"
+  },
+  {
+    "codepoint": 7919,
+    "character": "ữ",
+    "glyph": "uni1EEF"
+  },
+  {
+    "codepoint": 7920,
+    "character": "Ự",
+    "glyph": "uni1EF0"
+  },
+  {
+    "codepoint": 7921,
+    "character": "ự",
+    "glyph": "uni1EF1"
+  },
+  {
+    "codepoint": 7922,
+    "character": "Ỳ",
+    "glyph": "Ygrave"
+  },
+  {
+    "codepoint": 7923,
+    "character": "ỳ",
+    "glyph": "ygrave"
+  },
+  {
+    "codepoint": 7924,
+    "character": "Ỵ",
+    "glyph": "uni1EF4"
+  },
+  {
+    "codepoint": 7925,
+    "character": "ỵ",
+    "glyph": "uni1EF5"
+  },
+  {
+    "codepoint": 7926,
+    "character": "Ỷ",
+    "glyph": "uni1EF6"
+  },
+  {
+    "codepoint": 7927,
+    "character": "ỷ",
+    "glyph": "uni1EF7"
+  },
+  {
+    "codepoint": 7928,
+    "character": "Ỹ",
+    "glyph": "uni1EF8"
+  },
+  {
+    "codepoint": 7929,
+    "character": "ỹ",
+    "glyph": "uni1EF9"
+  },
+  {
+    "codepoint": 7936,
+    "character": "ἀ",
+    "glyph": "uni1F00"
+  },
+  {
+    "codepoint": 7937,
+    "character": "ἁ",
+    "glyph": "uni1F01"
+  },
+  {
+    "codepoint": 7938,
+    "character": "ἂ",
+    "glyph": "uni1F02"
+  },
+  {
+    "codepoint": 7939,
+    "character": "ἃ",
+    "glyph": "uni1F03"
+  },
+  {
+    "codepoint": 7940,
+    "character": "ἄ",
+    "glyph": "uni1F04"
+  },
+  {
+    "codepoint": 7941,
+    "character": "ἅ",
+    "glyph": "uni1F05"
+  },
+  {
+    "codepoint": 7942,
+    "character": "ἆ",
+    "glyph": "uni1F06"
+  },
+  {
+    "codepoint": 7943,
+    "character": "ἇ",
+    "glyph": "uni1F07"
+  },
+  {
+    "codepoint": 7944,
+    "character": "Ἀ",
+    "glyph": "uni1F08"
+  },
+  {
+    "codepoint": 7945,
+    "character": "Ἁ",
+    "glyph": "uni1F09"
+  },
+  {
+    "codepoint": 7946,
+    "character": "Ἂ",
+    "glyph": "uni1F0A"
+  },
+  {
+    "codepoint": 7947,
+    "character": "Ἃ",
+    "glyph": "uni1F0B"
+  },
+  {
+    "codepoint": 7948,
+    "character": "Ἄ",
+    "glyph": "uni1F0C"
+  },
+  {
+    "codepoint": 7949,
+    "character": "Ἅ",
+    "glyph": "uni1F0D"
+  },
+  {
+    "codepoint": 7950,
+    "character": "Ἆ",
+    "glyph": "uni1F0E"
+  },
+  {
+    "codepoint": 7951,
+    "character": "Ἇ",
+    "glyph": "uni1F0F"
+  },
+  {
+    "codepoint": 7952,
+    "character": "ἐ",
+    "glyph": "uni1F10"
+  },
+  {
+    "codepoint": 7953,
+    "character": "ἑ",
+    "glyph": "uni1F11"
+  },
+  {
+    "codepoint": 7954,
+    "character": "ἒ",
+    "glyph": "uni1F12"
+  },
+  {
+    "codepoint": 7955,
+    "character": "ἓ",
+    "glyph": "uni1F13"
+  },
+  {
+    "codepoint": 7956,
+    "character": "ἔ",
+    "glyph": "uni1F14"
+  },
+  {
+    "codepoint": 7957,
+    "character": "ἕ",
+    "glyph": "uni1F15"
+  },
+  {
+    "codepoint": 7960,
+    "character": "Ἐ",
+    "glyph": "uni1F18"
+  },
+  {
+    "codepoint": 7961,
+    "character": "Ἑ",
+    "glyph": "uni1F19"
+  },
+  {
+    "codepoint": 7962,
+    "character": "Ἒ",
+    "glyph": "uni1F1A"
+  },
+  {
+    "codepoint": 7963,
+    "character": "Ἓ",
+    "glyph": "uni1F1B"
+  },
+  {
+    "codepoint": 7964,
+    "character": "Ἔ",
+    "glyph": "uni1F1C"
+  },
+  {
+    "codepoint": 7965,
+    "character": "Ἕ",
+    "glyph": "uni1F1D"
+  },
+  {
+    "codepoint": 7968,
+    "character": "ἠ",
+    "glyph": "uni1F20"
+  },
+  {
+    "codepoint": 7969,
+    "character": "ἡ",
+    "glyph": "uni1F21"
+  },
+  {
+    "codepoint": 7970,
+    "character": "ἢ",
+    "glyph": "uni1F22"
+  },
+  {
+    "codepoint": 7971,
+    "character": "ἣ",
+    "glyph": "uni1F23"
+  },
+  {
+    "codepoint": 7972,
+    "character": "ἤ",
+    "glyph": "uni1F24"
+  },
+  {
+    "codepoint": 7973,
+    "character": "ἥ",
+    "glyph": "uni1F25"
+  },
+  {
+    "codepoint": 7974,
+    "character": "ἦ",
+    "glyph": "uni1F26"
+  },
+  {
+    "codepoint": 7975,
+    "character": "ἧ",
+    "glyph": "uni1F27"
+  },
+  {
+    "codepoint": 7976,
+    "character": "Ἠ",
+    "glyph": "uni1F28"
+  },
+  {
+    "codepoint": 7977,
+    "character": "Ἡ",
+    "glyph": "uni1F29"
+  },
+  {
+    "codepoint": 7978,
+    "character": "Ἢ",
+    "glyph": "uni1F2A"
+  },
+  {
+    "codepoint": 7979,
+    "character": "Ἣ",
+    "glyph": "uni1F2B"
+  },
+  {
+    "codepoint": 7980,
+    "character": "Ἤ",
+    "glyph": "uni1F2C"
+  },
+  {
+    "codepoint": 7981,
+    "character": "Ἥ",
+    "glyph": "uni1F2D"
+  },
+  {
+    "codepoint": 7982,
+    "character": "Ἦ",
+    "glyph": "uni1F2E"
+  },
+  {
+    "codepoint": 7983,
+    "character": "Ἧ",
+    "glyph": "uni1F2F"
+  },
+  {
+    "codepoint": 7984,
+    "character": "ἰ",
+    "glyph": "uni1F30"
+  },
+  {
+    "codepoint": 7985,
+    "character": "ἱ",
+    "glyph": "uni1F31"
+  },
+  {
+    "codepoint": 7986,
+    "character": "ἲ",
+    "glyph": "uni1F32"
+  },
+  {
+    "codepoint": 7987,
+    "character": "ἳ",
+    "glyph": "uni1F33"
+  },
+  {
+    "codepoint": 7988,
+    "character": "ἴ",
+    "glyph": "uni1F34"
+  },
+  {
+    "codepoint": 7989,
+    "character": "ἵ",
+    "glyph": "uni1F35"
+  },
+  {
+    "codepoint": 7990,
+    "character": "ἶ",
+    "glyph": "uni1F36"
+  },
+  {
+    "codepoint": 7991,
+    "character": "ἷ",
+    "glyph": "uni1F37"
+  },
+  {
+    "codepoint": 7992,
+    "character": "Ἰ",
+    "glyph": "uni1F38"
+  },
+  {
+    "codepoint": 7993,
+    "character": "Ἱ",
+    "glyph": "uni1F39"
+  },
+  {
+    "codepoint": 7994,
+    "character": "Ἲ",
+    "glyph": "uni1F3A"
+  },
+  {
+    "codepoint": 7995,
+    "character": "Ἳ",
+    "glyph": "uni1F3B"
+  },
+  {
+    "codepoint": 7996,
+    "character": "Ἴ",
+    "glyph": "uni1F3C"
+  },
+  {
+    "codepoint": 7997,
+    "character": "Ἵ",
+    "glyph": "uni1F3D"
+  },
+  {
+    "codepoint": 7998,
+    "character": "Ἶ",
+    "glyph": "uni1F3E"
+  },
+  {
+    "codepoint": 7999,
+    "character": "Ἷ",
+    "glyph": "uni1F3F"
+  },
+  {
+    "codepoint": 8000,
+    "character": "ὀ",
+    "glyph": "uni1F40"
+  },
+  {
+    "codepoint": 8001,
+    "character": "ὁ",
+    "glyph": "uni1F41"
+  },
+  {
+    "codepoint": 8002,
+    "character": "ὂ",
+    "glyph": "uni1F42"
+  },
+  {
+    "codepoint": 8003,
+    "character": "ὃ",
+    "glyph": "uni1F43"
+  },
+  {
+    "codepoint": 8004,
+    "character": "ὄ",
+    "glyph": "uni1F44"
+  },
+  {
+    "codepoint": 8005,
+    "character": "ὅ",
+    "glyph": "uni1F45"
+  },
+  {
+    "codepoint": 8008,
+    "character": "Ὀ",
+    "glyph": "uni1F48"
+  },
+  {
+    "codepoint": 8009,
+    "character": "Ὁ",
+    "glyph": "uni1F49"
+  },
+  {
+    "codepoint": 8010,
+    "character": "Ὂ",
+    "glyph": "uni1F4A"
+  },
+  {
+    "codepoint": 8011,
+    "character": "Ὃ",
+    "glyph": "uni1F4B"
+  },
+  {
+    "codepoint": 8012,
+    "character": "Ὄ",
+    "glyph": "uni1F4C"
+  },
+  {
+    "codepoint": 8013,
+    "character": "Ὅ",
+    "glyph": "uni1F4D"
+  },
+  {
+    "codepoint": 8016,
+    "character": "ὐ",
+    "glyph": "uni1F50"
+  },
+  {
+    "codepoint": 8017,
+    "character": "ὑ",
+    "glyph": "uni1F51"
+  },
+  {
+    "codepoint": 8018,
+    "character": "ὒ",
+    "glyph": "uni1F52"
+  },
+  {
+    "codepoint": 8019,
+    "character": "ὓ",
+    "glyph": "uni1F53"
+  },
+  {
+    "codepoint": 8020,
+    "character": "ὔ",
+    "glyph": "uni1F54"
+  },
+  {
+    "codepoint": 8021,
+    "character": "ὕ",
+    "glyph": "uni1F55"
+  },
+  {
+    "codepoint": 8022,
+    "character": "ὖ",
+    "glyph": "uni1F56"
+  },
+  {
+    "codepoint": 8023,
+    "character": "ὗ",
+    "glyph": "uni1F57"
+  },
+  {
+    "codepoint": 8025,
+    "character": "Ὑ",
+    "glyph": "uni1F59"
+  },
+  {
+    "codepoint": 8027,
+    "character": "Ὓ",
+    "glyph": "uni1F5B"
+  },
+  {
+    "codepoint": 8029,
+    "character": "Ὕ",
+    "glyph": "uni1F5D"
+  },
+  {
+    "codepoint": 8031,
+    "character": "Ὗ",
+    "glyph": "uni1F5F"
+  },
+  {
+    "codepoint": 8032,
+    "character": "ὠ",
+    "glyph": "uni1F60"
+  },
+  {
+    "codepoint": 8033,
+    "character": "ὡ",
+    "glyph": "uni1F61"
+  },
+  {
+    "codepoint": 8034,
+    "character": "ὢ",
+    "glyph": "uni1F62"
+  },
+  {
+    "codepoint": 8035,
+    "character": "ὣ",
+    "glyph": "uni1F63"
+  },
+  {
+    "codepoint": 8036,
+    "character": "ὤ",
+    "glyph": "uni1F64"
+  },
+  {
+    "codepoint": 8037,
+    "character": "ὥ",
+    "glyph": "uni1F65"
+  },
+  {
+    "codepoint": 8038,
+    "character": "ὦ",
+    "glyph": "uni1F66"
+  },
+  {
+    "codepoint": 8039,
+    "character": "ὧ",
+    "glyph": "uni1F67"
+  },
+  {
+    "codepoint": 8040,
+    "character": "Ὠ",
+    "glyph": "uni1F68"
+  },
+  {
+    "codepoint": 8041,
+    "character": "Ὡ",
+    "glyph": "uni1F69"
+  },
+  {
+    "codepoint": 8042,
+    "character": "Ὢ",
+    "glyph": "uni1F6A"
+  },
+  {
+    "codepoint": 8043,
+    "character": "Ὣ",
+    "glyph": "uni1F6B"
+  },
+  {
+    "codepoint": 8044,
+    "character": "Ὤ",
+    "glyph": "uni1F6C"
+  },
+  {
+    "codepoint": 8045,
+    "character": "Ὥ",
+    "glyph": "uni1F6D"
+  },
+  {
+    "codepoint": 8046,
+    "character": "Ὦ",
+    "glyph": "uni1F6E"
+  },
+  {
+    "codepoint": 8047,
+    "character": "Ὧ",
+    "glyph": "uni1F6F"
+  },
+  {
+    "codepoint": 8048,
+    "character": "ὰ",
+    "glyph": "uni1F70"
+  },
+  {
+    "codepoint": 8049,
+    "character": "ά",
+    "glyph": "uni1F71"
+  },
+  {
+    "codepoint": 8050,
+    "character": "ὲ",
+    "glyph": "uni1F72"
+  },
+  {
+    "codepoint": 8051,
+    "character": "έ",
+    "glyph": "uni1F73"
+  },
+  {
+    "codepoint": 8052,
+    "character": "ὴ",
+    "glyph": "uni1F74"
+  },
+  {
+    "codepoint": 8053,
+    "character": "ή",
+    "glyph": "uni1F75"
+  },
+  {
+    "codepoint": 8054,
+    "character": "ὶ",
+    "glyph": "uni1F76"
+  },
+  {
+    "codepoint": 8055,
+    "character": "ί",
+    "glyph": "uni1F77"
+  },
+  {
+    "codepoint": 8056,
+    "character": "ὸ",
+    "glyph": "uni1F78"
+  },
+  {
+    "codepoint": 8057,
+    "character": "ό",
+    "glyph": "uni1F79"
+  },
+  {
+    "codepoint": 8058,
+    "character": "ὺ",
+    "glyph": "uni1F7A"
+  },
+  {
+    "codepoint": 8059,
+    "character": "ύ",
+    "glyph": "uni1F7B"
+  },
+  {
+    "codepoint": 8060,
+    "character": "ὼ",
+    "glyph": "uni1F7C"
+  },
+  {
+    "codepoint": 8061,
+    "character": "ώ",
+    "glyph": "uni1F7D"
+  },
+  {
+    "codepoint": 8064,
+    "character": "ᾀ",
+    "glyph": "uni1F80"
+  },
+  {
+    "codepoint": 8065,
+    "character": "ᾁ",
+    "glyph": "uni1F81"
+  },
+  {
+    "codepoint": 8066,
+    "character": "ᾂ",
+    "glyph": "uni1F82"
+  },
+  {
+    "codepoint": 8067,
+    "character": "ᾃ",
+    "glyph": "uni1F83"
+  },
+  {
+    "codepoint": 8068,
+    "character": "ᾄ",
+    "glyph": "uni1F84"
+  },
+  {
+    "codepoint": 8069,
+    "character": "ᾅ",
+    "glyph": "uni1F85"
+  },
+  {
+    "codepoint": 8070,
+    "character": "ᾆ",
+    "glyph": "uni1F86"
+  },
+  {
+    "codepoint": 8071,
+    "character": "ᾇ",
+    "glyph": "uni1F87"
+  },
+  {
+    "codepoint": 8072,
+    "character": "ᾈ",
+    "glyph": "uni1F88"
+  },
+  {
+    "codepoint": 8073,
+    "character": "ᾉ",
+    "glyph": "uni1F89"
+  },
+  {
+    "codepoint": 8074,
+    "character": "ᾊ",
+    "glyph": "uni1F8A"
+  },
+  {
+    "codepoint": 8075,
+    "character": "ᾋ",
+    "glyph": "uni1F8B"
+  },
+  {
+    "codepoint": 8076,
+    "character": "ᾌ",
+    "glyph": "uni1F8C"
+  },
+  {
+    "codepoint": 8077,
+    "character": "ᾍ",
+    "glyph": "uni1F8D"
+  },
+  {
+    "codepoint": 8078,
+    "character": "ᾎ",
+    "glyph": "uni1F8E"
+  },
+  {
+    "codepoint": 8079,
+    "character": "ᾏ",
+    "glyph": "uni1F8F"
+  },
+  {
+    "codepoint": 8080,
+    "character": "ᾐ",
+    "glyph": "uni1F90"
+  },
+  {
+    "codepoint": 8081,
+    "character": "ᾑ",
+    "glyph": "uni1F91"
+  },
+  {
+    "codepoint": 8082,
+    "character": "ᾒ",
+    "glyph": "uni1F92"
+  },
+  {
+    "codepoint": 8083,
+    "character": "ᾓ",
+    "glyph": "uni1F93"
+  },
+  {
+    "codepoint": 8084,
+    "character": "ᾔ",
+    "glyph": "uni1F94"
+  },
+  {
+    "codepoint": 8085,
+    "character": "ᾕ",
+    "glyph": "uni1F95"
+  },
+  {
+    "codepoint": 8086,
+    "character": "ᾖ",
+    "glyph": "uni1F96"
+  },
+  {
+    "codepoint": 8087,
+    "character": "ᾗ",
+    "glyph": "uni1F97"
+  },
+  {
+    "codepoint": 8088,
+    "character": "ᾘ",
+    "glyph": "uni1F98"
+  },
+  {
+    "codepoint": 8089,
+    "character": "ᾙ",
+    "glyph": "uni1F99"
+  },
+  {
+    "codepoint": 8090,
+    "character": "ᾚ",
+    "glyph": "uni1F9A"
+  },
+  {
+    "codepoint": 8091,
+    "character": "ᾛ",
+    "glyph": "uni1F9B"
+  },
+  {
+    "codepoint": 8092,
+    "character": "ᾜ",
+    "glyph": "uni1F9C"
+  },
+  {
+    "codepoint": 8093,
+    "character": "ᾝ",
+    "glyph": "uni1F9D"
+  },
+  {
+    "codepoint": 8094,
+    "character": "ᾞ",
+    "glyph": "uni1F9E"
+  },
+  {
+    "codepoint": 8095,
+    "character": "ᾟ",
+    "glyph": "uni1F9F"
+  },
+  {
+    "codepoint": 8096,
+    "character": "ᾠ",
+    "glyph": "uni1FA0"
+  },
+  {
+    "codepoint": 8097,
+    "character": "ᾡ",
+    "glyph": "uni1FA1"
+  },
+  {
+    "codepoint": 8098,
+    "character": "ᾢ",
+    "glyph": "uni1FA2"
+  },
+  {
+    "codepoint": 8099,
+    "character": "ᾣ",
+    "glyph": "uni1FA3"
+  },
+  {
+    "codepoint": 8100,
+    "character": "ᾤ",
+    "glyph": "uni1FA4"
+  },
+  {
+    "codepoint": 8101,
+    "character": "ᾥ",
+    "glyph": "uni1FA5"
+  },
+  {
+    "codepoint": 8102,
+    "character": "ᾦ",
+    "glyph": "uni1FA6"
+  },
+  {
+    "codepoint": 8103,
+    "character": "ᾧ",
+    "glyph": "uni1FA7"
+  },
+  {
+    "codepoint": 8104,
+    "character": "ᾨ",
+    "glyph": "uni1FA8"
+  },
+  {
+    "codepoint": 8105,
+    "character": "ᾩ",
+    "glyph": "uni1FA9"
+  },
+  {
+    "codepoint": 8106,
+    "character": "ᾪ",
+    "glyph": "uni1FAA"
+  },
+  {
+    "codepoint": 8107,
+    "character": "ᾫ",
+    "glyph": "uni1FAB"
+  },
+  {
+    "codepoint": 8108,
+    "character": "ᾬ",
+    "glyph": "uni1FAC"
+  },
+  {
+    "codepoint": 8109,
+    "character": "ᾭ",
+    "glyph": "uni1FAD"
+  },
+  {
+    "codepoint": 8110,
+    "character": "ᾮ",
+    "glyph": "uni1FAE"
+  },
+  {
+    "codepoint": 8111,
+    "character": "ᾯ",
+    "glyph": "uni1FAF"
+  },
+  {
+    "codepoint": 8112,
+    "character": "ᾰ",
+    "glyph": "uni1FB0"
+  },
+  {
+    "codepoint": 8113,
+    "character": "ᾱ",
+    "glyph": "uni1FB1"
+  },
+  {
+    "codepoint": 8114,
+    "character": "ᾲ",
+    "glyph": "uni1FB2"
+  },
+  {
+    "codepoint": 8115,
+    "character": "ᾳ",
+    "glyph": "uni1FB3"
+  },
+  {
+    "codepoint": 8116,
+    "character": "ᾴ",
+    "glyph": "uni1FB4"
+  },
+  {
+    "codepoint": 8118,
+    "character": "ᾶ",
+    "glyph": "uni1FB6"
+  },
+  {
+    "codepoint": 8119,
+    "character": "ᾷ",
+    "glyph": "uni1FB7"
+  },
+  {
+    "codepoint": 8120,
+    "character": "Ᾰ",
+    "glyph": "uni1FB8"
+  },
+  {
+    "codepoint": 8121,
+    "character": "Ᾱ",
+    "glyph": "uni1FB9"
+  },
+  {
+    "codepoint": 8122,
+    "character": "Ὰ",
+    "glyph": "uni1FBA"
+  },
+  {
+    "codepoint": 8123,
+    "character": "Ά",
+    "glyph": "uni1FBB"
+  },
+  {
+    "codepoint": 8124,
+    "character": "ᾼ",
+    "glyph": "uni1FBC"
+  },
+  {
+    "codepoint": 8125,
+    "character": "᾽",
+    "glyph": "uni1FBD"
+  },
+  {
+    "codepoint": 8126,
+    "character": "ι",
+    "glyph": "uni1FBE"
+  },
+  {
+    "codepoint": 8127,
+    "character": "᾿",
+    "glyph": "uni1FBF"
+  },
+  {
+    "codepoint": 8128,
+    "character": "῀",
+    "glyph": "uni1FC0"
+  },
+  {
+    "codepoint": 8129,
+    "character": "῁",
+    "glyph": "uni1FC1"
+  },
+  {
+    "codepoint": 8130,
+    "character": "ῂ",
+    "glyph": "uni1FC2"
+  },
+  {
+    "codepoint": 8131,
+    "character": "ῃ",
+    "glyph": "uni1FC3"
+  },
+  {
+    "codepoint": 8132,
+    "character": "ῄ",
+    "glyph": "uni1FC4"
+  },
+  {
+    "codepoint": 8134,
+    "character": "ῆ",
+    "glyph": "uni1FC6"
+  },
+  {
+    "codepoint": 8135,
+    "character": "ῇ",
+    "glyph": "uni1FC7"
+  },
+  {
+    "codepoint": 8136,
+    "character": "Ὲ",
+    "glyph": "uni1FC8"
+  },
+  {
+    "codepoint": 8137,
+    "character": "Έ",
+    "glyph": "uni1FC9"
+  },
+  {
+    "codepoint": 8138,
+    "character": "Ὴ",
+    "glyph": "uni1FCA"
+  },
+  {
+    "codepoint": 8139,
+    "character": "Ή",
+    "glyph": "uni1FCB"
+  },
+  {
+    "codepoint": 8140,
+    "character": "ῌ",
+    "glyph": "uni1FCC"
+  },
+  {
+    "codepoint": 8141,
+    "character": "῍",
+    "glyph": "uni1FCD"
+  },
+  {
+    "codepoint": 8142,
+    "character": "῎",
+    "glyph": "uni1FCE"
+  },
+  {
+    "codepoint": 8143,
+    "character": "῏",
+    "glyph": "uni1FCF"
+  },
+  {
+    "codepoint": 8144,
+    "character": "ῐ",
+    "glyph": "uni1FD0"
+  },
+  {
+    "codepoint": 8145,
+    "character": "ῑ",
+    "glyph": "uni1FD1"
+  },
+  {
+    "codepoint": 8146,
+    "character": "ῒ",
+    "glyph": "uni1FD2"
+  },
+  {
+    "codepoint": 8147,
+    "character": "ΐ",
+    "glyph": "uni1FD3"
+  },
+  {
+    "codepoint": 8150,
+    "character": "ῖ",
+    "glyph": "uni1FD6"
+  },
+  {
+    "codepoint": 8151,
+    "character": "ῗ",
+    "glyph": "uni1FD7"
+  },
+  {
+    "codepoint": 8152,
+    "character": "Ῐ",
+    "glyph": "uni1FD8"
+  },
+  {
+    "codepoint": 8153,
+    "character": "Ῑ",
+    "glyph": "uni1FD9"
+  },
+  {
+    "codepoint": 8154,
+    "character": "Ὶ",
+    "glyph": "uni1FDA"
+  },
+  {
+    "codepoint": 8155,
+    "character": "Ί",
+    "glyph": "uni1FDB"
+  },
+  {
+    "codepoint": 8157,
+    "character": "῝",
+    "glyph": "uni1FDD"
+  },
+  {
+    "codepoint": 8158,
+    "character": "῞",
+    "glyph": "uni1FDE"
+  },
+  {
+    "codepoint": 8159,
+    "character": "῟",
+    "glyph": "uni1FDF"
+  },
+  {
+    "codepoint": 8160,
+    "character": "ῠ",
+    "glyph": "uni1FE0"
+  },
+  {
+    "codepoint": 8161,
+    "character": "ῡ",
+    "glyph": "uni1FE1"
+  },
+  {
+    "codepoint": 8162,
+    "character": "ῢ",
+    "glyph": "uni1FE2"
+  },
+  {
+    "codepoint": 8163,
+    "character": "ΰ",
+    "glyph": "uni1FE3"
+  },
+  {
+    "codepoint": 8164,
+    "character": "ῤ",
+    "glyph": "uni1FE4"
+  },
+  {
+    "codepoint": 8165,
+    "character": "ῥ",
+    "glyph": "uni1FE5"
+  },
+  {
+    "codepoint": 8166,
+    "character": "ῦ",
+    "glyph": "uni1FE6"
+  },
+  {
+    "codepoint": 8167,
+    "character": "ῧ",
+    "glyph": "uni1FE7"
+  },
+  {
+    "codepoint": 8168,
+    "character": "Ῠ",
+    "glyph": "uni1FE8"
+  },
+  {
+    "codepoint": 8169,
+    "character": "Ῡ",
+    "glyph": "uni1FE9"
+  },
+  {
+    "codepoint": 8170,
+    "character": "Ὺ",
+    "glyph": "uni1FEA"
+  },
+  {
+    "codepoint": 8171,
+    "character": "Ύ",
+    "glyph": "uni1FEB"
+  },
+  {
+    "codepoint": 8172,
+    "character": "Ῥ",
+    "glyph": "uni1FEC"
+  },
+  {
+    "codepoint": 8173,
+    "character": "῭",
+    "glyph": "uni1FED"
+  },
+  {
+    "codepoint": 8174,
+    "character": "΅",
+    "glyph": "uni1FEE"
+  },
+  {
+    "codepoint": 8175,
+    "character": "`",
+    "glyph": "uni1FEF"
+  },
+  {
+    "codepoint": 8178,
+    "character": "ῲ",
+    "glyph": "uni1FF2"
+  },
+  {
+    "codepoint": 8179,
+    "character": "ῳ",
+    "glyph": "uni1FF3"
+  },
+  {
+    "codepoint": 8180,
+    "character": "ῴ",
+    "glyph": "uni1FF4"
+  },
+  {
+    "codepoint": 8182,
+    "character": "ῶ",
+    "glyph": "uni1FF6"
+  },
+  {
+    "codepoint": 8183,
+    "character": "ῷ",
+    "glyph": "uni1FF7"
+  },
+  {
+    "codepoint": 8184,
+    "character": "Ὸ",
+    "glyph": "uni1FF8"
+  },
+  {
+    "codepoint": 8185,
+    "character": "Ό",
+    "glyph": "uni1FF9"
+  },
+  {
+    "codepoint": 8186,
+    "character": "Ὼ",
+    "glyph": "uni1FFA"
+  },
+  {
+    "codepoint": 8187,
+    "character": "Ώ",
+    "glyph": "uni1FFB"
+  },
+  {
+    "codepoint": 8188,
+    "character": "ῼ",
+    "glyph": "uni1FFC"
+  },
+  {
+    "codepoint": 8189,
+    "character": "´",
+    "glyph": "uni1FFD"
+  },
+  {
+    "codepoint": 8190,
+    "character": "῾",
+    "glyph": "uni1FFE"
+  },
+  {
+    "codepoint": 8194,
+    "character": " ",
+    "glyph": "uni2002"
+  },
+  {
+    "codepoint": 8195,
+    "character": " ",
+    "glyph": "uni2003"
+  },
+  {
+    "codepoint": 8199,
+    "character": " ",
+    "glyph": "uni2007"
+  },
+  {
+    "codepoint": 8200,
+    "character": " ",
+    "glyph": "uni2008"
+  },
+  {
+    "codepoint": 8201,
+    "character": " ",
+    "glyph": "uni2009"
+  },
+  {
+    "codepoint": 8203,
+    "character": "​",
+    "glyph": "uni200B"
+  },
+  {
+    "codepoint": 8204,
+    "character": "‌",
+    "glyph": "uni200C"
+  },
+  {
+    "codepoint": 8205,
+    "character": "‍",
+    "glyph": "uni200D"
+  },
+  {
+    "codepoint": 8211,
+    "character": "–",
+    "glyph": "endash"
+  },
+  {
+    "codepoint": 8212,
+    "character": "—",
+    "glyph": "emdash"
+  },
+  {
+    "codepoint": 8216,
+    "character": "‘",
+    "glyph": "quoteleft"
+  },
+  {
+    "codepoint": 8217,
+    "character": "’",
+    "glyph": "quoteright"
+  },
+  {
+    "codepoint": 8218,
+    "character": "‚",
+    "glyph": "quotesinglbase"
+  },
+  {
+    "codepoint": 8220,
+    "character": "“",
+    "glyph": "quotedblleft"
+  },
+  {
+    "codepoint": 8221,
+    "character": "”",
+    "glyph": "quotedblright"
+  },
+  {
+    "codepoint": 8222,
+    "character": "„",
+    "glyph": "quotedblbase"
+  },
+  {
+    "codepoint": 8226,
+    "character": "•",
+    "glyph": "bullet"
+  },
+  {
+    "codepoint": 8230,
+    "character": "…",
+    "glyph": "ellipsis"
+  },
+  {
+    "codepoint": 8239,
+    "character": " ",
+    "glyph": "uni202F"
+  },
+  {
+    "codepoint": 8240,
+    "character": "‰",
+    "glyph": "perthousand"
+  },
+  {
+    "codepoint": 8249,
+    "character": "‹",
+    "glyph": "guilsinglleft"
+  },
+  {
+    "codepoint": 8250,
+    "character": "›",
+    "glyph": "guilsinglright"
+  },
+  {
+    "codepoint": 8288,
+    "character": "⁠",
+    "glyph": "uni2060"
+  },
+  {
+    "codepoint": 8363,
+    "character": "₫",
+    "glyph": "dong"
+  },
+  {
+    "codepoint": 8364,
+    "character": "€",
+    "glyph": "Euro"
+  },
+  {
+    "codepoint": 8482,
+    "character": "™",
+    "glyph": "trademark"
+  },
+  {
+    "codepoint": 8592,
+    "character": "←",
+    "glyph": "arrowleft"
+  },
+  {
+    "codepoint": 8593,
+    "character": "↑",
+    "glyph": "arrowup"
+  },
+  {
+    "codepoint": 8594,
+    "character": "→",
+    "glyph": "arrowright"
+  },
+  {
+    "codepoint": 8595,
+    "character": "↓",
+    "glyph": "arrowdown"
+  },
+  {
+    "codepoint": 8596,
+    "character": "↔",
+    "glyph": "arrowboth"
+  },
+  {
+    "codepoint": 8722,
+    "character": "−",
+    "glyph": "minus"
+  },
+  {
+    "codepoint": 8800,
+    "character": "≠",
+    "glyph": "notequal"
+  },
+  {
+    "codepoint": 8804,
+    "character": "≤",
+    "glyph": "lessequal"
+  },
+  {
+    "codepoint": 8805,
+    "character": "≥",
+    "glyph": "greaterequal"
+  }
+]

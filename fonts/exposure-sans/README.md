@@ -12,6 +12,12 @@ it — see [LLP 0158](../../llp/0158-derived-typeface-attribution.principle.md).
 The upstream license ships as `build/OFL.txt` alongside the binaries and must
 travel with them wherever they go.
 
+The separately named **[Exposure Sans Original 03](original-03/specimen.html)**
+is an independent drawing under MIT. It adds Vietnamese, modern/polytonic Greek,
+core Cyrillic and a full italic family, with four editable UFO masters. See its
+[notes and download](original-03/README.md) for the original-font compiler,
+coverage and review evidence. V2 remains embedded in the product.
+
 This directory is the tracked workspace for [LLP 0096](../../llp/0096-exposure-sans-implementation-plan.plan.md).
 The design brief is [LLP 0092](../../llp/0092-exposure-sans-system-font.rfc.md);
 the method for converging it is [LLP 0160](../../llp/0160-parametric-type-design-and-tournament-evaluation.plan.md).
@@ -23,6 +29,8 @@ the method for converging it is [LLP 0160](../../llp/0160-parametric-type-design
 - `versions/` — preserved V1, the V2 working baseline, the V3 proportion study,
   and the [V4 upright/italic refinement candidate](versions/V4.md),
   with reproducible binaries, OFL, and [an interactive comparison](versions/index.html).
+- `original-03/` — current original-drawing multilingual candidate and editable
+  sources; `original-02/` is its comparison baseline, and `original/` is superseded.
 
 ## Generated locally, ignored by git
 

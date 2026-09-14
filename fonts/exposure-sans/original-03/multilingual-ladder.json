@@ -1,0 +1,902 @@
+{
+  "out": "multilingual-ladder.png",
+  "rows": [
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Regular - vi - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Regular - el - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Regular - cyrl - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Regular - latin - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Regular - vi - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Regular - el - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Regular - cyrl - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Regular - latin - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Regular - vi - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Regular - el - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Regular - cyrl - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Regular - latin - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Regular - vi - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Regular - el - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Regular - cyrl - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Regular - latin - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Bold - vi - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Bold - el - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Bold - cyrl - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Bold - latin - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Bold - vi - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Bold - el - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Bold - cyrl - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Bold - latin - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Bold - vi - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Bold - el - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Bold - cyrl - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Bold - latin - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Bold - vi - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Bold - el - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Bold - cyrl - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Bold - latin - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Italic - vi - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Italic - el - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Italic - cyrl - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Italic - latin - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Italic - vi - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Italic - el - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Italic - cyrl - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Italic - latin - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Italic - vi - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Italic - el - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Italic - cyrl - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Italic - latin - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Italic - vi - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Italic - el - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Italic - cyrl - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 18,
+      "polarity": "dark",
+      "label": "Italic - latin - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "BoldItalic - vi - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "BoldItalic - el - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "BoldItalic - cyrl - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 12,
+      "polarity": "dark",
+      "label": "BoldItalic - latin - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "BoldItalic - vi - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "BoldItalic - el - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "BoldItalic - cyrl - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 14,
+      "polarity": "dark",
+      "label": "BoldItalic - latin - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "BoldItalic - vi - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "BoldItalic - el - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "BoldItalic - cyrl - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 16,
+      "polarity": "dark",
+      "label": "BoldItalic - latin - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "BoldItalic - vi - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "BoldItalic - el - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "BoldItalic - cyrl - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 18,
+      "polarity": "dark",
+      "label": "BoldItalic - latin - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 12,
+      "polarity": "light",
+      "label": "Regular - vi - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 12,
+      "polarity": "light",
+      "label": "Regular - el - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 12,
+      "polarity": "light",
+      "label": "Regular - cyrl - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 12,
+      "polarity": "light",
+      "label": "Regular - latin - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 14,
+      "polarity": "light",
+      "label": "Regular - vi - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 14,
+      "polarity": "light",
+      "label": "Regular - el - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 14,
+      "polarity": "light",
+      "label": "Regular - cyrl - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 14,
+      "polarity": "light",
+      "label": "Regular - latin - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 16,
+      "polarity": "light",
+      "label": "Regular - vi - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 16,
+      "polarity": "light",
+      "label": "Regular - el - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 16,
+      "polarity": "light",
+      "label": "Regular - cyrl - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 16,
+      "polarity": "light",
+      "label": "Regular - latin - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 18,
+      "polarity": "light",
+      "label": "Regular - vi - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 18,
+      "polarity": "light",
+      "label": "Regular - el - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 18,
+      "polarity": "light",
+      "label": "Regular - cyrl - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Regular.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 18,
+      "polarity": "light",
+      "label": "Regular - latin - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 12,
+      "polarity": "light",
+      "label": "Bold - vi - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 12,
+      "polarity": "light",
+      "label": "Bold - el - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 12,
+      "polarity": "light",
+      "label": "Bold - cyrl - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 12,
+      "polarity": "light",
+      "label": "Bold - latin - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 14,
+      "polarity": "light",
+      "label": "Bold - vi - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 14,
+      "polarity": "light",
+      "label": "Bold - el - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 14,
+      "polarity": "light",
+      "label": "Bold - cyrl - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 14,
+      "polarity": "light",
+      "label": "Bold - latin - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 16,
+      "polarity": "light",
+      "label": "Bold - vi - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 16,
+      "polarity": "light",
+      "label": "Bold - el - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 16,
+      "polarity": "light",
+      "label": "Bold - cyrl - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 16,
+      "polarity": "light",
+      "label": "Bold - latin - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 18,
+      "polarity": "light",
+      "label": "Bold - vi - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 18,
+      "polarity": "light",
+      "label": "Bold - el - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 18,
+      "polarity": "light",
+      "label": "Bold - cyrl - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 18,
+      "polarity": "light",
+      "label": "Bold - latin - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 12,
+      "polarity": "light",
+      "label": "Italic - vi - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 12,
+      "polarity": "light",
+      "label": "Italic - el - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 12,
+      "polarity": "light",
+      "label": "Italic - cyrl - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 12,
+      "polarity": "light",
+      "label": "Italic - latin - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 14,
+      "polarity": "light",
+      "label": "Italic - vi - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 14,
+      "polarity": "light",
+      "label": "Italic - el - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 14,
+      "polarity": "light",
+      "label": "Italic - cyrl - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 14,
+      "polarity": "light",
+      "label": "Italic - latin - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 16,
+      "polarity": "light",
+      "label": "Italic - vi - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 16,
+      "polarity": "light",
+      "label": "Italic - el - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 16,
+      "polarity": "light",
+      "label": "Italic - cyrl - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 16,
+      "polarity": "light",
+      "label": "Italic - latin - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 18,
+      "polarity": "light",
+      "label": "Italic - vi - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 18,
+      "polarity": "light",
+      "label": "Italic - el - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 18,
+      "polarity": "light",
+      "label": "Italic - cyrl - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Italic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 18,
+      "polarity": "light",
+      "label": "Italic - latin - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 12,
+      "polarity": "light",
+      "label": "BoldItalic - vi - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 12,
+      "polarity": "light",
+      "label": "BoldItalic - el - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 12,
+      "polarity": "light",
+      "label": "BoldItalic - cyrl - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 12,
+      "polarity": "light",
+      "label": "BoldItalic - latin - 12px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 14,
+      "polarity": "light",
+      "label": "BoldItalic - vi - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 14,
+      "polarity": "light",
+      "label": "BoldItalic - el - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 14,
+      "polarity": "light",
+      "label": "BoldItalic - cyrl - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 14,
+      "polarity": "light",
+      "label": "BoldItalic - latin - 14px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 16,
+      "polarity": "light",
+      "label": "BoldItalic - vi - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 16,
+      "polarity": "light",
+      "label": "BoldItalic - el - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 16,
+      "polarity": "light",
+      "label": "BoldItalic - cyrl - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 16,
+      "polarity": "light",
+      "label": "BoldItalic - latin - 16px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 18,
+      "polarity": "light",
+      "label": "BoldItalic - vi - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 18,
+      "polarity": "light",
+      "label": "BoldItalic - el - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 18,
+      "polarity": "light",
+      "label": "BoldItalic - cyrl - 18px - light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 18,
+      "polarity": "light",
+      "label": "BoldItalic - latin - 18px - light"
+    }
+  ],
+  "note": "Native Expose harness pixels. Vietnamese, Greek, Cyrillic and dense Latin; 12–18px in both polarities."
+}

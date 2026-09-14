@@ -1,0 +1,10 @@
+Reviewer: GPT-6 / Codex according to the session instructions; exact deployment model ID unavailable. Narrow qualitative delta review. All four frozen inputs match input-sha256.json. I inspected all four PNGs and did not consult another model's review.
+
+The revised horn improves the ư/u distinction. I find no specific material collision or spacing defect introduced by this change; my round-2 conclusion that this is a credible multilingual candidate stands.
+
+- In vietnamese-horn-final.png, the raised hook is visibly distinct from the plain u terminal in the 16px and 18px Bold and BoldItalic rows, in both polarities. The difference carries through ươ/uơ, Trường/Truờng and ướt/uớt. It survives the native Expose rendering and is not confined to the enlarged specimen.
+- review-details-BoldItalic.png shows a continuous, smooth inner return on the horn. The enlarged ƯƠ and lowercase pairs remain coherent. In Trường and ướt, the longer horn stays clear of the following vowel and its tone mark. The added advance supplies clearance without a conspicuous gap inside the word.
+- review-native-BoldItalic-light.png supports the same geometry through 12–32px. At 12px the hook is necessarily small and its curvature is weak, but I can still identify the projection; I see no new merger with the next letter. The distinction is clearer from 16px upward.
+- greek-native-BoldItalic.png supplies useful small-size evidence for the unchanged Greek forms. Capital prefixes remain separate from their letters. The standalone signs are very small at 12px, so that row does not support confident discrimination of every sign; the larger rows expose their distinctions. I see no new issue relevant to the horn change.
+
+This judgment covers the displayed drawings and strings. It provides no exhaustive spacing or combining-sequence result, mechanical font-gate conclusion, native-speaker assessment, device endorsement, or preference score. The previously documented stacked-accent leading limitation remains applicable.

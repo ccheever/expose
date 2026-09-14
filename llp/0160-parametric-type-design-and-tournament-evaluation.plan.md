@@ -209,6 +209,17 @@ produce no ranking. Visual preferences are screening evidence, not measured
 human reading speed. Previous forced-choice results do not pass this new gate
 retroactively.
 
+**2026-09-14 sparse-evidence amendment:** connectivity alone is insufficient
+to publish a ranking. The shared aggregator now requires at least **24 decisive
+votes overall** and a connected graph whose contributing edges each contain
+at least **8 decisive votes**. Below either floor, `ranking_identified` is false,
+`ranking` and `strengths` are empty, `log_strength_span` is null, and explicit
+reasons and thresholds accompany the raw tallies. Connectivity remains a
+separate diagnostic. These are conservative reporting floors, not a statistical
+significance claim; repeated questions, swapped orders and related models are
+correlated. Historical Original 02 tallies are reanalyzed under this policy,
+with raw judgments preserved.
+
 ### Judges
 
 **Models judge every round. The owner reviews at checkpoints, not rounds.**

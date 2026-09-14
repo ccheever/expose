@@ -1,5 +1,7 @@
 # Original 02 evaluation record
 
+**Reporting correction, 2026-09-14:** all result JSON has been reanalyzed under the shared decisive-vote floor: at least 24 overall and a connected graph supported by at least 8 per edge. The design-only reports now set `ranking_identified: false`, with empty rankings and strengths. Raw votes and images are unchanged. These floors govern reporting; they are not a significance test.
+
 This is a bounded visual screen of a new drawing, using Expose's actual
 unhinted product rasterizer. It is not a human reading experiment or the full
 multi-family, physical-device acceptance program in LLP 0160.
@@ -50,7 +52,7 @@ were 149 ties and 11 decisive judgments. Four height candidates received two
 preferences apiece over V2; 550 received one, and V2 received two over Original
 01. Every decisive typeface preference came from judge A. This does not
 identify a fine-grained x-height optimum; the tied candidates' order in the
-Bradley–Terry output must not be read as a reliable ranking.
+Bradley–Terry output is now withheld by the reporting floor.
 
 **535 was selected to match V2's 535.645-unit lowercase height.** The ladder
 provided no contrary preference for a smaller height. Capitals remain 710 and

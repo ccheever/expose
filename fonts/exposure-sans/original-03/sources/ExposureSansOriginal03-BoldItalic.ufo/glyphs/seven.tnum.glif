@@ -1,0 +1,29 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="seven.tnum" format="2">
+  <advance width="590"/>
+  <outline>
+    <contour>
+      <point x="115" y="706" type="curve"/>
+      <point x="109" y="671"/>
+      <point x="103" y="637"/>
+      <point x="97" y="602" type="curve"/>
+      <point x="238" y="602"/>
+      <point x="379" y="602"/>
+      <point x="520" y="602" type="curve"/>
+      <point x="379" y="401"/>
+      <point x="238" y="201"/>
+      <point x="97" y="0" type="curve"/>
+      <point x="144" y="0"/>
+      <point x="190" y="0"/>
+      <point x="236" y="0" type="curve"/>
+      <point x="364" y="201"/>
+      <point x="493" y="401"/>
+      <point x="622" y="602" type="curve"/>
+      <point x="628" y="637"/>
+      <point x="634" y="671"/>
+      <point x="640" y="706" type="curve"/>
+      <point x="465" y="706"/>
+      <point x="290" y="706"/>
+    </contour>
+  </outline>
+</glyph>

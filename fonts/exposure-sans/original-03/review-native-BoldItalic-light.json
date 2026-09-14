@@ -1,0 +1,173 @@
+{
+  "out": "review-native-BoldItalic-light.png",
+  "rows": [
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "ươ uơ  ưo uo  Trường Truờng  ướt uớt",
+      "size": 12,
+      "polarity": "light",
+      "label": "BoldItalic 12px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Nguyễn  ễ  ẫ  ỗ  Đặng  ỵ",
+      "size": 12,
+      "polarity": "light",
+      "label": "BoldItalic 12px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Важные Жж  џеб  џ ụ  Добры дзень, Беларусь.",
+      "size": 12,
+      "polarity": "light",
+      "label": "BoldItalic 12px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "@  a@b e@f  marin@quiet.example",
+      "size": 12,
+      "polarity": "light",
+      "label": "BoldItalic 12px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "ươ uơ  ưo uo  Trường Truờng  ướt uớt",
+      "size": 14,
+      "polarity": "light",
+      "label": "BoldItalic 14px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Nguyễn  ễ  ẫ  ỗ  Đặng  ỵ",
+      "size": 14,
+      "polarity": "light",
+      "label": "BoldItalic 14px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Важные Жж  џеб  џ ụ  Добры дзень, Беларусь.",
+      "size": 14,
+      "polarity": "light",
+      "label": "BoldItalic 14px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "@  a@b e@f  marin@quiet.example",
+      "size": 14,
+      "polarity": "light",
+      "label": "BoldItalic 14px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "ươ uơ  ưo uo  Trường Truờng  ướt uớt",
+      "size": 16,
+      "polarity": "light",
+      "label": "BoldItalic 16px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Nguyễn  ễ  ẫ  ỗ  Đặng  ỵ",
+      "size": 16,
+      "polarity": "light",
+      "label": "BoldItalic 16px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Важные Жж  џеб  џ ụ  Добры дзень, Беларусь.",
+      "size": 16,
+      "polarity": "light",
+      "label": "BoldItalic 16px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "@  a@b e@f  marin@quiet.example",
+      "size": 16,
+      "polarity": "light",
+      "label": "BoldItalic 16px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "ươ uơ  ưo uo  Trường Truờng  ướt uớt",
+      "size": 18,
+      "polarity": "light",
+      "label": "BoldItalic 18px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Nguyễn  ễ  ẫ  ỗ  Đặng  ỵ",
+      "size": 18,
+      "polarity": "light",
+      "label": "BoldItalic 18px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Важные Жж  џеб  џ ụ  Добры дзень, Беларусь.",
+      "size": 18,
+      "polarity": "light",
+      "label": "BoldItalic 18px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "@  a@b e@f  marin@quiet.example",
+      "size": 18,
+      "polarity": "light",
+      "label": "BoldItalic 18px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "ươ uơ  ưo uo  Trường Truờng  ướt uớt",
+      "size": 24,
+      "polarity": "light",
+      "label": "BoldItalic 24px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Nguyễn  ễ  ẫ  ỗ  Đặng  ỵ",
+      "size": 24,
+      "polarity": "light",
+      "label": "BoldItalic 24px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Важные Жж  џеб  џ ụ  Добры дзень, Беларусь.",
+      "size": 24,
+      "polarity": "light",
+      "label": "BoldItalic 24px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "@  a@b e@f  marin@quiet.example",
+      "size": 24,
+      "polarity": "light",
+      "label": "BoldItalic 24px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "ươ uơ  ưo uo  Trường Truờng  ướt uớt",
+      "size": 32,
+      "polarity": "light",
+      "label": "BoldItalic 32px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Nguyễn  ễ  ẫ  ỗ  Đặng  ỵ",
+      "size": 32,
+      "polarity": "light",
+      "label": "BoldItalic 32px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Важные Жж  џеб  џ ụ  Добры дзень, Беларусь.",
+      "size": 32,
+      "polarity": "light",
+      "label": "BoldItalic 32px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "@  a@b e@f  marin@quiet.example",
+      "size": 32,
+      "polarity": "light",
+      "label": "BoldItalic 32px light"
+    }
+  ]
+}

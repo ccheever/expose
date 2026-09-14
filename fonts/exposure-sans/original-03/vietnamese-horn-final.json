@@ -1,0 +1,61 @@
+{
+  "out": "vietnamese-horn-final.png",
+  "rows": [
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "ư u · ươ uơ · Trường Truờng · ướt uớt",
+      "size": 16,
+      "polarity": "dark",
+      "label": "B 16px normal"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "ư u · ươ uơ · Trường Truờng · ướt uớt",
+      "size": 18,
+      "polarity": "dark",
+      "label": "B 18px normal"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "ư u · ươ uơ · Trường Truờng · ướt uớt",
+      "size": 16,
+      "polarity": "light",
+      "label": "B 16px reverse"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "ư u · ươ uơ · Trường Truờng · ướt uớt",
+      "size": 18,
+      "polarity": "light",
+      "label": "B 18px reverse"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "ư u · ươ uơ · Trường Truờng · ướt uớt",
+      "size": 16,
+      "polarity": "dark",
+      "label": "BI 16px normal"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "ư u · ươ uơ · Trường Truờng · ướt uớt",
+      "size": 18,
+      "polarity": "dark",
+      "label": "BI 18px normal"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "ư u · ươ uơ · Trường Truờng · ướt uớt",
+      "size": 16,
+      "polarity": "light",
+      "label": "BI 16px reverse"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "ư u · ươ uơ · Trường Truờng · ướt uớt",
+      "size": 18,
+      "polarity": "light",
+      "label": "BI 18px reverse"
+    }
+  ]
+}

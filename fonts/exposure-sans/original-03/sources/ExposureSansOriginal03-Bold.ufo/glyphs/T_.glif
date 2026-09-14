@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="T" format="2">
+  <advance width="633"/>
+  <unicode hex="0054"/>
+  <anchor x="317" y="765" name="top"/>
+  <anchor x="317" y="0" name="bottom"/>
+  <anchor x="437" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="5" y="606" type="curve"/>
+      <point x="85" y="606"/>
+      <point x="164" y="606"/>
+      <point x="244" y="606" type="curve"/>
+      <point x="244" y="404"/>
+      <point x="244" y="202"/>
+      <point x="244" y="0" type="curve"/>
+      <point x="292" y="0"/>
+      <point x="340" y="0"/>
+      <point x="388" y="0" type="curve"/>
+      <point x="388" y="202"/>
+      <point x="388" y="404"/>
+      <point x="388" y="606" type="curve"/>
+      <point x="468" y="606"/>
+      <point x="548" y="606"/>
+      <point x="628" y="606" type="curve"/>
+      <point x="628" y="641"/>
+      <point x="628" y="675"/>
+      <point x="628" y="710" type="curve"/>
+      <point x="420" y="710"/>
+      <point x="213" y="710"/>
+      <point x="5" y="710" type="curve"/>
+      <point x="5" y="675"/>
+      <point x="5" y="641"/>
+    </contour>
+  </outline>
+</glyph>

@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="tcaron.accent" format="2">
+  <outline>
+    <contour>
+      <point x="458" y="588" type="curve"/>
+      <point x="475" y="588"/>
+      <point x="491" y="588"/>
+      <point x="508" y="588" type="curve"/>
+      <point x="534" y="637"/>
+      <point x="561" y="686"/>
+      <point x="588" y="735" type="curve"/>
+      <point x="561" y="735"/>
+      <point x="534" y="735"/>
+      <point x="507" y="735" type="curve"/>
+      <point x="490" y="686"/>
+      <point x="474" y="637"/>
+    </contour>
+  </outline>
+</glyph>

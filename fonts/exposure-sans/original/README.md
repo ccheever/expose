@@ -1,5 +1,7 @@
 # Exposure Sans Original
 
+**Superseded.** Original 01 is preserved as a historical study. The active original family is [Original 03](../original-03/README.md), developed from the corrected Original 02 masters. Do not use 01 as an active tournament comparator.
+
 **An original typeface for quiet, everyday reading, with a little individuality.**
 Every outline is drawn from new coordinates. No existing font, traced alphabet,
 Inter outline or Exciting/Lilt drawing is a build input.

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exposure Sans Original 03 — Product comparisons</title>
+<style>
+@font-face{font-family:Exposure;src:url(../ExposureSansOriginal03-Variable.woff2);font-weight:400 700}
+*{box-sizing:border-box}body{margin:0;background:#f5f6f1;color:#263129;font:16px/1.5 Exposure,sans-serif;font-synthesis:none}
+main{max-width:1400px;margin:40px auto;padding:0 28px}h1{font-size:40px;font-weight:500;line-height:1.2}h2{font-size:24px;font-weight:500}
+a{color:inherit;text-underline-offset:4px}p{max-width:880px}label{display:inline-flex;flex-direction:column;gap:6px;margin:12px 22px 12px 0;font-size:14px}
+select{font:inherit;padding:8px;background:transparent;color:inherit;border:1px solid #a8b6a8;border-radius:4px}.frame{background:#e4e8df;overflow:auto;padding:18px}
+.frame img{display:block;width:900px;max-width:none;height:auto;margin:auto}.strip{display:block;max-width:100%;height:auto}small{color:#5c6b60}nav{display:flex;gap:20px;flex-wrap:wrap}
+</style><main>
+<nav><a href="../specimen.html">← Try the font</a><a href="../ExposureSansOriginal-03.zip">Download the family</a><a href="../measurements.json">Measurements</a></nav>
+<h1>Back in the interface.</h1>
+<p>Original 02, the new Original 03, and V2, rendered in the same product scenes. Text, positions, colors, requested weights, and renderer are identical. All three scenes use their variable fonts through the same compositor.</p>
+<img class="strip" src="phone-comparison-light-1x.png" width="1312" height="657" alt="Original 02, Original 03 and V2 in the same settings screen, side by side">
+<p><a href="phone-comparison-light-1x.png">Open light comparison at actual size</a> · <a href="phone-comparison-dark-1x.png">Open dark comparison at actual size</a></p>
+<h2>Same scene, your choice of font.</h2>
+<label>Typeface<select id="face"><option value="original-03">Original 03</option><option value="original-02">Original 02</option><option value="v2">Exposure Sans V2</option></select></label>
+<label>Scene<select id="scene"><option value="">Settings and reading</option><option value="details-">Text, figures and details</option></select></label>
+<label>Appearance<select id="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+<label>Density<select id="scale"><option value="1">1×</option><option value="2" selected>2×</option></select></label>
+<p><small>The scene below stays 900 logical pixels wide. At 2×, the renderer draws 1,800 device pixels; your browser displays them at 900 logical pixels. On a narrow screen, scroll horizontally. <a id="full" href="original-03-light-2x.png">Open the full PNG</a>.</small></p>
+<div class="frame"><img id="proof" src="original-03-light-2x.png" width="900" alt="Selected product typeface comparison"></div>
+<h2>What changed in the drawing.</h2>
+<p>Regular preserves 02’s 86-unit stem and 535-unit x-height. Bold keeps 144-unit stems, with a thinner 92-unit e crossbar, relieved shoulders, a more contained @ and a narrower word space. The family now adds Vietnamese, Greek, Cyrillic and a true italic throughout the weight range. Line metrics remain 1.190em, close to V2’s 1.19043em.</p>
+<p><a href="../renderer-ladder.png">Small-size ladder</a> · <a href="../glyph-atlas-Bold.png">Bold glyph atlas</a> · <a href="../README.md">Design notes and validation</a></p>
+<p><small>V2 is derived from Inter by Rasmus Andersson and The Inter Project Authors, © 2016, <a href="reference/Inter-OFL.txt">SIL OFL 1.1</a>. Original 02 and 03 contain independently drawn outlines under MIT. The unchanged historical scene includes an Inter attribution footer for its reference font; that footer does not describe the provenance of Original 02 or 03. These are product-renderer proofs, not photographs of physical devices.</small></p>
+</main><script>
+const $=id=>document.getElementById(id);
+function update(){const font=$('face').value;const url=(font==='original-03'?'':'before/')+font+'-'+$('scene').value+$('theme').value+'-'+$('scale').value+'x.png';$('proof').src=url;$('full').href=url;$('proof').alt=$('face').selectedOptions[0].textContent+' — '+$('scene').selectedOptions[0].textContent+' — '+$('theme').value;}
+['face','scene','theme','scale'].forEach(id=>$(id).addEventListener('change',update));update();
+</script></html>

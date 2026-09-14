@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="v" format="2">
+  <advance width="515"/>
+  <unicode hex="0076"/>
+  <anchor x="258" y="590" name="top"/>
+  <anchor x="258" y="0" name="bottom"/>
+  <anchor x="355" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="14" y="535" type="curve"/>
+      <point x="81" y="357"/>
+      <point x="148" y="178"/>
+      <point x="215" y="0" type="curve"/>
+      <point x="243" y="0"/>
+      <point x="270" y="0"/>
+      <point x="298" y="0" type="curve"/>
+      <point x="366" y="178"/>
+      <point x="433" y="357"/>
+      <point x="501" y="535" type="curve"/>
+      <point x="477" y="535"/>
+      <point x="454" y="535"/>
+      <point x="430" y="535" type="curve"/>
+      <point x="373" y="392"/>
+      <point x="316" y="250"/>
+      <point x="259" y="107" type="curve"/>
+      <point x="206" y="250"/>
+      <point x="152" y="392"/>
+      <point x="99" y="535" type="curve"/>
+      <point x="71" y="535"/>
+      <point x="42" y="535"/>
+    </contour>
+  </outline>
+</glyph>

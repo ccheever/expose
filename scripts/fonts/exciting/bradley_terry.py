@@ -26,6 +26,9 @@ import math
 from collections import defaultdict
 from pathlib import Path
 
+MIN_DECISIVE_VOTES = 24
+MIN_PAIR_DECISIVE_VOTES = 8
+
 
 def normalize_votes(votes: list) -> list:
     """Resolve presented left/right back to canonical candidate ids."""
@@ -100,7 +103,27 @@ def analyze(vote_file: Path) -> dict:
         if extended == reached:
             break
         reached = extended
-    identified = bool(wins) and reached == set(ids)
+    connected = bool(wins) and reached == set(ids)
+    decisive_count = int(sum(wins.values()))
+    pair_support = defaultdict(int)
+    for (i, j), count in wins.items():
+        pair_support[tuple(sorted((i, j)))] += int(count)
+    supported = {pair for pair, count in pair_support.items() if count >= MIN_PAIR_DECISIVE_VOTES}
+    supported_reached = set(ids[:1])
+    while True:
+        extended = supported_reached | {j for i, j in supported if i in supported_reached} | {i for i, j in supported if j in supported_reached}
+        if extended == supported_reached:
+            break
+        supported_reached = extended
+    # @ref LLP 0160#the-tournament — sparse decisive votes do not justify publishing fitted ranks.
+    reasons = []
+    if not connected:
+        reasons.append("disconnected_decisive_graph")
+    if decisive_count < MIN_DECISIVE_VOTES:
+        reasons.append("below_decisive_vote_floor")
+    if not supported or supported_reached != set(ids):
+        reasons.append("insufficient_pair_support")
+    identified = not reasons
     strengths = bradley_terry(dict(wins), ids) if identified else {}
     ranking = sorted(strengths, key=lambda i: -strengths[i])
 
@@ -138,6 +161,13 @@ def analyze(vote_file: Path) -> dict:
         "round": data.get("round"),
         "n_votes": len(votes),
         "ranking_identified": identified,
+        "decisive_graph_connected": connected,
+        "ranking_withheld_reasons": reasons,
+        "ranking_policy": {
+            "minimum_decisive_votes": MIN_DECISIVE_VOTES,
+            "minimum_decisive_votes_per_connecting_pair": MIN_PAIR_DECISIVE_VOTES,
+            "note": "A reporting floor, not a statistical significance test. Repeated questions, orders and same-family judges are correlated.",
+        },
         "unranked_candidates": [] if identified else ids,
         "n_ties": sum(ties.values()),
         "n_decisive_votes": int(sum(wins.values())),
@@ -152,7 +182,7 @@ def analyze(vote_file: Path) -> dict:
         "strengths": {i: round(strengths[i], 6) for i in ranking},
         "log_strength_span": round(
             math.log(strengths[ranking[0]] / strengths[ranking[-1]]), 3
-        ) if len(ranking) > 1 else 0.0,
+        ) if len(ranking) > 1 else None,
         "position_bias": {
             "pairs_seen_both_orders": len(both),
             "disagreements": len(disagree),

@@ -1,0 +1,117 @@
+{
+  "out": "multilingual-ladder-BoldItalic-dark.png",
+  "rows": [
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "BoldItalic - vi - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "BoldItalic - el - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 12,
+      "polarity": "dark",
+      "label": "BoldItalic - cyrl - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 12,
+      "polarity": "dark",
+      "label": "BoldItalic - latin - 12px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "BoldItalic - vi - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "BoldItalic - el - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 14,
+      "polarity": "dark",
+      "label": "BoldItalic - cyrl - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 14,
+      "polarity": "dark",
+      "label": "BoldItalic - latin - 14px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "BoldItalic - vi - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "BoldItalic - el - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 16,
+      "polarity": "dark",
+      "label": "BoldItalic - cyrl - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 16,
+      "polarity": "dark",
+      "label": "BoldItalic - latin - 16px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Tiếng Việt: Nguyễn, Đặng, Trường, phở, ướt.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "BoldItalic - vi - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Καλημέρα. Μια ήσυχη μέρα στην πόλη.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "BoldItalic - el - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "Тихий вечер. Її повідомлення. Љубав и њива.",
+      "size": 18,
+      "polarity": "dark",
+      "label": "BoldItalic - cyrl - 18px - dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-BoldItalic.ttf",
+      "text": "minimum little Illinois  billie@fieldnotes.email",
+      "size": 18,
+      "polarity": "dark",
+      "label": "BoldItalic - latin - 18px - dark"
+    }
+  ]
+}

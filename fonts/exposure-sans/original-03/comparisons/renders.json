@@ -1,0 +1,40 @@
+{
+  "comparison": "Same preserved versions scenes, layout, colors, requested weights, logical sizes, and compositor.",
+  "scales": [
+    1,
+    2
+  ],
+  "font_sha256": {
+    "fonts/exposure-sans/original-02/ExposureSansOriginal02-Variable.ttf": "f4b92d54b4930ffdf6f91c3a93d0adf25f41bd5d46151acc68511c4fd60563b0",
+    "fonts/exposure-sans/versions/ExposureSans-V2.ttf": "3b3b8bee05347277c9b75c38fd3186eda3646528649066d10240caf3f4d58816",
+    "fonts/exposure-sans/original-03/ExposureSansOriginal03-Variable.ttf": "003fbba716e81104dfc976715a67d5013f68d77bda16117e07e9d0dbc326907e"
+  },
+  "images_sha256": {
+    "phone-comparison-dark-1x.png": "76df78cf56e6c467849484ce6d9ca1e5876318dfefe32957316ab79929de610e",
+    "original-03-dark-1x.png": "93c8f907ae66d459dab68fa8feed5850579029980cbf245fd3ab97aa5b1c19cc",
+    "original-03-details-dark-1x.png": "12ab4a95fd1c97d5fe4ec603955402aa3968845d987e400fc08d8e145c20c149",
+    "original-03-details-light-1x.png": "2a8399191d39dd40b92a3eefe777b1aa576604c153bb0e349cc34e1a6d8cc2e3",
+    "original-03-light-1x.png": "7ae7d6a38334fe52f567cd1c29f192073a3ac29d9f06af184edd12cc478728c7",
+    "phone-comparison-light-1x.png": "6521da3a3bbc756b901b98c28f0b8059ba41bcd09a9da731b4e6ddcfab929464",
+    "original-03-details-dark-2x.png": "410eea576e6ff52e51b98ab0fbac89b7748b6bd3840a8f029976fef38c33c61a",
+    "original-03-details-light-2x.png": "e4c58dc4dcdb62fb26c825da519dffba0db55d6e9dcf095a87ff33b95be5c994",
+    "original-03-light-2x.png": "5baa77504d97b5843bd0ca86d962f2c359cb80a7ee585199bada8b7631286b6a",
+    "original-03-dark-2x.png": "8626c53f3785f1943d09ecaffac04c2d2ef8e194d7fe536e32b02968b02126a9",
+    "before/original-02-details-light-1x.png": "64204e8545a3d33165b6a90fcef0b9d87250efb7805c890ca620cbc48e94d32b",
+    "before/original-02-dark-2x.png": "0a499b4e3076e18a4ce2e7938fb49ad9f001b4ef1c4bb4cf7b0e57598cc4ab19",
+    "before/v2-dark-2x.png": "5739cc4bf6732203d71d94e4af4b1e80a3ed630c6b1fe1d5d9e2d89ef0fab73b",
+    "before/original-02-details-dark-1x.png": "474c248a6ec7a292c70daeef5f15928f54030667098217d8a13f85d910f519fa",
+    "before/v2-details-light-2x.png": "74875da8121cdcd0decbe100f6c9a94cf2447d7fd4f11b6e032c2c26d2611835",
+    "before/original-02-light-1x.png": "0853fbaeda8e7046d1ab730a162d1f9c3e9060995a668e49a1b75bddf6102765",
+    "before/v2-details-dark-2x.png": "7417883d872de81e13e594681129e8e73587854a271a527b5db4081f1e62675f",
+    "before/v2-light-2x.png": "1dd9fd134e8e724ab8e68f0f91a1685edca3aa55c742b6cd1bbbe22ac3bfd36b",
+    "before/original-02-light-2x.png": "3c24d8d39bfe7d44774150319410d568440ffcfd7812b2be965f8276d1243154",
+    "before/v2-details-dark-1x.png": "948c90fd91673bfd0d3755b4718c42c3f26ce06a14313cfb2eb995750a5b2256",
+    "before/v2-light-1x.png": "d3d7edd5df23ef3299ae00e4f007674a53e9274d30c7afb828e7d5365dfeca5e",
+    "before/v2-details-light-1x.png": "d2b52998abd019f757d00aabad06a75225016c6d984b6e75c484ab3fec4656a6",
+    "before/original-02-details-dark-2x.png": "c84c5327359c43cc21e4e6d8b899ee7264df1b1bba44ccf2efa5ed678eda7233",
+    "before/v2-dark-1x.png": "b261a304d76085853a7ccac58e30f41e71dfd955cf6bcd8c32241ca763c30a6e",
+    "before/original-02-details-light-2x.png": "018878840334b89b81ebca443a3f315c06f4d54be6706bc4e4affe09c5a66e01",
+    "before/original-02-dark-1x.png": "02578ba75624736d51ce236c430b0f9a7e1c977eb3b6a649fbfd96bb34aa470e"
+  }
+}

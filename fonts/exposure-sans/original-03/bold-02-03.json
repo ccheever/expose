@@ -1,0 +1,117 @@
+{
+  "out": "bold-02-03.png",
+  "rows": [
+    {
+      "font": "fonts/exposure-sans/original-02/ExposureSansOriginal02-Bold.ttf",
+      "text": "@  a@b e@f  marin@quiet.example  minimum little Illinois",
+      "size": 12,
+      "polarity": "dark",
+      "label": "02 BOLD 12px dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "@  a@b e@f  marin@quiet.example  minimum little Illinois",
+      "size": 12,
+      "polarity": "dark",
+      "label": "03 BOLD 12px dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-02/ExposureSansOriginal02-Bold.ttf",
+      "text": "@  a@b e@f  marin@quiet.example  minimum little Illinois",
+      "size": 14,
+      "polarity": "dark",
+      "label": "02 BOLD 14px dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "@  a@b e@f  marin@quiet.example  minimum little Illinois",
+      "size": 14,
+      "polarity": "dark",
+      "label": "03 BOLD 14px dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-02/ExposureSansOriginal02-Bold.ttf",
+      "text": "@  a@b e@f  marin@quiet.example  minimum little Illinois",
+      "size": 16,
+      "polarity": "dark",
+      "label": "02 BOLD 16px dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "@  a@b e@f  marin@quiet.example  minimum little Illinois",
+      "size": 16,
+      "polarity": "dark",
+      "label": "03 BOLD 16px dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-02/ExposureSansOriginal02-Bold.ttf",
+      "text": "@  a@b e@f  marin@quiet.example  minimum little Illinois",
+      "size": 18,
+      "polarity": "dark",
+      "label": "02 BOLD 18px dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "@  a@b e@f  marin@quiet.example  minimum little Illinois",
+      "size": 18,
+      "polarity": "dark",
+      "label": "03 BOLD 18px dark"
+    },
+    {
+      "font": "fonts/exposure-sans/original-02/ExposureSansOriginal02-Bold.ttf",
+      "text": "@  a@b e@f  marin@quiet.example  minimum little Illinois",
+      "size": 12,
+      "polarity": "light",
+      "label": "02 BOLD 12px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "@  a@b e@f  marin@quiet.example  minimum little Illinois",
+      "size": 12,
+      "polarity": "light",
+      "label": "03 BOLD 12px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-02/ExposureSansOriginal02-Bold.ttf",
+      "text": "@  a@b e@f  marin@quiet.example  minimum little Illinois",
+      "size": 14,
+      "polarity": "light",
+      "label": "02 BOLD 14px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "@  a@b e@f  marin@quiet.example  minimum little Illinois",
+      "size": 14,
+      "polarity": "light",
+      "label": "03 BOLD 14px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-02/ExposureSansOriginal02-Bold.ttf",
+      "text": "@  a@b e@f  marin@quiet.example  minimum little Illinois",
+      "size": 16,
+      "polarity": "light",
+      "label": "02 BOLD 16px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "@  a@b e@f  marin@quiet.example  minimum little Illinois",
+      "size": 16,
+      "polarity": "light",
+      "label": "03 BOLD 16px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-02/ExposureSansOriginal02-Bold.ttf",
+      "text": "@  a@b e@f  marin@quiet.example  minimum little Illinois",
+      "size": 18,
+      "polarity": "light",
+      "label": "02 BOLD 18px light"
+    },
+    {
+      "font": "fonts/exposure-sans/original-03/ExposureSansOriginal03-Bold.ttf",
+      "text": "@  a@b e@f  marin@quiet.example  minimum little Illinois",
+      "size": 18,
+      "polarity": "light",
+      "label": "03 BOLD 18px light"
+    }
+  ]
+}

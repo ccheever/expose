@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni1FCB" format="2">
+  <advance width="828"/>
+  <unicode hex="1FCB"/>
+  <anchor x="432" y="0" name="bottom"/>
+  <anchor x="566" y="0" name="ogonek"/>
+  <anchor x="120" y="622" name="greek"/>
+  <anchor x="149" y="787" name="top"/>
+  <outline>
+    <component base="Eta" xOffset="124"/>
+    <component base="tonoscomb" xOffset="164" yOffset="622"/>
+  </outline>
+</glyph>

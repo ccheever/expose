@@ -17,6 +17,7 @@
     "ExposureSansOriginal02-Variable.woff2": "7f022526e4770ceb2a52d6e97c42a731ed627c6fece27b49287938d40b92c43c"
   },
   "evaluation_files": {
+    "evaluation/README.md": "5075a456648c78a598ad8a2ea02346b916a58e557c15691da1ed4c86f927a1b8",
     "evaluation/heldout-1/ballots.json": "76ef83ceb63f76e4a621e9b00f3de97d25b907388b5fc9a23b6cbac25a38245a",
     "evaluation/heldout-1/blind/INSTRUCTIONS.txt": "0f9aab192e4dc0b97840bfdd0bb03dd1d643d61c46ea0306c57617d39bc5b734",
     "evaluation/heldout-1/blind/pres-000.png": "243e96adeb1b5e7bdd20575879a96d7d95aec1c3cb63578d445a3909a1bac032",
@@ -29,11 +30,11 @@
     "evaluation/heldout-1/blind/pres-007.png": "a6d2877dd1437d288e8fe562aa132b0806fa55a7aa8e0c47d403da14e7e6ae2a",
     "evaluation/heldout-1/blind/pres-008.png": "352a0859303457419876659e3a557885f2b4886293feb69d5bb2926d62161469",
     "evaluation/heldout-1/blind/pres-009.png": "fa582db725cc2a80f73a8d459a31d94255a27bf2027387f5160bbc82bdbc4276",
-    "evaluation/heldout-1/design-results.json": "1aa278d42a1bb5f1a6006c1a505220a2aa78644022ec136522c8ed9b6ad5fbfe",
+    "evaluation/heldout-1/design-results.json": "9b60a8d160e439e3f0a465883bb619e4b512e4643c68894fac438ccd714092a5",
     "evaluation/heldout-1/design-votes.json": "b886b87b1e3c50c8d264dc7f60cc5cc5ee5ff612baa482b1807297c5a7cfc402",
     "evaluation/heldout-1/judge-a.json": "b3d296553c6fd876d1f6513b525b5b8e8f93ccba3268bb0e0f3d54f64a240fed",
     "evaluation/heldout-1/judge-b.json": "c87278b90eb091b62f7a6a6c1f7325d423ac84a71359457d6e02f698ee194826",
-    "evaluation/heldout-1/results.json": "3b47c8ff48ead00d569e32dcf2ddc8b8089f3db12eebc88a398c79e2ee6602ff",
+    "evaluation/heldout-1/results.json": "19987381ddb9a09654772a2ddde0bcc01942f1b3f6e09fa7300f8b260fd16385",
     "evaluation/heldout-1/votes.json": "4b45340ae62f0128e10194dccd6b19f8bbd856d1280d33e00530e7b66bbd47f7",
     "evaluation/heldout-2/ballots.json": "1a24e703db37137636fb438776f21a2b9322011d6ce0add4925ad67067d077b3",
     "evaluation/heldout-2/blind/INSTRUCTIONS.txt": "0f9aab192e4dc0b97840bfdd0bb03dd1d643d61c46ea0306c57617d39bc5b734",
@@ -47,11 +48,11 @@
     "evaluation/heldout-2/blind/pres-007.png": "92bde16325170623b1fbbea1840e9202d9a166b1a403eb599804e373d7dc2f8c",
     "evaluation/heldout-2/blind/pres-008.png": "a9f9c843ef7334d9767ebeb3a586952605ed046b9ac568e980056505b350cfb4",
     "evaluation/heldout-2/blind/pres-009.png": "1c65009c9f10b91abea3a1a7f517ff8737e58d6b4055d89b24817b546464325c",
-    "evaluation/heldout-2/design-results.json": "f9efbc5a68d00f48289b981c861d5dcd541abaed81d6425a5abb1671955c8264",
+    "evaluation/heldout-2/design-results.json": "5a0a69483a029d9d0a6094d3a1b6a335f18cc92f83a3ae18423d8019fe5cf5b8",
     "evaluation/heldout-2/design-votes.json": "2b245915508028ab4c2f6264e9934ce5f4c1532d11604098b4894a38b1587f6e",
     "evaluation/heldout-2/judge-a.json": "82525708a60121e87a0e419218ec1987df3951a5fa0888b0b059a883501d23fe",
     "evaluation/heldout-2/judge-b.json": "3285d3e4958ec77620a22eabe3ca89d54011f7adf43b926ff12b2f004742e94c",
-    "evaluation/heldout-2/results.json": "cd86ce90acf72edecaff87efc57f6276a67961769a65f1bf7e2e5297d93daedb",
+    "evaluation/heldout-2/results.json": "dd7536e556f060388f8b159ac844f490c2609702689c728871e179a4c1142fcb",
     "evaluation/heldout-2/votes.json": "33d4057ee638c50cad0b3657561b79db371c8d8474e8450bf7ef9e23f1c6d3a6",
     "evaluation/x-height/ballots.json": "10bc9e6211a1bb8d4fd266d5ddb6bd404f27e3873e90c95ebf711ef54e60ed56",
     "evaluation/x-height/blind/INSTRUCTIONS.txt": "0f9aab192e4dc0b97840bfdd0bb03dd1d643d61c46ea0306c57617d39bc5b734",
@@ -79,11 +80,11 @@
     "evaluation/x-height/blind/pres-021.png": "66f550e3ef58bd791173661697c7750118db03510faf73db95283e91957c42bb",
     "evaluation/x-height/blind/pres-022.png": "06bce7b4be164037ef43b8d88815698b6de646d82c2920bcb8fb7d29272b98bf",
     "evaluation/x-height/blind/pres-023.png": "7c3642f6c26f9bffd7e23ed9b23b2d91a87559a44c82d6710525fbb69a499869",
-    "evaluation/x-height/design-results.json": "fb6136f888b4e648194d98875cd2a091aebdf8c7ffa2272aa5c7b8e0e58c96ef",
+    "evaluation/x-height/design-results.json": "dcceaf1cfb48f6e0c5afceb6644a7c5bb3685db6561ab9140cc755e1d1d5a5e1",
     "evaluation/x-height/design-votes.json": "115675b26d0a58239635409cea1d3ab956aa993e7760339e610afa0cdc8b6639",
     "evaluation/x-height/judge-a.json": "3ecc2c938a38a96c5119a9f3347cfa0693292771717e3ad602d2ae784ba24588",
     "evaluation/x-height/judge-b.json": "45a26500340fc9d53ffeb38b4cd3fa2fec7c828ca011be88b4eef05b18993354",
-    "evaluation/x-height/results.json": "f333bac05009c97aef184654c91887050da5ea7b06df29b09e3f3adabe7d5275",
+    "evaluation/x-height/results.json": "249b87e8572d583bbc4f0e47d5a495700a32847af911d830b184ecd088efd521",
     "evaluation/x-height/votes.json": "5105101649c5032923e3d8429eff3ad5f9b65424f7ad66fe44458bf01b823439"
   },
   "original01_static_reference_inputs": {
@@ -93,5 +94,6 @@
     "ExposureSansOriginal-Semibold.ttf": "9fab3777bd2ddd73eb83a01615f566a71780ba0ff310afb63fb902c06f98f5b1"
   },
   "live_browser_check": false,
-  "browser_note": "No connected app or browser surface was available. HTML assets, element IDs and JavaScript syntax checked statically."
+  "browser_note": "No connected app or browser surface was available. HTML assets, element IDs and JavaScript syntax checked statically.",
+  "reporting_correction": "2026-09-14: sparse-vote rankings withheld. Font bytes, raw votes and proof images unchanged."
 }

@@ -1,0 +1,13 @@
+languagesystem DFLT dflt;
+languagesystem latn dflt;
+languagesystem grek dflt;
+languagesystem cyrl dflt;
+languagesystem cyrl SRB;
+languagesystem cyrl MKD;
+@Above = [acutecomb gravecomb hookabovecomb tildecomb uni0302 uni0304 uni0306 uni0307 uni0308 uni030A uni030B uni030C uni0313 uni0314 uni0342];
+feature ccmp { sub uni1FEE by dieresistonos; sub anoteleia by periodcentered; sub uni037E by semicolon; sub uni1F71 by alphatonos; sub uni1F73 by epsilontonos; sub uni1F75 by etatonos; sub uni1F77 by iotatonos; sub uni1F79 by omicrontonos; sub uni1F7B by upsilontonos; sub uni1F7D by omegatonos; sub uni1FBB by Alphatonos; sub uni1FBE by iota; sub uni1FC9 by Epsilontonos; sub uni1FCB by Etatonos; sub uni1FD3 by iotadieresistonos; sub uni1FDB by Iotatonos; sub uni1FE3 by upsilondieresistonos; sub uni1FEB by Upsilontonos; sub uni1FEF by grave; sub uni1FF9 by Omicrontonos; sub uni1FFB by Omegatonos; sub uni1FFD by acute; sub i' @Above by dotlessi; sub j' @Above by uni0237; sub uni0456' @Above by dotlessi; sub uni0458' @Above by uni0237; } ccmp;
+feature tnum { sub zero by zero.tnum; sub one by one.tnum; sub two by two.tnum; sub three by three.tnum; sub four by four.tnum; sub five by five.tnum; sub six by six.tnum; sub seven by seven.tnum; sub eight by eight.tnum; sub nine by nine.tnum; sub colon by colon.tnum; sub period by period.tnum; sub comma by comma.tnum; } tnum;
+feature ss01 { featureNames { name "Distinct I and l"; }; sub I by I.ss01; sub l by l.ss01; } ss01;
+feature zero { sub zero by zero.slash; } zero;
+lookup SerbianForms { sub uni0431 by uni0431.loclSRB; sub uni0433 by uni0433.loclSRB; sub uni0434 by uni0434.loclSRB; sub uni043F by uni043F.loclSRB; sub uni0442 by uni0442.loclSRB; } SerbianForms;
+feature locl { script cyrl; language SRB; lookup SerbianForms; language MKD; lookup SerbianForms; sub uni0453 by uni0453.loclMKD; } locl;

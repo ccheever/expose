@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="adieresis" format="2">
+  <advance width="603"/>
+  <unicode hex="00E4"/>
+  <anchor x="302" y="0" name="bottom"/>
+  <anchor x="514" y="0" name="ogonek"/>
+  <anchor x="308" y="759" name="top"/>
+  <anchor x="491" y="685" name="top_right"/>
+  <anchor x="141" y="685" name="top_left"/>
+  <outline>
+    <component base="a"/>
+    <component base="uni0308" xOffset="308" yOffset="601"/>
+  </outline>
+</glyph>
