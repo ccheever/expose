@@ -38,6 +38,10 @@
 #define EXPOSE_TOOL_TAG "builtin-native-initramfs-tool"
 #endif
 
+#include "snd-speaker-controls.h"
+#include "snd-agmplay.h"
+#include "snd-agm-devnodes.h"
+
 #ifndef EXPOSE_ENABLE_PMSG_EVIDENCE
 #define EXPOSE_ENABLE_PMSG_EVIDENCE 0
 #endif
@@ -6042,6 +6046,428 @@ static int cmd_run_pd_mapper(int line_number, char **argv) {
     return 0;
 }
 
+// /proc/asound can list a card while stage0 /dev has no snd nodes.
+// Walk /sys/class/sound and mknod /dev/snd/* from each device's major:minor.
+static int cmd_create_snd_nodes(int line_number, char **argv) {
+    const char *label = argv[0];
+    DIR *dir;
+    struct dirent *entry;
+    unsigned int created = 0;
+    unsigned int skipped = 0;
+    unsigned int failed = 0;
+
+    (void)mkdir("/dev/snd", 0755);
+    dir = opendir("/sys/class/sound");
+    if (dir == 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_snd_nodes_failed line=%d label=%s step=opendir errno=%d",
+            line_number, label, saved_errno);
+        payload_acm_markerf("event=payload_snd_nodes_failed label=%s step=opendir errno=%d",
+            label, saved_errno);
+        return 0;
+    }
+    while ((entry = readdir(dir)) != 0) {
+        char sysfs_dev[128];
+        char node_path[128];
+        char dev_text[64];
+        unsigned int major = 0;
+        unsigned int minor = 0;
+        int written;
+
+        if (strcmp(entry->d_name, ".") == 0 ||
+                strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        written = snprintf(sysfs_dev, sizeof(sysfs_dev),
+            "/sys/class/sound/%s/dev", entry->d_name);
+        if (written < 0 || written >= (int)sizeof(sysfs_dev)) {
+            failed++;
+            continue;
+        }
+        if (read_trimmed_file(sysfs_dev, dev_text, sizeof(dev_text)) != 0 ||
+                sscanf(dev_text, "%u:%u", &major, &minor) != 2) {
+            skipped++;
+            continue;
+        }
+        written = snprintf(node_path, sizeof(node_path),
+            "/dev/snd/%s", entry->d_name);
+        if (written < 0 || written >= (int)sizeof(node_path)) {
+            failed++;
+            continue;
+        }
+        if (path_exists_quiet(node_path)) {
+            skipped++;
+            continue;
+        }
+        if (mknod(node_path, S_IFCHR | 0666, makedev(major, minor)) != 0 &&
+                errno != EEXIST) {
+            kmsgf("event=payload_snd_node_failed line=%d label=%s path=%s dev=%s errno=%d",
+                line_number, label, node_path, dev_text, errno);
+            payload_acm_markerf("event=payload_snd_node_failed label=%s path=%s errno=%d",
+                label, node_path, errno);
+            failed++;
+            continue;
+        }
+        created++;
+        kmsgf("event=payload_snd_node line=%d label=%s path=%s dev=%s",
+            line_number, label, node_path, dev_text);
+        payload_acm_markerf("event=payload_snd_node label=%s path=%s dev=%s",
+            label, node_path, dev_text);
+    }
+    (void)closedir(dir);
+    kmsgf("event=payload_snd_nodes line=%d label=%s created=%u skipped=%u failed=%u",
+        line_number, label, created, skipped, failed);
+    payload_acm_markerf("event=payload_snd_nodes label=%s created=%u skipped=%u failed=%u",
+        label, created, skipped, failed);
+    return 0;
+}
+
+static int mkdir_p_quiet(const char *path)
+{
+    char buf[160];
+    size_t len;
+    size_t i;
+
+    if (path == 0 || path[0] != '/') {
+        errno = EINVAL;
+        return -1;
+    }
+    len = strlen(path);
+    if (len == 0 || len >= sizeof(buf)) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    memcpy(buf, path, len + 1);
+    for (i = 1; i <= len; i++) {
+        if (buf[i] != '/' && buf[i] != '\0') {
+            continue;
+        }
+        buf[i] = '\0';
+        if (mkdir(buf, 0755) != 0 && errno != EEXIST) {
+            return -1;
+        }
+        if (i < len) {
+            buf[i] = '/';
+        }
+    }
+    return 0;
+}
+
+static int create_sysfs_char_nodes(int line_number, const char *label,
+        const char *sysfs_class, const char *dest_dir,
+        int (*want)(const char *))
+{
+    DIR *dir;
+    struct dirent *entry;
+    unsigned int created = 0;
+    unsigned int skipped = 0;
+    unsigned int failed = 0;
+
+    if (mkdir_p_quiet(dest_dir) != 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_char_nodes_failed line=%d label=%s step=mkdir dest=%s errno=%d",
+            line_number, label, dest_dir, saved_errno);
+        payload_acm_markerf("event=payload_char_nodes_failed label=%s step=mkdir dest=%s errno=%d",
+            label, dest_dir, saved_errno);
+        return 0;
+    }
+    dir = opendir(sysfs_class);
+    if (dir == 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_char_nodes_failed line=%d label=%s step=opendir class=%s errno=%d",
+            line_number, label, sysfs_class, saved_errno);
+        payload_acm_markerf("event=payload_char_nodes_failed label=%s step=opendir class=%s errno=%d",
+            label, sysfs_class, saved_errno);
+        return 0;
+    }
+    while ((entry = readdir(dir)) != 0) {
+        char sysfs_dev[160];
+        char node_path[160];
+        char dev_text[64];
+        unsigned int major = 0;
+        unsigned int minor = 0;
+        int written;
+
+        if (strcmp(entry->d_name, ".") == 0 ||
+                strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        if (want != 0 && !want(entry->d_name)) {
+            skipped++;
+            continue;
+        }
+        written = snprintf(sysfs_dev, sizeof(sysfs_dev),
+            "%s/%s/dev", sysfs_class, entry->d_name);
+        if (written < 0 || written >= (int)sizeof(sysfs_dev)) {
+            failed++;
+            continue;
+        }
+        if (read_trimmed_file(sysfs_dev, dev_text, sizeof(dev_text)) != 0 ||
+                sscanf(dev_text, "%u:%u", &major, &minor) != 2) {
+            skipped++;
+            continue;
+        }
+        written = snprintf(node_path, sizeof(node_path),
+            "%s/%s", dest_dir, entry->d_name);
+        if (written < 0 || written >= (int)sizeof(node_path)) {
+            failed++;
+            continue;
+        }
+        if (path_exists_quiet(node_path)) {
+            skipped++;
+            continue;
+        }
+        if (mknod(node_path, S_IFCHR | 0666, makedev(major, minor)) != 0 &&
+                errno != EEXIST) {
+            kmsgf("event=payload_char_node_failed line=%d label=%s path=%s dev=%s errno=%d",
+                line_number, label, node_path, dev_text, errno);
+            payload_acm_markerf("event=payload_char_node_failed label=%s path=%s errno=%d",
+                label, node_path, errno);
+            failed++;
+            continue;
+        }
+        created++;
+        kmsgf("event=payload_char_node line=%d label=%s path=%s dev=%s",
+            line_number, label, node_path, dev_text);
+        payload_acm_markerf("event=payload_char_node label=%s path=%s dev=%s",
+            label, node_path, dev_text);
+    }
+    (void)closedir(dir);
+    kmsgf("event=payload_char_nodes line=%d label=%s class=%s dest=%s created=%u skipped=%u failed=%u",
+        line_number, label, sysfs_class, dest_dir, created, skipped, failed);
+    payload_acm_markerf("event=payload_char_nodes label=%s class=%s dest=%s created=%u skipped=%u failed=%u",
+        label, sysfs_class, dest_dir, created, skipped, failed);
+    return 0;
+}
+
+static int cmd_create_dma_heap_nodes(int line_number, char **argv)
+{
+    return create_sysfs_char_nodes(line_number, argv[0],
+        "/sys/class/dma_heap", "/dev/dma_heap", 0);
+}
+
+static int cmd_create_audio_misc_nodes(int line_number, char **argv)
+{
+    const char *label = argv[0];
+    DIR *dir;
+    struct dirent *entry;
+    unsigned int classes = 0;
+
+    (void)mkdir_p_quiet("/data/vendor/audio/acdbdata/delta");
+    (void)mkdir_p_quiet("/data/vendor/etc/audio");
+
+    /* @ref LLP 0157#11-sound - audio_pkt/ion use dedicated classes, not
+     * /sys/class/misc. Phase 13 scanned only misc and created zero nodes. */
+    dir = opendir("/sys/class");
+    if (dir == 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_char_nodes_failed line=%d label=%s step=opendir class=/sys/class errno=%d",
+            line_number, label, saved_errno);
+        payload_acm_markerf("event=payload_char_nodes_failed label=%s step=opendir class=/sys/class errno=%d",
+            label, saved_errno);
+        return 0;
+    }
+    while ((entry = readdir(dir)) != 0) {
+        char class_path[160];
+        int written;
+        int (*want)(const char *);
+
+        if (strcmp(entry->d_name, ".") == 0 ||
+                strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        if (!snd_audio_char_class_should_scan(entry->d_name)) {
+            continue;
+        }
+        written = snprintf(class_path, sizeof(class_path),
+            "/sys/class/%s", entry->d_name);
+        if (written < 0 || written >= (int)sizeof(class_path)) {
+            continue;
+        }
+        want = strcmp(entry->d_name, "misc") == 0 ?
+            snd_audio_misc_node_should_create : 0;
+        kmsgf("event=payload_char_class line=%d label=%s class=%s",
+            line_number, label, class_path);
+        payload_acm_markerf("event=payload_char_class label=%s class=%s",
+            label, class_path);
+        (void)create_sysfs_char_nodes(line_number, label, class_path,
+            "/dev", want);
+        classes++;
+    }
+    (void)closedir(dir);
+    kmsgf("event=payload_char_classes line=%d label=%s scanned=%u",
+        line_number, label, classes);
+    payload_acm_markerf("event=payload_char_classes label=%s scanned=%u",
+        label, classes);
+    return 0;
+}
+
+static void rtrim_spaces(char *text)
+{
+    size_t length;
+
+    if (text == 0) {
+        return;
+    }
+    length = strlen(text);
+    while (length > 0 && isspace((unsigned char)text[length - 1])) {
+        text[--length] = '\0';
+    }
+}
+
+static int run_tinymix_argv(int line_number, const char *label, char **child_argv,
+        const char *out_path)
+{
+    struct expose_child_outcome outcome;
+    int rc;
+
+    rc = run_bounded_stage0_program("/expose-tinymix", child_argv, out_path,
+        out_path, 20U, 0, 0, 0, 0, 0, 0, 0, &outcome);
+    kmsgf("event=payload_tinymix_result line=%d label=%s status=%d signal=%d timed_out=%d rc=%d",
+        line_number, label, outcome.status, outcome.signal_number,
+        outcome.timed_out, rc);
+    payload_acm_markerf("event=payload_tinymix_result label=%s status=%d signal=%d timed_out=%d",
+        label, outcome.status, outcome.signal_number, outcome.timed_out);
+    emit_tool_output_to_acm(label, out_path);
+    return rc;
+}
+
+static int cmd_run_tinypcminfo(int line_number, char **argv)
+{
+    static const char tinypcminfo[] = "/expose-tinypcminfo";
+    const char *label = argv[0];
+    const char *card = argv[1];
+    const char *device = argv[2];
+    const char *out_path = argv[3];
+    char *child_argv[6];
+    struct expose_child_outcome outcome;
+    int rc;
+
+    child_argv[0] = (char *)tinypcminfo;
+    child_argv[1] = (char *)"-D";
+    child_argv[2] = (char *)card;
+    child_argv[3] = (char *)"-d";
+    child_argv[4] = (char *)device;
+    child_argv[5] = 0;
+    rc = run_bounded_stage0_program(tinypcminfo, child_argv, out_path, out_path,
+        20U, 0, 0, 0, 0, 0, 0, 0, &outcome);
+    kmsgf("event=payload_tinypcminfo_result line=%d label=%s card=%s device=%s status=%d signal=%d timed_out=%d rc=%d",
+        line_number, label, card, device, outcome.status,
+        outcome.signal_number, outcome.timed_out, rc);
+    payload_acm_markerf("event=payload_tinypcminfo_result label=%s card=%s device=%s status=%d signal=%d timed_out=%d",
+        label, card, device, outcome.status, outcome.signal_number,
+        outcome.timed_out);
+    emit_tool_output_to_acm(label, out_path);
+    return 0;
+}
+
+static int cmd_apply_speaker_mixer(int line_number, char **argv)
+{
+    static const char tinymix[] = "/expose-tinymix";
+    const char *label = argv[0];
+    const char *out_path = argv[1];
+    char contents_path[] = "/tmp/expose-control/tinymix-contents-apply.txt";
+    char line[512];
+    FILE *contents;
+    char *dump_argv[3];
+    unsigned int raised = 0;
+    unsigned int enabled = 0;
+    unsigned int routed = 0;
+    unsigned int skipped = 0;
+
+    dump_argv[0] = (char *)tinymix;
+    dump_argv[1] = (char *)"contents";
+    dump_argv[2] = 0;
+    (void)run_tinymix_argv(line_number, "amix_contents_apply", dump_argv,
+        contents_path);
+
+    contents = fopen(contents_path, "r");
+    if (contents == 0) {
+        kmsgf("event=payload_speaker_mixer_failed line=%d label=%s step=open errno=%d",
+            line_number, label, errno);
+        payload_acm_markerf("event=payload_speaker_mixer_failed label=%s step=open",
+            label);
+        return 0;
+    }
+    while (fgets(line, sizeof(line), contents) != 0) {
+        char *fields[6];
+        char *cursor;
+        char *saveptr = 0;
+        int field_count = 0;
+        char set_out[128];
+        char enum_value[32];
+        char *set_argv[5];
+
+        cursor = line;
+        while (field_count < 6 &&
+                (fields[field_count] = strtok_r(cursor, "\t\n", &saveptr)) != 0) {
+            field_count++;
+            cursor = 0;
+        }
+        if (field_count < 5 || fields[0][0] < '0' || fields[0][0] > '9') {
+            skipped++;
+            continue;
+        }
+        rtrim_spaces(fields[3]);
+        if (snd_mixer_ctl_speaker_enum_target(fields[1], fields[3],
+                enum_value, sizeof(enum_value))) {
+            snprintf(set_out, sizeof(set_out),
+                "/tmp/expose-control/tinymix-set-enum-%u.txt", routed);
+            set_argv[0] = (char *)tinymix;
+            set_argv[1] = (char *)"set";
+            set_argv[2] = fields[3];
+            set_argv[3] = enum_value;
+            set_argv[4] = 0;
+            kmsgf("event=payload_speaker_mixer_set line=%d label=%s kind=enum name=%s value=%s",
+                line_number, label, fields[3], enum_value);
+            payload_acm_markerf("event=payload_speaker_mixer_set label=%s kind=enum name=%s value=%s",
+                label, fields[3], enum_value);
+            (void)run_tinymix_argv(line_number, "amix_set_enum", set_argv, set_out);
+            routed++;
+        } else if (snd_mixer_ctl_should_raise_volume(fields[1], fields[3])) {
+            snprintf(set_out, sizeof(set_out),
+                "/tmp/expose-control/tinymix-set-vol-%u.txt", raised);
+            set_argv[0] = (char *)tinymix;
+            set_argv[1] = (char *)"set";
+            set_argv[2] = fields[3];
+            set_argv[3] = (char *)"100%";
+            set_argv[4] = 0;
+            kmsgf("event=payload_speaker_mixer_set line=%d label=%s kind=volume name=%s",
+                line_number, label, fields[3]);
+            payload_acm_markerf("event=payload_speaker_mixer_set label=%s kind=volume name=%s",
+                label, fields[3]);
+            (void)run_tinymix_argv(line_number, "amix_set_vol", set_argv, set_out);
+            raised++;
+        } else if (snd_mixer_ctl_should_enable_switch(fields[1], fields[3])) {
+            snprintf(set_out, sizeof(set_out),
+                "/tmp/expose-control/tinymix-set-sw-%u.txt", enabled);
+            set_argv[0] = (char *)tinymix;
+            set_argv[1] = (char *)"set";
+            set_argv[2] = fields[3];
+            set_argv[3] = (char *)"1";
+            set_argv[4] = 0;
+            kmsgf("event=payload_speaker_mixer_set line=%d label=%s kind=switch name=%s",
+                line_number, label, fields[3]);
+            payload_acm_markerf("event=payload_speaker_mixer_set label=%s kind=switch name=%s",
+                label, fields[3]);
+            (void)run_tinymix_argv(line_number, "amix_set_sw", set_argv, set_out);
+            enabled++;
+        } else {
+            skipped++;
+        }
+    }
+    (void)fclose(contents);
+    kmsgf("event=payload_speaker_mixer line=%d label=%s raised=%u enabled=%u routed=%u skipped=%u out=%s",
+        line_number, label, raised, enabled, routed, skipped, out_path);
+    payload_acm_markerf("event=payload_speaker_mixer label=%s raised=%u enabled=%u routed=%u skipped=%u",
+        label, raised, enabled, routed, skipped);
+    return 0;
+}
+
 static int cmd_run_tinymix(int line_number, char **argv) {
     static const char tinymix[] = "/expose-tinymix";
     const char *label = argv[0];
@@ -6093,7 +6519,7 @@ static int cmd_run_tinyplay(int line_number, char **argv) {
     child_argv[6] = 0;
 
     rc = run_bounded_stage0_program(tinyplay, child_argv, out_path, out_path,
-        20U, 0, 0, 0, 0, 0, 0, 0, &outcome);
+        8U, 0, 0, 0, 0, 0, 0, 0, &outcome);
     kmsgf("event=payload_tinyplay_result line=%d label=%s card=%s device=%s status=%d signal=%d timed_out=%d rc=%d",
         line_number, label, card, device, outcome.status,
         outcome.signal_number, outcome.timed_out, rc);
@@ -6101,6 +6527,319 @@ static int cmd_run_tinyplay(int line_number, char **argv) {
         label, card, device, outcome.status, outcome.signal_number,
         outcome.timed_out);
     emit_tool_output_to_acm(label, out_path);
+    return 0;
+}
+
+/* @ref LLP 0157#11-sound - stock agmplay applies AudioReach mixer metadata
+ * from backend_conf.xml then writes PCM; bare tinyplay write stays EINVAL. */
+static int cmd_run_agmplay(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *wav = argv[1];
+    const char *card = snd_agmplay_card_or_default(argv[2]);
+    const char *device = snd_agmplay_device_or_default(argv[3]);
+    const char *intf = snd_agmplay_intf_or_default(argv[4]);
+    const char *out_path = argv[5];
+    char program[] = SND_AGMPLAY_PATH;
+    char wav_buf[128];
+    char card_buf[16];
+    char device_buf[16];
+    char intf_buf[80];
+    char *child_argv[11];
+    struct expose_child_outcome outcome;
+    int filled;
+    int rc;
+
+    if (snprintf(wav_buf, sizeof(wav_buf), "%s", wav) >= (int)sizeof(wav_buf) ||
+            snprintf(card_buf, sizeof(card_buf), "%s", card) >=
+                (int)sizeof(card_buf) ||
+            snprintf(device_buf, sizeof(device_buf), "%s", device) >=
+                (int)sizeof(device_buf) ||
+            snprintf(intf_buf, sizeof(intf_buf), "%s", intf) >=
+                (int)sizeof(intf_buf)) {
+        kmsgf("event=payload_agmplay_failed line=%d label=%s step=argv errno=36",
+            line_number, label);
+        payload_acm_markerf("event=payload_agmplay_failed label=%s step=argv",
+            label);
+        return 0;
+    }
+    filled = snd_agmplay_fill_argv(child_argv, 11, program, wav_buf, card_buf,
+        device_buf, intf_buf);
+    if (filled == 0) {
+        kmsgf("event=payload_agmplay_failed line=%d label=%s step=fill",
+            line_number, label);
+        payload_acm_markerf("event=payload_agmplay_failed label=%s step=fill",
+            label);
+        return 0;
+    }
+
+    /* Plugin never calls agm_init; preload a constructor that does.
+     * @ref LLP 0157#11-sound */
+    if (setenv("LD_PRELOAD", SND_AGM_INIT_SO, 1) != 0) {
+        kmsgf("event=payload_agmplay_preload_failed line=%d label=%s errno=%d",
+            line_number, label, errno);
+        payload_acm_markerf("event=payload_agmplay_preload_failed label=%s",
+            label);
+    } else {
+        kmsgf("event=payload_agmplay_preload line=%d label=%s path=%s",
+            line_number, label, SND_AGM_INIT_SO);
+        payload_acm_markerf("event=payload_agmplay_preload label=%s path=%s",
+            label, SND_AGM_INIT_SO);
+    }
+    rc = run_bounded_stage0_program(program, child_argv, out_path, out_path,
+        8U, 0, 0, 0, 0, 0, 0, 0, &outcome);
+    (void)unsetenv("LD_PRELOAD");
+    kmsgf("event=payload_agmplay_result line=%d label=%s card=%s device=%s intf=%s status=%d signal=%d timed_out=%d rc=%d",
+        line_number, label, card_buf, device_buf, intf_buf, outcome.status,
+        outcome.signal_number, outcome.timed_out, rc);
+    payload_acm_markerf("event=payload_agmplay_result label=%s card=%s device=%s intf=%s status=%d signal=%d timed_out=%d",
+        label, card_buf, device_buf, intf_buf, outcome.status,
+        outcome.signal_number, outcome.timed_out);
+    emit_tool_output_to_acm(label, out_path);
+    return 0;
+}
+
+/* graph_init concatenates ACDB_PATH + get_file_path_extn(). Image 221
+ * called get_file_path_extn from the preload ctor and SIGSEGV'd.
+ * Derive plausible suffixes from /proc/asound/cards and hard-link
+ * the staged cal files onto each of them before agmplay.
+ * @ref LLP 0157#11-sound */
+static int cmd_place_acdb(int line_number, char **argv)
+{
+    const char *label = argv[0];
+    const char *cards_path = argv[1];
+    char cards[1024];
+    char suffixes[SND_AGM_ACDB_SUFFIX_CAP][SND_AGM_ACDB_SUFFIX_LEN];
+    char dest[192];
+    char src_acdb[192];
+    char src_qwsp[192];
+    char dst_acdb[192];
+    char dst_qwsp[192];
+    int fd;
+    ssize_t got;
+    int n;
+    int i;
+    unsigned int placed = 0;
+    unsigned int linked = 0;
+
+    (void)mkdir_p_quiet(SND_AGM_DELTA_DIR);
+    (void)mkdir_p_quiet(SND_AGM_GSL_LOG_DIR);
+
+    fd = open(cards_path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        kmsgf("event=payload_place_acdb_failed line=%d label=%s step=open path=%s errno=%d",
+            line_number, label, cards_path, errno);
+        payload_acm_markerf("event=payload_place_acdb_failed label=%s step=open path=%s errno=%d",
+            label, cards_path, errno);
+        return 0;
+    }
+    got = read(fd, cards, sizeof(cards) - 1);
+    (void)close(fd);
+    if (got < 0) {
+        kmsgf("event=payload_place_acdb_failed line=%d label=%s step=read errno=%d",
+            line_number, label, errno);
+        payload_acm_markerf("event=payload_place_acdb_failed label=%s step=read",
+            label);
+        return 0;
+    }
+    cards[got] = '\0';
+
+    n = snd_agm_fill_acdb_suffixes(cards, suffixes, SND_AGM_ACDB_SUFFIX_CAP);
+    if (n == 0) {
+        kmsgf("event=payload_place_acdb_failed line=%d label=%s step=parse",
+            line_number, label);
+        payload_acm_markerf("event=payload_place_acdb_failed label=%s step=parse",
+            label);
+        return 0;
+    }
+
+    if (snprintf(src_acdb, sizeof(src_acdb), "%s%s",
+            SND_AGM_ACDB_PATH_PREFIX, SND_AGM_ACDB_FILE) >=
+            (int)sizeof(src_acdb) ||
+            snprintf(src_qwsp, sizeof(src_qwsp), "%s%s",
+                SND_AGM_ACDB_PATH_PREFIX, SND_AGM_QWSP_FILE) >=
+                (int)sizeof(src_qwsp)) {
+        kmsgf("event=payload_place_acdb_failed line=%d label=%s step=src",
+            line_number, label);
+        payload_acm_markerf("event=payload_place_acdb_failed label=%s step=src",
+            label);
+        return 0;
+    }
+
+    for (i = 0; i < n; i++) {
+        int dest_len;
+        int acdb_rc;
+        int qwsp_rc;
+
+        dest_len = snd_agm_join_acdb_path(dest, (int)sizeof(dest),
+            suffixes[i]);
+        if (dest_len == 0) {
+            continue;
+        }
+        if (mkdir_p_quiet(dest) != 0) {
+            kmsgf("event=payload_place_acdb_mkdir_failed line=%d label=%s dest=%s errno=%d",
+                line_number, label, dest, errno);
+            payload_acm_markerf("event=payload_place_acdb_mkdir_failed label=%s dest=%s errno=%d",
+                label, dest, errno);
+            continue;
+        }
+        if (snprintf(dst_acdb, sizeof(dst_acdb), "%s/%s", dest,
+                SND_AGM_ACDB_FILE) >= (int)sizeof(dst_acdb) ||
+                snprintf(dst_qwsp, sizeof(dst_qwsp), "%s/%s", dest,
+                    SND_AGM_QWSP_FILE) >= (int)sizeof(dst_qwsp)) {
+            continue;
+        }
+        acdb_rc = link(src_acdb, dst_acdb);
+        if (acdb_rc != 0 && errno == EEXIST) {
+            acdb_rc = 0;
+        }
+        qwsp_rc = link(src_qwsp, dst_qwsp);
+        if (qwsp_rc != 0 && errno == EEXIST) {
+            qwsp_rc = 0;
+        }
+        if (acdb_rc == 0) {
+            linked++;
+        }
+        if (qwsp_rc == 0) {
+            linked++;
+        }
+        if (acdb_rc == 0 || qwsp_rc == 0) {
+            placed++;
+        }
+        kmsgf("event=payload_place_acdb line=%d label=%s extn=%s dest=%s acdb=%d qwsp=%d",
+            line_number, label, suffixes[i], dest, acdb_rc == 0 ? 1 : 0,
+            qwsp_rc == 0 ? 1 : 0);
+        payload_acm_markerf("event=payload_place_acdb label=%s extn=%s dest=%s acdb=%d qwsp=%d",
+            label, suffixes[i], dest, acdb_rc == 0 ? 1 : 0,
+            qwsp_rc == 0 ? 1 : 0);
+    }
+    kmsgf("event=payload_place_acdb_done line=%d label=%s suffixes=%d placed=%u linked=%u",
+        line_number, label, n, placed, linked);
+    payload_acm_markerf("event=payload_place_acdb_done label=%s suffixes=%d placed=%u linked=%u",
+        label, n, placed, linked);
+    return 0;
+}
+
+/* pd-mapper opendir_firmware concatenates /lib/firmware/ +
+ * dirname(remoteproc firmware attr). Stage .jsn files there.
+ * @ref LLP 0157#11-sound */
+static int cmd_place_pd_jsn(int line_number, char **argv)
+{
+    const char *label = argv[0];
+    DIR *rproc;
+    DIR *fw;
+    struct dirent *entry;
+    unsigned int procs = 0;
+    unsigned int placed = 0;
+    unsigned int linked = 0;
+
+    (void)mkdir_p_quiet(SND_AGM_FIRMWARE_DIR);
+    if (symlink(SND_AGM_FIRMWARE_DIR, "/firmware") != 0 && errno != EEXIST) {
+        kmsgf("event=payload_place_pd_jsn_symlink line=%d label=%s errno=%d",
+            line_number, label, errno);
+    }
+
+    rproc = opendir(SND_AGM_RPROC_CLASS);
+    if (rproc == 0) {
+        kmsgf("event=payload_place_pd_jsn_failed line=%d label=%s step=rproc errno=%d",
+            line_number, label, errno);
+        payload_acm_markerf("event=payload_place_pd_jsn_failed label=%s step=rproc errno=%d",
+            label, errno);
+        return 0;
+    }
+    while ((entry = readdir(rproc)) != 0) {
+        char fw_attr_path[192];
+        char fw_attr[128];
+        char subdir[80];
+        char dest[192];
+        int fd;
+        ssize_t got;
+        int sub_len;
+
+        if (strcmp(entry->d_name, ".") == 0 ||
+                strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        if (snprintf(fw_attr_path, sizeof(fw_attr_path),
+                "%s/%s/firmware", SND_AGM_RPROC_CLASS,
+                entry->d_name) >= (int)sizeof(fw_attr_path)) {
+            continue;
+        }
+        fd = open(fw_attr_path, O_RDONLY | O_CLOEXEC);
+        if (fd < 0) {
+            continue;
+        }
+        got = read(fd, fw_attr, sizeof(fw_attr) - 1);
+        (void)close(fd);
+        if (got < 0) {
+            continue;
+        }
+        fw_attr[got] = '\0';
+        procs++;
+        sub_len = snd_agm_firmware_subdir(fw_attr, subdir, (int)sizeof(subdir));
+        kmsgf("event=payload_place_pd_jsn_rproc line=%d label=%s name=%s firmware=%s subdir=%s",
+            line_number, label, entry->d_name, fw_attr,
+            sub_len > 0 ? subdir : ".");
+        payload_acm_markerf("event=payload_place_pd_jsn_rproc label=%s name=%s firmware=%.80s subdir=%s",
+            label, entry->d_name, fw_attr, sub_len > 0 ? subdir : ".");
+        if (sub_len <= 0) {
+            continue;
+        }
+        if (snprintf(dest, sizeof(dest), "%s/%s", SND_AGM_FIRMWARE_DIR,
+                subdir) >= (int)sizeof(dest)) {
+            continue;
+        }
+        if (mkdir_p_quiet(dest) != 0) {
+            kmsgf("event=payload_place_pd_jsn_mkdir_failed line=%d label=%s dest=%s errno=%d",
+                line_number, label, dest, errno);
+            continue;
+        }
+        fw = opendir(SND_AGM_FIRMWARE_DIR);
+        if (fw == 0) {
+            continue;
+        }
+        {
+        struct dirent *fw_ent;
+        while ((fw_ent = readdir(fw)) != 0) {
+            const char *name = fw_ent->d_name;
+            size_t nlen;
+            char src[192];
+            char dst[192];
+            int rc;
+
+            if (name[0] == '.') {
+                continue;
+            }
+            nlen = strlen(name);
+            if (nlen < 4 || strcmp(name + nlen - 4, ".jsn") != 0) {
+                continue;
+            }
+            if (snprintf(src, sizeof(src), "%s/%s", SND_AGM_FIRMWARE_DIR,
+                    name) >= (int)sizeof(src) ||
+                    snprintf(dst, sizeof(dst), "%s/%s", dest, name) >=
+                        (int)sizeof(dst)) {
+                continue;
+            }
+            rc = link(src, dst);
+            if (rc != 0 && errno == EEXIST) {
+                rc = 0;
+            }
+            if (rc == 0) {
+                linked++;
+            }
+        }
+        }
+        (void)closedir(fw);
+        placed++;
+        kmsgf("event=payload_place_pd_jsn line=%d label=%s dest=%s",
+            line_number, label, dest);
+        payload_acm_markerf("event=payload_place_pd_jsn label=%s dest=%s",
+            label, dest);
+    }
+    (void)closedir(rproc);
+    kmsgf("event=payload_place_pd_jsn_done line=%d label=%s procs=%u placed=%u linked=%u",
+        line_number, label, procs, placed, linked);
+    payload_acm_markerf("event=payload_place_pd_jsn_done label=%s procs=%u placed=%u linked=%u",
+        label, procs, placed, linked);
     return 0;
 }
 
@@ -22598,11 +23337,36 @@ static int run_command(int line_number, char *line) {
                     argc == 8)) {
         return cmd_run_exact_drm_touch(line_number, argc, argv);
     }
+    if (strcmp(command, "create-snd-nodes-optional") == 0 && argc == 1) {
+        return cmd_create_snd_nodes(line_number, argv);
+    }
+    if (strcmp(command, "create-dma-heap-nodes-optional") == 0 && argc == 1) {
+        return cmd_create_dma_heap_nodes(line_number, argv);
+    }
+    if (strcmp(command, "create-audio-misc-nodes-optional") == 0 &&
+            argc == 1) {
+        return cmd_create_audio_misc_nodes(line_number, argv);
+    }
+    if (strcmp(command, "apply-speaker-mixer-optional") == 0 && argc == 2) {
+        return cmd_apply_speaker_mixer(line_number, argv);
+    }
+    if (strcmp(command, "run-tinypcminfo") == 0 && argc == 4) {
+        return cmd_run_tinypcminfo(line_number, argv);
+    }
     if (strcmp(command, "run-tinymix") == 0 && argc == 4) {
         return cmd_run_tinymix(line_number, argv);
     }
     if (strcmp(command, "run-tinyplay") == 0 && argc == 5) {
         return cmd_run_tinyplay(line_number, argv);
+    }
+    if (strcmp(command, "run-agmplay") == 0 && argc == 6) {
+        return cmd_run_agmplay(line_number, argv);
+    }
+    if (strcmp(command, "place-acdb-optional") == 0 && argc == 2) {
+        return cmd_place_acdb(line_number, argv);
+    }
+    if (strcmp(command, "place-pd-jsn-optional") == 0 && argc == 1) {
+        return cmd_place_pd_jsn(line_number, argv);
     }
     if (strcmp(command, "run-pd-mapper") == 0 && argc == 2) {
         return cmd_run_pd_mapper(line_number, argv);

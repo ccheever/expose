@@ -1,10 +1,10 @@
 # Rung 11 "Sound" Phase 1 — ADSP up, ALSA card does NOT enumerate
 
-Status: Open (Phase 8). Sound probe runs and `-EPROBE_DEFER`s. Stub,
-lpass-cdc, and wcd9378 are already bound on this image. Remaining named
-codec is `wsa-codec2`; DT also has `qcom,wcn-bt`.
+Status: Open (Phase 44). Image 253: UBSAN abort/ILL gone;
+`agm_session_open` now `SIGSEGV` fault `0x111`. `mc=0 cn=0`.
+Card-0 `tinyplay` still timeout-kill.
 Opened: 2026-08-12
-Updated: 2026-08-16 (Phase 8)
+Updated: 2026-08-17 (Phase 44)
 Systems: Audio, Product
 Device: N-SILVER (Nothing 4a Pro, SM7750, AudioReach/GPR)
 Related: LLP 0157 §11 (Sound), LLP 0026 (audio system + mixing policy)
@@ -465,22 +465,949 @@ sound node has `qcom,wcn-bt`, and `machine_dlkm` carries `btfmcodec_dev`
 plus `softdep=pre: btfmcodec`. `btfmcodec.ko` is loaded here, but the
 BT SWR/slim codec devices that would register the DAI may not be.
 
-### Phase 9 shape
+## Phase 9 (2026-08-16) — BT ASoC unblocks the card
 
-1. Stage `btpower` + `bt_fm_swr` (and `btfm_slim_codec` if `btpower` is
-   already in the inherited closure) so the `qcom,wcn-bt` DAI can appear,
-   then retry sound.
-2. If still deferred, dump every `asoc-codec` phandle target and the
-   machine driver's first `-EPROBE_DEFER` with `dev_dbg` / dyndbg on
-   `msm_populate_dai_link_component_of_node`.
-3. Once `/proc/asound/cards` is non-empty, run the bare-`tinyplay` ACDB
-   verdict. An attended listen is required before claiming rung 11.
+Image `...-211`, boot.img sha256
+`8a5c4d9baba1ccf3b40967f055da56c625dc6df08f5e6bc89e1500e5caea7798`.
+Run `20260816T200510Z`.
+
+Staged `rfkill` (GKI) + `smem-mailbox` + `cnss_utils` + `slimbus` +
+`slim-qcom-ngd-ctrl` + `btpower` + `btfm_slim_codec` + `bt_fm_swr`.
+All of those modules loaded. `soc:bt_wcn6750` bound to `bt_power`.
+`6c40000.slim` bound to `qcom,slim-ngd-ctrl`.
+
+**The machine card registered.** `/proc/asound/cards` =
+`0 [keraqrdsndcard]: kera-qrd-snd-card`. `sun-asoc-snd` bound
+`soc:spf_core_platform:sound`. `devices_deferred` empty. `/proc/asound/pcm`
+lists the full FE set (CODEC_DMA playback 0–4, dummy 12, BT proxy 30, …).
+
+`/dev/snd` was still absent, so tinyplay reported "No such file or directory"
+even though the card existed. That is a stage0 node-creation gap, not a
+missing driver.
+
+## Phase 10 (2026-08-16) — nodes created; PCM opens; write is EINVAL
+
+Image `...-212`, boot.img sha256
+`8222e6643a2f7b6e60354a60879bc32249ec7a59505932bba3885cc56d26a150`.
+New `create-snd-nodes-optional` verb mknods `/dev/snd/*` from
+`/sys/class/sound/*/dev`. Created 39 nodes (`controlC0`, `pcmC0D0p`, …).
+
+`tinyplay` on pcm 0,0 / 0,1 / 0,2 / 0,3 / 0,4 / 0,12 now **opens** and
+then fails: `cannot read/write stream data: Invalid argument`, killed at
+the 20s bound (`status=0 signal=9 timed_out=1`). This is the original
+ACDB/graph question: the FE exists, a bare write does not complete.
+
+`tinymix` with no command printed usage (payload argv was `- -`); that is
+not a mixer-open failure.
+
+### Phase 11 shape
+
+1. Dump mixer `contents` (`tinymix contents`) and try enabling the
+   speaker/AW882xx path before another tinyplay. Also try the exact
+   rate/channels the FE advertises if EINVAL is a format mismatch.
+2. If the stream still cannot run, the remaining wall is AudioReach
+   userspace (AGM/PAL/GSL) + ACDB — the graph is authored from
+   userspace. An attended listen is required before claiming rung 11.
+
+## Phase 11 (2026-08-16) — mixer dump + stereo tinyplay; write still EINVAL
+
+Image `...-214`, boot.img sha256
+`db1b54879eb330e329e9b5a86f2cea3c4c0f97a5f5e546fba04c7407c89f1da2`
+(run `20260816T211558Z`). `tinypcminfo` on d0–d2 succeeded. Mixer has 296
+controls and no `AW882*` / `aw_dev_*` names (stock `mixer_paths_kera_qrd.xml`
+`speaker-mono` uses `aw_dev_0_prof`/`aw_dev_0_switch`, which are not on this
+card). `apply-speaker-mixer` set 6 ENUMs (`RX_MACRO RX0/1 MUX` → `AIF1_PB`,
+`RX INT0/1_*` → `RX0`) and 3 BOOLs (`DAC1`/`DAC2`/`AUX_MIXER`). Stereo 48 kHz
+tinyplay on pcm 0,0 still
+`cannot read/write stream data: Invalid argument` (`status=0 signal=9
+timed_out=1`). tinypcminfo already showed the FE accepts 8–384 kHz / 1–384 ch /
+S16, so this is not a format mismatch.
+
+Stock `speaker` mixer path is empty; speaker enable lives in PAL/AGM, not
+those DAPM widgets.
+
+## Phase 12 (2026-08-16) — smallest stock agmplay; graph control missing
+
+Image `...-215`, boot.img sha256
+`303e657b4a41e4ef8975560c86514219b4c6374c60d07f68283ba357c8e19f4c`
+(run `20260816T213917Z`). Staged the bootstrap `linker64` (APEX symlink is
+unusable) plus `libc`/`libm`/`libdl`/`ld-android`, vendor `agmplay` /
+`libagmmixer` / `libtinyalsa` / `libexpat` / `libc++`, and
+`/vendor/etc/backend_conf.xml`. New `run-agmplay` verb.
+
+`agmplay /expose-sine.wav -D 0 -d 0 -num_intf 1 -i CODEC_DMA-LPAIF_RXTX-RX-0`
+exec'd (`status=0 signal=0 timed_out=0`) after a linkerconfig warning.
+It parsed the backend as `48000, 1, 16` and stopped:
+
+`Invalid mixer control: CODEC_DMA-LPAIF_RXTX-RX-0 rate ch fmt`
+`Failed to set device media config`
+
+That control is created by `libagm_mixer_plugin.so` (calls
+`agm_aif_set_media_config`). The plugin NEEDED `libagmclient` (binder to
+`agmservice` / `libagmipcservice`), not in-process `libagm`. The HW mixer
+does expose `CODEC_DMA-LPAIF_RXTX-RX-0 Channel Map` (BYTE) but not
+`rate ch fmt`. tinyplay comparison play still write-`EINVAL`. Phone returned
+to stock `2601281407`. No attended listen.
+
+### Phase 13 shape
+
+1. Do not treat Phase 12 as a write success. Next bounded step is either
+   the AGM mixer/PCM plugin plus the binder `agmservice` it talks to, or
+   an in-process `libagm`+GSL path that does not need `hwservicemanager`.
+2. Do not expand into PAL as a product mixer. First tone only.
+3. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 13 (2026-08-16) — virtual card 100 plugin open fails (-12)
+
+Image `...-216`, boot.img sha256
+`a8118f50095670daae0fe9db6b35840da46250fd0039b8a4bc71515e70678743`
+(run `20260816T220112Z`). Staged `card-defs.xml`, `libagm_mixer_plugin.so`,
+`libagm_pcm_plugin.so`, `libsndcardparser.so`, the in-process `libagm` /
+GSL / ACDB closure, and installed `libagm.so` as `libagmclient.so` so the
+plugin does not need binder `agmservice`. Payload creates dma-heap nodes
+and then runs `agmplay -D 100 -d 100`.
+
+dma-heap: created 8 nodes including `/dev/dma_heap/system`. Audio misc
+filter created **0** nodes (`skipped=22`) — `/sys/class/misc` had no
+`gpr_channel` / `aud_pasthru_adsp` / `msm_audio_ion` on this probe
+(stock has `aud_pasthru_adsp` and `msm_audio_ion` after the HAL starts).
+
+`agmplay` exec'd (`status=0 signal=0 timed_out=0`) and got past
+card-defs lookup:
+
+`mixer_plugin_open: failed to open plugin, err: -12`
+`mixer_plugin_open - agm_mixer_plugin_open`
+`Failed to open mixer`
+
+`-12` is `ENOMEM` (or the plugin's stand-in when `agm_get_aif_info_list`
+/ GSL init fails). This is **not** the Phase-12 missing
+`rate ch fmt` control: the plugin entry point ran. Card-0 tinyplay still
+write-`EINVAL`. Phone returned to stock `2601281407`. No attended listen.
+
+### Phase 14 shape
+
+1. Find why `agm_mixer_plugin_open` returns -12 (missing GPR/ion
+   char nodes, ACDB init, or a real allocation failure) and create the
+   nodes the in-process GSL path actually opens.
+2. Still one bounded play+stop. Do not start `hwservicemanager`.
+3. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 14 (2026-08-16) — dedicated-class nodes created; plugin still -12
+
+Image `...-217`, boot.img sha256
+`06cc745706ea546a1e28567771f02a9469304ebc0c8ba17159bcd1dad2e36174`
+(run `20260816T221708Z`). `create-audio-misc-nodes` now walks `/sys/class`
+for the dedicated `aud_pasthru_adsp` / `msm_audio_ion` /
+`msm_audio_ion_cma` classes (stock does not put these under misc).
+
+Created:
+
+- `/dev/aud_pasthru_adsp` `490:0`
+- `/dev/msm_audio_ion` `489:0`
+- `/dev/msm_audio_ion_cma` `488:0`
+- dma-heap: 8 nodes including `system`
+
+`agmplay -D 100 -d 100` still:
+
+`mixer_plugin_open: failed to open plugin, err: -12`
+`mixer_plugin_open - agm_mixer_plugin_open`
+`Failed to open mixer`
+
+The Phase-13 "nodes missing because we only scanned misc" wall is
+cleared. `-12` remains with the nodes present, so the next wall is
+inside plugin/GSL init (ACDB, GPR session, allocation), not mknod.
+Card-0 tinyplay still write-`EINVAL`. Phone returned to stock
+`2601281407`. No attended listen.
+
+### Phase 15 shape
+
+1. Diagnose `agm_mixer_plugin_open` `-12` with the nodes present
+   (GSL/ACDB init, `/dev/aud_pasthru_adsp` open errno, missing
+   `qcom,system-uncached` heap).
+2. Still one bounded play+stop. Do not start `hwservicemanager`.
+3. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 15 (2026-08-16) — card_state already ONLINE; plugin still -12
+
+Image `...-218`, boot.img sha256
+`79b744b8c0e65847392d3e9a89efae094beabe961bace8242ca9995de03de3eb`
+(run `20260816T222927Z`). libagm's `wait_for_snd_card_to_online` was the
+hypothesized cause of plugin `-12`. The probe read
+`/sys/kernel/snd_card/card_state` **before** `agmplay`: value `1`.
+Writing `1` returned `errno=5` (EIO); the after-read is still `1`.
+Passthru/ion nodes were created as in 217.
+
+`agmplay -D 100 -d 100` still:
+
+`mixer_plugin_open: failed to open plugin, err: -12`
+`agm_mixer_plugin_open` / `Failed to open mixer`
+
+So `-12` is **not** an offline `card_state`. Remaining in-process suspects:
+`agm_init` never called (plugin assumes the AGM service already did),
+ACDB/GSL init, or `agm_get_aif_info_list` returning empty/error.
+Card-0 tinyplay still write-`EINVAL`. Phone returned to stock
+`2601281407`. No attended listen.
+
+### Phase 16 shape
+
+1. Call `agm_init` (or otherwise initialize in-process libagm/GSL/ACDB)
+   before `agm_get_aif_info_list`, or capture the plugin's real errno
+   from `agm_get_aif_info_list`.
+2. Still one bounded play+stop. Do not start `hwservicemanager`.
+3. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 16 (2026-08-16) — agm_init preload ran; plugin still -12
+
+Image `...-219`, boot.img sha256
+`ef126efa4967cf5ca70583f62e7d256df57037bb71aefbd4fcdde6e056440db1`
+(run `20260816T224609Z`). Staged `QRD_kera_acdb_cal.acdb` and
+`QRD_kera_workspaceFileXml.qwsp` at `/vendor/etc/acdbdata/` (libagm's
+`get_acdb_files_from_directory` path, not only `kera_qrd/`).
+`run-agmplay` sets `LD_PRELOAD=/vendor/lib64/libexpose-agm-init.so`, a
+libc-free constructor that `DT_NEEDED`s `libagm.so` and calls
+`agm_init`.
+
+Evidence that init ran: bionic tzdata warnings, then
+`Diag_LSM_Init` (pid 297) and `diag socket` `errno=111`
+(`ECONNREFUSED`). `vendor_acdb` listed the top-level `.acdb` and
+`.qwsp`. `agmplay -D 100 -d 100` still:
+
+`mixer_plugin_open: failed to open plugin, err: -12`
+
+So `-12` is no longer "init never called" or "no ACDB at the scanned
+dir". Remaining: `agm_init`/`gsl_init` returning failure (diag is one
+symptom), or `agm_get_aif_info_list` returning empty after a partial
+init. Card-0 tinyplay still write-`EINVAL`. Phone returned to stock
+`2601281407`. No attended listen.
+
+### Phase 17 shape
+
+1. Get a real `agm_init`/`gsl_init`/`agm_get_aif_info_list` return
+   code (log it from the constructor or a tiny wrapper), then fix that
+   failure — not another card_state or mknod pass.
+2. Still one bounded play+stop. Do not start `hwservicemanager`.
+3. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 17 (2026-08-16) — AIF list is 37; agm_init=-131
+
+Image `...-220`, boot.img sha256
+`4993aa43664208e5c00d96a0bf9cf048732efd9ac55d6efd67edafe954f5cdae`
+(run `20260816T230558Z`). The preload constructor now calls
+`agm_init`, then polls `agm_get_aif_info_list(NULL, &n)` and writes
+`/tmp/expose-control/agm-init.txt`.
+
+Logged line:
+
+`agm_init=-131 aif_rc=0 aif_n=37 waits=0`
+
+So the empty-AIF / async-init hypothesis is false: the AIF list is
+ready on the first poll (37 interfaces). `-131` is
+`-ENOTRECOVERABLE` (bionic/Linux). `agmplay` still:
+
+`mixer_plugin_open: failed to open plugin, err: -12`
+
+Stock `agm_mixer_plugin_open` remaps **every** open-path error
+(`snd_card_def_get_card`, `agm_get_aif_info_list`, group AIF,
+PCM/compr nodes from `card-defs.xml`, calloc) to `-ENOMEM`. With a
+working AIF list the remaining plugin-open suspects are card-defs
+parse / group AIF / PCM node walk — but the load-bearing failure is
+`agm_init=-131` (`gsl_init` / ACDB / graph store). Diag socket
+`errno=111` still appears (stderr from the failed init). Card-0
+tinyplay still write-`EINVAL`. Phone returned to stock `2601281407`.
+No attended listen.
+
+### Phase 18 shape
+
+1. Diagnose `agm_init=-131` (`gsl_init` / ACDB / graph store), not
+   another AIF wait. Capture the inner GSL/ACDB errno if it is
+   distinct from `-131`.
+2. Still one bounded play+stop. Do not start `hwservicemanager`.
+3. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 18 (2026-08-16) — ctor SIGSEGV on get_file_path_extn/gpr_init
+
+Image `...-221`, boot.img sha256
+`7dd5f03948a2c1bfc4564f6f878dfd62d2faeeb09f4c66a2dc9179ef0b955525`
+(run `20260816T232623Z`). The preload constructor now calls
+`get_file_path_extn`, hard-links the staged `.acdb`/`.qwsp` onto
+that suffix, `gpr_init`, then `agm_init`.
+
+`agmplay` died `status=0 signal=11` (`SIGSEGV`, `SEGV_MAPERR`,
+`fault addr 0x38`) before `/tmp/expose-control/agm-init.txt` was
+written. That address is a NULL-object field access:
+`get_file_path_extn` / `gpr_init` are not safe before
+`device_init`/`session_obj_init`. `/data/vendor/audio/acdbdata/delta`
+does exist (expose-tool mkdir). Card-0 tinyplay still write-`EINVAL`.
+Phone returned to stock `2601281407`. No attended listen.
+
+So `-131` is still unexplained by a missing ACDB suffix — we never
+got a new `agm_init` code. Next: do not call those libagm internals
+from the ctor; parse the card name in expose-tool (or call
+`device_init` first) and populate `/vendor/etc/acdbdata/<extn>`
+without crashing, then retry `agm_init`.
+
+### Phase 19 shape
+
+1. Stop calling `get_file_path_extn`/`gpr_init` from the libc-free
+   ctor. Derive the ACDB suffix from `/proc/asound/cards`
+   (`kera-qrd-snd-card` → `kera_qrd`) in expose-tool, or call
+   `device_init` before `get_file_path_extn`. Keep logging
+   `agm_init`/`gpr`/`extn`.
+2. Still one bounded play+stop. Do not start `hwservicemanager`.
+3. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 19 (2026-08-16) — ACDB is on every suffix; agm_init still -131
+
+Image `...-222`, boot.img sha256
+`df8b019a2c33119b0c5ac7dcdc9737b5871491ed1d72b1b76ae612cc5e8d376d`
+(run `20260816T234152Z`). The preload ctor no longer calls
+`get_file_path_extn`/`gpr_init`. `place-acdb-optional` reads
+`/proc/asound/cards` and hard-links the staged cal files onto
+every derived suffix:
+
+`kera-qrd-snd-card`, `keraqrdsndcard`, `kera-qrd`, `kera_qrd`,
+`kera_qrd_snd_card` (`suffixes=5 placed=5 linked=10`).
+
+Ctor ran and logged:
+
+`agm_init=-131 aif_rc=0 aif_n=37 waits=0`
+
+No SIGSEGV. `agmplay` still `mixer_plugin_open err: -12`. Card-0
+tinyplay still write-`EINVAL`. So `-131` is **not** a missing ACDB
+directory. Remaining: `gsl_init` inner path (`gpr_init`,
+`acdb_init` parse, `gsl_spf_ss_state_init` / servreg). Phone
+returned to stock `2601281407`. No attended listen.
+
+### Phase 20 shape
+
+1. Capture the inner `gsl_init` failure (`gpr_init` / `acdb_init` /
+   servreg) without calling those symbols from the preload ctor
+   before `device_init`. Do not start `hwservicemanager`.
+2. Still one bounded play+stop.
+3. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 20 (2026-08-16) — gpr_init=0; pd-mapper has no firmware dir
+
+Image `...-223`, boot.img sha256
+`002aea1e9e3d4f0e745e1d7cf5efd25b385a9efb3f163fbe38c8b9095b0b3e0c`
+(run `20260816T235641Z`). Ctor now calls `device_init`, retries
+`gpr_init`, then `agm_init`. Logged:
+
+`dev=0 gpr=0 gpr_w=0 agm_init=-131 aif_rc=0 aif_n=37 waits=0`
+
+So `-131` is **not** `gpr_init`. Both pd-mapper launches printed:
+
+`Cannot open firmware path: : No such file or directory`
+
+pd-mapper reads `/sys/class/remoteproc/*/firmware`, takes
+`dirname`, and `opendir`s `/lib/firmware/<dirname>` (and the
+firmware_class path). That directory is missing, so servreg never
+publishes ADSP and `gsl_spf_ss_state_init` can still return
+`AR_EFAILED`. Card-0 tinyplay still write-`EINVAL`. `agmplay`
+still `mixer_plugin_open err: -12`. Phone returned to stock
+`2601281407`. No attended listen.
+
+### Phase 21 shape
+
+1. Create `/lib/firmware/<dirname(remoteproc firmware)>` and put
+   the staged `.jsn` files there, then re-run pd-mapper before
+   `agmplay`. Keep logging `dev`/`gpr`/`agm_init`.
+2. Still one bounded play+stop. Do not start `hwservicemanager`.
+3. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 21 (2026-08-16) — pd-mapper silent; agm_init still -131
+
+Image `...-224`, boot.img sha256
+`3e665093162c2ff633e648714d937f84cc6f020f23382fee2cf4decbc775b771`
+(run `20260817T000945Z`). `/lib/firmware` has 59 files. ADSP
+firmware attr is `adsp.mdt` (no subdir). `place-pd-jsn` created
+`/lib/firmware/qca6750` for WPSS and linked 3 `.jsn` files.
+Both pd-mapper launches now write **0 bytes** (no
+`Cannot open firmware path`). Ctor still logs:
+
+`dev=0 gpr=0 gpr_w=0 agm_init=-131 aif_rc=0 aif_n=37 waits=0`
+
+So `-131` is after a successful `gpr_init`, with pd-mapper no
+longer dying on the firmware dir. Remaining: `acdb_init` parse or
+`gsl_spf_ss_state_init` (servreg query even if pd-mapper is up).
+Card-0 tinyplay still write-`EINVAL`. `agmplay` still
+`mixer_plugin_open err: -12`. Phone returned to stock
+`2601281407`. No attended listen.
+
+### Phase 22 shape
+
+1. Capture `acdb_init` / `gsl_spf_ss_state_init` separately (after
+   `device_init`+`gpr_init`). Do not start `hwservicemanager`.
+2. Still one bounded play+stop.
+3. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 22 (2026-08-17) — acdb_init=0; gsl_spf_ss_state_init=2
+
+Image `...-225`, boot.img sha256
+`1401035a04492e0f8366017e3afb12c13ed763ab182d236db51f7ecaf0a83422`
+(run `20260817T002550Z`). The preload ctor calls exported
+`gsl_spf_ss_state_init` and interposes `acdb_init` (other .so,
+GOT) so `gsl_init`'s real call is logged. Logged:
+
+`dev=0 gpr=0 gpr_w=0 spf=2 acdb=0 agm_init=-131 aif_rc=0 aif_n=37 waits=0`
+
+`acdb_init` succeeded. `-131` is **`gsl_spf_ss_state_init` =
+`AR_EBADPARAM` (2)** — servreg / `ar_osal` state notifier, not
+ACDB parse. Card-0 tinyplay still write-`EINVAL`. `agmplay` still
+`mixer_plugin_open err: -12`. Phone returned to stock
+`2601281407`. No attended listen.
+
+### Phase 23 shape
+
+1. Fix `gsl_spf_ss_state_init` `AR_EBADPARAM` (servreg domain
+   list / `ar_osal` notifier). Do not start `hwservicemanager`.
+2. Still one bounded play+stop.
+3. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 23 (2026-08-17) — servreg locator works; -131 is later
+
+Image `...-226`, boot.img sha256
+`f25af9f1d858809cdd67f06f46370e03781a757c12cfe25372990241bd07e91a`
+(run `20260817T004647Z`). Open-source `gsl_spf_ss_state_init`
+takes `(master_proc, mask, cb)`. Image 225 called it with no
+args after `gpr_init()` left `x0=0` (`AR_SUB_SYS_ID_INVALID`)
+and got `AR_EBADPARAM` (2) — that was not the real `gsl_init`
+path. 226 interposes `ar_osal_servreg_get_domainlist` (other
+.so) and would synthesize `msm/adsp/audio_pd` instance 74 if
+the locator failed. Logged:
+
+`dev=0 gpr=0 gpr_w=0 serv_i=0 serv_r=18 serv_n=2 stub=0 acdb=0 agm_init=-131 aif_rc=0 aif_n=37 waits=0`
+
+Real first-call `get_domainlist` returned `AR_ENOMEMORY` (18)
+with 2 domains. The stub did not run. linux-msm pd-mapper plus
+vendor `libpdmapper` answered `avs/audio`. `gsl_init` therefore
+got past `gsl_do_spf_readiness_check` (APM READY) and entered
+`gsl_spf_ss_state_init`. `-131` is a later `gsl_init` /
+`agm_init` step (register/err_det, satellite info, shmem,
+dyn modules, or session/graph after `gsl_init`). Card-0
+`tinyplay` still write-`EINVAL` then `signal=9 timed_out=1`.
+`agmplay` exited `status=0 signal=0 timed_out=0` but still
+`agm_mixer_plugin_open Failed to open mixer`. Phone returned
+to stock `2601281407`. No attended listen.
+
+### Phase 24 shape
+
+1. Log the real `gsl_init` return (cross-DSO from libagm) so
+   `-131` is attributed to `gsl_init` vs later `agm_init`.
+   Do not start `hwservicemanager`.
+2. Still one bounded play+stop.
+3. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 24 (2026-08-17) — gsl_init returns AR_EFAILED (1)
+
+Image `...-227`, boot.img sha256
+`42ebf4ab2282c373192d036f3bd4677ede45939f9da4f65d1b4545c610fb8f66`
+(run `20260817T010015Z`). Preload interposes `gsl_init` (libagm
+calls it through the GOT). Logged:
+
+`dev=0 gpr=0 gpr_w=0 serv_i=0 serv_r=18 serv_n=2 stub=0 acdb=0 gsl=1 agm_init=-131 aif_rc=0 aif_n=37 waits=0`
+
+`-131` is **`gsl_init` = `AR_EFAILED` (1)** after successful
+`acdb_init` and after `gsl_servreg_setup`'s size query (so
+`gsl_do_spf_readiness_check` already saw APM READY and
+`gsl_spf_ss_state_init` was entered). Remaining candidates
+inside `gsl_init`: `gsl_register_err_det_ctxt`,
+`gsl_send_spf_satellite_info` (before ss_state on a later
+master), `gsl_msg_builder_init`, loaned shmem,
+`gsl_dynamic_module_mgr_init`, boot-time dyn module load,
+`gsl_rtc_init`. Card-0 `tinyplay` still write-`EINVAL` then
+`signal=9 timed_out=1`. `agmplay` still
+`agm_mixer_plugin_open Failed to open mixer`. Phone returned
+to stock `2601281407`. No attended listen.
+
+### Phase 25 shape
+
+1. Split the post-servreg `gsl_init` failure (err_det / satellite
+   / shmem / dyn modules / rtc). Do not start `hwservicemanager`.
+2. Still one bounded play+stop.
+3. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 25 (2026-08-17) — gsl_init=0 after forcing in-band shmem
+
+Image `...-228`, boot.img sha256
+`06b887d410ad36ed000ccd7e86f7fc18ca66e8e2f18380d4a5e4408cf8c2c04c`
+(run `20260817T011702Z`). Split logged fill/register/err_det/
+shmem, and `__gpr_cmd_is_shared_mem_supported` now reports
+unsupported so `gsl_shmem_init` skips APM memmap / loaned pages
+(stage0 has no hyp-assign). Logged:
+
+`dev=0 gpr=0 serv_r=18 serv_n=2 stub=0 serv_f=0 reg=1 errd=0 shm=0 sha=-999 smem=1 acdb=0 gsl=0 agm_init=0 aif_n=37`
+
+Real GPR said shared-mem **is** supported (`smem=1`); we forced
+it off, so `ar_shmem_alloc` never ran (`sha=-999`). `gsl_init`
+and `agm_init` both returned 0. Card-0 `tinyplay` still
+write-`EINVAL` then `signal=9 timed_out=1`. `agmplay` still
+`mixer_plugin_open err: -12` / `Failed to open mixer` (plugin
+open is after init: `snd_card_def_get_card(100)` or
+`amp_get_be_info` / PCM-node parse). Phone returned to stock
+`2601281407`. No attended listen.
+
+### Phase 26 shape
+
+1. Make `agm_mixer_plugin_open` succeed (card-defs card 100 /
+   AIF/PCM node parse), then one bounded play+stop. Do not
+   start `hwservicemanager`.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 26 (2026-08-17) — plugin open parses; agmplay SIGSEGV 0x10
+
+Image 229 (`...-229`, sha256
+`cc0dadefcec71e8a26a26ce4aa2f548a82738b3bc0a264dad58eaf468642c052`,
+run `20260817T013706Z`) interposed `snd_card_def_get_card` via
+`RTLD_NEXT` and logged `card=100 node=0`. Vendor tinyalsa
+`dlopen`s `libsndcardparser.so` and `dlsym`s the real symbol, so
+the plugin's GOT was the only caller of the wrapper; `RTLD_NEXT`
+missed the parser. Image 230 (`...-230`, sha256
+`ee06118e66ddba48439270183b0547c0ab0f5cbc10813ba88254c0425a9233a7`,
+run `20260817T015156Z`) resolved the parser with
+`dlopen("libsndcardparser.so")`. Logged:
+
+`dev=0 gpr=0 … acdb=0 gsl=0 agm_init=0 aif_n=37`
+
+`card=100 node=1 aif_rc=0 aif_n=37 grp_rc=0 grp_n=0 grp_stub=0 pcm_n=27 compr_n=2`
+
+Plugin open got past card-defs, AIF, group AIF, and
+`get_num_node`. `agmplay` then died
+`Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x10`
+with no tinyalsa "failed to open plugin" and no success printf,
+so the fault is still inside `agm_mixer_plugin_open` after
+`get_num_node` (child-list walk at node+0x38, or
+`agm_session_register_cb`). Card-0 `tinyplay` still
+write-`EINVAL` then `signal=9 timed_out=1`. No attended listen.
+
+### Phase 27 shape
+
+1. Stop the 0x10 fault in mixer open (guard parser
+   `get_int`/`get_str` child walks; stub session event cbs),
+   then one bounded play+stop. Do not start
+   `hwservicemanager`.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 27 (2026-08-17) — register_cb stubbed 29 times; still SIGSEGV
+
+Image `...-231`, boot.img sha256
+`157c0f7808da1feeef7c081ecb6e9a9615922b3bc0faba6cc5828544ff8c19ad`
+(run `20260817T022508Z`). Guarded parser `get_int`/`get_str`
+child-list walks and stubbed `agm_session_register_cb`. Plugin
+log tail: `reg=29 skip=0` (ACM dropped the first 120-byte
+chunk). Mixer open therefore built controls and invoked 29
+session-event registrations; none of the PCM/compr nodes were
+rejected as unusable. `agmplay` still
+`status=0 signal=11 timed_out=0`. The 231 preload also
+interposed `eventfd` (tinyalsa writes `plugin->eventfd` after
+`ops->open` returns); that interposer is the next suspect.
+Card-0 `tinyplay` path unchanged. Phone returned to stock
+`2601281407`. No attended listen.
+
+### Phase 27b shape
+
+1. Drop the `eventfd` interposer; keep the register_cb stub.
+   Then one bounded play+stop.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 27b (2026-08-17) — 24 playback nodes, 29 stubs; still SIGSEGV
+
+Image `...-232`, boot.img sha256
+`cd8bdd44322fd5befc7878acbdeba1276becccfad37a58c582eb70edbcec4243`
+(run `20260817T023653Z`). Dropped the `eventfd` interposer.
+Logged:
+
+`card=100 node=1 … pcm_n=27 compr_n=2 nodes_rc=0 int_n=145 play_n=24 reg=29`
+
+`agm_init=0 aif_n=37`. Mixer open parsed 24 playback nodes and
+stubbed 29 session-event cbs. `agmplay` still died in the
+linker/tzdata/`libc:` Fatal-signal path (result line dropped
+on ACM; same shape as 230/231 `signal=11`). Next wall is after
+`ops->open` returns: tinyalsa `eventfd`/`mutex` on the plugin
+object, or mixer control enumeration. Card-0 `tinyplay` path
+unchanged. Phone returned to stock `2601281407`. No attended
+listen.
+
+### Phase 28 shape
+
+1. Get `agmplay` past mixer_open without SIGSEGV, then one
+   bounded play+stop. Do not start `hwservicemanager`.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 28 (2026-08-17) — ops slot already filled; SIGSEGV at 0x0
+
+Image `...-233`, boot.img sha256
+`cca0d33ad8608bab9aa6671959596139c2aa283f452a4c1f96eeb44b523694eb`
+(run `20260817T025204Z`). Preload would fill `amp_ops` at
+plugin+8 if that slot was 0. Logged:
+
+`… play_n=24 reg=29 skip=0 ops=0`
+
+`agm_init=0 aif_n=37`. The ops slot was already non-NULL, so
+the 0x10 `read_event` theory did not fire. `agmplay` still
+`status=0 signal=11` with
+`Fatal signal 11 … fault addr 0x0`. No
+`mixer_plugin_open: card =` printf (or ACM dropped it). Next
+is a NULL name/value during the first control walk, or a
+NULL function call after `ops->open` returns. Card-0
+`tinyplay` still `signal=9 timed_out=1`. Phone returned to
+stock `2601281407`. No attended listen.
+
+### Phase 28b shape
+
+1. Survive the 0x0 deref (NULL-safe control name copy), then
+   one bounded play+stop.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 28b (2026-08-17) — NULL-safe strncpy never fired
+
+Image `...-234`, boot.img sha256
+`d8836711289d59dea173d1ea2855e1a7e3927c5e26e7d11d51203ef67c4a100f`
+(run `20260817T030334Z`). Interposed `strncpy` /
+`__strncpy_chk2` to treat a NULL src as `""`. Logged:
+
+`… play_n=24 reg=29 skip=0 ops=0 nsrc=0`
+
+`nsrc=0` means no control-name copy ran, so the 0x0 fault is
+**before** ELEM_LIST (still no `mixer_plugin_open: card =`
+printf). Remaining candidates: NULL `eventfd` /
+`pthread_mutex_init` / `printf` after `ops->open` returns, or
+a NULL indirect call in that window. `agmplay` still
+`signal=11` `fault addr 0x0`. Card-0 `tinyplay` still
+`signal=9 timed_out=1`. Phone returned to stock `2601281407`.
+No attended listen.
+
+### Phase 29 shape
+
+1. Survive the post-open 0x0 (function PLT / eventfd / mutex),
+   then one bounded play+stop.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 29 (2026-08-17) — mixer_plugin_open completes; 0x0 is later
+
+Image `...-235`, boot.img sha256
+`c5a8942adb3b9c8c81af441d7835d2fcdef261b6182de42959034fca0534428d`
+(run `20260817T032028Z`; first boot's ACM missed audio).
+Interposed `eventfd` / `pthread_mutex_init` / `printf` with
+syscall/no-op fallbacks and a 1-byte step file. Logged:
+
+`… play_n=24 reg=29 skip=0 ops=0 nsrc=0 step=80 mtx=115 evfd=1 pr=7`
+
+`plugin_step=P`. `step=80` is ASCII `P`. Mixer open therefore
+ran `eventfd`, the plugin mutex, and the success printf.
+`agmplay` still `signal=11` `fault addr 0x0`. The NULL is now
+in the control walk after open (ELEM_LIST/INFO value or
+get/put). Card-0 `tinyplay` still `signal=9 timed_out=1`.
+Phone returned to stock `2601281407`. No attended listen.
+
+### Phase 30 shape
+
+1. Sanitize NULL mixer control name/value pointers, then one
+   bounded play+stop.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 30 (2026-08-17) — name/value already set; 0x0 is get/put
+
+Image `...-236`, boot.img sha256
+`0a23d19d6f245bec16360d8b6b7cbeb5f7ea748a0067992e08e14e51328ab2c7`
+(run `20260817T033118Z`). Sanitized NULL control name/value.
+Logged `fix=0` — every name and value was already non-NULL.
+`step=P evfd=1`. `agmplay` still `signal=11` `fault addr 0x0`.
+Next is a NULL get/put (`ctl+0x20`/`+0x28`) on ELEM_READ.
+Card-0 `tinyplay` still `signal=9 timed_out=1`. Phone returned
+to stock `2601281407`. No attended listen.
+
+### Phase 30b shape
+
+1. Also fill NULL get/put, then one bounded play+stop.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 30b (2026-08-17) — get/put sanitize shipped; ACM dropped the tail
+
+Image `...-237`, boot.img sha256
+`0de5e177…` (run `20260817T034101Z`). Sanitized NULL get/put in
+addition to name/value. Audio payload `elapsed=47 status=0`.
+`agm_init=0 aif_n=37`. plugin-open first chunk still ended at
+`reg=29 s` (120-char ACM cap); no `agmplay_result` / Fatal line
+survived in that ACM. Card-0 tinyplay still `EINVAL`. Phone
+returned to stock `2601281407`. No attended listen.
+
+### Phase 31 shape
+
+1. Pin the post-open 0x0: vendor ELEM_INFO type==3 loads
+   `texts[item]` from `value+8`. Fill a NULL texts pointer (and
+   still fill NULL get/put). Put `s=/m=/e=/p=/f=` first in the
+   plugin-open log so ACM cannot hide them.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 31 (2026-08-17) — 558 get/put filled; still SIGSEGV 0x0
+
+Image `...-238`, boot.img sha256
+`a12cb2864b588e3aeeca5daaf568a8ad6b7d34d5b29c368ca0cd2df42a1cac4d`
+(run `20260817T040515Z`). Logged:
+
+`s=80 m=115 e=1 p=7 f=558 en=0 card=100 node=1 … play_n=24 reg=29 skip=0 ops=0 nsrc=0`
+
+`plugin_step=P`. 558 NULL get/put slots were filled (279
+controls × 2). Second-pass enum-text sanitize added 0, so ENUM
+`texts` pointers were already set. `agmplay` still
+`status=0 signal=11 timed_out=0` `fault addr 0x0` after mixer
+open returns — next is `pcm_open` / `agm_pcm_plugin_open` (or a
+real get/put body we did not replace). Card-0 `tinyplay` still
+`signal=9 timed_out=1`. Phone returned to stock `2601281407`.
+No attended listen.
+
+### Phase 32 shape
+
+1. Fill vendor tinyalsa `pcm_open` GOT (`hw_ops`/`plug_ops` at
+   0xc338/0xc340; packed GLOB_DAT is 0 under the bootstrap
+   linker) so `ldr` from 0 cannot happen, then one bounded
+   play+stop.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 32 (2026-08-17) — pcm_open never reached
+
+Image `...-239`, boot.img sha256
+`017a5b9da6e5b60b73961233d5dc44d948242266938cdda88715d8141df8668a`
+(first boot `20260817T042542Z` ACM missed audio; re-run
+`20260817T042839Z`). Logged:
+
+`s=80 m=115 e=1 p=7 f=558 en=0 got=0 pcm=0 so=-999`
+
+`plugin_step=P`. GOT fill used `dlsym(pcm_open)` which returned
+the preload (got=0). `pcm_open` interposer never ran. The 0x0
+is after mixer printf and before `pcm_open` — agmplay's
+`set_agm_*` / `agm_mixer_get_miid` walk, or mixer_open's
+ELEM_LIST. `agmplay` still `signal=11 fault addr 0x0`. Card-0
+`tinyplay` still `signal=9 timed_out=1`. Phone returned to
+stock `2601281407`. No attended listen.
+
+### Phase 33 shape
+
+1. Interpose `mixer_open` (O/R), `set_agm_device_media_config`
+   (D), `agm_mixer_get_miid` (I). Fill GOT from `hw_ops`
+   (not interposed). Then one bounded play+stop.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 33 (2026-08-17) — mixer_open returns; 0x0 is set_agm
+
+Image `...-240`, boot.img sha256
+`b83089ee21f01bd86609a01ed20bd3cb46a8c169b3a0af35afd250915134783f`
+(run `20260817T044013Z`). Logged:
+
+`s=68 m=115 e=1 p=8 f=558 en=0 got=0 pcm=0 so=-999`
+
+`plugin_step=D` (ASCII 68). `mixer_open` therefore returned
+(step O then P then R, overwritten by D). Crash is inside
+`set_agm_device_media_config` (first call is
+`mixer_get_ctl_by_name`, which walks ELEM_INFO). `pcm_open` and
+`agm_session_open` never ran. `agmplay` still `signal=11 fault
+addr 0x0`. GOT fill still 0 (`hw_ops` lookup). Card-0 `tinyplay`
+still `signal=9 timed_out=1`. Phone returned to stock
+`2601281407`. No attended listen.
+
+## Phase 34 (2026-08-17) — set_array entered; vendor TLV put live
+
+Image `...-241`, boot.img sha256
+`ba5412ed721dce86f6d4bd8dea5607e4019e8699840138c701dba076368b7f58`
+(run `20260817T045503Z`). Logged:
+
+`s=65 m=115 e=1 p=8 f=559 en=0 tv=0 got=0 bn=1 pcm=0 so=-999`
+
+`plugin_step=A`. `mixer_get_ctl_by_name` ran once (`bn=1`);
+`mixer_ctl_set_array` was entered. `tv=0` — no BYTES TLV slot
+was NULL, so the vendor TLV put ran and still SIGSEGV'd at
+`fault addr 0x0`. `pcm_open` not reached. Card-0 `tinyplay`
+still `signal=9 timed_out=1`. Phone returned to stock
+`2601281407`. No attended listen.
+
+### Phase 35 shape
+
+1. Always replace BYTES TLV get/put with the dummy callback.
+   Then one bounded play+stop.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 35 (2026-08-17) — dummy TLV; still 0x0 in set_array
+
+Image `...-242`, boot.img sha256
+`833c1423` (run `20260817T050452Z`). Logged `tv=4 en=8 f=588`
+`bn=1 pcm=0` still `plugin_step=A` `signal=11 fault addr 0x0`.
+Dummy TLV did not move past `mixer_ctl_set_array`. Card-0
+`tinyplay` still `signal=9 timed_out=1`. Phone returned to stock
+`2601281407`. No attended listen.
+
+### Phase 36 shape
+
+1. Always replace ctl get/put as well as BYTES TLV. Then one
+   bounded play+stop.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 36 (2026-08-17) — no SIGSEGV; pcm_open returns -32
+
+Image `...-243`, boot.img sha256
+`77a764565383192da735d8182bd962bf0565a5cc981846fa1ee85ac0ff4a313c`
+(run `20260817T052128Z`). Logged:
+
+`s=77 m=117 e=1 p=10 f=1126 en=8 tv=4 got=0 bn=9 pcm=1 so=-32`
+
+`agmplay_result status=0 signal=0 timed_out=0` is the
+expose-tool wait, not a completed play. stdout:
+
+`Backend CODEC_DMA-LPAIF_RXTX-RX-0 rate ch bit fmt : 48000, 1, 16 -1`
+`MFC not present for this graph`
+`Unable to open PCM device 100 (... Unknown error -32)`
+
+Dummy get/put unblocked `set_array` by no-op'ing every mixer
+write, so `agm_aif_set_media_config` never ran. `pcm_open` was
+reached (`pcm=1`); `agm_session_open` returned `-32`. Card-0
+`tinyplay` still `signal=9 timed_out=1`. Phone returned to stock
+`2601281407`. No attended listen.
+
+### Phase 37 shape
+
+1. Call `agm_aif_set_media_config` (and `agm_session_aif_connect`)
+   from the preload; fill mixer-plugin PLT GOT slots. Then one
+   bounded play+stop.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 37 (2026-08-17) — media config written; session_open SIGABRT
+
+Image `...-244`, boot.img sha256
+`6ac31576436eb549f42dbbe21fcf39e8f5c093fa2492a7fbe0ce31250c080616`
+(run `20260817T054629Z`). Logged:
+
+`s=67 m=117 e=1 p=9 f=1126 en=8 tv=4 got=0 bn=9 pcm=1 so=-999 plt=0 mc=0 cn=0 aif=0`
+
+`plugin_step=S`. Direct `agm_aif_set_media_config` and
+`agm_session_aif_connect` both returned 0 (`mc=0 cn=0`) for
+AIF 0 (`CODEC_DMA-LPAIF_RXTX-RX-0`). Mixer-plugin PLT was
+already populated (`plt=0`). `pcm_open` entered; vendor
+`agm_session_open` aborted before returning:
+
+`pcm_plug_open: dlopen successful for libagm_pcm_plugin.so`
+`ubsan: mul-overflow by 0x0000007f801ee964`
+`Fatal signal 6 (SIGABRT) ... pid 298 (agmplay)`
+
+`agmplay_result status=0 signal=6 timed_out=0`. Card-0
+`tinyplay` still `signal=9 timed_out=1`. Phone returned to
+stock `2601281407`. No attended listen.
+
+### Phase 38 shape
+
+1. Pin/fix the UBSAN mul-overflow in `pcm_plug_open` /
+   `agm_session_open` (do not abort). Then one bounded
+   play+stop.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 38 (2026-08-17) — UBSAN interpose missed; still SIGABRT
+
+Image `...-245`, boot.img sha256
+`14c62e1a473edb98b325737f3e915e70e8070c1e9c5173c5536434132d83882e`
+(run `20260817T060545Z`). Logged:
+
+`s=67 ... pcm=1 so=-999 plt=0 mc=0 cn=0 aif=0 ub=0`
+
+`plugin_step=S`. Same as 244: media config and connect
+succeed, then `ubsan: mul-overflow` `Fatal signal 6`.
+`ub=0` — the overflow handler is an in-DSO `bl`, not a
+PLT/`LD_PRELOAD` symbol. Card-0 `tinyplay` still
+`signal=9 timed_out=1`. Phone returned to stock
+`2601281407`. No attended listen.
+
+### Phase 39 shape
+
+1. Find the mul-overflow site in `libagm_pcm_plugin` /
+   `libagm` and clamp or skip it. Then one bounded
+   play+stop.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 39–41 (2026-08-17) — abort is not just libagm/pcm
+
+- **247** `4228f28f…`: runtime `mprotect`+RET on 6 prologues
+  (`ub=6`) still printed `ubsan: mul-overflow` + `SIGABRT`.
+  I-cache / wrong mapping; preload `ub=` counted patches, not
+  overflow events.
+- **249** `e01a291d…` (run `20260817T070925Z`):
+  `__builtin___clear_cache` pulled `__clear_cache`;
+  `agmplay` `CANNOT LINK`. Preload never ran.
+- **250** `59421940…` (run `20260817T072804Z`): inline
+  `dc cvau`/`ic ivau` (no libc). On-disk RET of libagm +
+  pcm-plugin mul handlers (initramfs verified `0xd65f03c0`).
+  Runtime `ub=0` (already RET). **Still**
+  `ubsan: mul-overflow` `signal=6` `plugin_step=S`.
+  15 other vendor DSOs still have live
+  `__ubsan_handle_*_minimal_abort` (`libar-gsl`,
+  `libagm_mixer_plugin`, `libagmmixer`, `libsndcardparser`,
+  `libar-acdb`, …).
+
+## Phase 42 (2026-08-17) — 330 lib64 handlers RET; agmplay still aborts
+
+Image `...-251`, boot.img sha256
+`cd7eee3069226c40e7eef77166a119cc535636482bd2994486a05bd73ea74d8e`
+(run `20260817T074554Z`, real audio ACM, not leftover).
+Initramfs verified 330/330 `*_minimal_abort` in `vendor/lib64`
+are `RET`. Logged:
+
+`s=67 ... pcm=1 so=-999 plt=0 mc=0 cn=0 aif=0 ub=3`
+`plugin_step=S`
+`agmplay_result status=0 signal=6 timed_out=0`
+`ubsan: mul-overflow by 0x0000007f80bb4964`
+
+`vendor/bin/agmplay` has its own 22 live
+`*_minimal_abort` exports (mul abort at `0x4694` still
+`paciasp`). The lib64-only patcher missed the executable.
+Card-0 `tinyplay` still `signal=9 timed_out=1`. Phone returned
+to stock `2601281407`. No attended listen.
+
+### Phase 43 shape
+
+1. RET-patch `vendor/bin/agmplay` abort handlers too. Then
+   one bounded play+stop.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 43 (2026-08-17) — agmplay abort patched; SIGILL
+
+Image `...-252`, boot.img sha256
+`2144475cc7614688588a3b2d433ae66aa4153b4d0ff762b0b721a89097cc0f9d`
+(run `20260817T080409Z`). 352 handlers (lib64+agmplay)
+replaced with bare `RET`. No `mul-overflow` print.
+`agmplay_result signal=4` `SIGILL ILL_ILLOPC` — PLT `br`
+requires a BTI landing. `plugin_step=S` `mc=0 cn=0`.
+tinyplay still `signal=9 timed_out=1`. Phone stock
+`2601281407`. No attended listen.
+
+### Phase 44 shape
+
+1. Write `BTI C; RET` instead of bare `RET`. Then one
+   bounded play+stop.
+2. An attended listen is still required before claiming LLP 0157 rung 11.
+
+## Phase 44 (2026-08-17) — BTI stub; SIGSEGV 0x111
+
+Image `...-253`, boot.img sha256
+`5bed91ad29b6131d2a1b72fe3f3e3bc7cfddc3aa9e681674763e38d5ce404538`
+(run `20260817T081826Z`). Initramfs agmplay/pcm-plugin
+stubs verified `bti c; ret`. No UBSAN print, no SIGILL.
+`agmplay_result status=0 signal=11 timed_out=0`
+`Fatal signal 11 (SIGSEGV) ... fault addr 0x111`
+`plugin_step=S` `pcm=1 so=-999` `mc=0 cn=0 aif=0`.
+Skipping the overflow check let `agm_session_open`
+continue into a NULL-page deref. tinyplay still
+`signal=9 timed_out=1`. Phone stock `2601281407`.
+No attended listen. Next pin: `0x111` in
+`agm_session_open` / pcm plugin (not mixer set_array).
 
 ## Reusable artifacts (committed)
 
 - `scripts/build-nothing-phone-exact-rung11-audio-from-acm163.sh`
 - `scripts/run-n-silver-rung11-audio-probe-attended.sh`
+- `scripts/stage-n-silver-rung11-agm-userspace.sh`
 - `src/phase0/nothing-builtin-init/payload/expose-rung11-n-silver-audio-probe-target.rc`
-- `expose-tool` verbs `run-tinymix` / `run-tinyplay`
+- `expose-tool` verbs `run-tinymix` / `run-tinyplay` / `run-agmplay`
+- `snd-agmplay.h` (argv + default virtual card/device 100 + intf
+  `CODEC_DMA-LPAIF_RXTX-RX-0`)
+- `snd-agm-devnodes.h` (GPR/ion/pasthru misc filter)
 - Staging on Builder 3: `/home/ccheever/expose-audio-stage` (modules + adsp-fw),
-  `/home/ccheever/tinyalsa-build` (static tinyalsa + sine).
+  `/home/ccheever/tinyalsa-build` (static tinyalsa + sine),
+  `/home/ccheever/expose-agm-stage` (bootstrap linker, plugins, libagm alias,
+  card-defs, ACDB).

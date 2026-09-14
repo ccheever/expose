@@ -1,66 +1,67 @@
-# Expose rung 11 "Sound" Phase 9: stage BT ASoC for qcom,wcn-bt, retry card.
-# Interpreted by /expose-tool, not by a shell.
+# Expose rung 11 "Sound" Phase 26: plugin open; get_card via parser dlopen.
 #
-# @ref LLP 0157#11-sound - Phase 8: stub / lpass-cdc / wcd9378 are already
-# bound; sound stays on devices_deferred with no register_card. Stock has
-# extra BT ASoC drivers (btpower, bt_fm_swr, btfm_slim_codec) and the sound
-# node has qcom,wcn-bt. This payload dumps those modules/devices, kicks
-# sound, and retries tinyplay.
+# @ref LLP 0157#11-sound - Phase 25: gsl=0; 229 get_card node=0.
 # @ref issues/20260812-rung11-audio-phase1-card-enumeration-blocked.md
 
-optional:log begin rung11 phase9 bt-asoc dump + sound retry
+optional:log begin rung11 phase26 plugin open + agmplay
 optional:sleep 4
 optional:mount-debugfs debugfs /sys/kernel/debug
 optional:write-file-line-optional fw_class_path /sys/module/firmware_class/parameters/path /lib/firmware
+optional:list-dir-optional lib_fw /lib/firmware 16 /tmp/expose-control/lib-firmware.txt
+optional:list-dir-optional rproc /sys/class/remoteproc 8 /tmp/expose-control/remoteproc.txt
+optional:read-file-chunks-optional rproc0_fw /sys/class/remoteproc/remoteproc0/firmware 128 64 /tmp/expose-control/rproc0-fw.txt
+optional:place-pd-jsn-optional pd_jsn
 optional:run-pd-mapper pd_mapper /tmp/expose-control/pd-mapper.txt
 optional:sleep 20
-
-# --- BT ASoC modules ---
-optional:list-dir-optional mod_rfkill /sys/module/rfkill 64 /tmp/expose-control/mod-rfkill.txt
-optional:list-dir-optional mod_cnss /sys/module/cnss_utils 64 /tmp/expose-control/mod-cnss.txt
-optional:list-dir-optional mod_btpower /sys/module/btpower 64 /tmp/expose-control/mod-btpower.txt
-optional:list-dir-optional mod_btfm /sys/module/btfmcodec 64 /tmp/expose-control/mod-btfm.txt
-optional:list-dir-optional mod_btfmswr /sys/module/bt_fm_swr 64 /tmp/expose-control/mod-btfmswr.txt
-optional:list-dir-optional mod_btfmslim /sys/module/btfm_slim_codec 64 /tmp/expose-control/mod-btfmslim.txt
-optional:list-dir-optional mod_slimbus /sys/module/slimbus 64 /tmp/expose-control/mod-slimbus.txt
-optional:file-grep-optional proc_bt /proc/modules btfm 8192 40 /tmp/expose-control/proc-btfm.txt
-optional:file-grep-optional proc_btp /proc/modules btpower 8192 20 /tmp/expose-control/proc-btpower.txt
-optional:file-grep-optional proc_slim /proc/modules slimbus 8192 20 /tmp/expose-control/proc-slimbus.txt
-optional:file-grep-optional proc_rfk /proc/modules rfkill 8192 20 /tmp/expose-control/proc-rfkill.txt
-
-# --- BT / slim platform devices + drivers ---
-optional:list-dir-optional bt_wcn /sys/bus/platform/devices/soc:bt_wcn6750 64 /tmp/expose-control/bt-wcn.txt
-optional:readlink-optional bt_wcn_drv /sys/bus/platform/devices/soc:bt_wcn6750/driver /tmp/expose-control/bt-wcn-drv.txt 256
-optional:list-dir-optional slim_dev /sys/bus/platform/devices/6c40000.slim 64 /tmp/expose-control/slim-dev.txt
-optional:readlink-optional slim_drv /sys/bus/platform/devices/6c40000.slim/driver /tmp/expose-control/slim-drv.txt 256
-optional:list-dir-optional drv_btfmswr /sys/bus/platform/drivers/bt_fm_swr 64 /tmp/expose-control/drv-btfmswr.txt
-optional:list-dir-optional drv_btfmslim /sys/bus/platform/drivers/btfm_slim_codec 64 /tmp/expose-control/drv-btfmslim.txt
-optional:list-dir-optional drv_btpower /sys/bus/platform/drivers/btpower 64 /tmp/expose-control/drv-btpower.txt
-optional:list-dir-optional drv_btfmcodec /sys/bus/platform/drivers/btfmcodec 64 /tmp/expose-control/drv-btfmcodec.txt
-
-# --- sound + deferred ---
-optional:readlink-optional sound_driver /sys/bus/platform/devices/soc:spf_core_platform:sound/driver /tmp/expose-control/sound-driver.txt 256
-optional:read-file-chunks-optional deferred /sys/kernel/debug/devices_deferred 2048 96 /tmp/expose-control/devices-deferred.txt
-optional:kmsg-grep-optional kmsg_defer deferred 16384 20 /tmp/expose-control/kmsg-defer.txt
-optional:kmsg-grep-optional kmsg_btfm btfm 16384 40 /tmp/expose-control/kmsg-btfm.txt
-optional:kmsg-grep-optional kmsg_btpower btpower 16384 20 /tmp/expose-control/kmsg-btpower.txt
-optional:kmsg-grep-optional kmsg_unknown Unknown 16384 40 /tmp/expose-control/kmsg-unknown.txt
 
 optional:write-file-text-optional drv_ovr /sys/bus/platform/devices/soc:spf_core_platform:sound/driver_override sun-asoc-snd
 optional:write-file-text-optional probe_sound /sys/bus/platform/drivers_probe soc:spf_core_platform:sound
 optional:sleep 8
 
 optional:readlink-optional sound_driver_post /sys/bus/platform/devices/soc:spf_core_platform:sound/driver /tmp/expose-control/sound-driver-post.txt 256
-optional:list-dir-optional sun_drv_post /sys/bus/platform/drivers/sun-asoc-snd 64 /tmp/expose-control/sun-drv-post.txt
-optional:read-file-chunks-optional deferred_post /sys/kernel/debug/devices_deferred 2048 96 /tmp/expose-control/devices-deferred-post.txt
-optional:kmsg-grep-optional kmsg_regcard register_card 16384 20 /tmp/expose-control/kmsg-regcard.txt
-optional:kmsg-grep-optional kmsg_dailink dailink 16384 20 /tmp/expose-control/kmsg-dailink.txt
-
-optional:list-dir-optional dev_snd /dev/snd 128 /tmp/expose-control/dev-snd.txt
 optional:read-file-chunks-optional asound_cards /proc/asound/cards 2048 120 /tmp/expose-control/asound-cards.txt
 optional:read-file-chunks-optional asound_pcm /proc/asound/pcm 2048 120 /tmp/expose-control/asound-pcm.txt
-optional:run-tinymix amix_dump - - /tmp/expose-control/tinymix-dump.txt
-optional:run-tinyplay aplay_c0d0 /expose-sine.wav 0 0 /tmp/expose-control/tinyplay-c0d0.txt
-optional:run-tinyplay aplay_c0d1 /expose-sine.wav 0 1 /tmp/expose-control/tinyplay-c0d1.txt
-optional:run-tinyplay aplay_c0d12 /expose-sine.wav 0 12 /tmp/expose-control/tinyplay-c0d12.txt
-optional:log done rung11 phase9 bt-asoc dump + sound retry
+optional:create-snd-nodes-optional snd_nodes
+optional:list-dir-optional dev_snd /dev/snd 128 /tmp/expose-control/dev-snd.txt
+optional:read-file-chunks-optional pcm0p_info /proc/asound/card0/pcm0p/info 1024 96 /tmp/expose-control/pcm0p-info.txt
+optional:read-file-chunks-optional pcm1p_info /proc/asound/card0/pcm1p/info 1024 96 /tmp/expose-control/pcm1p-info.txt
+optional:run-tinypcminfo pcminfo_d0 0 0 /tmp/expose-control/pcminfo-d0.txt
+optional:run-tinypcminfo pcminfo_d1 0 1 /tmp/expose-control/pcminfo-d1.txt
+optional:run-tinypcminfo pcminfo_d2 0 2 /tmp/expose-control/pcminfo-d2.txt
+optional:run-tinymix amix_contents contents - /tmp/expose-control/tinymix-contents.txt
+optional:apply-speaker-mixer-optional speaker_apply /tmp/expose-control/speaker-apply.txt
+optional:run-tinyplay aplay_st_d0 /expose-sine-stereo.wav 0 0 /tmp/expose-control/tinyplay-st-d0.txt
+optional:list-dir-optional sys_class_misc /sys/class/misc 64 /tmp/expose-control/sys-class-misc.txt
+optional:list-dir-optional sys_class_pasthru /sys/class/aud_pasthru_adsp 16 /tmp/expose-control/sys-class-pasthru.txt
+optional:list-dir-optional sys_class_ion /sys/class/msm_audio_ion 16 /tmp/expose-control/sys-class-ion.txt
+optional:list-dir-optional sys_class_ion_cma /sys/class/msm_audio_ion_cma 16 /tmp/expose-control/sys-class-ion-cma.txt
+optional:create-dma-heap-nodes-optional dma_heap
+optional:create-audio-misc-nodes-optional audio_misc
+optional:list-dir-optional dma_heap_dev /dev/dma_heap 32 /tmp/expose-control/dma-heap.txt
+optional:wait-path-optional pasthru_dev /dev/aud_pasthru_adsp 1
+optional:wait-path-optional ion_dev /dev/msm_audio_ion 1
+optional:wait-path-optional ion_cma_dev /dev/msm_audio_ion_cma 1
+optional:wait-path-optional agm_linker /system/bin/linker64 1
+optional:wait-path-optional agm_bin /vendor/bin/agmplay 1
+optional:wait-path-optional agm_carddefs /vendor/etc/card-defs.xml 1
+optional:wait-path-optional agm_init_so /vendor/lib64/libexpose-agm-init.so 1
+optional:wait-path-optional acdb_top /vendor/etc/acdbdata/QRD_kera_acdb_cal.acdb 1
+optional:place-acdb-optional acdb_place /proc/asound/cards
+optional:list-dir-optional vendor_acdb /vendor/etc/acdbdata 16 /tmp/expose-control/vendor-acdb.txt
+optional:list-dir-optional vendor_acdb_long /vendor/etc/acdbdata/kera-qrd-snd-card 8 /tmp/expose-control/vendor-acdb-long.txt
+optional:list-dir-optional vendor_acdb_kera /vendor/etc/acdbdata/kera_qrd 8 /tmp/expose-control/vendor-acdb-kera.txt
+optional:list-dir-optional vendor_bin /vendor/bin 32 /tmp/expose-control/vendor-bin.txt
+optional:read-file-chunks-optional card_state_before /sys/kernel/snd_card/card_state 64 32 /tmp/expose-control/card-state-before.txt
+optional:write-file-text-optional card_state_on /sys/kernel/snd_card/card_state 1
+optional:read-file-chunks-optional card_state_after /sys/kernel/snd_card/card_state 64 32 /tmp/expose-control/card-state-after.txt
+optional:read-file-chunks-optional pd_mapper_out /tmp/expose-control/pd-mapper.txt 2048 120 /tmp/expose-control/pd-mapper-copy.txt
+optional:place-pd-jsn-optional pd_jsn2
+optional:run-pd-mapper pd_mapper2 /tmp/expose-control/pd-mapper2.txt
+optional:sleep 5
+optional:read-file-chunks-optional pd_mapper2_out /tmp/expose-control/pd-mapper2.txt 2048 120 /tmp/expose-control/pd-mapper2-copy.txt
+optional:run-agmplay aplay_agm /expose-sine.wav 100 100 CODEC_DMA-LPAIF_RXTX-RX-0 /tmp/expose-control/agmplay.txt
+optional:read-file-chunks-optional agm_init_log /tmp/expose-control/agm-init.txt 256 120 /tmp/expose-control/agm-init-copy.txt
+optional:read-file-chunks-optional plugin_open_log /tmp/expose-control/plugin-open.txt 256 120 /tmp/expose-control/plugin-open-copy.txt
+optional:read-file-chunks-optional plugin_step_log /tmp/expose-control/plugin-step.txt 32 32 /tmp/expose-control/plugin-step-copy.txt
+optional:list-dir-optional data_acdb /data/vendor/audio/acdbdata 8 /tmp/expose-control/data-acdb.txt
+optional:log done rung11 phase26 plugin open + agmplay

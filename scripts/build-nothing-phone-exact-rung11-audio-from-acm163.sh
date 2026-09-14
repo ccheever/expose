@@ -1,16 +1,14 @@
 #!/bin/bash
-# Expose OS - rung 11 "Sound" Phase 9: same 210 closure plus the BT ASoC
-# modules stock uses for qcom,wcn-bt (rfkill + cnss_utils + btpower +
-# slimbus + slim-ngd + btfm_slim_codec + bt_fm_swr). Phase 8 showed stub /
-# lpass-cdc / wcd9378 already bound; the card still EPROBE_DEFERs.
+# Expose OS - rung 11 "Sound" Phase 45: sess_pool GOT + sentinel
+# (image 253: BTI C+RET; session_open SIGSEGV fault 0x111).
 #
 # @ref LLP 0157#11-sound - card enumeration is expected; the first success
-# condition is one bounded speaker tone. This image only PROBES: it loads the
-# ordered vendor closure (smp2p ahead of qcom_q6v5_pas, the AudioReach DLKMs
-# appended), stages the ADSP firmware, and runs tinymix/tinyplay. It does not
-# attempt the vendor AGM/PAL/GSL userspace.
+# condition is one bounded speaker tone. This image PROBES: it loads the
+# ordered vendor closure, stages ADSP firmware, runs tinymix/tinyplay, then
+# runs stock agmplay on the virtual AGM card so the plugin can author the
+# graph without binder agmservice.
 # @ref issues/20260812-rung11-audio-phase1-card-enumeration-blocked.md -
-# AudioReach/ACDB is the tracked next boundary if bare tinyplay opens silently.
+# AudioReach graph metadata is the live wall after a formatted tinyplay write.
 # @ref docs/nothing-phone-usb-host-static-findings.md - reuse the proven ADSP
 # recipe (runs 158-159): smp2p + qcom_q6v5_pas + staged adsp.mdt -> remoteproc up.
 # @ref docs/nothing-rung1-boot-failure-investigation.md - inherit the acm-163
@@ -33,7 +31,7 @@ BASE_INIT_SOURCE_COMMIT="c2b5bcecdefbbb0b215599554605aefeca97a93d"
 BASE_INIT_SOURCE_SHA256="12edc66f693204c854ae46133544c3a83a6553c8808eed4aa6cfae234b3be871"
 BASE_INIT_BINARY_SHA256="f8311a6e9005f18534cbf2f76a5eb6de2cae8f4ffb49834890bc90c4172d762a"
 BASE_MODULE_LIST_SHA256="98cd850a5932744319db1f4faf4444a1eaf7be235aba3c2319fdaceb03c10495"
-EXPOSE_INIT_TAG="exactphone-n-silver-rung11-audio-from-acm163-211"
+EXPOSE_INIT_TAG="exactphone-n-silver-rung11-audio-from-acm163-254"
 
 # The COMPLETE AudioReach DLKM closure appended after the inherited closure, in
 # the vendor's own modules.load order (2603231635 vendor_dlkm). Phase 1a proved
@@ -66,8 +64,9 @@ AUDIO_DLKM_APPEND=(
 SMP2P_INSERT=( smp2p.ko smp2p_sleepstate.ko )
 
 BUILD_ROOT="${EXPOSE_BUILD_ROOT:-/home/ccheever/expose-build}"
-OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-rung11-audio-from-acm163-211}"
+OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-rung11-audio-from-acm163-254}"
 AUDIO_STAGE="${AUDIO_STAGE:-/home/ccheever/expose-audio-stage}"
+AGM_STAGE="${AGM_STAGE:-/home/ccheever/expose-agm-stage}"
 TINYALSA_DIR="${TINYALSA_DIR:-/home/ccheever/tinyalsa-build}"
 AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
 REPO_ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -111,7 +110,65 @@ require_file "$PAYLOAD"
 require_file "$TOOL_SOURCE"
 for t in tinyplay tinymix tinycap; do require_file "$TINYALSA_DIR/$t"; done
 require_file "$TINYALSA_DIR/expose-sine.wav"
+require_file "$REPO_ROOT/src/phase0/nothing-builtin-init/payload/snd-speaker-controls.h"
+require_file "$REPO_ROOT/src/phase0/nothing-builtin-init/payload/snd-agmplay.h"
+require_file "$REPO_ROOT/src/phase0/nothing-builtin-init/payload/snd-agm-devnodes.h"
+require_file "$REPO_ROOT/src/phase0/nothing-builtin-init/payload/snd-agm-servreg.h"
 require_file "$PD_MAPPER"
+require_file "$AGM_STAGE/system/bin/linker64"
+require_file "$AGM_STAGE/system/lib64/libc.so"
+require_file "$AGM_STAGE/system/lib64/libm.so"
+require_file "$AGM_STAGE/system/lib64/libdl.so"
+require_file "$AGM_STAGE/system/lib64/libdl_android.so"
+require_file "$AGM_STAGE/system/lib64/ld-android.so"
+require_file "$AGM_STAGE/vendor/bin/agmplay"
+require_file "$AGM_STAGE/vendor/lib64/libagm.so"
+require_file "$AGM_STAGE/vendor/lib64/libagmclient.so"
+require_file "$AGM_STAGE/vendor/lib64/libagm_mixer_plugin.so"
+require_file "$AGM_STAGE/vendor/lib64/libagm_pcm_plugin.so"
+require_file "$AGM_STAGE/vendor/lib64/libsndcardparser.so"
+require_file "$AGM_STAGE/vendor/lib64/libar-gsl.so"
+require_file "$AGM_STAGE/vendor/etc/backend_conf.xml"
+require_file "$AGM_STAGE/vendor/etc/card-defs.xml"
+require_file "$AGM_STAGE/vendor/etc/acdbdata/kera_qrd/QRD_kera_acdb_cal.acdb"
+require_file "$AGM_STAGE/vendor/etc/acdbdata/QRD_kera_acdb_cal.acdb"
+require_file "$AGM_STAGE/vendor/etc/acdbdata/QRD_kera_workspaceFileXml.qwsp"
+require_file "$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-agm-init-ctor.c"
+[ ! -L "$AGM_STAGE/system/bin/linker64" ] ||
+    die "AGM linker64 must be the bootstrap file, not an APEX symlink"
+file "$AGM_STAGE/vendor/bin/agmplay" | grep -q 'ARM aarch64' ||
+    die "agmplay is not aarch64"
+grep -Fq 'name="CODEC_DMA-LPAIF_RXTX-RX-0"' \
+    "$AGM_STAGE/vendor/etc/backend_conf.xml" ||
+    die "staged backend_conf.xml is missing the speaker RX backend"
+grep -Fq 'libagm_mixer_plugin.so' "$AGM_STAGE/vendor/etc/card-defs.xml" ||
+    die "staged card-defs.xml is missing the AGM mixer plugin"
+cmp -s "$AGM_STAGE/vendor/lib64/libagm.so" \
+    "$AGM_STAGE/vendor/lib64/libagmclient.so" ||
+    die "libagmclient must be the in-process libagm alias"
+# Stereo 48 kHz sine: CODEC_DMA FEs reject the original mono WAV on write.
+python3 "$REPO_ROOT/scripts/write_expose_sine_wav.py" \
+    --channels 2 --rate 48000 --duration 0.5 \
+    "$TINYALSA_DIR/expose-sine-stereo.wav"
+require_file "$TINYALSA_DIR/expose-sine-stereo.wav"
+# tinypcminfo dumps FE rate/channel/period bounds before tinyplay.
+if [ ! -x "$TINYALSA_DIR/tinypcminfo" ]; then
+    "$AARCH64_CC" -static -Os -s \
+        -I"$TINYALSA_DIR/tinyalsa/include" \
+        -o "$TINYALSA_DIR/tinypcminfo" \
+        "$TINYALSA_DIR/tinyalsa/utils/tinypcminfo.c" \
+        "$TINYALSA_DIR/tinyalsa/src/limits.c" \
+        "$TINYALSA_DIR/tinyalsa/src/pcm.c" \
+        "$TINYALSA_DIR/tinyalsa/src/pcm_hw.c" \
+        "$TINYALSA_DIR/tinyalsa/src/pcm_plugin.c" \
+        "$TINYALSA_DIR/tinyalsa/src/mixer.c" \
+        "$TINYALSA_DIR/tinyalsa/src/mixer_hw.c" \
+        "$TINYALSA_DIR/tinyalsa/src/mixer_plugin.c" \
+        "$TINYALSA_DIR/tinyalsa/src/snd_card_plugin.c"
+fi
+require_file "$TINYALSA_DIR/tinypcminfo"
+file "$TINYALSA_DIR/tinypcminfo" | grep -q 'ARM aarch64' ||
+    die "tinypcminfo is not aarch64"
 file "$PD_MAPPER" | grep -q 'ARM aarch64' || die "pd-mapper is not aarch64"
 file "$PD_MAPPER" | grep -q 'statically linked' || die "pd-mapper is not static"
 require_file "$AUDIO_STAGE/adsp-fw/adsp.mdt"
@@ -179,6 +236,7 @@ file "$NEW_ROOT/expose-init" | grep -q 'statically linked' ||
 # run-tinyplay probe verbs. Not pinned: this is the artifact under test.
 "$AARCH64_CC" -static -Os -s -Wall -Wextra \
     -DEXPOSE_ENABLE_PMSG_EVIDENCE=1 \
+    -I"$(dirname "$TOOL_SOURCE")" \
     -o "$NEW_ROOT/expose-tool" "$TOOL_SOURCE"
 file "$NEW_ROOT/expose-tool" | grep -q 'ARM aarch64' ||
     die "expose-tool is not aarch64"
@@ -189,8 +247,88 @@ install -m 0644 "$PAYLOAD" "$NEW_ROOT/expose-rc"
 install -m 0755 "$TINYALSA_DIR/tinyplay" "$NEW_ROOT/expose-tinyplay"
 install -m 0755 "$TINYALSA_DIR/tinymix" "$NEW_ROOT/expose-tinymix"
 install -m 0755 "$TINYALSA_DIR/tinycap" "$NEW_ROOT/expose-tinycap"
+install -m 0755 "$TINYALSA_DIR/tinypcminfo" "$NEW_ROOT/expose-tinypcminfo"
 install -m 0644 "$TINYALSA_DIR/expose-sine.wav" "$NEW_ROOT/expose-sine.wav"
+install -m 0644 "$TINYALSA_DIR/expose-sine-stereo.wav" "$NEW_ROOT/expose-sine-stereo.wav"
 install -m 0755 "$PD_MAPPER" "$NEW_ROOT/expose-pd-mapper"
+# In-process AGM plugin closure: bootstrap linker, virtual-card plugins,
+# libagm installed as libagmclient, card-defs, backend_conf, ACDB.
+mkdir -p "$NEW_ROOT/system" "$NEW_ROOT/vendor"
+cp -a "$AGM_STAGE/system/." "$NEW_ROOT/system/"
+cp -a "$AGM_STAGE/vendor/." "$NEW_ROOT/vendor/"
+chmod 0755 "$NEW_ROOT/system/bin/linker64" "$NEW_ROOT/vendor/bin/agmplay"
+# Image 247: runtime RET-patch reported ub=6 but the in-DSO handler
+# still printed mul-overflow and aborted (I-cache / wrong mapping).
+# Bake RET over the known paciasp prologues so the shipped DSOs
+# cannot abort on mul-overflow.
+python3 - "$NEW_ROOT" <<'PY'
+import os
+import struct
+import subprocess
+import sys
+
+root = sys.argv[1]
+bti_ret = struct.pack("<II", 0xD503245F, 0xD65F03C0)
+paciasp = 0xD503233F
+bare_ret = 0xD65F03C0
+n = 0
+search_dirs = (
+    os.path.join(root, "vendor/lib64"),
+    os.path.join(root, "vendor/bin"),
+)
+for libdir in search_dirs:
+    if not os.path.isdir(libdir):
+        continue
+    for name in sorted(os.listdir(libdir)):
+        path = os.path.join(libdir, name)
+        if not os.path.isfile(path):
+            continue
+        if not (name.endswith(".so") or name == "agmplay"):
+            continue
+        try:
+            nm = subprocess.check_output(["nm", "-D", path], text=True)
+        except subprocess.CalledProcessError:
+            continue
+        offs = []
+        for line in nm.splitlines():
+            if " U " in line:
+                continue
+            if "minimal_abort" not in line:
+                continue
+            parts = line.split()
+            if len(parts) < 3 or parts[1] not in ("T", "t"):
+                continue
+            offs.append(int(parts[0], 16))
+        if not offs:
+            continue
+        with open(path, "r+b") as fh:
+            data = fh.read()
+            for off in offs:
+                if off + 8 > len(data):
+                    continue
+                cur = struct.unpack_from("<I", data, off)[0]
+                if cur != paciasp and cur != bare_ret:
+                    continue
+                fh.seek(off)
+                fh.write(bti_ret)
+                n += 1
+print("patched ubsan abort handlers to ret count=%d" % n)
+# 330 from vendor/lib64 plus agmplay's 22.
+if n < 350:
+    sys.exit("patched too few ubsan abort handlers: %d" % n)
+PY
+# libc-free constructor .so: bionic linker loads it via LD_PRELOAD and
+# resolves agm_init from libagm.so (also aliased as libagmclient.so).
+"$AARCH64_CC" -shared -fPIC -nostdlib -fno-stack-protector \
+    -Wl,--hash-style=both -Wl,-soname,libexpose-agm-init.so \
+    -Wl,-rpath,/vendor/lib64 \
+    -L"$AGM_STAGE/vendor/lib64" -L"$AGM_STAGE/system/lib64" \
+    -Wl,--no-as-needed -lagm -lar-gpr -ldl -Wl,--as-needed \
+    -o "$NEW_ROOT/vendor/lib64/libexpose-agm-init.so" \
+    "$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-agm-init-ctor.c"
+file "$NEW_ROOT/vendor/lib64/libexpose-agm-init.so" | grep -q 'ARM aarch64' ||
+    die "libexpose-agm-init.so is not aarch64"
+require_file "$NEW_ROOT/vendor/etc/acdbdata/QRD_kera_acdb_cal.acdb"
 mkdir -p "$NEW_ROOT/expose-extra-modules"
 install -m 0644 "$AUDIO_STAGE/modules/qti-fixed-regulator.ko" \
     "$NEW_ROOT/expose-extra-modules/qti-fixed-regulator.ko"
@@ -242,6 +380,8 @@ module_list_sha256="$(sha256sum "$NEW_ROOT/expose-modules.load" | awk '{ print $
         "$TINYALSA_DIR/tinycap" \
         "$TINYALSA_DIR/expose-sine.wav" \
         "$AUDIO_STAGE/adsp-fw/adsp.mdt" \
+        "$NEW_ROOT/vendor/bin/agmplay" \
+        "$NEW_ROOT/system/bin/linker64" \
         "$NEW_ROOT/expose-modules.load"
 } >"$OUTPUT_DIR/integration-evidence/integration-inputs.sha256"
 
