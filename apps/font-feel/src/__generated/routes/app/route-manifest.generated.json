@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "sourceRoot": "app",
+  "generator": {
+    "name": "route-registry-gen",
+    "llp": "RFC 0494 R-A"
+  },
+  "authority": true,
+  "routes": [
+    {
+      "routeId": "app/index.tsx",
+      "name": "index",
+      "kind": "route",
+      "pattern": "/",
+      "params": [],
+      "score": 0,
+      "layoutIds": [],
+      "slot": null,
+      "owner": {
+        "tier": "react",
+        "module": "index.tsx",
+        "export": "default"
+      },
+      "platforms": [
+        "unsuffixed"
+      ],
+      "platformSplitReason": null,
+      "profiles": [],
+      "webOnly": false,
+      "coreProfile": true,
+      "presentation": null,
+      "readiness": null,
+      "agentCapabilities": []
+    }
+  ],
+  "index": {
+    "coreProfileId": "app",
+    "profiles": [],
+    "webOnlyRouteIds": [],
+    "owners": [
+      {
+        "pattern": "/",
+        "routeId": "app/index.tsx",
+        "owner": {
+          "kind": "core"
+        }
+      }
+    ],
+    "driftWarnings": []
+  },
+  "admission": {
+    "overlay": [
+      "routes[].pattern",
+      "routes[].params",
+      "routes[].score",
+      "routes[].kind",
+      "routes[].name",
+      "routes[].layoutIds",
+      "routes[].slot",
+      "routes[].platforms",
+      "routes[].platformSplitReason",
+      "routes[].profiles",
+      "routes[].webOnly",
+      "routes[].coreProfile",
+      "routes[].presentation",
+      "routes[].readiness",
+      "routes[].agentCapabilities",
+      "index.*"
+    ],
+    "securityBearing": [
+      "routes[].owner.*",
+      "sourceRoot",
+      "schemaVersion"
+    ]
+  }
+}

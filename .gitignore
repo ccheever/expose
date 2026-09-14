@@ -156,6 +156,7 @@ vite.config.ts.timestamp-*
 
 # Font workspace artifacts
 vendor/inter/
+vendor/source-serif/
 fonts/exposure-sans/build/
 fonts/exposure-sans/harness/
 fonts/exposure-sans/anchors/

@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2022", "DOM"],
+    "jsx": "react-jsx",
+    // The program includes source-linked @exact/* packages. `typecheck`
+    // filters its diagnostics by app ownership; `typecheck:all` reports the
+    // complete graph.
+    "strict": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "types": ["vite/client", "node"],
+    "paths": {
+      "exact": ["./node_modules/@exact/runtime/src/index.ts"],
+      "exact/app": ["./node_modules/@exact/runtime/src/app-surface.tsx"],
+      "exact/uploads": ["./node_modules/@exact/runtime/src/runtime/uploads/index.ts"],
+      "exact/dom-viewport": ["./node_modules/@exact/runtime/src/dom-viewport-entry.ts"]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx"
+  ]
+}
