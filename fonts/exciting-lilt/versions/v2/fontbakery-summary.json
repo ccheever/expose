@@ -1,0 +1,21 @@
+{
+  "tool": "FontBakery 0.12.10 (repository-pinned)",
+  "command": "fontbakery check-universal --no-progress --loglevel WARN fonts/exciting-lilt/ExcitingLilt-Bold.ttf",
+  "exit_code": 1,
+  "counts": {
+    "ERROR": "0",
+    "FATAL": "0",
+    "FAIL": "1",
+    "WARN": "3",
+    "INFO": "2",
+    "SKIP": "36",
+    "PASS": "65"
+  },
+  "nonpassing_checks": {
+    "com.google.fonts/check/alt_caron": "WARN",
+    "com.google.fonts/check/contour_count": "WARN",
+    "com.google.fonts/check/fontbakery_version": "FAIL",
+    "com.google.fonts/check/soft_hyphen": "WARN"
+  },
+  "font_sha256": "93ae1a855b72f7b5434f456f7b18b9fbe442ae52ab56d92930478a083bbe43f6"
+}

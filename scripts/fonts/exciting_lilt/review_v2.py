@@ -21,7 +21,7 @@ sys.path.insert(0,str(proof.ROOT/'scripts/fonts/exciting'))
 import gates
 import render_harness
 
-OUT=proof.OUT
+OUT=proof.OUT/'versions/v2'
 
 
 def sections(path,y):
@@ -50,9 +50,9 @@ def kerning_xml(face):
 
 
 def measure():
-    before=TTFont(proof.V1);after=TTFont(proof.LILT)
+    before=TTFont(proof.V1);after=TTFont(proof.V2)
     report={'before_sha256':hashlib.sha256(proof.V1.read_bytes()).hexdigest(),
-            'after_sha256':hashlib.sha256(proof.LILT.read_bytes()).hexdigest(),
+            'after_sha256':hashlib.sha256(proof.V2.read_bytes()).hexdigest(),
             'scanline_y':274,'joins':{},'flare':{}}
     for char in 'bdpqg':
         pair=[]
@@ -119,12 +119,12 @@ def comparison():
     im=Image.new('RGB',(1600,1670),proof.PAPER);d=ImageDraw.Draw(im)
     def text(x,y,s,size=22,face='sans',color=proof.INK,weight=400):
         proof.shaped_text(im,x,y,s,size,face,color,weight)
-    text(55,60,'Exciting Lilt / drawing review 02',32,'lilt')
+    text(55,60,'Exciting Lilt / drawing review 02',32,'v2')
     text(55,105,'Open joins, a visible flare, and more room in the everyday letters.',22)
     text(55,166,'V1 / ORIGINAL',15,weight=600)
     text(825,166,'V2 / REDRAWN',15,weight=600)
     d.line((800,145,800,1450),fill='#cbd1c1',width=1)
-    for x,face in [(55,'v1'),(825,'lilt')]:
+    for x,face in [(55,'v1'),(825,'v2')]:
         text(x,266,'b d p q g',94,face)
         text(x,370,'n m h u r',84,face)
         text(x,465,'a c e s',84,face)
@@ -154,7 +154,7 @@ def shipping():
         td=Path(td);jobs=[];rows=[]
         for polarity in ('dark','light'):
             for size in (17,24,32,48):
-                for label,path in [('v1',proof.V1),('v2',proof.LILT)]:
+                for label,path in [('v1',proof.V1),('v2',proof.V2)]:
                     output=td/f'{len(jobs)}.ppm'
                     jobs.append({'font':str(path),'text':'bdpqg  nmhru  a c e s  rn m',
                                  'size_px':size,'polarity':polarity,'padding_px':8,'out':str(output)})

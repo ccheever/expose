@@ -1,0 +1,332 @@
+{
+  "before_sha256": "93ae1a855b72f7b5434f456f7b18b9fbe442ae52ab56d92930478a083bbe43f6",
+  "after_sha256": "b34b7225102717cb73cdba387703aefebdff912eaa8dfc4d7888821025549781",
+  "free_terminals": {
+    "H": {
+      "waist_y": 274,
+      "end_y": 710,
+      "v2": {
+        "waist": 112.13,
+        "end": 166.39
+      },
+      "v3": {
+        "waist": 110.0,
+        "end": 149.92
+      }
+    },
+    "n": {
+      "waist_y": 274,
+      "end_y": 6,
+      "v2": {
+        "waist": 109.75,
+        "end": 165.45
+      },
+      "v3": {
+        "waist": 110.0,
+        "end": 149.92
+      }
+    },
+    "m": {
+      "waist_y": 274,
+      "end_y": 6,
+      "v2": {
+        "waist": 110.0,
+        "end": 165.45
+      },
+      "v3": {
+        "waist": 110.0,
+        "end": 149.92
+      }
+    },
+    "h": {
+      "waist_y": 274,
+      "end_y": 6,
+      "v2": {
+        "waist": 112.78,
+        "end": 166.57
+      },
+      "v3": {
+        "waist": 110.0,
+        "end": 149.92
+      }
+    },
+    "r": {
+      "waist_y": 274,
+      "end_y": 6,
+      "v2": {
+        "waist": 109.78,
+        "end": 165.37
+      },
+      "v3": {
+        "waist": 110.0,
+        "end": 149.92
+      }
+    },
+    "i": {
+      "waist_y": 274,
+      "end_y": 542,
+      "v2": {
+        "waist": 110.0,
+        "end": 165.49
+      },
+      "v3": {
+        "waist": 110.0,
+        "end": 149.92
+      }
+    },
+    "l": {
+      "waist_y": 300,
+      "end_y": 734,
+      "v2": {
+        "waist": 126.0,
+        "end": 126.0
+      },
+      "v3": {
+        "waist": 110.0,
+        "end": 149.92
+      }
+    },
+    "j": {
+      "waist_y": 300,
+      "end_y": 542,
+      "v2": {
+        "waist": 127.0,
+        "end": 127.0
+      },
+      "v3": {
+        "waist": 110.0,
+        "end": 149.92
+      }
+    },
+    "f": {
+      "waist_y": 274,
+      "end_y": 6,
+      "v2": {
+        "waist": 126.0,
+        "end": 126.0
+      },
+      "v3": {
+        "waist": 110.0,
+        "end": 149.92
+      }
+    },
+    "P": {
+      "waist_y": 128,
+      "end_y": 6,
+      "v2": {
+        "waist": 130.0,
+        "end": 130.0
+      },
+      "v3": {
+        "waist": 110.0,
+        "end": 149.92
+      }
+    },
+    "R": {
+      "waist_y": 128,
+      "end_y": 6,
+      "v2": {
+        "waist": 130.0,
+        "end": 130.0
+      },
+      "v3": {
+        "waist": 110.0,
+        "end": 149.92
+      }
+    },
+    "J": {
+      "waist_y": 588,
+      "end_y": 710,
+      "v2": {
+        "waist": 130.0,
+        "end": 130.0
+      },
+      "v3": {
+        "waist": 114.0,
+        "end": 153.92
+      }
+    },
+    "U": {
+      "waist_y": 350,
+      "end_y": 710,
+      "v2": {
+        "waist": 133.0,
+        "end": 133.0
+      },
+      "v3": {
+        "waist": 110.0,
+        "end": 149.92
+      }
+    },
+    "M": {
+      "waist_y": 200,
+      "end_y": 6,
+      "v2": {
+        "waist": 124.0,
+        "end": 124.0
+      },
+      "v3": {
+        "waist": 110.0,
+        "end": 149.92
+      }
+    },
+    "N": {
+      "waist_y": 200,
+      "end_y": 6,
+      "v2": {
+        "waist": 127.0,
+        "end": 127.0
+      },
+      "v3": {
+        "waist": 110.0,
+        "end": 149.92
+      }
+    },
+    "4": {
+      "waist_y": 350,
+      "end_y": 710,
+      "v2": {
+        "waist": 122.0,
+        "end": 122.0
+      },
+      "v3": {
+        "waist": 106.0,
+        "end": 145.92
+      }
+    }
+  },
+  "attached_transitions": {
+    "B": {
+      "waist_y": 208,
+      "transition_y": 110,
+      "v2": {
+        "waist": 128.0,
+        "transition": 128.0
+      },
+      "v3": {
+        "waist": 112.0,
+        "transition": 118.28
+      }
+    },
+    "D": {
+      "waist_y": 358,
+      "transition_y": 110,
+      "v2": {
+        "waist": 132.0,
+        "transition": 132.0
+      },
+      "v3": {
+        "waist": 112.0,
+        "transition": 119.51
+      }
+    },
+    "a": {
+      "waist_y": 224,
+      "transition_y": 170,
+      "v2": {
+        "waist": 128.0,
+        "transition": 138.38
+      },
+      "v3": {
+        "waist": 114.25,
+        "transition": 123.42
+      }
+    },
+    "t": {
+      "waist_y": 274,
+      "transition_y": 688,
+      "v2": {
+        "waist": 125.0,
+        "transition": 125.0
+      },
+      "v3": {
+        "waist": 109.0,
+        "transition": 129.25
+      }
+    },
+    "1": {
+      "waist_y": 300,
+      "transition_y": 125,
+      "v2": {
+        "waist": 130.0,
+        "transition": 130.0
+      },
+      "v3": {
+        "waist": 114.0,
+        "transition": 133.64
+      }
+    }
+  },
+  "joins": {
+    "b": {
+      "join": 108.0,
+      "far_side": 128.0
+    },
+    "d": {
+      "join": 108.0,
+      "far_side": 128.0
+    },
+    "p": {
+      "join": 108.0,
+      "far_side": 128.0
+    },
+    "q": {
+      "join": 108.0,
+      "far_side": 128.0
+    },
+    "g": {
+      "join": 110.0,
+      "far_side": 128.0
+    }
+  },
+  "retained_repairs": "Open bowl joins, -12 g bowl, balanced S, continuous k/K/R/G; attached accents union cleanly.",
+  "u": {
+    "difference_from_rotated_n_units2": 13377.5,
+    "lower_right_at_y100": {
+      "v2": 160.67,
+      "v3": 178.63
+    }
+  },
+  "a_spacing": {
+    "v2": {
+      "advance": 635,
+      "right_sidebearing": 13.0,
+      "an_horizontal_ink_gap": 43.0
+    },
+    "v3": {
+      "advance": 650,
+      "right_sidebearing": 36.0,
+      "an_horizontal_ink_gap": 76.0
+    }
+  },
+  "preserved_outlines": "02356789:ceosQ@$§",
+  "coverage_and_kerning": "Identical to v2; regenerated mark anchors and a-family advances.",
+  "clocks": {
+    "status": "PASS",
+    "times": 1440,
+    "pair_combinations": 121,
+    "advance_units": 2894
+  },
+  "phase_counter_minima": {
+    "o": {
+      "dark": 23,
+      "light": 23
+    },
+    "e": {
+      "dark": 10,
+      "light": 10
+    },
+    "A": {
+      "dark": 7,
+      "light": 7
+    },
+    "B": {
+      "dark": 13,
+      "light": 13
+    },
+    "8": {
+      "dark": 11,
+      "light": 11
+    }
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "out": "renderer-ladder.png",
+  "rows": [
+    {
+      "label": "Lilt 17px dark / zero tracking",
+      "text": "Battery at 4%. 10:08",
+      "size": 17,
+      "polarity": "dark",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt 20px dark / zero tracking",
+      "text": "Battery at 4%. 10:08",
+      "size": 20,
+      "polarity": "dark",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt 24px dark / zero tracking",
+      "text": "Battery at 4%. 10:08",
+      "size": 24,
+      "polarity": "dark",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt 32px dark / zero tracking",
+      "text": "Battery at 4%. 10:08",
+      "size": 32,
+      "polarity": "dark",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt 48px dark / zero tracking",
+      "text": "Battery at 4%. 10:08",
+      "size": 48,
+      "polarity": "dark",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt 64px dark / zero tracking",
+      "text": "Battery at 4%. 10:08",
+      "size": 64,
+      "polarity": "dark",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt 96px dark / zero tracking",
+      "text": "Battery at 4%. 10:08",
+      "size": 96,
+      "polarity": "dark",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt accent coverage / dark",
+      "text": "À bientôt. ¡Qué alegría! Ď Ģ Ľ Ť",
+      "size": 32,
+      "polarity": "dark",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt confusion set / dark",
+      "text": "Il1 O0 a o rn m c e 6 9 3 8 4",
+      "size": 32,
+      "polarity": "dark",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt 17px light / zero tracking",
+      "text": "Battery at 4%. 10:08",
+      "size": 17,
+      "polarity": "light",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt 20px light / zero tracking",
+      "text": "Battery at 4%. 10:08",
+      "size": 20,
+      "polarity": "light",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt 24px light / zero tracking",
+      "text": "Battery at 4%. 10:08",
+      "size": 24,
+      "polarity": "light",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt 32px light / zero tracking",
+      "text": "Battery at 4%. 10:08",
+      "size": 32,
+      "polarity": "light",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt 48px light / zero tracking",
+      "text": "Battery at 4%. 10:08",
+      "size": 48,
+      "polarity": "light",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt 64px light / zero tracking",
+      "text": "Battery at 4%. 10:08",
+      "size": 64,
+      "polarity": "light",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt 96px light / zero tracking",
+      "text": "Battery at 4%. 10:08",
+      "size": 96,
+      "polarity": "light",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt accent coverage / light",
+      "text": "À bientôt. ¡Qué alegría! Ď Ģ Ľ Ť",
+      "size": 32,
+      "polarity": "light",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt confusion set / light",
+      "text": "Il1 O0 a o rn m c e 6 9 3 8 4",
+      "size": 32,
+      "polarity": "light",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Lilt / new concept",
+      "text": "A bright beginning.",
+      "size": 48,
+      "polarity": "dark",
+      "font": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf"
+    },
+    {
+      "label": "Exciting / existing v15",
+      "text": "A bright beginning.",
+      "size": 48,
+      "polarity": "dark",
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf"
+    },
+    {
+      "label": "Exposure Sans V2 / modified Inter",
+      "text": "All your everyday things. A little more together.",
+      "size": 22,
+      "polarity": "dark",
+      "font": "fonts/exposure-sans/versions/ExposureSans-V2.ttf"
+    },
+    {
+      "label": "Source credit",
+      "text": "Exposure Sans is a modified version of Inter.",
+      "size": 14,
+      "polarity": "dark",
+      "font": "fonts/exposure-sans/versions/ExposureSans-V2.ttf"
+    },
+    {
+      "label": "Source credit",
+      "text": "Created by Rasmus Andersson and The Inter Project Authors.",
+      "size": 14,
+      "polarity": "dark",
+      "font": "fonts/exposure-sans/versions/ExposureSans-V2.ttf"
+    },
+    {
+      "label": "Source credit",
+      "text": "Copyright (c) 2016 The Inter Project Authors. SIL OFL 1.1.",
+      "size": 14,
+      "polarity": "dark",
+      "font": "fonts/exposure-sans/versions/ExposureSans-V2.ttf"
+    }
+  ],
+  "note": "Unscaled shipping-rasterizer proof; no display tracking. Exposure Sans is modified Inter, copyright (c) 2016 The Inter Project Authors, created by Rasmus Andersson and contributors, SIL OFL 1.1."
+}
