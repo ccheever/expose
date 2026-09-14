@@ -572,7 +572,8 @@ no signature glyph or default decorative alternate.
 Four independently generated upright weights—Regular 400, Medium 500,
 Semibold 600 and Bold 700—control vertical, horizontal and diagonal ink
 separately. They are static fonts, not a variable font or synthetic browser
-emboldening. Optical revisions include balanced `m` shoulders, a four that
+emboldening. They share the same outside dimensions; the Original 02 review
+below identified this as a limitation of the heavier weights. Optical revisions include balanced `m` shoulders, a four that
 stays open in Bold, a weight-aware `e` crossbar/counter, joined ogoneks and a
 continuous section sign. There are 477 mapped characters: printable ASCII,
 complete Latin-1 and Latin Extended-A, selected additional Latin, combining
@@ -615,6 +616,84 @@ FontBakery reports and their remaining warnings accompany the family.
 These checks and visual refinements establish a usable original study.
 They do not establish faster reading, a preference win, native-language
 approval of every accent, physical-device acceptance or production promotion.
+
+### Original 02 optical masters
+
+**Owner direction, 2026-09-14:** revise the original drawing after the supplied
+small-text review. Correct its light Regular and inward-only weight growth
+before making aesthetic claims against V2. Preserve its restraint, ascenders
+above capitals, modest t/a details, and coherent bowl/shoulder construction.
+
+The new **Exposure Sans Original 02** is a separately named family in
+[`fonts/exposure-sans/original-02/`](../fonts/exposure-sans/original-02/).
+Original 01 stays preserved. Its original coordinates are the starting point
+for independently editable Regular and Bold coordinate masters; no Inter or
+other third-party outline is used by the builder. The new canonical sources
+are `scripts/fonts/exposure_original_v2/drawing.py` and its `masters/*.json`.
+Only two endpoint weights are drawn. Medium, Semibold, and the continuous
+`wght` 400–700 axis interpolate geometry, advances, anchors and GPOS kerning.
+The first version's scattered stroke-delta coefficients are absent from this
+build. Compatible UFO masters and a designspace are delivered alongside the
+variable TTF/WOFF2 and four static TTF/OTF/WOFF2 styles.
+
+The Regular stem moves from 78 to **86 units**. Bold moves from 126 to **144**,
+with wider outside contours and independent sidebearings. The n advance grows
+584→612 between the new masters, while its Bold counter is 202 units instead
+of Original 01's 196. The Bold e bar thins from 110 to **94 units** while its
+upper counter grows. General Bold horizontals are 104 units. The m shoulders,
+a/g joins, i/l/I centering and @ progression are corrected separately; Bold
+does not use the Regular's fixed advances or merely push counters inward.
+
+Other edits are a contained curved Q tail, independently drawn 9, a narrower
+g return, a larger ampersand upper eye/arm, and restrained angled r/f terminals.
+Small figures, copyright/registered lettering and trademark letters have optical
+drawings, and ordinals use uniform scaling from a heavier drawing. Weight-specific
+kerning adds Av, Ay, ry, y-period and figure pairs. The 477-character inventory,
+proportional/default figures, tabular alternates and optional I/l/zero forms remain.
+
+Before drawing changes, Original 01 was rendered through the **same unchanged
+product scenes** as V1–V4, at 1×/2× and both polarities. A font-harness-only
+static-family selector makes those scenes use its actual weight files. The
+new variable font uses the existing compositor's per-run axis selection.
+The [comparison page](../fonts/exposure-sans/original-02/comparisons/index.html)
+preserves the baseline and final scenes. The production embedded bytes remain V2.
+
+An order-swapped, blinded ladder tested x-heights 520, 527, 535, 542 and 550
+after weight correction, with V2, Original 01, identical-image controls and a
+degraded reference. Two fresh Codex judge contexts passed the controls. All
+64 neighboring-height judgments were ties. Across the actual typeface pairs,
+149 judgments tied and 11 were decisive; the few decisive judgments do not
+establish a fine-grained height ranking. **535 is selected to match V2's
+535.645-unit apparent lowercase size**, supported by the absence of a contrary
+ladder preference, not an asserted perceptual optimum. Capitals stay 710 and
+ascenders 734. Two separate held-out passages test final files at 12–18px,
+400/700, both polarities, and both nominal and size/stem-matched V2 settings.
+Those final comparisons yielded 80 ties and 16 decisive judgments. All decisive
+votes came from one judge: six favored Original 02 over nominal/matched V2,
+while ten favored Original 01's lighter Bold over Original 02. Both judges
+passed every control. The mixed result does not establish an aesthetic win.
+Raw ballots, controls, responses and results live in the candidate's evaluation
+directory. These are same-model-family visual screens, not the complete
+multi-family/device acceptance program or measured reading-speed evidence.
+
+**Line metrics are deliberate:** hhea and typo are 953 / −237 / 0, for a
+1.190em box instead of Original 01's 1.260em. V2 is 1.190430em; the residual
+line-height difference is under .008px at 18px. Windows ink-clearance metrics
+stay 1040 / 290 for accents. Changed glyph advances can change wrapping;
+matching the line box alone does not guarantee identical screen layout.
+
+Validation checks all fourteen binaries, 262 normalized spelling pairs per
+style, marks, real kerning, 1,440 tabular clocks and 169 tabular pairs. Contour
+integrity and i/l/I centering pass at thirteen weights from 400 through 700.
+The compatibility pass aligns corners and splits smooth Bézier arcs exactly;
+an intermediate-weight defect in 2 was caught and corrected before the final
+family checks. Every source and binary rebuilds byte for byte. The 2,560-render
+counter test keeps all counters above its survival floor; the tightest 12px
+Bold e retains 1.955 pixel² and 82.7% brightest eligible background, versus
+1.218 pixel² and 62.4% in Original 01. FontBakery reports 531 passes, zero
+failures/errors and 18 retained soft-hyphen/side-caron warnings. No italic,
+non-Latin design, human reading study, physical-device acceptance, or product
+font promotion is claimed by this candidate delivery.
 
 ## Relationship to other system fonts
 

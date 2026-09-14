@@ -1,0 +1,7266 @@
+{
+  "family": "Exposure Sans Original 02",
+  "version": "0.002",
+  "provenance": "Original coordinate masters; no third-party font inputs.",
+  "masters": [
+    "Regular",
+    "Bold"
+  ],
+  "axis": {
+    "wght": [
+      400,
+      400,
+      700
+    ]
+  },
+  "metrics": {
+    "upm": 1000,
+    "x_height": 535,
+    "cap_height": 710,
+    "ascender": 734,
+    "descender": -234,
+    "hhea": [
+      953,
+      -237,
+      0
+    ],
+    "typo": [
+      953,
+      -237,
+      0
+    ],
+    "win": [
+      1040,
+      290
+    ]
+  },
+  "hinting": "Variable unhinted; static TTFs naturally autohinted at 8–40px. Product renderer does not execute hints.",
+  "compatibility": {
+    ".notdef": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "A": {
+      "contours": 2,
+      "cubic_segments": 11
+    },
+    "AE": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "AEacute": {
+      "contours": 3,
+      "cubic_segments": 23
+    },
+    "Aacute": {
+      "contours": 3,
+      "cubic_segments": 15
+    },
+    "Abreve": {
+      "contours": 3,
+      "cubic_segments": 21
+    },
+    "Acircumflex": {
+      "contours": 3,
+      "cubic_segments": 18
+    },
+    "Adieresis": {
+      "contours": 4,
+      "cubic_segments": 19
+    },
+    "Agrave": {
+      "contours": 3,
+      "cubic_segments": 15
+    },
+    "Amacron": {
+      "contours": 3,
+      "cubic_segments": 15
+    },
+    "Aogonek": {
+      "contours": 2,
+      "cubic_segments": 23
+    },
+    "Aring": {
+      "contours": 4,
+      "cubic_segments": 19
+    },
+    "Atilde": {
+      "contours": 3,
+      "cubic_segments": 21
+    },
+    "B": {
+      "contours": 3,
+      "cubic_segments": 27
+    },
+    "C": {
+      "contours": 1,
+      "cubic_segments": 16
+    },
+    "Cacute": {
+      "contours": 2,
+      "cubic_segments": 20
+    },
+    "Ccaron": {
+      "contours": 2,
+      "cubic_segments": 23
+    },
+    "Ccedilla": {
+      "contours": 1,
+      "cubic_segments": 31
+    },
+    "Ccircumflex": {
+      "contours": 2,
+      "cubic_segments": 23
+    },
+    "Cdotaccent": {
+      "contours": 2,
+      "cubic_segments": 20
+    },
+    "D": {
+      "contours": 2,
+      "cubic_segments": 14
+    },
+    "Dcaron": {
+      "contours": 3,
+      "cubic_segments": 21
+    },
+    "Dcroat": {
+      "contours": 2,
+      "cubic_segments": 22
+    },
+    "E": {
+      "contours": 1,
+      "cubic_segments": 12
+    },
+    "Eacute": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "Ebreve": {
+      "contours": 2,
+      "cubic_segments": 22
+    },
+    "Ecaron": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "Ecircumflex": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "Edieresis": {
+      "contours": 3,
+      "cubic_segments": 20
+    },
+    "Edotaccent": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "Egrave": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "Emacron": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "Eng": {
+      "contours": 1,
+      "cubic_segments": 21
+    },
+    "Eogonek": {
+      "contours": 1,
+      "cubic_segments": 24
+    },
+    "Eth": {
+      "contours": 2,
+      "cubic_segments": 22
+    },
+    "Euro": {
+      "contours": 1,
+      "cubic_segments": 30
+    },
+    "F": {
+      "contours": 1,
+      "cubic_segments": 10
+    },
+    "G": {
+      "contours": 1,
+      "cubic_segments": 22
+    },
+    "Gbreve": {
+      "contours": 2,
+      "cubic_segments": 32
+    },
+    "Gcaron": {
+      "contours": 2,
+      "cubic_segments": 29
+    },
+    "Gcircumflex": {
+      "contours": 2,
+      "cubic_segments": 29
+    },
+    "Gdotaccent": {
+      "contours": 2,
+      "cubic_segments": 26
+    },
+    "H": {
+      "contours": 1,
+      "cubic_segments": 12
+    },
+    "Hbar": {
+      "contours": 2,
+      "cubic_segments": 24
+    },
+    "Hcircumflex": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "I": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "I.ss01": {
+      "contours": 1,
+      "cubic_segments": 12
+    },
+    "IJ": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "Iacute": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "Ibreve": {
+      "contours": 2,
+      "cubic_segments": 14
+    },
+    "Icircumflex": {
+      "contours": 2,
+      "cubic_segments": 11
+    },
+    "Idieresis": {
+      "contours": 3,
+      "cubic_segments": 12
+    },
+    "Idotaccent": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "Igrave": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "Imacron": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "Iogonek": {
+      "contours": 1,
+      "cubic_segments": 16
+    },
+    "Itilde": {
+      "contours": 2,
+      "cubic_segments": 14
+    },
+    "J": {
+      "contours": 1,
+      "cubic_segments": 13
+    },
+    "Jcircumflex": {
+      "contours": 2,
+      "cubic_segments": 20
+    },
+    "K": {
+      "contours": 1,
+      "cubic_segments": 12
+    },
+    "L": {
+      "contours": 1,
+      "cubic_segments": 6
+    },
+    "Lacute": {
+      "contours": 2,
+      "cubic_segments": 10
+    },
+    "Lcaron": {
+      "contours": 2,
+      "cubic_segments": 10
+    },
+    "Ldot": {
+      "contours": 2,
+      "cubic_segments": 10
+    },
+    "Lslash": {
+      "contours": 1,
+      "cubic_segments": 14
+    },
+    "M": {
+      "contours": 1,
+      "cubic_segments": 13
+    },
+    "N": {
+      "contours": 1,
+      "cubic_segments": 10
+    },
+    "Nacute": {
+      "contours": 2,
+      "cubic_segments": 14
+    },
+    "Ncaron": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "Ntilde": {
+      "contours": 2,
+      "cubic_segments": 20
+    },
+    "O": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "OE": {
+      "contours": 2,
+      "cubic_segments": 23
+    },
+    "Oacute": {
+      "contours": 3,
+      "cubic_segments": 12
+    },
+    "Obreve": {
+      "contours": 3,
+      "cubic_segments": 18
+    },
+    "Ocircumflex": {
+      "contours": 3,
+      "cubic_segments": 15
+    },
+    "Odieresis": {
+      "contours": 4,
+      "cubic_segments": 16
+    },
+    "Ograve": {
+      "contours": 3,
+      "cubic_segments": 12
+    },
+    "Ohungarumlaut": {
+      "contours": 4,
+      "cubic_segments": 16
+    },
+    "Omacron": {
+      "contours": 3,
+      "cubic_segments": 12
+    },
+    "Oslash": {
+      "contours": 3,
+      "cubic_segments": 28
+    },
+    "Oslashacute": {
+      "contours": 4,
+      "cubic_segments": 32
+    },
+    "Otilde": {
+      "contours": 3,
+      "cubic_segments": 18
+    },
+    "P": {
+      "contours": 2,
+      "cubic_segments": 18
+    },
+    "Q": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "R": {
+      "contours": 2,
+      "cubic_segments": 22
+    },
+    "Racute": {
+      "contours": 3,
+      "cubic_segments": 26
+    },
+    "Rcaron": {
+      "contours": 3,
+      "cubic_segments": 29
+    },
+    "S": {
+      "contours": 1,
+      "cubic_segments": 24
+    },
+    "Sacute": {
+      "contours": 2,
+      "cubic_segments": 28
+    },
+    "Scaron": {
+      "contours": 2,
+      "cubic_segments": 31
+    },
+    "Scedilla": {
+      "contours": 1,
+      "cubic_segments": 39
+    },
+    "Scircumflex": {
+      "contours": 2,
+      "cubic_segments": 31
+    },
+    "T": {
+      "contours": 1,
+      "cubic_segments": 8
+    },
+    "Tbar": {
+      "contours": 1,
+      "cubic_segments": 16
+    },
+    "Tcaron": {
+      "contours": 2,
+      "cubic_segments": 15
+    },
+    "Thorn": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "U": {
+      "contours": 1,
+      "cubic_segments": 15
+    },
+    "Uacute": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "Ubreve": {
+      "contours": 2,
+      "cubic_segments": 25
+    },
+    "Ucircumflex": {
+      "contours": 2,
+      "cubic_segments": 22
+    },
+    "Udieresis": {
+      "contours": 3,
+      "cubic_segments": 23
+    },
+    "Ugrave": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "Uhungarumlaut": {
+      "contours": 3,
+      "cubic_segments": 23
+    },
+    "Umacron": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "Uogonek": {
+      "contours": 1,
+      "cubic_segments": 29
+    },
+    "Uring": {
+      "contours": 3,
+      "cubic_segments": 23
+    },
+    "Utilde": {
+      "contours": 2,
+      "cubic_segments": 25
+    },
+    "V": {
+      "contours": 1,
+      "cubic_segments": 7
+    },
+    "W": {
+      "contours": 1,
+      "cubic_segments": 13
+    },
+    "Wacute": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "Wcircumflex": {
+      "contours": 2,
+      "cubic_segments": 20
+    },
+    "Wdieresis": {
+      "contours": 3,
+      "cubic_segments": 21
+    },
+    "Wgrave": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "X": {
+      "contours": 1,
+      "cubic_segments": 12
+    },
+    "Y": {
+      "contours": 1,
+      "cubic_segments": 9
+    },
+    "Yacute": {
+      "contours": 2,
+      "cubic_segments": 13
+    },
+    "Ycircumflex": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "Ydieresis": {
+      "contours": 3,
+      "cubic_segments": 17
+    },
+    "Ygrave": {
+      "contours": 2,
+      "cubic_segments": 13
+    },
+    "Z": {
+      "contours": 1,
+      "cubic_segments": 10
+    },
+    "Zacute": {
+      "contours": 2,
+      "cubic_segments": 14
+    },
+    "Zcaron": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "Zdotaccent": {
+      "contours": 2,
+      "cubic_segments": 14
+    },
+    "a": {
+      "contours": 2,
+      "cubic_segments": 34
+    },
+    "aacute": {
+      "contours": 3,
+      "cubic_segments": 38
+    },
+    "abreve": {
+      "contours": 3,
+      "cubic_segments": 44
+    },
+    "acircumflex": {
+      "contours": 3,
+      "cubic_segments": 41
+    },
+    "acute": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "acutecomb": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "adieresis": {
+      "contours": 4,
+      "cubic_segments": 42
+    },
+    "ae": {
+      "contours": 3,
+      "cubic_segments": 47
+    },
+    "aeacute": {
+      "contours": 4,
+      "cubic_segments": 51
+    },
+    "agrave": {
+      "contours": 3,
+      "cubic_segments": 38
+    },
+    "amacron": {
+      "contours": 3,
+      "cubic_segments": 38
+    },
+    "ampersand": {
+      "contours": 3,
+      "cubic_segments": 32
+    },
+    "aogonek": {
+      "contours": 2,
+      "cubic_segments": 45
+    },
+    "aring": {
+      "contours": 4,
+      "cubic_segments": 42
+    },
+    "arrowboth": {
+      "contours": 1,
+      "cubic_segments": 14
+    },
+    "arrowdown": {
+      "contours": 1,
+      "cubic_segments": 9
+    },
+    "arrowleft": {
+      "contours": 1,
+      "cubic_segments": 9
+    },
+    "arrowright": {
+      "contours": 1,
+      "cubic_segments": 9
+    },
+    "arrowup": {
+      "contours": 1,
+      "cubic_segments": 9
+    },
+    "asciicircum": {
+      "contours": 1,
+      "cubic_segments": 7
+    },
+    "asciitilde": {
+      "contours": 1,
+      "cubic_segments": 12
+    },
+    "asterisk": {
+      "contours": 1,
+      "cubic_segments": 15
+    },
+    "at": {
+      "contours": 2,
+      "cubic_segments": 41
+    },
+    "atilde": {
+      "contours": 3,
+      "cubic_segments": 44
+    },
+    "b": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "backslash": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "bar": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "braceleft": {
+      "contours": 1,
+      "cubic_segments": 27
+    },
+    "braceright": {
+      "contours": 1,
+      "cubic_segments": 27
+    },
+    "bracketleft": {
+      "contours": 1,
+      "cubic_segments": 8
+    },
+    "bracketright": {
+      "contours": 1,
+      "cubic_segments": 8
+    },
+    "breve": {
+      "contours": 1,
+      "cubic_segments": 10
+    },
+    "brokenbar": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "bullet": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "c": {
+      "contours": 1,
+      "cubic_segments": 16
+    },
+    "cacute": {
+      "contours": 2,
+      "cubic_segments": 20
+    },
+    "caron": {
+      "contours": 1,
+      "cubic_segments": 7
+    },
+    "ccaron": {
+      "contours": 2,
+      "cubic_segments": 23
+    },
+    "ccedilla": {
+      "contours": 1,
+      "cubic_segments": 31
+    },
+    "ccircumflex": {
+      "contours": 2,
+      "cubic_segments": 23
+    },
+    "cdotaccent": {
+      "contours": 2,
+      "cubic_segments": 20
+    },
+    "cedilla": {
+      "contours": 1,
+      "cubic_segments": 17
+    },
+    "cent": {
+      "contours": 2,
+      "cubic_segments": 25
+    },
+    "circumflex": {
+      "contours": 1,
+      "cubic_segments": 7
+    },
+    "colon": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "colon.tnum": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "comma": {
+      "contours": 1,
+      "cubic_segments": 8
+    },
+    "comma.tnum": {
+      "contours": 1,
+      "cubic_segments": 8
+    },
+    "copyright": {
+      "contours": 3,
+      "cubic_segments": 21
+    },
+    "currency": {
+      "contours": 2,
+      "cubic_segments": 24
+    },
+    "d": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "dcaron": {
+      "contours": 3,
+      "cubic_segments": 23
+    },
+    "dcroat": {
+      "contours": 2,
+      "cubic_segments": 27
+    },
+    "degree": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "dieresis": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "divide": {
+      "contours": 3,
+      "cubic_segments": 12
+    },
+    "dollar": {
+      "contours": 3,
+      "cubic_segments": 34
+    },
+    "dotaccent": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "dotlessi": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "e": {
+      "contours": 2,
+      "cubic_segments": 18
+    },
+    "eacute": {
+      "contours": 3,
+      "cubic_segments": 22
+    },
+    "ebreve": {
+      "contours": 3,
+      "cubic_segments": 28
+    },
+    "ecaron": {
+      "contours": 3,
+      "cubic_segments": 25
+    },
+    "ecircumflex": {
+      "contours": 3,
+      "cubic_segments": 25
+    },
+    "edieresis": {
+      "contours": 4,
+      "cubic_segments": 26
+    },
+    "edotaccent": {
+      "contours": 3,
+      "cubic_segments": 22
+    },
+    "egrave": {
+      "contours": 3,
+      "cubic_segments": 22
+    },
+    "eight": {
+      "contours": 3,
+      "cubic_segments": 21
+    },
+    "eight.tnum": {
+      "contours": 3,
+      "cubic_segments": 21
+    },
+    "ellipsis": {
+      "contours": 3,
+      "cubic_segments": 12
+    },
+    "emacron": {
+      "contours": 3,
+      "cubic_segments": 22
+    },
+    "emdash": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "endash": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "eng": {
+      "contours": 1,
+      "cubic_segments": 27
+    },
+    "eogonek": {
+      "contours": 2,
+      "cubic_segments": 31
+    },
+    "equal": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "eth": {
+      "contours": 2,
+      "cubic_segments": 25
+    },
+    "exclam": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "exclamdown": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "f": {
+      "contours": 1,
+      "cubic_segments": 20
+    },
+    "five": {
+      "contours": 1,
+      "cubic_segments": 21
+    },
+    "five.tnum": {
+      "contours": 1,
+      "cubic_segments": 21
+    },
+    "four": {
+      "contours": 1,
+      "cubic_segments": 15
+    },
+    "four.tnum": {
+      "contours": 1,
+      "cubic_segments": 15
+    },
+    "g": {
+      "contours": 2,
+      "cubic_segments": 27
+    },
+    "gbreve": {
+      "contours": 3,
+      "cubic_segments": 37
+    },
+    "gcaron": {
+      "contours": 3,
+      "cubic_segments": 34
+    },
+    "gcircumflex": {
+      "contours": 3,
+      "cubic_segments": 34
+    },
+    "gdotaccent": {
+      "contours": 3,
+      "cubic_segments": 31
+    },
+    "germandbls": {
+      "contours": 1,
+      "cubic_segments": 31
+    },
+    "grave": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "gravecomb": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "greater": {
+      "contours": 1,
+      "cubic_segments": 7
+    },
+    "greaterequal": {
+      "contours": 2,
+      "cubic_segments": 11
+    },
+    "guillemotleft": {
+      "contours": 2,
+      "cubic_segments": 14
+    },
+    "guillemotright": {
+      "contours": 2,
+      "cubic_segments": 14
+    },
+    "guilsinglleft": {
+      "contours": 1,
+      "cubic_segments": 7
+    },
+    "guilsinglright": {
+      "contours": 1,
+      "cubic_segments": 7
+    },
+    "h": {
+      "contours": 1,
+      "cubic_segments": 17
+    },
+    "hbar": {
+      "contours": 1,
+      "cubic_segments": 25
+    },
+    "hcircumflex": {
+      "contours": 2,
+      "cubic_segments": 24
+    },
+    "hungarumlaut": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "hyphen": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "i": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "iacute": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "ibreve": {
+      "contours": 2,
+      "cubic_segments": 14
+    },
+    "icircumflex": {
+      "contours": 2,
+      "cubic_segments": 11
+    },
+    "idieresis": {
+      "contours": 3,
+      "cubic_segments": 12
+    },
+    "igrave": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "ij": {
+      "contours": 4,
+      "cubic_segments": 27
+    },
+    "imacron": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "iogonek": {
+      "contours": 2,
+      "cubic_segments": 20
+    },
+    "itilde": {
+      "contours": 2,
+      "cubic_segments": 14
+    },
+    "j": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "jcircumflex": {
+      "contours": 2,
+      "cubic_segments": 22
+    },
+    "k": {
+      "contours": 1,
+      "cubic_segments": 12
+    },
+    "kgreenlandic": {
+      "contours": 1,
+      "cubic_segments": 12
+    },
+    "l": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "l.ss01": {
+      "contours": 1,
+      "cubic_segments": 9
+    },
+    "lacute": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "lcaron": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "ldot": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "less": {
+      "contours": 1,
+      "cubic_segments": 7
+    },
+    "lessequal": {
+      "contours": 2,
+      "cubic_segments": 11
+    },
+    "logicalnot": {
+      "contours": 1,
+      "cubic_segments": 6
+    },
+    "longs": {
+      "contours": 1,
+      "cubic_segments": 19
+    },
+    "lslash": {
+      "contours": 1,
+      "cubic_segments": 12
+    },
+    "m": {
+      "contours": 1,
+      "cubic_segments": 28
+    },
+    "macron": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "minus": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "mu": {
+      "contours": 1,
+      "cubic_segments": 22
+    },
+    "multiply": {
+      "contours": 1,
+      "cubic_segments": 12
+    },
+    "n": {
+      "contours": 1,
+      "cubic_segments": 17
+    },
+    "nacute": {
+      "contours": 2,
+      "cubic_segments": 21
+    },
+    "napostrophe": {
+      "contours": 2,
+      "cubic_segments": 28
+    },
+    "ncaron": {
+      "contours": 2,
+      "cubic_segments": 24
+    },
+    "nine": {
+      "contours": 2,
+      "cubic_segments": 22
+    },
+    "nine.tnum": {
+      "contours": 2,
+      "cubic_segments": 22
+    },
+    "notequal": {
+      "contours": 1,
+      "cubic_segments": 20
+    },
+    "ntilde": {
+      "contours": 2,
+      "cubic_segments": 27
+    },
+    "numbersign": {
+      "contours": 2,
+      "cubic_segments": 32
+    },
+    "o": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "oacute": {
+      "contours": 3,
+      "cubic_segments": 12
+    },
+    "obreve": {
+      "contours": 3,
+      "cubic_segments": 18
+    },
+    "ocircumflex": {
+      "contours": 3,
+      "cubic_segments": 15
+    },
+    "odieresis": {
+      "contours": 4,
+      "cubic_segments": 16
+    },
+    "oe": {
+      "contours": 3,
+      "cubic_segments": 27
+    },
+    "ogonek": {
+      "contours": 1,
+      "cubic_segments": 12
+    },
+    "ograve": {
+      "contours": 3,
+      "cubic_segments": 12
+    },
+    "ohungarumlaut": {
+      "contours": 4,
+      "cubic_segments": 16
+    },
+    "omacron": {
+      "contours": 3,
+      "cubic_segments": 12
+    },
+    "one": {
+      "contours": 1,
+      "cubic_segments": 7
+    },
+    "one.tnum": {
+      "contours": 1,
+      "cubic_segments": 7
+    },
+    "onehalf": {
+      "contours": 3,
+      "cubic_segments": 27
+    },
+    "onequarter": {
+      "contours": 3,
+      "cubic_segments": 26
+    },
+    "ordfeminine": {
+      "contours": 2,
+      "cubic_segments": 34
+    },
+    "ordmasculine": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "oslash": {
+      "contours": 3,
+      "cubic_segments": 28
+    },
+    "oslashacute": {
+      "contours": 4,
+      "cubic_segments": 32
+    },
+    "otilde": {
+      "contours": 3,
+      "cubic_segments": 18
+    },
+    "p": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "paragraph": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "parenleft": {
+      "contours": 1,
+      "cubic_segments": 6
+    },
+    "parenright": {
+      "contours": 1,
+      "cubic_segments": 6
+    },
+    "percent": {
+      "contours": 5,
+      "cubic_segments": 20
+    },
+    "period": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "period.tnum": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "periodcentered": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "perthousand": {
+      "contours": 7,
+      "cubic_segments": 28
+    },
+    "plus": {
+      "contours": 1,
+      "cubic_segments": 12
+    },
+    "plusminus": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "q": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "question": {
+      "contours": 2,
+      "cubic_segments": 24
+    },
+    "questiondown": {
+      "contours": 2,
+      "cubic_segments": 24
+    },
+    "quotedbl": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "quotedblbase": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "quotedblleft": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "quotedblright": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "quoteleft": {
+      "contours": 1,
+      "cubic_segments": 8
+    },
+    "quoteright": {
+      "contours": 1,
+      "cubic_segments": 8
+    },
+    "quotesinglbase": {
+      "contours": 1,
+      "cubic_segments": 8
+    },
+    "quotesingle": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "r": {
+      "contours": 1,
+      "cubic_segments": 13
+    },
+    "racute": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "rcaron": {
+      "contours": 2,
+      "cubic_segments": 20
+    },
+    "registered": {
+      "contours": 4,
+      "cubic_segments": 30
+    },
+    "ring": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "s": {
+      "contours": 1,
+      "cubic_segments": 32
+    },
+    "sacute": {
+      "contours": 2,
+      "cubic_segments": 36
+    },
+    "scaron": {
+      "contours": 2,
+      "cubic_segments": 39
+    },
+    "scedilla": {
+      "contours": 1,
+      "cubic_segments": 47
+    },
+    "scircumflex": {
+      "contours": 2,
+      "cubic_segments": 39
+    },
+    "section": {
+      "contours": 2,
+      "cubic_segments": 48
+    },
+    "semicolon": {
+      "contours": 2,
+      "cubic_segments": 12
+    },
+    "seven": {
+      "contours": 1,
+      "cubic_segments": 7
+    },
+    "seven.tnum": {
+      "contours": 1,
+      "cubic_segments": 7
+    },
+    "six": {
+      "contours": 2,
+      "cubic_segments": 22
+    },
+    "six.tnum": {
+      "contours": 2,
+      "cubic_segments": 22
+    },
+    "slash": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "sterling": {
+      "contours": 1,
+      "cubic_segments": 28
+    },
+    "t": {
+      "contours": 1,
+      "cubic_segments": 21
+    },
+    "tbar": {
+      "contours": 1,
+      "cubic_segments": 31
+    },
+    "tcaron": {
+      "contours": 2,
+      "cubic_segments": 25
+    },
+    "thorn": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "three": {
+      "contours": 1,
+      "cubic_segments": 27
+    },
+    "three.tnum": {
+      "contours": 1,
+      "cubic_segments": 27
+    },
+    "threequarters": {
+      "contours": 3,
+      "cubic_segments": 46
+    },
+    "tilde": {
+      "contours": 1,
+      "cubic_segments": 10
+    },
+    "tildecomb": {
+      "contours": 1,
+      "cubic_segments": 10
+    },
+    "trademark": {
+      "contours": 2,
+      "cubic_segments": 21
+    },
+    "two": {
+      "contours": 1,
+      "cubic_segments": 19
+    },
+    "two.tnum": {
+      "contours": 1,
+      "cubic_segments": 19
+    },
+    "u": {
+      "contours": 1,
+      "cubic_segments": 17
+    },
+    "uacute": {
+      "contours": 2,
+      "cubic_segments": 21
+    },
+    "ubreve": {
+      "contours": 2,
+      "cubic_segments": 27
+    },
+    "ucircumflex": {
+      "contours": 2,
+      "cubic_segments": 24
+    },
+    "udieresis": {
+      "contours": 3,
+      "cubic_segments": 25
+    },
+    "ugrave": {
+      "contours": 2,
+      "cubic_segments": 21
+    },
+    "uhungarumlaut": {
+      "contours": 3,
+      "cubic_segments": 25
+    },
+    "umacron": {
+      "contours": 2,
+      "cubic_segments": 21
+    },
+    "underscore": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "uni00AD": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "uni00B2": {
+      "contours": 1,
+      "cubic_segments": 16
+    },
+    "uni00B3": {
+      "contours": 1,
+      "cubic_segments": 27
+    },
+    "uni00B9": {
+      "contours": 1,
+      "cubic_segments": 7
+    },
+    "uni0122": {
+      "contours": 2,
+      "cubic_segments": 30
+    },
+    "uni0123": {
+      "contours": 3,
+      "cubic_segments": 35
+    },
+    "uni0136": {
+      "contours": 2,
+      "cubic_segments": 20
+    },
+    "uni0137": {
+      "contours": 2,
+      "cubic_segments": 20
+    },
+    "uni013B": {
+      "contours": 2,
+      "cubic_segments": 14
+    },
+    "uni013C": {
+      "contours": 2,
+      "cubic_segments": 12
+    },
+    "uni0145": {
+      "contours": 2,
+      "cubic_segments": 18
+    },
+    "uni0146": {
+      "contours": 2,
+      "cubic_segments": 25
+    },
+    "uni0156": {
+      "contours": 3,
+      "cubic_segments": 30
+    },
+    "uni0157": {
+      "contours": 2,
+      "cubic_segments": 21
+    },
+    "uni0162": {
+      "contours": 1,
+      "cubic_segments": 25
+    },
+    "uni0163": {
+      "contours": 1,
+      "cubic_segments": 39
+    },
+    "uni01CD": {
+      "contours": 3,
+      "cubic_segments": 18
+    },
+    "uni01CE": {
+      "contours": 3,
+      "cubic_segments": 41
+    },
+    "uni01CF": {
+      "contours": 2,
+      "cubic_segments": 11
+    },
+    "uni01D0": {
+      "contours": 2,
+      "cubic_segments": 11
+    },
+    "uni01D1": {
+      "contours": 3,
+      "cubic_segments": 15
+    },
+    "uni01D2": {
+      "contours": 3,
+      "cubic_segments": 15
+    },
+    "uni01D3": {
+      "contours": 2,
+      "cubic_segments": 22
+    },
+    "uni01D4": {
+      "contours": 2,
+      "cubic_segments": 24
+    },
+    "uni01E2": {
+      "contours": 3,
+      "cubic_segments": 23
+    },
+    "uni01E3": {
+      "contours": 4,
+      "cubic_segments": 51
+    },
+    "uni01E8": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "uni01E9": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "uni01EA": {
+      "contours": 2,
+      "cubic_segments": 25
+    },
+    "uni01EB": {
+      "contours": 2,
+      "cubic_segments": 25
+    },
+    "uni01F0": {
+      "contours": 2,
+      "cubic_segments": 22
+    },
+    "uni01F4": {
+      "contours": 2,
+      "cubic_segments": 26
+    },
+    "uni01F5": {
+      "contours": 3,
+      "cubic_segments": 31
+    },
+    "uni01F8": {
+      "contours": 2,
+      "cubic_segments": 14
+    },
+    "uni01F9": {
+      "contours": 2,
+      "cubic_segments": 21
+    },
+    "uni0218": {
+      "contours": 2,
+      "cubic_segments": 32
+    },
+    "uni0219": {
+      "contours": 2,
+      "cubic_segments": 40
+    },
+    "uni021A": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "uni021B": {
+      "contours": 2,
+      "cubic_segments": 29
+    },
+    "uni021E": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "uni021F": {
+      "contours": 2,
+      "cubic_segments": 24
+    },
+    "uni0226": {
+      "contours": 3,
+      "cubic_segments": 15
+    },
+    "uni0227": {
+      "contours": 3,
+      "cubic_segments": 38
+    },
+    "uni0228": {
+      "contours": 1,
+      "cubic_segments": 29
+    },
+    "uni0229": {
+      "contours": 2,
+      "cubic_segments": 33
+    },
+    "uni022E": {
+      "contours": 3,
+      "cubic_segments": 12
+    },
+    "uni022F": {
+      "contours": 3,
+      "cubic_segments": 12
+    },
+    "uni0232": {
+      "contours": 2,
+      "cubic_segments": 13
+    },
+    "uni0233": {
+      "contours": 2,
+      "cubic_segments": 23
+    },
+    "uni0237": {
+      "contours": 1,
+      "cubic_segments": 15
+    },
+    "uni0302": {
+      "contours": 1,
+      "cubic_segments": 7
+    },
+    "uni0304": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "uni0306": {
+      "contours": 1,
+      "cubic_segments": 8
+    },
+    "uni0307": {
+      "contours": 1,
+      "cubic_segments": 4
+    },
+    "uni0308": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "uni030A": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "uni030B": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "uni030C": {
+      "contours": 1,
+      "cubic_segments": 7
+    },
+    "uni0326": {
+      "contours": 1,
+      "cubic_segments": 8
+    },
+    "uni0327": {
+      "contours": 1,
+      "cubic_segments": 15
+    },
+    "uni0328": {
+      "contours": 1,
+      "cubic_segments": 12
+    },
+    "uni1E02": {
+      "contours": 4,
+      "cubic_segments": 31
+    },
+    "uni1E03": {
+      "contours": 3,
+      "cubic_segments": 23
+    },
+    "uni1E0A": {
+      "contours": 3,
+      "cubic_segments": 18
+    },
+    "uni1E0B": {
+      "contours": 3,
+      "cubic_segments": 23
+    },
+    "uni1E10": {
+      "contours": 3,
+      "cubic_segments": 31
+    },
+    "uni1E11": {
+      "contours": 2,
+      "cubic_segments": 34
+    },
+    "uni1E1E": {
+      "contours": 2,
+      "cubic_segments": 14
+    },
+    "uni1E1F": {
+      "contours": 2,
+      "cubic_segments": 24
+    },
+    "uni1E20": {
+      "contours": 2,
+      "cubic_segments": 26
+    },
+    "uni1E21": {
+      "contours": 3,
+      "cubic_segments": 31
+    },
+    "uni1E22": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "uni1E23": {
+      "contours": 2,
+      "cubic_segments": 21
+    },
+    "uni1E26": {
+      "contours": 3,
+      "cubic_segments": 20
+    },
+    "uni1E27": {
+      "contours": 3,
+      "cubic_segments": 25
+    },
+    "uni1E28": {
+      "contours": 2,
+      "cubic_segments": 29
+    },
+    "uni1E29": {
+      "contours": 2,
+      "cubic_segments": 34
+    },
+    "uni1E30": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "uni1E31": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "uni1E3E": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "uni1E3F": {
+      "contours": 2,
+      "cubic_segments": 32
+    },
+    "uni1E40": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "uni1E41": {
+      "contours": 2,
+      "cubic_segments": 32
+    },
+    "uni1E44": {
+      "contours": 2,
+      "cubic_segments": 14
+    },
+    "uni1E45": {
+      "contours": 2,
+      "cubic_segments": 21
+    },
+    "uni1E54": {
+      "contours": 3,
+      "cubic_segments": 22
+    },
+    "uni1E55": {
+      "contours": 3,
+      "cubic_segments": 23
+    },
+    "uni1E56": {
+      "contours": 3,
+      "cubic_segments": 22
+    },
+    "uni1E57": {
+      "contours": 3,
+      "cubic_segments": 23
+    },
+    "uni1E58": {
+      "contours": 3,
+      "cubic_segments": 26
+    },
+    "uni1E59": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "uni1E60": {
+      "contours": 2,
+      "cubic_segments": 28
+    },
+    "uni1E61": {
+      "contours": 2,
+      "cubic_segments": 36
+    },
+    "uni1E6A": {
+      "contours": 2,
+      "cubic_segments": 12
+    },
+    "uni1E6B": {
+      "contours": 2,
+      "cubic_segments": 25
+    },
+    "uni1E7C": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "uni1E7D": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "uni1E86": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "uni1E87": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "uni1E8A": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "uni1E8B": {
+      "contours": 2,
+      "cubic_segments": 16
+    },
+    "uni1E8C": {
+      "contours": 3,
+      "cubic_segments": 20
+    },
+    "uni1E8D": {
+      "contours": 3,
+      "cubic_segments": 20
+    },
+    "uni1E8E": {
+      "contours": 2,
+      "cubic_segments": 13
+    },
+    "uni1E8F": {
+      "contours": 2,
+      "cubic_segments": 23
+    },
+    "uni1E90": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "uni1E91": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "uni1E97": {
+      "contours": 3,
+      "cubic_segments": 29
+    },
+    "uni1E98": {
+      "contours": 3,
+      "cubic_segments": 21
+    },
+    "uni1E99": {
+      "contours": 3,
+      "cubic_segments": 27
+    },
+    "uni1E9B": {
+      "contours": 2,
+      "cubic_segments": 23
+    },
+    "uni1EBC": {
+      "contours": 2,
+      "cubic_segments": 22
+    },
+    "uni1EBD": {
+      "contours": 3,
+      "cubic_segments": 28
+    },
+    "uni1EF8": {
+      "contours": 2,
+      "cubic_segments": 19
+    },
+    "uni1EF9": {
+      "contours": 2,
+      "cubic_segments": 29
+    },
+    "uogonek": {
+      "contours": 1,
+      "cubic_segments": 29
+    },
+    "uring": {
+      "contours": 3,
+      "cubic_segments": 25
+    },
+    "utilde": {
+      "contours": 2,
+      "cubic_segments": 27
+    },
+    "v": {
+      "contours": 1,
+      "cubic_segments": 7
+    },
+    "w": {
+      "contours": 1,
+      "cubic_segments": 13
+    },
+    "wacute": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "wcircumflex": {
+      "contours": 2,
+      "cubic_segments": 20
+    },
+    "wdieresis": {
+      "contours": 3,
+      "cubic_segments": 21
+    },
+    "wgrave": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "x": {
+      "contours": 1,
+      "cubic_segments": 12
+    },
+    "y": {
+      "contours": 1,
+      "cubic_segments": 19
+    },
+    "yacute": {
+      "contours": 2,
+      "cubic_segments": 23
+    },
+    "ycircumflex": {
+      "contours": 2,
+      "cubic_segments": 26
+    },
+    "ydieresis": {
+      "contours": 3,
+      "cubic_segments": 27
+    },
+    "yen": {
+      "contours": 1,
+      "cubic_segments": 23
+    },
+    "ygrave": {
+      "contours": 2,
+      "cubic_segments": 23
+    },
+    "z": {
+      "contours": 1,
+      "cubic_segments": 10
+    },
+    "zacute": {
+      "contours": 2,
+      "cubic_segments": 14
+    },
+    "zcaron": {
+      "contours": 2,
+      "cubic_segments": 17
+    },
+    "zdotaccent": {
+      "contours": 2,
+      "cubic_segments": 14
+    },
+    "zero": {
+      "contours": 2,
+      "cubic_segments": 8
+    },
+    "zero.slash": {
+      "contours": 3,
+      "cubic_segments": 28
+    },
+    "zero.tnum": {
+      "contours": 2,
+      "cubic_segments": 8
+    }
+  },
+  "styles": {
+    "Regular": {
+      "weight": 400,
+      "glyphs": 494,
+      "characters": 477,
+      "kerning_pairs": 7059,
+      "compositions": [
+        [
+          "À",
+          "A",
+          "̀"
+        ],
+        [
+          "Á",
+          "A",
+          "́"
+        ],
+        [
+          "Â",
+          "A",
+          "̂"
+        ],
+        [
+          "Ã",
+          "A",
+          "̃"
+        ],
+        [
+          "Ä",
+          "A",
+          "̈"
+        ],
+        [
+          "Å",
+          "A",
+          "̊"
+        ],
+        [
+          "Ç",
+          "C",
+          "̧"
+        ],
+        [
+          "È",
+          "E",
+          "̀"
+        ],
+        [
+          "É",
+          "E",
+          "́"
+        ],
+        [
+          "Ê",
+          "E",
+          "̂"
+        ],
+        [
+          "Ë",
+          "E",
+          "̈"
+        ],
+        [
+          "Ì",
+          "I",
+          "̀"
+        ],
+        [
+          "Í",
+          "I",
+          "́"
+        ],
+        [
+          "Î",
+          "I",
+          "̂"
+        ],
+        [
+          "Ï",
+          "I",
+          "̈"
+        ],
+        [
+          "Ñ",
+          "N",
+          "̃"
+        ],
+        [
+          "Ò",
+          "O",
+          "̀"
+        ],
+        [
+          "Ó",
+          "O",
+          "́"
+        ],
+        [
+          "Ô",
+          "O",
+          "̂"
+        ],
+        [
+          "Õ",
+          "O",
+          "̃"
+        ],
+        [
+          "Ö",
+          "O",
+          "̈"
+        ],
+        [
+          "Ù",
+          "U",
+          "̀"
+        ],
+        [
+          "Ú",
+          "U",
+          "́"
+        ],
+        [
+          "Û",
+          "U",
+          "̂"
+        ],
+        [
+          "Ü",
+          "U",
+          "̈"
+        ],
+        [
+          "Ý",
+          "Y",
+          "́"
+        ],
+        [
+          "à",
+          "a",
+          "̀"
+        ],
+        [
+          "á",
+          "a",
+          "́"
+        ],
+        [
+          "â",
+          "a",
+          "̂"
+        ],
+        [
+          "ã",
+          "a",
+          "̃"
+        ],
+        [
+          "ä",
+          "a",
+          "̈"
+        ],
+        [
+          "å",
+          "a",
+          "̊"
+        ],
+        [
+          "ç",
+          "c",
+          "̧"
+        ],
+        [
+          "è",
+          "e",
+          "̀"
+        ],
+        [
+          "é",
+          "e",
+          "́"
+        ],
+        [
+          "ê",
+          "e",
+          "̂"
+        ],
+        [
+          "ë",
+          "e",
+          "̈"
+        ],
+        [
+          "ì",
+          "i",
+          "̀"
+        ],
+        [
+          "í",
+          "i",
+          "́"
+        ],
+        [
+          "î",
+          "i",
+          "̂"
+        ],
+        [
+          "ï",
+          "i",
+          "̈"
+        ],
+        [
+          "ñ",
+          "n",
+          "̃"
+        ],
+        [
+          "ò",
+          "o",
+          "̀"
+        ],
+        [
+          "ó",
+          "o",
+          "́"
+        ],
+        [
+          "ô",
+          "o",
+          "̂"
+        ],
+        [
+          "õ",
+          "o",
+          "̃"
+        ],
+        [
+          "ö",
+          "o",
+          "̈"
+        ],
+        [
+          "ù",
+          "u",
+          "̀"
+        ],
+        [
+          "ú",
+          "u",
+          "́"
+        ],
+        [
+          "û",
+          "u",
+          "̂"
+        ],
+        [
+          "ü",
+          "u",
+          "̈"
+        ],
+        [
+          "ý",
+          "y",
+          "́"
+        ],
+        [
+          "ÿ",
+          "y",
+          "̈"
+        ],
+        [
+          "Ā",
+          "A",
+          "̄"
+        ],
+        [
+          "ā",
+          "a",
+          "̄"
+        ],
+        [
+          "Ă",
+          "A",
+          "̆"
+        ],
+        [
+          "ă",
+          "a",
+          "̆"
+        ],
+        [
+          "Ą",
+          "A",
+          "̨"
+        ],
+        [
+          "ą",
+          "a",
+          "̨"
+        ],
+        [
+          "Ć",
+          "C",
+          "́"
+        ],
+        [
+          "ć",
+          "c",
+          "́"
+        ],
+        [
+          "Ĉ",
+          "C",
+          "̂"
+        ],
+        [
+          "ĉ",
+          "c",
+          "̂"
+        ],
+        [
+          "Ċ",
+          "C",
+          "̇"
+        ],
+        [
+          "ċ",
+          "c",
+          "̇"
+        ],
+        [
+          "Č",
+          "C",
+          "̌"
+        ],
+        [
+          "č",
+          "c",
+          "̌"
+        ],
+        [
+          "Ď",
+          "D",
+          "̌"
+        ],
+        [
+          "ď",
+          "d",
+          "̌"
+        ],
+        [
+          "Ē",
+          "E",
+          "̄"
+        ],
+        [
+          "ē",
+          "e",
+          "̄"
+        ],
+        [
+          "Ĕ",
+          "E",
+          "̆"
+        ],
+        [
+          "ĕ",
+          "e",
+          "̆"
+        ],
+        [
+          "Ė",
+          "E",
+          "̇"
+        ],
+        [
+          "ė",
+          "e",
+          "̇"
+        ],
+        [
+          "Ę",
+          "E",
+          "̨"
+        ],
+        [
+          "ę",
+          "e",
+          "̨"
+        ],
+        [
+          "Ě",
+          "E",
+          "̌"
+        ],
+        [
+          "ě",
+          "e",
+          "̌"
+        ],
+        [
+          "Ĝ",
+          "G",
+          "̂"
+        ],
+        [
+          "ĝ",
+          "g",
+          "̂"
+        ],
+        [
+          "Ğ",
+          "G",
+          "̆"
+        ],
+        [
+          "ğ",
+          "g",
+          "̆"
+        ],
+        [
+          "Ġ",
+          "G",
+          "̇"
+        ],
+        [
+          "ġ",
+          "g",
+          "̇"
+        ],
+        [
+          "Ģ",
+          "G",
+          "̧"
+        ],
+        [
+          "ģ",
+          "g",
+          "̧"
+        ],
+        [
+          "Ĥ",
+          "H",
+          "̂"
+        ],
+        [
+          "ĥ",
+          "h",
+          "̂"
+        ],
+        [
+          "Ĩ",
+          "I",
+          "̃"
+        ],
+        [
+          "ĩ",
+          "i",
+          "̃"
+        ],
+        [
+          "Ī",
+          "I",
+          "̄"
+        ],
+        [
+          "ī",
+          "i",
+          "̄"
+        ],
+        [
+          "Ĭ",
+          "I",
+          "̆"
+        ],
+        [
+          "ĭ",
+          "i",
+          "̆"
+        ],
+        [
+          "Į",
+          "I",
+          "̨"
+        ],
+        [
+          "į",
+          "i",
+          "̨"
+        ],
+        [
+          "İ",
+          "I",
+          "̇"
+        ],
+        [
+          "Ĵ",
+          "J",
+          "̂"
+        ],
+        [
+          "ĵ",
+          "j",
+          "̂"
+        ],
+        [
+          "Ķ",
+          "K",
+          "̧"
+        ],
+        [
+          "ķ",
+          "k",
+          "̧"
+        ],
+        [
+          "Ĺ",
+          "L",
+          "́"
+        ],
+        [
+          "ĺ",
+          "l",
+          "́"
+        ],
+        [
+          "Ļ",
+          "L",
+          "̧"
+        ],
+        [
+          "ļ",
+          "l",
+          "̧"
+        ],
+        [
+          "Ľ",
+          "L",
+          "̌"
+        ],
+        [
+          "ľ",
+          "l",
+          "̌"
+        ],
+        [
+          "Ń",
+          "N",
+          "́"
+        ],
+        [
+          "ń",
+          "n",
+          "́"
+        ],
+        [
+          "Ņ",
+          "N",
+          "̧"
+        ],
+        [
+          "ņ",
+          "n",
+          "̧"
+        ],
+        [
+          "Ň",
+          "N",
+          "̌"
+        ],
+        [
+          "ň",
+          "n",
+          "̌"
+        ],
+        [
+          "Ō",
+          "O",
+          "̄"
+        ],
+        [
+          "ō",
+          "o",
+          "̄"
+        ],
+        [
+          "Ŏ",
+          "O",
+          "̆"
+        ],
+        [
+          "ŏ",
+          "o",
+          "̆"
+        ],
+        [
+          "Ő",
+          "O",
+          "̋"
+        ],
+        [
+          "ő",
+          "o",
+          "̋"
+        ],
+        [
+          "Ŕ",
+          "R",
+          "́"
+        ],
+        [
+          "ŕ",
+          "r",
+          "́"
+        ],
+        [
+          "Ŗ",
+          "R",
+          "̧"
+        ],
+        [
+          "ŗ",
+          "r",
+          "̧"
+        ],
+        [
+          "Ř",
+          "R",
+          "̌"
+        ],
+        [
+          "ř",
+          "r",
+          "̌"
+        ],
+        [
+          "Ś",
+          "S",
+          "́"
+        ],
+        [
+          "ś",
+          "s",
+          "́"
+        ],
+        [
+          "Ŝ",
+          "S",
+          "̂"
+        ],
+        [
+          "ŝ",
+          "s",
+          "̂"
+        ],
+        [
+          "Ş",
+          "S",
+          "̧"
+        ],
+        [
+          "ş",
+          "s",
+          "̧"
+        ],
+        [
+          "Š",
+          "S",
+          "̌"
+        ],
+        [
+          "š",
+          "s",
+          "̌"
+        ],
+        [
+          "Ţ",
+          "T",
+          "̧"
+        ],
+        [
+          "ţ",
+          "t",
+          "̧"
+        ],
+        [
+          "Ť",
+          "T",
+          "̌"
+        ],
+        [
+          "ť",
+          "t",
+          "̌"
+        ],
+        [
+          "Ũ",
+          "U",
+          "̃"
+        ],
+        [
+          "ũ",
+          "u",
+          "̃"
+        ],
+        [
+          "Ū",
+          "U",
+          "̄"
+        ],
+        [
+          "ū",
+          "u",
+          "̄"
+        ],
+        [
+          "Ŭ",
+          "U",
+          "̆"
+        ],
+        [
+          "ŭ",
+          "u",
+          "̆"
+        ],
+        [
+          "Ů",
+          "U",
+          "̊"
+        ],
+        [
+          "ů",
+          "u",
+          "̊"
+        ],
+        [
+          "Ű",
+          "U",
+          "̋"
+        ],
+        [
+          "ű",
+          "u",
+          "̋"
+        ],
+        [
+          "Ų",
+          "U",
+          "̨"
+        ],
+        [
+          "ų",
+          "u",
+          "̨"
+        ],
+        [
+          "Ŵ",
+          "W",
+          "̂"
+        ],
+        [
+          "ŵ",
+          "w",
+          "̂"
+        ],
+        [
+          "Ŷ",
+          "Y",
+          "̂"
+        ],
+        [
+          "ŷ",
+          "y",
+          "̂"
+        ],
+        [
+          "Ÿ",
+          "Y",
+          "̈"
+        ],
+        [
+          "Ź",
+          "Z",
+          "́"
+        ],
+        [
+          "ź",
+          "z",
+          "́"
+        ],
+        [
+          "Ż",
+          "Z",
+          "̇"
+        ],
+        [
+          "ż",
+          "z",
+          "̇"
+        ],
+        [
+          "Ž",
+          "Z",
+          "̌"
+        ],
+        [
+          "ž",
+          "z",
+          "̌"
+        ],
+        [
+          "Ǎ",
+          "A",
+          "̌"
+        ],
+        [
+          "ǎ",
+          "a",
+          "̌"
+        ],
+        [
+          "Ǐ",
+          "I",
+          "̌"
+        ],
+        [
+          "ǐ",
+          "i",
+          "̌"
+        ],
+        [
+          "Ǒ",
+          "O",
+          "̌"
+        ],
+        [
+          "ǒ",
+          "o",
+          "̌"
+        ],
+        [
+          "Ǔ",
+          "U",
+          "̌"
+        ],
+        [
+          "ǔ",
+          "u",
+          "̌"
+        ],
+        [
+          "Ǣ",
+          "Æ",
+          "̄"
+        ],
+        [
+          "ǣ",
+          "æ",
+          "̄"
+        ],
+        [
+          "Ǧ",
+          "G",
+          "̌"
+        ],
+        [
+          "ǧ",
+          "g",
+          "̌"
+        ],
+        [
+          "Ǩ",
+          "K",
+          "̌"
+        ],
+        [
+          "ǩ",
+          "k",
+          "̌"
+        ],
+        [
+          "Ǫ",
+          "O",
+          "̨"
+        ],
+        [
+          "ǫ",
+          "o",
+          "̨"
+        ],
+        [
+          "ǰ",
+          "j",
+          "̌"
+        ],
+        [
+          "Ǵ",
+          "G",
+          "́"
+        ],
+        [
+          "ǵ",
+          "g",
+          "́"
+        ],
+        [
+          "Ǹ",
+          "N",
+          "̀"
+        ],
+        [
+          "ǹ",
+          "n",
+          "̀"
+        ],
+        [
+          "Ǽ",
+          "Æ",
+          "́"
+        ],
+        [
+          "ǽ",
+          "æ",
+          "́"
+        ],
+        [
+          "Ǿ",
+          "Ø",
+          "́"
+        ],
+        [
+          "ǿ",
+          "ø",
+          "́"
+        ],
+        [
+          "Ș",
+          "S",
+          "̦"
+        ],
+        [
+          "ș",
+          "s",
+          "̦"
+        ],
+        [
+          "Ț",
+          "T",
+          "̦"
+        ],
+        [
+          "ț",
+          "t",
+          "̦"
+        ],
+        [
+          "Ȟ",
+          "H",
+          "̌"
+        ],
+        [
+          "ȟ",
+          "h",
+          "̌"
+        ],
+        [
+          "Ȧ",
+          "A",
+          "̇"
+        ],
+        [
+          "ȧ",
+          "a",
+          "̇"
+        ],
+        [
+          "Ȩ",
+          "E",
+          "̧"
+        ],
+        [
+          "ȩ",
+          "e",
+          "̧"
+        ],
+        [
+          "Ȯ",
+          "O",
+          "̇"
+        ],
+        [
+          "ȯ",
+          "o",
+          "̇"
+        ],
+        [
+          "Ȳ",
+          "Y",
+          "̄"
+        ],
+        [
+          "ȳ",
+          "y",
+          "̄"
+        ],
+        [
+          "Ḃ",
+          "B",
+          "̇"
+        ],
+        [
+          "ḃ",
+          "b",
+          "̇"
+        ],
+        [
+          "Ḋ",
+          "D",
+          "̇"
+        ],
+        [
+          "ḋ",
+          "d",
+          "̇"
+        ],
+        [
+          "Ḑ",
+          "D",
+          "̧"
+        ],
+        [
+          "ḑ",
+          "d",
+          "̧"
+        ],
+        [
+          "Ḟ",
+          "F",
+          "̇"
+        ],
+        [
+          "ḟ",
+          "f",
+          "̇"
+        ],
+        [
+          "Ḡ",
+          "G",
+          "̄"
+        ],
+        [
+          "ḡ",
+          "g",
+          "̄"
+        ],
+        [
+          "Ḣ",
+          "H",
+          "̇"
+        ],
+        [
+          "ḣ",
+          "h",
+          "̇"
+        ],
+        [
+          "Ḧ",
+          "H",
+          "̈"
+        ],
+        [
+          "ḧ",
+          "h",
+          "̈"
+        ],
+        [
+          "Ḩ",
+          "H",
+          "̧"
+        ],
+        [
+          "ḩ",
+          "h",
+          "̧"
+        ],
+        [
+          "Ḱ",
+          "K",
+          "́"
+        ],
+        [
+          "ḱ",
+          "k",
+          "́"
+        ],
+        [
+          "Ḿ",
+          "M",
+          "́"
+        ],
+        [
+          "ḿ",
+          "m",
+          "́"
+        ],
+        [
+          "Ṁ",
+          "M",
+          "̇"
+        ],
+        [
+          "ṁ",
+          "m",
+          "̇"
+        ],
+        [
+          "Ṅ",
+          "N",
+          "̇"
+        ],
+        [
+          "ṅ",
+          "n",
+          "̇"
+        ],
+        [
+          "Ṕ",
+          "P",
+          "́"
+        ],
+        [
+          "ṕ",
+          "p",
+          "́"
+        ],
+        [
+          "Ṗ",
+          "P",
+          "̇"
+        ],
+        [
+          "ṗ",
+          "p",
+          "̇"
+        ],
+        [
+          "Ṙ",
+          "R",
+          "̇"
+        ],
+        [
+          "ṙ",
+          "r",
+          "̇"
+        ],
+        [
+          "Ṡ",
+          "S",
+          "̇"
+        ],
+        [
+          "ṡ",
+          "s",
+          "̇"
+        ],
+        [
+          "Ṫ",
+          "T",
+          "̇"
+        ],
+        [
+          "ṫ",
+          "t",
+          "̇"
+        ],
+        [
+          "Ṽ",
+          "V",
+          "̃"
+        ],
+        [
+          "ṽ",
+          "v",
+          "̃"
+        ],
+        [
+          "Ẁ",
+          "W",
+          "̀"
+        ],
+        [
+          "ẁ",
+          "w",
+          "̀"
+        ],
+        [
+          "Ẃ",
+          "W",
+          "́"
+        ],
+        [
+          "ẃ",
+          "w",
+          "́"
+        ],
+        [
+          "Ẅ",
+          "W",
+          "̈"
+        ],
+        [
+          "ẅ",
+          "w",
+          "̈"
+        ],
+        [
+          "Ẇ",
+          "W",
+          "̇"
+        ],
+        [
+          "ẇ",
+          "w",
+          "̇"
+        ],
+        [
+          "Ẋ",
+          "X",
+          "̇"
+        ],
+        [
+          "ẋ",
+          "x",
+          "̇"
+        ],
+        [
+          "Ẍ",
+          "X",
+          "̈"
+        ],
+        [
+          "ẍ",
+          "x",
+          "̈"
+        ],
+        [
+          "Ẏ",
+          "Y",
+          "̇"
+        ],
+        [
+          "ẏ",
+          "y",
+          "̇"
+        ],
+        [
+          "Ẑ",
+          "Z",
+          "̂"
+        ],
+        [
+          "ẑ",
+          "z",
+          "̂"
+        ],
+        [
+          "ẗ",
+          "t",
+          "̈"
+        ],
+        [
+          "ẘ",
+          "w",
+          "̊"
+        ],
+        [
+          "ẙ",
+          "y",
+          "̊"
+        ],
+        [
+          "ẛ",
+          "ſ",
+          "̇"
+        ],
+        [
+          "Ẽ",
+          "E",
+          "̃"
+        ],
+        [
+          "ẽ",
+          "e",
+          "̃"
+        ],
+        [
+          "Ỳ",
+          "Y",
+          "̀"
+        ],
+        [
+          "ỳ",
+          "y",
+          "̀"
+        ],
+        [
+          "Ỹ",
+          "Y",
+          "̃"
+        ],
+        [
+          "ỹ",
+          "y",
+          "̃"
+        ]
+      ],
+      "sha256": {
+        "ExposureSansOriginal02-Regular.otf": "e72473d75987f8a0eda1c3d72bdeead04cdcbb99ae3b396c2b66efb663117446",
+        "ExposureSansOriginal02-Regular.ttf": "930063d1391846d443d3ea9d95f42c0da8dbee33d48983f082eac2ff0b5571ea",
+        "ExposureSansOriginal02-Regular.woff2": "80f31f9100e1c2812a9b40112be8c4496459d9db6b9fdd3fe3705c32d65c4525"
+      }
+    },
+    "Medium": {
+      "weight": 500,
+      "glyphs": 494,
+      "characters": 477,
+      "kerning_pairs": 7059,
+      "compositions": [
+        [
+          "À",
+          "A",
+          "̀"
+        ],
+        [
+          "Á",
+          "A",
+          "́"
+        ],
+        [
+          "Â",
+          "A",
+          "̂"
+        ],
+        [
+          "Ã",
+          "A",
+          "̃"
+        ],
+        [
+          "Ä",
+          "A",
+          "̈"
+        ],
+        [
+          "Å",
+          "A",
+          "̊"
+        ],
+        [
+          "Ç",
+          "C",
+          "̧"
+        ],
+        [
+          "È",
+          "E",
+          "̀"
+        ],
+        [
+          "É",
+          "E",
+          "́"
+        ],
+        [
+          "Ê",
+          "E",
+          "̂"
+        ],
+        [
+          "Ë",
+          "E",
+          "̈"
+        ],
+        [
+          "Ì",
+          "I",
+          "̀"
+        ],
+        [
+          "Í",
+          "I",
+          "́"
+        ],
+        [
+          "Î",
+          "I",
+          "̂"
+        ],
+        [
+          "Ï",
+          "I",
+          "̈"
+        ],
+        [
+          "Ñ",
+          "N",
+          "̃"
+        ],
+        [
+          "Ò",
+          "O",
+          "̀"
+        ],
+        [
+          "Ó",
+          "O",
+          "́"
+        ],
+        [
+          "Ô",
+          "O",
+          "̂"
+        ],
+        [
+          "Õ",
+          "O",
+          "̃"
+        ],
+        [
+          "Ö",
+          "O",
+          "̈"
+        ],
+        [
+          "Ù",
+          "U",
+          "̀"
+        ],
+        [
+          "Ú",
+          "U",
+          "́"
+        ],
+        [
+          "Û",
+          "U",
+          "̂"
+        ],
+        [
+          "Ü",
+          "U",
+          "̈"
+        ],
+        [
+          "Ý",
+          "Y",
+          "́"
+        ],
+        [
+          "à",
+          "a",
+          "̀"
+        ],
+        [
+          "á",
+          "a",
+          "́"
+        ],
+        [
+          "â",
+          "a",
+          "̂"
+        ],
+        [
+          "ã",
+          "a",
+          "̃"
+        ],
+        [
+          "ä",
+          "a",
+          "̈"
+        ],
+        [
+          "å",
+          "a",
+          "̊"
+        ],
+        [
+          "ç",
+          "c",
+          "̧"
+        ],
+        [
+          "è",
+          "e",
+          "̀"
+        ],
+        [
+          "é",
+          "e",
+          "́"
+        ],
+        [
+          "ê",
+          "e",
+          "̂"
+        ],
+        [
+          "ë",
+          "e",
+          "̈"
+        ],
+        [
+          "ì",
+          "i",
+          "̀"
+        ],
+        [
+          "í",
+          "i",
+          "́"
+        ],
+        [
+          "î",
+          "i",
+          "̂"
+        ],
+        [
+          "ï",
+          "i",
+          "̈"
+        ],
+        [
+          "ñ",
+          "n",
+          "̃"
+        ],
+        [
+          "ò",
+          "o",
+          "̀"
+        ],
+        [
+          "ó",
+          "o",
+          "́"
+        ],
+        [
+          "ô",
+          "o",
+          "̂"
+        ],
+        [
+          "õ",
+          "o",
+          "̃"
+        ],
+        [
+          "ö",
+          "o",
+          "̈"
+        ],
+        [
+          "ù",
+          "u",
+          "̀"
+        ],
+        [
+          "ú",
+          "u",
+          "́"
+        ],
+        [
+          "û",
+          "u",
+          "̂"
+        ],
+        [
+          "ü",
+          "u",
+          "̈"
+        ],
+        [
+          "ý",
+          "y",
+          "́"
+        ],
+        [
+          "ÿ",
+          "y",
+          "̈"
+        ],
+        [
+          "Ā",
+          "A",
+          "̄"
+        ],
+        [
+          "ā",
+          "a",
+          "̄"
+        ],
+        [
+          "Ă",
+          "A",
+          "̆"
+        ],
+        [
+          "ă",
+          "a",
+          "̆"
+        ],
+        [
+          "Ą",
+          "A",
+          "̨"
+        ],
+        [
+          "ą",
+          "a",
+          "̨"
+        ],
+        [
+          "Ć",
+          "C",
+          "́"
+        ],
+        [
+          "ć",
+          "c",
+          "́"
+        ],
+        [
+          "Ĉ",
+          "C",
+          "̂"
+        ],
+        [
+          "ĉ",
+          "c",
+          "̂"
+        ],
+        [
+          "Ċ",
+          "C",
+          "̇"
+        ],
+        [
+          "ċ",
+          "c",
+          "̇"
+        ],
+        [
+          "Č",
+          "C",
+          "̌"
+        ],
+        [
+          "č",
+          "c",
+          "̌"
+        ],
+        [
+          "Ď",
+          "D",
+          "̌"
+        ],
+        [
+          "ď",
+          "d",
+          "̌"
+        ],
+        [
+          "Ē",
+          "E",
+          "̄"
+        ],
+        [
+          "ē",
+          "e",
+          "̄"
+        ],
+        [
+          "Ĕ",
+          "E",
+          "̆"
+        ],
+        [
+          "ĕ",
+          "e",
+          "̆"
+        ],
+        [
+          "Ė",
+          "E",
+          "̇"
+        ],
+        [
+          "ė",
+          "e",
+          "̇"
+        ],
+        [
+          "Ę",
+          "E",
+          "̨"
+        ],
+        [
+          "ę",
+          "e",
+          "̨"
+        ],
+        [
+          "Ě",
+          "E",
+          "̌"
+        ],
+        [
+          "ě",
+          "e",
+          "̌"
+        ],
+        [
+          "Ĝ",
+          "G",
+          "̂"
+        ],
+        [
+          "ĝ",
+          "g",
+          "̂"
+        ],
+        [
+          "Ğ",
+          "G",
+          "̆"
+        ],
+        [
+          "ğ",
+          "g",
+          "̆"
+        ],
+        [
+          "Ġ",
+          "G",
+          "̇"
+        ],
+        [
+          "ġ",
+          "g",
+          "̇"
+        ],
+        [
+          "Ģ",
+          "G",
+          "̧"
+        ],
+        [
+          "ģ",
+          "g",
+          "̧"
+        ],
+        [
+          "Ĥ",
+          "H",
+          "̂"
+        ],
+        [
+          "ĥ",
+          "h",
+          "̂"
+        ],
+        [
+          "Ĩ",
+          "I",
+          "̃"
+        ],
+        [
+          "ĩ",
+          "i",
+          "̃"
+        ],
+        [
+          "Ī",
+          "I",
+          "̄"
+        ],
+        [
+          "ī",
+          "i",
+          "̄"
+        ],
+        [
+          "Ĭ",
+          "I",
+          "̆"
+        ],
+        [
+          "ĭ",
+          "i",
+          "̆"
+        ],
+        [
+          "Į",
+          "I",
+          "̨"
+        ],
+        [
+          "į",
+          "i",
+          "̨"
+        ],
+        [
+          "İ",
+          "I",
+          "̇"
+        ],
+        [
+          "Ĵ",
+          "J",
+          "̂"
+        ],
+        [
+          "ĵ",
+          "j",
+          "̂"
+        ],
+        [
+          "Ķ",
+          "K",
+          "̧"
+        ],
+        [
+          "ķ",
+          "k",
+          "̧"
+        ],
+        [
+          "Ĺ",
+          "L",
+          "́"
+        ],
+        [
+          "ĺ",
+          "l",
+          "́"
+        ],
+        [
+          "Ļ",
+          "L",
+          "̧"
+        ],
+        [
+          "ļ",
+          "l",
+          "̧"
+        ],
+        [
+          "Ľ",
+          "L",
+          "̌"
+        ],
+        [
+          "ľ",
+          "l",
+          "̌"
+        ],
+        [
+          "Ń",
+          "N",
+          "́"
+        ],
+        [
+          "ń",
+          "n",
+          "́"
+        ],
+        [
+          "Ņ",
+          "N",
+          "̧"
+        ],
+        [
+          "ņ",
+          "n",
+          "̧"
+        ],
+        [
+          "Ň",
+          "N",
+          "̌"
+        ],
+        [
+          "ň",
+          "n",
+          "̌"
+        ],
+        [
+          "Ō",
+          "O",
+          "̄"
+        ],
+        [
+          "ō",
+          "o",
+          "̄"
+        ],
+        [
+          "Ŏ",
+          "O",
+          "̆"
+        ],
+        [
+          "ŏ",
+          "o",
+          "̆"
+        ],
+        [
+          "Ő",
+          "O",
+          "̋"
+        ],
+        [
+          "ő",
+          "o",
+          "̋"
+        ],
+        [
+          "Ŕ",
+          "R",
+          "́"
+        ],
+        [
+          "ŕ",
+          "r",
+          "́"
+        ],
+        [
+          "Ŗ",
+          "R",
+          "̧"
+        ],
+        [
+          "ŗ",
+          "r",
+          "̧"
+        ],
+        [
+          "Ř",
+          "R",
+          "̌"
+        ],
+        [
+          "ř",
+          "r",
+          "̌"
+        ],
+        [
+          "Ś",
+          "S",
+          "́"
+        ],
+        [
+          "ś",
+          "s",
+          "́"
+        ],
+        [
+          "Ŝ",
+          "S",
+          "̂"
+        ],
+        [
+          "ŝ",
+          "s",
+          "̂"
+        ],
+        [
+          "Ş",
+          "S",
+          "̧"
+        ],
+        [
+          "ş",
+          "s",
+          "̧"
+        ],
+        [
+          "Š",
+          "S",
+          "̌"
+        ],
+        [
+          "š",
+          "s",
+          "̌"
+        ],
+        [
+          "Ţ",
+          "T",
+          "̧"
+        ],
+        [
+          "ţ",
+          "t",
+          "̧"
+        ],
+        [
+          "Ť",
+          "T",
+          "̌"
+        ],
+        [
+          "ť",
+          "t",
+          "̌"
+        ],
+        [
+          "Ũ",
+          "U",
+          "̃"
+        ],
+        [
+          "ũ",
+          "u",
+          "̃"
+        ],
+        [
+          "Ū",
+          "U",
+          "̄"
+        ],
+        [
+          "ū",
+          "u",
+          "̄"
+        ],
+        [
+          "Ŭ",
+          "U",
+          "̆"
+        ],
+        [
+          "ŭ",
+          "u",
+          "̆"
+        ],
+        [
+          "Ů",
+          "U",
+          "̊"
+        ],
+        [
+          "ů",
+          "u",
+          "̊"
+        ],
+        [
+          "Ű",
+          "U",
+          "̋"
+        ],
+        [
+          "ű",
+          "u",
+          "̋"
+        ],
+        [
+          "Ų",
+          "U",
+          "̨"
+        ],
+        [
+          "ų",
+          "u",
+          "̨"
+        ],
+        [
+          "Ŵ",
+          "W",
+          "̂"
+        ],
+        [
+          "ŵ",
+          "w",
+          "̂"
+        ],
+        [
+          "Ŷ",
+          "Y",
+          "̂"
+        ],
+        [
+          "ŷ",
+          "y",
+          "̂"
+        ],
+        [
+          "Ÿ",
+          "Y",
+          "̈"
+        ],
+        [
+          "Ź",
+          "Z",
+          "́"
+        ],
+        [
+          "ź",
+          "z",
+          "́"
+        ],
+        [
+          "Ż",
+          "Z",
+          "̇"
+        ],
+        [
+          "ż",
+          "z",
+          "̇"
+        ],
+        [
+          "Ž",
+          "Z",
+          "̌"
+        ],
+        [
+          "ž",
+          "z",
+          "̌"
+        ],
+        [
+          "Ǎ",
+          "A",
+          "̌"
+        ],
+        [
+          "ǎ",
+          "a",
+          "̌"
+        ],
+        [
+          "Ǐ",
+          "I",
+          "̌"
+        ],
+        [
+          "ǐ",
+          "i",
+          "̌"
+        ],
+        [
+          "Ǒ",
+          "O",
+          "̌"
+        ],
+        [
+          "ǒ",
+          "o",
+          "̌"
+        ],
+        [
+          "Ǔ",
+          "U",
+          "̌"
+        ],
+        [
+          "ǔ",
+          "u",
+          "̌"
+        ],
+        [
+          "Ǣ",
+          "Æ",
+          "̄"
+        ],
+        [
+          "ǣ",
+          "æ",
+          "̄"
+        ],
+        [
+          "Ǧ",
+          "G",
+          "̌"
+        ],
+        [
+          "ǧ",
+          "g",
+          "̌"
+        ],
+        [
+          "Ǩ",
+          "K",
+          "̌"
+        ],
+        [
+          "ǩ",
+          "k",
+          "̌"
+        ],
+        [
+          "Ǫ",
+          "O",
+          "̨"
+        ],
+        [
+          "ǫ",
+          "o",
+          "̨"
+        ],
+        [
+          "ǰ",
+          "j",
+          "̌"
+        ],
+        [
+          "Ǵ",
+          "G",
+          "́"
+        ],
+        [
+          "ǵ",
+          "g",
+          "́"
+        ],
+        [
+          "Ǹ",
+          "N",
+          "̀"
+        ],
+        [
+          "ǹ",
+          "n",
+          "̀"
+        ],
+        [
+          "Ǽ",
+          "Æ",
+          "́"
+        ],
+        [
+          "ǽ",
+          "æ",
+          "́"
+        ],
+        [
+          "Ǿ",
+          "Ø",
+          "́"
+        ],
+        [
+          "ǿ",
+          "ø",
+          "́"
+        ],
+        [
+          "Ș",
+          "S",
+          "̦"
+        ],
+        [
+          "ș",
+          "s",
+          "̦"
+        ],
+        [
+          "Ț",
+          "T",
+          "̦"
+        ],
+        [
+          "ț",
+          "t",
+          "̦"
+        ],
+        [
+          "Ȟ",
+          "H",
+          "̌"
+        ],
+        [
+          "ȟ",
+          "h",
+          "̌"
+        ],
+        [
+          "Ȧ",
+          "A",
+          "̇"
+        ],
+        [
+          "ȧ",
+          "a",
+          "̇"
+        ],
+        [
+          "Ȩ",
+          "E",
+          "̧"
+        ],
+        [
+          "ȩ",
+          "e",
+          "̧"
+        ],
+        [
+          "Ȯ",
+          "O",
+          "̇"
+        ],
+        [
+          "ȯ",
+          "o",
+          "̇"
+        ],
+        [
+          "Ȳ",
+          "Y",
+          "̄"
+        ],
+        [
+          "ȳ",
+          "y",
+          "̄"
+        ],
+        [
+          "Ḃ",
+          "B",
+          "̇"
+        ],
+        [
+          "ḃ",
+          "b",
+          "̇"
+        ],
+        [
+          "Ḋ",
+          "D",
+          "̇"
+        ],
+        [
+          "ḋ",
+          "d",
+          "̇"
+        ],
+        [
+          "Ḑ",
+          "D",
+          "̧"
+        ],
+        [
+          "ḑ",
+          "d",
+          "̧"
+        ],
+        [
+          "Ḟ",
+          "F",
+          "̇"
+        ],
+        [
+          "ḟ",
+          "f",
+          "̇"
+        ],
+        [
+          "Ḡ",
+          "G",
+          "̄"
+        ],
+        [
+          "ḡ",
+          "g",
+          "̄"
+        ],
+        [
+          "Ḣ",
+          "H",
+          "̇"
+        ],
+        [
+          "ḣ",
+          "h",
+          "̇"
+        ],
+        [
+          "Ḧ",
+          "H",
+          "̈"
+        ],
+        [
+          "ḧ",
+          "h",
+          "̈"
+        ],
+        [
+          "Ḩ",
+          "H",
+          "̧"
+        ],
+        [
+          "ḩ",
+          "h",
+          "̧"
+        ],
+        [
+          "Ḱ",
+          "K",
+          "́"
+        ],
+        [
+          "ḱ",
+          "k",
+          "́"
+        ],
+        [
+          "Ḿ",
+          "M",
+          "́"
+        ],
+        [
+          "ḿ",
+          "m",
+          "́"
+        ],
+        [
+          "Ṁ",
+          "M",
+          "̇"
+        ],
+        [
+          "ṁ",
+          "m",
+          "̇"
+        ],
+        [
+          "Ṅ",
+          "N",
+          "̇"
+        ],
+        [
+          "ṅ",
+          "n",
+          "̇"
+        ],
+        [
+          "Ṕ",
+          "P",
+          "́"
+        ],
+        [
+          "ṕ",
+          "p",
+          "́"
+        ],
+        [
+          "Ṗ",
+          "P",
+          "̇"
+        ],
+        [
+          "ṗ",
+          "p",
+          "̇"
+        ],
+        [
+          "Ṙ",
+          "R",
+          "̇"
+        ],
+        [
+          "ṙ",
+          "r",
+          "̇"
+        ],
+        [
+          "Ṡ",
+          "S",
+          "̇"
+        ],
+        [
+          "ṡ",
+          "s",
+          "̇"
+        ],
+        [
+          "Ṫ",
+          "T",
+          "̇"
+        ],
+        [
+          "ṫ",
+          "t",
+          "̇"
+        ],
+        [
+          "Ṽ",
+          "V",
+          "̃"
+        ],
+        [
+          "ṽ",
+          "v",
+          "̃"
+        ],
+        [
+          "Ẁ",
+          "W",
+          "̀"
+        ],
+        [
+          "ẁ",
+          "w",
+          "̀"
+        ],
+        [
+          "Ẃ",
+          "W",
+          "́"
+        ],
+        [
+          "ẃ",
+          "w",
+          "́"
+        ],
+        [
+          "Ẅ",
+          "W",
+          "̈"
+        ],
+        [
+          "ẅ",
+          "w",
+          "̈"
+        ],
+        [
+          "Ẇ",
+          "W",
+          "̇"
+        ],
+        [
+          "ẇ",
+          "w",
+          "̇"
+        ],
+        [
+          "Ẋ",
+          "X",
+          "̇"
+        ],
+        [
+          "ẋ",
+          "x",
+          "̇"
+        ],
+        [
+          "Ẍ",
+          "X",
+          "̈"
+        ],
+        [
+          "ẍ",
+          "x",
+          "̈"
+        ],
+        [
+          "Ẏ",
+          "Y",
+          "̇"
+        ],
+        [
+          "ẏ",
+          "y",
+          "̇"
+        ],
+        [
+          "Ẑ",
+          "Z",
+          "̂"
+        ],
+        [
+          "ẑ",
+          "z",
+          "̂"
+        ],
+        [
+          "ẗ",
+          "t",
+          "̈"
+        ],
+        [
+          "ẘ",
+          "w",
+          "̊"
+        ],
+        [
+          "ẙ",
+          "y",
+          "̊"
+        ],
+        [
+          "ẛ",
+          "ſ",
+          "̇"
+        ],
+        [
+          "Ẽ",
+          "E",
+          "̃"
+        ],
+        [
+          "ẽ",
+          "e",
+          "̃"
+        ],
+        [
+          "Ỳ",
+          "Y",
+          "̀"
+        ],
+        [
+          "ỳ",
+          "y",
+          "̀"
+        ],
+        [
+          "Ỹ",
+          "Y",
+          "̃"
+        ],
+        [
+          "ỹ",
+          "y",
+          "̃"
+        ]
+      ],
+      "sha256": {
+        "ExposureSansOriginal02-Medium.otf": "55271e0d394f25af0036dfb4c011413bcd0425756ce30afb249a5588fada6e73",
+        "ExposureSansOriginal02-Medium.ttf": "92eb5e60f50fb5c58b283456a6f19104755c9f93512b6605195fa0d66be47c91",
+        "ExposureSansOriginal02-Medium.woff2": "ad1c94b76dbf5c39bc72f17c2f43224da56e18ca37e57d065342552698533991"
+      }
+    },
+    "Semibold": {
+      "weight": 600,
+      "glyphs": 494,
+      "characters": 477,
+      "kerning_pairs": 7059,
+      "compositions": [
+        [
+          "À",
+          "A",
+          "̀"
+        ],
+        [
+          "Á",
+          "A",
+          "́"
+        ],
+        [
+          "Â",
+          "A",
+          "̂"
+        ],
+        [
+          "Ã",
+          "A",
+          "̃"
+        ],
+        [
+          "Ä",
+          "A",
+          "̈"
+        ],
+        [
+          "Å",
+          "A",
+          "̊"
+        ],
+        [
+          "Ç",
+          "C",
+          "̧"
+        ],
+        [
+          "È",
+          "E",
+          "̀"
+        ],
+        [
+          "É",
+          "E",
+          "́"
+        ],
+        [
+          "Ê",
+          "E",
+          "̂"
+        ],
+        [
+          "Ë",
+          "E",
+          "̈"
+        ],
+        [
+          "Ì",
+          "I",
+          "̀"
+        ],
+        [
+          "Í",
+          "I",
+          "́"
+        ],
+        [
+          "Î",
+          "I",
+          "̂"
+        ],
+        [
+          "Ï",
+          "I",
+          "̈"
+        ],
+        [
+          "Ñ",
+          "N",
+          "̃"
+        ],
+        [
+          "Ò",
+          "O",
+          "̀"
+        ],
+        [
+          "Ó",
+          "O",
+          "́"
+        ],
+        [
+          "Ô",
+          "O",
+          "̂"
+        ],
+        [
+          "Õ",
+          "O",
+          "̃"
+        ],
+        [
+          "Ö",
+          "O",
+          "̈"
+        ],
+        [
+          "Ù",
+          "U",
+          "̀"
+        ],
+        [
+          "Ú",
+          "U",
+          "́"
+        ],
+        [
+          "Û",
+          "U",
+          "̂"
+        ],
+        [
+          "Ü",
+          "U",
+          "̈"
+        ],
+        [
+          "Ý",
+          "Y",
+          "́"
+        ],
+        [
+          "à",
+          "a",
+          "̀"
+        ],
+        [
+          "á",
+          "a",
+          "́"
+        ],
+        [
+          "â",
+          "a",
+          "̂"
+        ],
+        [
+          "ã",
+          "a",
+          "̃"
+        ],
+        [
+          "ä",
+          "a",
+          "̈"
+        ],
+        [
+          "å",
+          "a",
+          "̊"
+        ],
+        [
+          "ç",
+          "c",
+          "̧"
+        ],
+        [
+          "è",
+          "e",
+          "̀"
+        ],
+        [
+          "é",
+          "e",
+          "́"
+        ],
+        [
+          "ê",
+          "e",
+          "̂"
+        ],
+        [
+          "ë",
+          "e",
+          "̈"
+        ],
+        [
+          "ì",
+          "i",
+          "̀"
+        ],
+        [
+          "í",
+          "i",
+          "́"
+        ],
+        [
+          "î",
+          "i",
+          "̂"
+        ],
+        [
+          "ï",
+          "i",
+          "̈"
+        ],
+        [
+          "ñ",
+          "n",
+          "̃"
+        ],
+        [
+          "ò",
+          "o",
+          "̀"
+        ],
+        [
+          "ó",
+          "o",
+          "́"
+        ],
+        [
+          "ô",
+          "o",
+          "̂"
+        ],
+        [
+          "õ",
+          "o",
+          "̃"
+        ],
+        [
+          "ö",
+          "o",
+          "̈"
+        ],
+        [
+          "ù",
+          "u",
+          "̀"
+        ],
+        [
+          "ú",
+          "u",
+          "́"
+        ],
+        [
+          "û",
+          "u",
+          "̂"
+        ],
+        [
+          "ü",
+          "u",
+          "̈"
+        ],
+        [
+          "ý",
+          "y",
+          "́"
+        ],
+        [
+          "ÿ",
+          "y",
+          "̈"
+        ],
+        [
+          "Ā",
+          "A",
+          "̄"
+        ],
+        [
+          "ā",
+          "a",
+          "̄"
+        ],
+        [
+          "Ă",
+          "A",
+          "̆"
+        ],
+        [
+          "ă",
+          "a",
+          "̆"
+        ],
+        [
+          "Ą",
+          "A",
+          "̨"
+        ],
+        [
+          "ą",
+          "a",
+          "̨"
+        ],
+        [
+          "Ć",
+          "C",
+          "́"
+        ],
+        [
+          "ć",
+          "c",
+          "́"
+        ],
+        [
+          "Ĉ",
+          "C",
+          "̂"
+        ],
+        [
+          "ĉ",
+          "c",
+          "̂"
+        ],
+        [
+          "Ċ",
+          "C",
+          "̇"
+        ],
+        [
+          "ċ",
+          "c",
+          "̇"
+        ],
+        [
+          "Č",
+          "C",
+          "̌"
+        ],
+        [
+          "č",
+          "c",
+          "̌"
+        ],
+        [
+          "Ď",
+          "D",
+          "̌"
+        ],
+        [
+          "ď",
+          "d",
+          "̌"
+        ],
+        [
+          "Ē",
+          "E",
+          "̄"
+        ],
+        [
+          "ē",
+          "e",
+          "̄"
+        ],
+        [
+          "Ĕ",
+          "E",
+          "̆"
+        ],
+        [
+          "ĕ",
+          "e",
+          "̆"
+        ],
+        [
+          "Ė",
+          "E",
+          "̇"
+        ],
+        [
+          "ė",
+          "e",
+          "̇"
+        ],
+        [
+          "Ę",
+          "E",
+          "̨"
+        ],
+        [
+          "ę",
+          "e",
+          "̨"
+        ],
+        [
+          "Ě",
+          "E",
+          "̌"
+        ],
+        [
+          "ě",
+          "e",
+          "̌"
+        ],
+        [
+          "Ĝ",
+          "G",
+          "̂"
+        ],
+        [
+          "ĝ",
+          "g",
+          "̂"
+        ],
+        [
+          "Ğ",
+          "G",
+          "̆"
+        ],
+        [
+          "ğ",
+          "g",
+          "̆"
+        ],
+        [
+          "Ġ",
+          "G",
+          "̇"
+        ],
+        [
+          "ġ",
+          "g",
+          "̇"
+        ],
+        [
+          "Ģ",
+          "G",
+          "̧"
+        ],
+        [
+          "ģ",
+          "g",
+          "̧"
+        ],
+        [
+          "Ĥ",
+          "H",
+          "̂"
+        ],
+        [
+          "ĥ",
+          "h",
+          "̂"
+        ],
+        [
+          "Ĩ",
+          "I",
+          "̃"
+        ],
+        [
+          "ĩ",
+          "i",
+          "̃"
+        ],
+        [
+          "Ī",
+          "I",
+          "̄"
+        ],
+        [
+          "ī",
+          "i",
+          "̄"
+        ],
+        [
+          "Ĭ",
+          "I",
+          "̆"
+        ],
+        [
+          "ĭ",
+          "i",
+          "̆"
+        ],
+        [
+          "Į",
+          "I",
+          "̨"
+        ],
+        [
+          "į",
+          "i",
+          "̨"
+        ],
+        [
+          "İ",
+          "I",
+          "̇"
+        ],
+        [
+          "Ĵ",
+          "J",
+          "̂"
+        ],
+        [
+          "ĵ",
+          "j",
+          "̂"
+        ],
+        [
+          "Ķ",
+          "K",
+          "̧"
+        ],
+        [
+          "ķ",
+          "k",
+          "̧"
+        ],
+        [
+          "Ĺ",
+          "L",
+          "́"
+        ],
+        [
+          "ĺ",
+          "l",
+          "́"
+        ],
+        [
+          "Ļ",
+          "L",
+          "̧"
+        ],
+        [
+          "ļ",
+          "l",
+          "̧"
+        ],
+        [
+          "Ľ",
+          "L",
+          "̌"
+        ],
+        [
+          "ľ",
+          "l",
+          "̌"
+        ],
+        [
+          "Ń",
+          "N",
+          "́"
+        ],
+        [
+          "ń",
+          "n",
+          "́"
+        ],
+        [
+          "Ņ",
+          "N",
+          "̧"
+        ],
+        [
+          "ņ",
+          "n",
+          "̧"
+        ],
+        [
+          "Ň",
+          "N",
+          "̌"
+        ],
+        [
+          "ň",
+          "n",
+          "̌"
+        ],
+        [
+          "Ō",
+          "O",
+          "̄"
+        ],
+        [
+          "ō",
+          "o",
+          "̄"
+        ],
+        [
+          "Ŏ",
+          "O",
+          "̆"
+        ],
+        [
+          "ŏ",
+          "o",
+          "̆"
+        ],
+        [
+          "Ő",
+          "O",
+          "̋"
+        ],
+        [
+          "ő",
+          "o",
+          "̋"
+        ],
+        [
+          "Ŕ",
+          "R",
+          "́"
+        ],
+        [
+          "ŕ",
+          "r",
+          "́"
+        ],
+        [
+          "Ŗ",
+          "R",
+          "̧"
+        ],
+        [
+          "ŗ",
+          "r",
+          "̧"
+        ],
+        [
+          "Ř",
+          "R",
+          "̌"
+        ],
+        [
+          "ř",
+          "r",
+          "̌"
+        ],
+        [
+          "Ś",
+          "S",
+          "́"
+        ],
+        [
+          "ś",
+          "s",
+          "́"
+        ],
+        [
+          "Ŝ",
+          "S",
+          "̂"
+        ],
+        [
+          "ŝ",
+          "s",
+          "̂"
+        ],
+        [
+          "Ş",
+          "S",
+          "̧"
+        ],
+        [
+          "ş",
+          "s",
+          "̧"
+        ],
+        [
+          "Š",
+          "S",
+          "̌"
+        ],
+        [
+          "š",
+          "s",
+          "̌"
+        ],
+        [
+          "Ţ",
+          "T",
+          "̧"
+        ],
+        [
+          "ţ",
+          "t",
+          "̧"
+        ],
+        [
+          "Ť",
+          "T",
+          "̌"
+        ],
+        [
+          "ť",
+          "t",
+          "̌"
+        ],
+        [
+          "Ũ",
+          "U",
+          "̃"
+        ],
+        [
+          "ũ",
+          "u",
+          "̃"
+        ],
+        [
+          "Ū",
+          "U",
+          "̄"
+        ],
+        [
+          "ū",
+          "u",
+          "̄"
+        ],
+        [
+          "Ŭ",
+          "U",
+          "̆"
+        ],
+        [
+          "ŭ",
+          "u",
+          "̆"
+        ],
+        [
+          "Ů",
+          "U",
+          "̊"
+        ],
+        [
+          "ů",
+          "u",
+          "̊"
+        ],
+        [
+          "Ű",
+          "U",
+          "̋"
+        ],
+        [
+          "ű",
+          "u",
+          "̋"
+        ],
+        [
+          "Ų",
+          "U",
+          "̨"
+        ],
+        [
+          "ų",
+          "u",
+          "̨"
+        ],
+        [
+          "Ŵ",
+          "W",
+          "̂"
+        ],
+        [
+          "ŵ",
+          "w",
+          "̂"
+        ],
+        [
+          "Ŷ",
+          "Y",
+          "̂"
+        ],
+        [
+          "ŷ",
+          "y",
+          "̂"
+        ],
+        [
+          "Ÿ",
+          "Y",
+          "̈"
+        ],
+        [
+          "Ź",
+          "Z",
+          "́"
+        ],
+        [
+          "ź",
+          "z",
+          "́"
+        ],
+        [
+          "Ż",
+          "Z",
+          "̇"
+        ],
+        [
+          "ż",
+          "z",
+          "̇"
+        ],
+        [
+          "Ž",
+          "Z",
+          "̌"
+        ],
+        [
+          "ž",
+          "z",
+          "̌"
+        ],
+        [
+          "Ǎ",
+          "A",
+          "̌"
+        ],
+        [
+          "ǎ",
+          "a",
+          "̌"
+        ],
+        [
+          "Ǐ",
+          "I",
+          "̌"
+        ],
+        [
+          "ǐ",
+          "i",
+          "̌"
+        ],
+        [
+          "Ǒ",
+          "O",
+          "̌"
+        ],
+        [
+          "ǒ",
+          "o",
+          "̌"
+        ],
+        [
+          "Ǔ",
+          "U",
+          "̌"
+        ],
+        [
+          "ǔ",
+          "u",
+          "̌"
+        ],
+        [
+          "Ǣ",
+          "Æ",
+          "̄"
+        ],
+        [
+          "ǣ",
+          "æ",
+          "̄"
+        ],
+        [
+          "Ǧ",
+          "G",
+          "̌"
+        ],
+        [
+          "ǧ",
+          "g",
+          "̌"
+        ],
+        [
+          "Ǩ",
+          "K",
+          "̌"
+        ],
+        [
+          "ǩ",
+          "k",
+          "̌"
+        ],
+        [
+          "Ǫ",
+          "O",
+          "̨"
+        ],
+        [
+          "ǫ",
+          "o",
+          "̨"
+        ],
+        [
+          "ǰ",
+          "j",
+          "̌"
+        ],
+        [
+          "Ǵ",
+          "G",
+          "́"
+        ],
+        [
+          "ǵ",
+          "g",
+          "́"
+        ],
+        [
+          "Ǹ",
+          "N",
+          "̀"
+        ],
+        [
+          "ǹ",
+          "n",
+          "̀"
+        ],
+        [
+          "Ǽ",
+          "Æ",
+          "́"
+        ],
+        [
+          "ǽ",
+          "æ",
+          "́"
+        ],
+        [
+          "Ǿ",
+          "Ø",
+          "́"
+        ],
+        [
+          "ǿ",
+          "ø",
+          "́"
+        ],
+        [
+          "Ș",
+          "S",
+          "̦"
+        ],
+        [
+          "ș",
+          "s",
+          "̦"
+        ],
+        [
+          "Ț",
+          "T",
+          "̦"
+        ],
+        [
+          "ț",
+          "t",
+          "̦"
+        ],
+        [
+          "Ȟ",
+          "H",
+          "̌"
+        ],
+        [
+          "ȟ",
+          "h",
+          "̌"
+        ],
+        [
+          "Ȧ",
+          "A",
+          "̇"
+        ],
+        [
+          "ȧ",
+          "a",
+          "̇"
+        ],
+        [
+          "Ȩ",
+          "E",
+          "̧"
+        ],
+        [
+          "ȩ",
+          "e",
+          "̧"
+        ],
+        [
+          "Ȯ",
+          "O",
+          "̇"
+        ],
+        [
+          "ȯ",
+          "o",
+          "̇"
+        ],
+        [
+          "Ȳ",
+          "Y",
+          "̄"
+        ],
+        [
+          "ȳ",
+          "y",
+          "̄"
+        ],
+        [
+          "Ḃ",
+          "B",
+          "̇"
+        ],
+        [
+          "ḃ",
+          "b",
+          "̇"
+        ],
+        [
+          "Ḋ",
+          "D",
+          "̇"
+        ],
+        [
+          "ḋ",
+          "d",
+          "̇"
+        ],
+        [
+          "Ḑ",
+          "D",
+          "̧"
+        ],
+        [
+          "ḑ",
+          "d",
+          "̧"
+        ],
+        [
+          "Ḟ",
+          "F",
+          "̇"
+        ],
+        [
+          "ḟ",
+          "f",
+          "̇"
+        ],
+        [
+          "Ḡ",
+          "G",
+          "̄"
+        ],
+        [
+          "ḡ",
+          "g",
+          "̄"
+        ],
+        [
+          "Ḣ",
+          "H",
+          "̇"
+        ],
+        [
+          "ḣ",
+          "h",
+          "̇"
+        ],
+        [
+          "Ḧ",
+          "H",
+          "̈"
+        ],
+        [
+          "ḧ",
+          "h",
+          "̈"
+        ],
+        [
+          "Ḩ",
+          "H",
+          "̧"
+        ],
+        [
+          "ḩ",
+          "h",
+          "̧"
+        ],
+        [
+          "Ḱ",
+          "K",
+          "́"
+        ],
+        [
+          "ḱ",
+          "k",
+          "́"
+        ],
+        [
+          "Ḿ",
+          "M",
+          "́"
+        ],
+        [
+          "ḿ",
+          "m",
+          "́"
+        ],
+        [
+          "Ṁ",
+          "M",
+          "̇"
+        ],
+        [
+          "ṁ",
+          "m",
+          "̇"
+        ],
+        [
+          "Ṅ",
+          "N",
+          "̇"
+        ],
+        [
+          "ṅ",
+          "n",
+          "̇"
+        ],
+        [
+          "Ṕ",
+          "P",
+          "́"
+        ],
+        [
+          "ṕ",
+          "p",
+          "́"
+        ],
+        [
+          "Ṗ",
+          "P",
+          "̇"
+        ],
+        [
+          "ṗ",
+          "p",
+          "̇"
+        ],
+        [
+          "Ṙ",
+          "R",
+          "̇"
+        ],
+        [
+          "ṙ",
+          "r",
+          "̇"
+        ],
+        [
+          "Ṡ",
+          "S",
+          "̇"
+        ],
+        [
+          "ṡ",
+          "s",
+          "̇"
+        ],
+        [
+          "Ṫ",
+          "T",
+          "̇"
+        ],
+        [
+          "ṫ",
+          "t",
+          "̇"
+        ],
+        [
+          "Ṽ",
+          "V",
+          "̃"
+        ],
+        [
+          "ṽ",
+          "v",
+          "̃"
+        ],
+        [
+          "Ẁ",
+          "W",
+          "̀"
+        ],
+        [
+          "ẁ",
+          "w",
+          "̀"
+        ],
+        [
+          "Ẃ",
+          "W",
+          "́"
+        ],
+        [
+          "ẃ",
+          "w",
+          "́"
+        ],
+        [
+          "Ẅ",
+          "W",
+          "̈"
+        ],
+        [
+          "ẅ",
+          "w",
+          "̈"
+        ],
+        [
+          "Ẇ",
+          "W",
+          "̇"
+        ],
+        [
+          "ẇ",
+          "w",
+          "̇"
+        ],
+        [
+          "Ẋ",
+          "X",
+          "̇"
+        ],
+        [
+          "ẋ",
+          "x",
+          "̇"
+        ],
+        [
+          "Ẍ",
+          "X",
+          "̈"
+        ],
+        [
+          "ẍ",
+          "x",
+          "̈"
+        ],
+        [
+          "Ẏ",
+          "Y",
+          "̇"
+        ],
+        [
+          "ẏ",
+          "y",
+          "̇"
+        ],
+        [
+          "Ẑ",
+          "Z",
+          "̂"
+        ],
+        [
+          "ẑ",
+          "z",
+          "̂"
+        ],
+        [
+          "ẗ",
+          "t",
+          "̈"
+        ],
+        [
+          "ẘ",
+          "w",
+          "̊"
+        ],
+        [
+          "ẙ",
+          "y",
+          "̊"
+        ],
+        [
+          "ẛ",
+          "ſ",
+          "̇"
+        ],
+        [
+          "Ẽ",
+          "E",
+          "̃"
+        ],
+        [
+          "ẽ",
+          "e",
+          "̃"
+        ],
+        [
+          "Ỳ",
+          "Y",
+          "̀"
+        ],
+        [
+          "ỳ",
+          "y",
+          "̀"
+        ],
+        [
+          "Ỹ",
+          "Y",
+          "̃"
+        ],
+        [
+          "ỹ",
+          "y",
+          "̃"
+        ]
+      ],
+      "sha256": {
+        "ExposureSansOriginal02-Semibold.otf": "41714b465e9affeefd89f9d26ef1ba78391a7bece35377cab6078c9c1e665ac7",
+        "ExposureSansOriginal02-Semibold.ttf": "2cec86a295c509ef4addfeacda89c9200517da610bb1e049b2d5cbc1880b5ff4",
+        "ExposureSansOriginal02-Semibold.woff2": "0a4d94306dc601f72e048a91da6025436f2f3065c6f23602ec210cac13ed70b2"
+      }
+    },
+    "Bold": {
+      "weight": 700,
+      "glyphs": 494,
+      "characters": 477,
+      "kerning_pairs": 7059,
+      "compositions": [
+        [
+          "À",
+          "A",
+          "̀"
+        ],
+        [
+          "Á",
+          "A",
+          "́"
+        ],
+        [
+          "Â",
+          "A",
+          "̂"
+        ],
+        [
+          "Ã",
+          "A",
+          "̃"
+        ],
+        [
+          "Ä",
+          "A",
+          "̈"
+        ],
+        [
+          "Å",
+          "A",
+          "̊"
+        ],
+        [
+          "Ç",
+          "C",
+          "̧"
+        ],
+        [
+          "È",
+          "E",
+          "̀"
+        ],
+        [
+          "É",
+          "E",
+          "́"
+        ],
+        [
+          "Ê",
+          "E",
+          "̂"
+        ],
+        [
+          "Ë",
+          "E",
+          "̈"
+        ],
+        [
+          "Ì",
+          "I",
+          "̀"
+        ],
+        [
+          "Í",
+          "I",
+          "́"
+        ],
+        [
+          "Î",
+          "I",
+          "̂"
+        ],
+        [
+          "Ï",
+          "I",
+          "̈"
+        ],
+        [
+          "Ñ",
+          "N",
+          "̃"
+        ],
+        [
+          "Ò",
+          "O",
+          "̀"
+        ],
+        [
+          "Ó",
+          "O",
+          "́"
+        ],
+        [
+          "Ô",
+          "O",
+          "̂"
+        ],
+        [
+          "Õ",
+          "O",
+          "̃"
+        ],
+        [
+          "Ö",
+          "O",
+          "̈"
+        ],
+        [
+          "Ù",
+          "U",
+          "̀"
+        ],
+        [
+          "Ú",
+          "U",
+          "́"
+        ],
+        [
+          "Û",
+          "U",
+          "̂"
+        ],
+        [
+          "Ü",
+          "U",
+          "̈"
+        ],
+        [
+          "Ý",
+          "Y",
+          "́"
+        ],
+        [
+          "à",
+          "a",
+          "̀"
+        ],
+        [
+          "á",
+          "a",
+          "́"
+        ],
+        [
+          "â",
+          "a",
+          "̂"
+        ],
+        [
+          "ã",
+          "a",
+          "̃"
+        ],
+        [
+          "ä",
+          "a",
+          "̈"
+        ],
+        [
+          "å",
+          "a",
+          "̊"
+        ],
+        [
+          "ç",
+          "c",
+          "̧"
+        ],
+        [
+          "è",
+          "e",
+          "̀"
+        ],
+        [
+          "é",
+          "e",
+          "́"
+        ],
+        [
+          "ê",
+          "e",
+          "̂"
+        ],
+        [
+          "ë",
+          "e",
+          "̈"
+        ],
+        [
+          "ì",
+          "i",
+          "̀"
+        ],
+        [
+          "í",
+          "i",
+          "́"
+        ],
+        [
+          "î",
+          "i",
+          "̂"
+        ],
+        [
+          "ï",
+          "i",
+          "̈"
+        ],
+        [
+          "ñ",
+          "n",
+          "̃"
+        ],
+        [
+          "ò",
+          "o",
+          "̀"
+        ],
+        [
+          "ó",
+          "o",
+          "́"
+        ],
+        [
+          "ô",
+          "o",
+          "̂"
+        ],
+        [
+          "õ",
+          "o",
+          "̃"
+        ],
+        [
+          "ö",
+          "o",
+          "̈"
+        ],
+        [
+          "ù",
+          "u",
+          "̀"
+        ],
+        [
+          "ú",
+          "u",
+          "́"
+        ],
+        [
+          "û",
+          "u",
+          "̂"
+        ],
+        [
+          "ü",
+          "u",
+          "̈"
+        ],
+        [
+          "ý",
+          "y",
+          "́"
+        ],
+        [
+          "ÿ",
+          "y",
+          "̈"
+        ],
+        [
+          "Ā",
+          "A",
+          "̄"
+        ],
+        [
+          "ā",
+          "a",
+          "̄"
+        ],
+        [
+          "Ă",
+          "A",
+          "̆"
+        ],
+        [
+          "ă",
+          "a",
+          "̆"
+        ],
+        [
+          "Ą",
+          "A",
+          "̨"
+        ],
+        [
+          "ą",
+          "a",
+          "̨"
+        ],
+        [
+          "Ć",
+          "C",
+          "́"
+        ],
+        [
+          "ć",
+          "c",
+          "́"
+        ],
+        [
+          "Ĉ",
+          "C",
+          "̂"
+        ],
+        [
+          "ĉ",
+          "c",
+          "̂"
+        ],
+        [
+          "Ċ",
+          "C",
+          "̇"
+        ],
+        [
+          "ċ",
+          "c",
+          "̇"
+        ],
+        [
+          "Č",
+          "C",
+          "̌"
+        ],
+        [
+          "č",
+          "c",
+          "̌"
+        ],
+        [
+          "Ď",
+          "D",
+          "̌"
+        ],
+        [
+          "ď",
+          "d",
+          "̌"
+        ],
+        [
+          "Ē",
+          "E",
+          "̄"
+        ],
+        [
+          "ē",
+          "e",
+          "̄"
+        ],
+        [
+          "Ĕ",
+          "E",
+          "̆"
+        ],
+        [
+          "ĕ",
+          "e",
+          "̆"
+        ],
+        [
+          "Ė",
+          "E",
+          "̇"
+        ],
+        [
+          "ė",
+          "e",
+          "̇"
+        ],
+        [
+          "Ę",
+          "E",
+          "̨"
+        ],
+        [
+          "ę",
+          "e",
+          "̨"
+        ],
+        [
+          "Ě",
+          "E",
+          "̌"
+        ],
+        [
+          "ě",
+          "e",
+          "̌"
+        ],
+        [
+          "Ĝ",
+          "G",
+          "̂"
+        ],
+        [
+          "ĝ",
+          "g",
+          "̂"
+        ],
+        [
+          "Ğ",
+          "G",
+          "̆"
+        ],
+        [
+          "ğ",
+          "g",
+          "̆"
+        ],
+        [
+          "Ġ",
+          "G",
+          "̇"
+        ],
+        [
+          "ġ",
+          "g",
+          "̇"
+        ],
+        [
+          "Ģ",
+          "G",
+          "̧"
+        ],
+        [
+          "ģ",
+          "g",
+          "̧"
+        ],
+        [
+          "Ĥ",
+          "H",
+          "̂"
+        ],
+        [
+          "ĥ",
+          "h",
+          "̂"
+        ],
+        [
+          "Ĩ",
+          "I",
+          "̃"
+        ],
+        [
+          "ĩ",
+          "i",
+          "̃"
+        ],
+        [
+          "Ī",
+          "I",
+          "̄"
+        ],
+        [
+          "ī",
+          "i",
+          "̄"
+        ],
+        [
+          "Ĭ",
+          "I",
+          "̆"
+        ],
+        [
+          "ĭ",
+          "i",
+          "̆"
+        ],
+        [
+          "Į",
+          "I",
+          "̨"
+        ],
+        [
+          "į",
+          "i",
+          "̨"
+        ],
+        [
+          "İ",
+          "I",
+          "̇"
+        ],
+        [
+          "Ĵ",
+          "J",
+          "̂"
+        ],
+        [
+          "ĵ",
+          "j",
+          "̂"
+        ],
+        [
+          "Ķ",
+          "K",
+          "̧"
+        ],
+        [
+          "ķ",
+          "k",
+          "̧"
+        ],
+        [
+          "Ĺ",
+          "L",
+          "́"
+        ],
+        [
+          "ĺ",
+          "l",
+          "́"
+        ],
+        [
+          "Ļ",
+          "L",
+          "̧"
+        ],
+        [
+          "ļ",
+          "l",
+          "̧"
+        ],
+        [
+          "Ľ",
+          "L",
+          "̌"
+        ],
+        [
+          "ľ",
+          "l",
+          "̌"
+        ],
+        [
+          "Ń",
+          "N",
+          "́"
+        ],
+        [
+          "ń",
+          "n",
+          "́"
+        ],
+        [
+          "Ņ",
+          "N",
+          "̧"
+        ],
+        [
+          "ņ",
+          "n",
+          "̧"
+        ],
+        [
+          "Ň",
+          "N",
+          "̌"
+        ],
+        [
+          "ň",
+          "n",
+          "̌"
+        ],
+        [
+          "Ō",
+          "O",
+          "̄"
+        ],
+        [
+          "ō",
+          "o",
+          "̄"
+        ],
+        [
+          "Ŏ",
+          "O",
+          "̆"
+        ],
+        [
+          "ŏ",
+          "o",
+          "̆"
+        ],
+        [
+          "Ő",
+          "O",
+          "̋"
+        ],
+        [
+          "ő",
+          "o",
+          "̋"
+        ],
+        [
+          "Ŕ",
+          "R",
+          "́"
+        ],
+        [
+          "ŕ",
+          "r",
+          "́"
+        ],
+        [
+          "Ŗ",
+          "R",
+          "̧"
+        ],
+        [
+          "ŗ",
+          "r",
+          "̧"
+        ],
+        [
+          "Ř",
+          "R",
+          "̌"
+        ],
+        [
+          "ř",
+          "r",
+          "̌"
+        ],
+        [
+          "Ś",
+          "S",
+          "́"
+        ],
+        [
+          "ś",
+          "s",
+          "́"
+        ],
+        [
+          "Ŝ",
+          "S",
+          "̂"
+        ],
+        [
+          "ŝ",
+          "s",
+          "̂"
+        ],
+        [
+          "Ş",
+          "S",
+          "̧"
+        ],
+        [
+          "ş",
+          "s",
+          "̧"
+        ],
+        [
+          "Š",
+          "S",
+          "̌"
+        ],
+        [
+          "š",
+          "s",
+          "̌"
+        ],
+        [
+          "Ţ",
+          "T",
+          "̧"
+        ],
+        [
+          "ţ",
+          "t",
+          "̧"
+        ],
+        [
+          "Ť",
+          "T",
+          "̌"
+        ],
+        [
+          "ť",
+          "t",
+          "̌"
+        ],
+        [
+          "Ũ",
+          "U",
+          "̃"
+        ],
+        [
+          "ũ",
+          "u",
+          "̃"
+        ],
+        [
+          "Ū",
+          "U",
+          "̄"
+        ],
+        [
+          "ū",
+          "u",
+          "̄"
+        ],
+        [
+          "Ŭ",
+          "U",
+          "̆"
+        ],
+        [
+          "ŭ",
+          "u",
+          "̆"
+        ],
+        [
+          "Ů",
+          "U",
+          "̊"
+        ],
+        [
+          "ů",
+          "u",
+          "̊"
+        ],
+        [
+          "Ű",
+          "U",
+          "̋"
+        ],
+        [
+          "ű",
+          "u",
+          "̋"
+        ],
+        [
+          "Ų",
+          "U",
+          "̨"
+        ],
+        [
+          "ų",
+          "u",
+          "̨"
+        ],
+        [
+          "Ŵ",
+          "W",
+          "̂"
+        ],
+        [
+          "ŵ",
+          "w",
+          "̂"
+        ],
+        [
+          "Ŷ",
+          "Y",
+          "̂"
+        ],
+        [
+          "ŷ",
+          "y",
+          "̂"
+        ],
+        [
+          "Ÿ",
+          "Y",
+          "̈"
+        ],
+        [
+          "Ź",
+          "Z",
+          "́"
+        ],
+        [
+          "ź",
+          "z",
+          "́"
+        ],
+        [
+          "Ż",
+          "Z",
+          "̇"
+        ],
+        [
+          "ż",
+          "z",
+          "̇"
+        ],
+        [
+          "Ž",
+          "Z",
+          "̌"
+        ],
+        [
+          "ž",
+          "z",
+          "̌"
+        ],
+        [
+          "Ǎ",
+          "A",
+          "̌"
+        ],
+        [
+          "ǎ",
+          "a",
+          "̌"
+        ],
+        [
+          "Ǐ",
+          "I",
+          "̌"
+        ],
+        [
+          "ǐ",
+          "i",
+          "̌"
+        ],
+        [
+          "Ǒ",
+          "O",
+          "̌"
+        ],
+        [
+          "ǒ",
+          "o",
+          "̌"
+        ],
+        [
+          "Ǔ",
+          "U",
+          "̌"
+        ],
+        [
+          "ǔ",
+          "u",
+          "̌"
+        ],
+        [
+          "Ǣ",
+          "Æ",
+          "̄"
+        ],
+        [
+          "ǣ",
+          "æ",
+          "̄"
+        ],
+        [
+          "Ǧ",
+          "G",
+          "̌"
+        ],
+        [
+          "ǧ",
+          "g",
+          "̌"
+        ],
+        [
+          "Ǩ",
+          "K",
+          "̌"
+        ],
+        [
+          "ǩ",
+          "k",
+          "̌"
+        ],
+        [
+          "Ǫ",
+          "O",
+          "̨"
+        ],
+        [
+          "ǫ",
+          "o",
+          "̨"
+        ],
+        [
+          "ǰ",
+          "j",
+          "̌"
+        ],
+        [
+          "Ǵ",
+          "G",
+          "́"
+        ],
+        [
+          "ǵ",
+          "g",
+          "́"
+        ],
+        [
+          "Ǹ",
+          "N",
+          "̀"
+        ],
+        [
+          "ǹ",
+          "n",
+          "̀"
+        ],
+        [
+          "Ǽ",
+          "Æ",
+          "́"
+        ],
+        [
+          "ǽ",
+          "æ",
+          "́"
+        ],
+        [
+          "Ǿ",
+          "Ø",
+          "́"
+        ],
+        [
+          "ǿ",
+          "ø",
+          "́"
+        ],
+        [
+          "Ș",
+          "S",
+          "̦"
+        ],
+        [
+          "ș",
+          "s",
+          "̦"
+        ],
+        [
+          "Ț",
+          "T",
+          "̦"
+        ],
+        [
+          "ț",
+          "t",
+          "̦"
+        ],
+        [
+          "Ȟ",
+          "H",
+          "̌"
+        ],
+        [
+          "ȟ",
+          "h",
+          "̌"
+        ],
+        [
+          "Ȧ",
+          "A",
+          "̇"
+        ],
+        [
+          "ȧ",
+          "a",
+          "̇"
+        ],
+        [
+          "Ȩ",
+          "E",
+          "̧"
+        ],
+        [
+          "ȩ",
+          "e",
+          "̧"
+        ],
+        [
+          "Ȯ",
+          "O",
+          "̇"
+        ],
+        [
+          "ȯ",
+          "o",
+          "̇"
+        ],
+        [
+          "Ȳ",
+          "Y",
+          "̄"
+        ],
+        [
+          "ȳ",
+          "y",
+          "̄"
+        ],
+        [
+          "Ḃ",
+          "B",
+          "̇"
+        ],
+        [
+          "ḃ",
+          "b",
+          "̇"
+        ],
+        [
+          "Ḋ",
+          "D",
+          "̇"
+        ],
+        [
+          "ḋ",
+          "d",
+          "̇"
+        ],
+        [
+          "Ḑ",
+          "D",
+          "̧"
+        ],
+        [
+          "ḑ",
+          "d",
+          "̧"
+        ],
+        [
+          "Ḟ",
+          "F",
+          "̇"
+        ],
+        [
+          "ḟ",
+          "f",
+          "̇"
+        ],
+        [
+          "Ḡ",
+          "G",
+          "̄"
+        ],
+        [
+          "ḡ",
+          "g",
+          "̄"
+        ],
+        [
+          "Ḣ",
+          "H",
+          "̇"
+        ],
+        [
+          "ḣ",
+          "h",
+          "̇"
+        ],
+        [
+          "Ḧ",
+          "H",
+          "̈"
+        ],
+        [
+          "ḧ",
+          "h",
+          "̈"
+        ],
+        [
+          "Ḩ",
+          "H",
+          "̧"
+        ],
+        [
+          "ḩ",
+          "h",
+          "̧"
+        ],
+        [
+          "Ḱ",
+          "K",
+          "́"
+        ],
+        [
+          "ḱ",
+          "k",
+          "́"
+        ],
+        [
+          "Ḿ",
+          "M",
+          "́"
+        ],
+        [
+          "ḿ",
+          "m",
+          "́"
+        ],
+        [
+          "Ṁ",
+          "M",
+          "̇"
+        ],
+        [
+          "ṁ",
+          "m",
+          "̇"
+        ],
+        [
+          "Ṅ",
+          "N",
+          "̇"
+        ],
+        [
+          "ṅ",
+          "n",
+          "̇"
+        ],
+        [
+          "Ṕ",
+          "P",
+          "́"
+        ],
+        [
+          "ṕ",
+          "p",
+          "́"
+        ],
+        [
+          "Ṗ",
+          "P",
+          "̇"
+        ],
+        [
+          "ṗ",
+          "p",
+          "̇"
+        ],
+        [
+          "Ṙ",
+          "R",
+          "̇"
+        ],
+        [
+          "ṙ",
+          "r",
+          "̇"
+        ],
+        [
+          "Ṡ",
+          "S",
+          "̇"
+        ],
+        [
+          "ṡ",
+          "s",
+          "̇"
+        ],
+        [
+          "Ṫ",
+          "T",
+          "̇"
+        ],
+        [
+          "ṫ",
+          "t",
+          "̇"
+        ],
+        [
+          "Ṽ",
+          "V",
+          "̃"
+        ],
+        [
+          "ṽ",
+          "v",
+          "̃"
+        ],
+        [
+          "Ẁ",
+          "W",
+          "̀"
+        ],
+        [
+          "ẁ",
+          "w",
+          "̀"
+        ],
+        [
+          "Ẃ",
+          "W",
+          "́"
+        ],
+        [
+          "ẃ",
+          "w",
+          "́"
+        ],
+        [
+          "Ẅ",
+          "W",
+          "̈"
+        ],
+        [
+          "ẅ",
+          "w",
+          "̈"
+        ],
+        [
+          "Ẇ",
+          "W",
+          "̇"
+        ],
+        [
+          "ẇ",
+          "w",
+          "̇"
+        ],
+        [
+          "Ẋ",
+          "X",
+          "̇"
+        ],
+        [
+          "ẋ",
+          "x",
+          "̇"
+        ],
+        [
+          "Ẍ",
+          "X",
+          "̈"
+        ],
+        [
+          "ẍ",
+          "x",
+          "̈"
+        ],
+        [
+          "Ẏ",
+          "Y",
+          "̇"
+        ],
+        [
+          "ẏ",
+          "y",
+          "̇"
+        ],
+        [
+          "Ẑ",
+          "Z",
+          "̂"
+        ],
+        [
+          "ẑ",
+          "z",
+          "̂"
+        ],
+        [
+          "ẗ",
+          "t",
+          "̈"
+        ],
+        [
+          "ẘ",
+          "w",
+          "̊"
+        ],
+        [
+          "ẙ",
+          "y",
+          "̊"
+        ],
+        [
+          "ẛ",
+          "ſ",
+          "̇"
+        ],
+        [
+          "Ẽ",
+          "E",
+          "̃"
+        ],
+        [
+          "ẽ",
+          "e",
+          "̃"
+        ],
+        [
+          "Ỳ",
+          "Y",
+          "̀"
+        ],
+        [
+          "ỳ",
+          "y",
+          "̀"
+        ],
+        [
+          "Ỹ",
+          "Y",
+          "̃"
+        ],
+        [
+          "ỹ",
+          "y",
+          "̃"
+        ]
+      ],
+      "sha256": {
+        "ExposureSansOriginal02-Bold.otf": "9e6d0743de516e396994aba31e8dc496816eb40f30dbeca67532216f7ef4239b",
+        "ExposureSansOriginal02-Bold.ttf": "2fe0637bcc459eaa1cf99c9ed62fe6c3f748569145a0ca41cb577b2e0d8f1b72",
+        "ExposureSansOriginal02-Bold.woff2": "d34bb1c2203d9cbf303291e8018f99860147a3c30e15df072c922014436d1973"
+      }
+    }
+  },
+  "variable_sha256": {
+    "ExposureSansOriginal02-Variable.ttf": "f4b92d54b4930ffdf6f91c3a93d0adf25f41bd5d46151acc68511c4fd60563b0",
+    "ExposureSansOriginal02-Variable.woff2": "7f022526e4770ceb2a52d6e97c42a731ed627c6fece27b49287938d40b92c43c"
+  }
+}

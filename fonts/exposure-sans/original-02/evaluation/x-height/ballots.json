@@ -1,0 +1,253 @@
+{
+  "round": "x-height",
+  "questions": {
+    "invisibility": "Which stays less noticeable while remaining easy to read?",
+    "wordshape": "Which has clearer word shapes at the smallest size?",
+    "color": "Which has more even text color without weak or clogged patches?",
+    "openness": "Which keeps c, e, s, a and the joins open and distinguishable?"
+  },
+  "presentations": [
+    {
+      "pres_id": "pres-000",
+      "pair_id": "p07",
+      "left": "h542",
+      "right": "v2",
+      "order": "AB",
+      "image": "blind/pres-000.png"
+    },
+    {
+      "pres_id": "pres-001",
+      "pair_id": "p03",
+      "left": "h550",
+      "right": "h542",
+      "order": "BA",
+      "image": "blind/pres-001.png"
+    },
+    {
+      "pres_id": "pres-002",
+      "pair_id": "p00",
+      "left": "h520",
+      "right": "h527",
+      "order": "AB",
+      "image": "blind/pres-002.png"
+    },
+    {
+      "pres_id": "pres-003",
+      "pair_id": "p10",
+      "left": "h535",
+      "right": "h535",
+      "order": "BA",
+      "image": "blind/pres-003.png"
+    },
+    {
+      "pres_id": "pres-004",
+      "pair_id": "p08",
+      "left": "h550",
+      "right": "v2",
+      "order": "AB",
+      "image": "blind/pres-004.png"
+    },
+    {
+      "pres_id": "pres-005",
+      "pair_id": "p04",
+      "left": "h520",
+      "right": "v2",
+      "order": "AB",
+      "image": "blind/pres-005.png"
+    },
+    {
+      "pres_id": "pres-006",
+      "pair_id": "p11",
+      "left": "degraded",
+      "right": "h535",
+      "order": "AB",
+      "image": "blind/pres-006.png"
+    },
+    {
+      "pres_id": "pres-007",
+      "pair_id": "p01",
+      "left": "h527",
+      "right": "h535",
+      "order": "AB",
+      "image": "blind/pres-007.png"
+    },
+    {
+      "pres_id": "pres-008",
+      "pair_id": "p05",
+      "left": "v2",
+      "right": "h527",
+      "order": "BA",
+      "image": "blind/pres-008.png"
+    },
+    {
+      "pres_id": "pres-009",
+      "pair_id": "p02",
+      "left": "h542",
+      "right": "h535",
+      "order": "BA",
+      "image": "blind/pres-009.png"
+    },
+    {
+      "pres_id": "pres-010",
+      "pair_id": "p06",
+      "left": "v2",
+      "right": "h535",
+      "order": "BA",
+      "image": "blind/pres-010.png"
+    },
+    {
+      "pres_id": "pres-011",
+      "pair_id": "p11",
+      "left": "h535",
+      "right": "degraded",
+      "order": "BA",
+      "image": "blind/pres-011.png"
+    },
+    {
+      "pres_id": "pres-012",
+      "pair_id": "p01",
+      "left": "h535",
+      "right": "h527",
+      "order": "BA",
+      "image": "blind/pres-012.png"
+    },
+    {
+      "pres_id": "pres-013",
+      "pair_id": "p03",
+      "left": "h542",
+      "right": "h550",
+      "order": "AB",
+      "image": "blind/pres-013.png"
+    },
+    {
+      "pres_id": "pres-014",
+      "pair_id": "p08",
+      "left": "v2",
+      "right": "h550",
+      "order": "BA",
+      "image": "blind/pres-014.png"
+    },
+    {
+      "pres_id": "pres-015",
+      "pair_id": "p07",
+      "left": "v2",
+      "right": "h542",
+      "order": "BA",
+      "image": "blind/pres-015.png"
+    },
+    {
+      "pres_id": "pres-016",
+      "pair_id": "p05",
+      "left": "h527",
+      "right": "v2",
+      "order": "AB",
+      "image": "blind/pres-016.png"
+    },
+    {
+      "pres_id": "pres-017",
+      "pair_id": "p10",
+      "left": "h535",
+      "right": "h535",
+      "order": "AB",
+      "image": "blind/pres-017.png"
+    },
+    {
+      "pres_id": "pres-018",
+      "pair_id": "p09",
+      "left": "original01",
+      "right": "v2",
+      "order": "AB",
+      "image": "blind/pres-018.png"
+    },
+    {
+      "pres_id": "pres-019",
+      "pair_id": "p06",
+      "left": "h535",
+      "right": "v2",
+      "order": "AB",
+      "image": "blind/pres-019.png"
+    },
+    {
+      "pres_id": "pres-020",
+      "pair_id": "p02",
+      "left": "h535",
+      "right": "h542",
+      "order": "AB",
+      "image": "blind/pres-020.png"
+    },
+    {
+      "pres_id": "pres-021",
+      "pair_id": "p04",
+      "left": "v2",
+      "right": "h520",
+      "order": "BA",
+      "image": "blind/pres-021.png"
+    },
+    {
+      "pres_id": "pres-022",
+      "pair_id": "p09",
+      "left": "v2",
+      "right": "original01",
+      "order": "BA",
+      "image": "blind/pres-022.png"
+    },
+    {
+      "pres_id": "pres-023",
+      "pair_id": "p00",
+      "left": "h527",
+      "right": "h520",
+      "order": "BA",
+      "image": "blind/pres-023.png"
+    }
+  ],
+  "strings": [
+    "Mobile data   Personal hotspot   Connections",
+    "A new message from Avery. Your list is ready.",
+    "We can leave after lunch and walk by the river."
+  ],
+  "sizes": [
+    12,
+    14,
+    16
+  ],
+  "weights": [
+    400
+  ],
+  "fonts": {
+    "h520": {
+      "font": "/tmp/exposure02-ladder/520/ExposureSansOriginal02-Variable.ttf",
+      "sha256": "353ab88a0e5da2f96220137100e787c1beba47850fc51696a6936f68db25e43a"
+    },
+    "h527": {
+      "font": "/tmp/exposure02-ladder/527/ExposureSansOriginal02-Variable.ttf",
+      "sha256": "a5d5c5d3258eb5af96d752105b6f063685544ef3b54518f8516eddb9c26ab418"
+    },
+    "h535": {
+      "font": "/Users/ccheever/projects/expose/fonts/exposure-sans/original-02/ExposureSansOriginal02-Variable.ttf",
+      "sha256": "d17f74c9c14aeed9c0af38c08fd79378c49376d4c4fe9a4141085bebb47e8e9a"
+    },
+    "h542": {
+      "font": "/tmp/exposure02-ladder/542/ExposureSansOriginal02-Variable.ttf",
+      "sha256": "7383a44482614f5ad6ea453df10433923ec4bd60e49c0e33318d27f3b99756a6"
+    },
+    "h550": {
+      "font": "/tmp/exposure02-ladder/550/ExposureSansOriginal02-Variable.ttf",
+      "sha256": "05ff88ee97a59865054c2af39faafd79cee8d7a76222303a9e481c7571e1eb04"
+    },
+    "v2": {
+      "font": "/Users/ccheever/projects/expose/fonts/exposure-sans/versions/ExposureSans-V2.ttf",
+      "sha256": "3b3b8bee05347277c9b75c38fd3186eda3646528649066d10240caf3f4d58816"
+    },
+    "original01": {
+      "font": "/Users/ccheever/projects/expose/fonts/exposure-sans/original/ExposureSansOriginal-Regular.ttf",
+      "sha256": "ec9cc5a2e6bcccf6170af2da39c765d60ac3ded1ae2ca293a6faa19b91968661"
+    },
+    "degraded": {
+      "font": "/Users/ccheever/projects/expose/fonts/exposure-sans/original-02/ExposureSansOriginal02-Variable.ttf",
+      "size_scale": 0.72,
+      "sha256": "d17f74c9c14aeed9c0af38c08fd79378c49376d4c4fe9a4141085bebb47e8e9a"
+    }
+  },
+  "rendering": "Native product rasterizer, same baseline and subpixel phase, no scaling of pixels, opsz14 for reference, two polarities.",
+  "harness_sha256": "84b3fbc9d7db230ad096b77941fc7f6ed43cbde89774362d4922fe6e322472b3"
+}

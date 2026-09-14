@@ -18,7 +18,12 @@ fn main() -> std::io::Result<()> {
     // An optional trial file is held for this short-lived proof process only.
     // Production continues to embed its selected font and never loads a path.
     let trial = std::env::args_os().nth(2);
+    let static_family = trial.as_ref().map(PathBuf::from).filter(|p| p.is_dir());
     let fonts: Vec<(&str, &'static [u8])> = if let Some(path) = trial {
+        let path = static_family.as_ref().map_or_else(
+            || PathBuf::from(path),
+            |p| p.join("ExposureSansOriginal-Regular.ttf"),
+        );
         let bytes: &'static [u8] = Box::leak(std::fs::read(path)?.into_boxed_slice());
         vec![("trial", bytes)]
     } else {
@@ -46,7 +51,20 @@ fn main() -> std::io::Result<()> {
         ]
     };
     for (version, bytes) in fonts {
-        let mut backend = HeadlessBackend::with_study_font(bytes).expect("valid study font");
+        let mut backend = if let Some(directory) = &static_family {
+            let mut weights = Vec::new();
+            for (style, weight) in [("Medium", 500), ("Semibold", 600), ("Bold", 700)] {
+                let bytes: &'static [u8] = Box::leak(
+                    std::fs::read(directory.join(format!("ExposureSansOriginal-{style}.ttf")))?
+                        .into_boxed_slice(),
+                );
+                weights.push((weight, bytes));
+            }
+            HeadlessBackend::with_study_font_weights(bytes, &weights)
+        } else {
+            HeadlessBackend::with_study_font(bytes)
+        }
+        .expect("valid study font");
         for dark in [false, true] {
             for density in [1, 2] {
                 let theme = if dark { "dark" } else { "light" };

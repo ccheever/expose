@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="dotaccent" format="2">
+  <advance width="350"/>
+  <unicode hex="02D9"/>
+  <outline>
+    <contour>
+      <point x="175.8662567138672" y="606.0" type="curve" smooth="yes"/>
+      <point x="203.94064331054688" y="606.0"/>
+      <point x="219.7324981689453" y="621.7918701171875"/>
+      <point x="219.7324981689453" y="649.8662719726562" type="curve" smooth="yes"/>
+      <point x="219.7324981689453" y="677.940673828125"/>
+      <point x="203.94064331054688" y="693.7324829101562"/>
+      <point x="175.8662567138672" y="693.7324829101562" type="curve" smooth="yes"/>
+      <point x="147.79185485839844" y="693.7324829101562"/>
+      <point x="132.0" y="677.940673828125"/>
+      <point x="132.0" y="649.8662719726562" type="curve" smooth="yes"/>
+      <point x="132.0" y="621.7918701171875"/>
+      <point x="147.79185485839844" y="606.0"/>
+    </contour>
+  </outline>
+</glyph>

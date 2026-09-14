@@ -1,0 +1,7 @@
+Judge each pres-NNN.png independently. A is left; B is right. Images are native-size product rasterization. Compare both polarities and all sizes. Zoom/crop with nearest-neighbor enlargement when needed; do not infer identities. Return A, B or TIE for every question. TIE is encouraged if the visible difference is not reliable. There are identical-image controls and a deliberately degraded attention check. Do not favor larger or darker automatically. Save a JSON object keyed by pres-NNN, each value mapping invisibility, wordshape, color, openness to {"winner":"A|B|TIE","evidence":"brief visible evidence"}.
+{
+  "invisibility": "Which stays less noticeable while remaining easy to read?",
+  "wordshape": "Which has clearer word shapes at the smallest size?",
+  "color": "Which has more even text color without weak or clogged patches?",
+  "openness": "Which keeps c, e, s, a and the joins open and distinguishable?"
+}

@@ -39,6 +39,8 @@ const MAX_CURVE_STEPS: usize = 64;
 
 pub(crate) struct FontFaces {
     variable: Face<'static>,
+    #[cfg(feature = "font-harness")]
+    study_weights: Vec<(u16, Face<'static>)>,
 }
 
 impl FontFaces {
@@ -46,19 +48,43 @@ impl FontFaces {
     pub(crate) fn from_bytes(bytes: &'static [u8]) -> Result<Self, ttf_parser::FaceParsingError> {
         Ok(Self {
             variable: Face::parse(bytes, 0)?,
+            study_weights: Vec::new(),
         })
+    }
+
+    #[cfg(feature = "font-harness")]
+    pub(crate) fn from_weight_files(
+        regular: &'static [u8],
+        weights: &[(u16, &'static [u8])],
+    ) -> Result<Self, ttf_parser::FaceParsingError> {
+        let mut faces = Self::from_bytes(regular)?;
+        faces.study_weights.push((400, Face::parse(regular, 0)?));
+        for (weight, bytes) in weights {
+            faces.study_weights.push((*weight, Face::parse(bytes, 0)?));
+        }
+        Ok(faces)
     }
 
     pub(crate) fn new() -> Self {
         Self {
             variable: Face::parse(VARIABLE_BYTES, 0)
                 .expect("embedded Exposure Sans Variable must remain a valid TTF"),
+            #[cfg(feature = "font-harness")]
+            study_weights: Vec::new(),
         }
     }
 
     pub(crate) fn run(&self, font_size: f32, font_weight: u16) -> FontRun<'static> {
-        let mut run = FontRun::new(&self.variable, font_size);
-        // @ref LLP 0092#quiet-ui-comparison — real weight and optical-size axes, from the same Inter outlines.
+        let face = &self.variable;
+        // @ref LLP 0092#original-02-optical-masters — static reference families must render their actual weights.
+        #[cfg(feature = "font-harness")]
+        let face = self
+            .study_weights
+            .iter()
+            .min_by_key(|(weight, _)| weight.abs_diff(font_weight))
+            .map_or(face, |(_, face)| face);
+        let mut run = FontRun::new(face, font_size);
+        // @ref LLP 0092#quiet-ui-comparison — select real weight and optical-size axes when the face provides them.
         run.face.set_variation(
             Tag::from_bytes(b"wght"),
             f32::from(font_weight.clamp(100, 900)),
@@ -541,6 +567,41 @@ mod tests {
             })
             .collect();
         assert!(ink.windows(2).all(|p| p[0] < p[1]), "{ink:?}");
+    }
+
+    #[cfg(feature = "font-harness")]
+    #[test]
+    fn static_study_families_select_the_requested_outline_file() {
+        let regular = include_bytes!(
+            "../../../fonts/exposure-sans/original/ExposureSansOriginal-Regular.ttf"
+        );
+        let medium =
+            include_bytes!("../../../fonts/exposure-sans/original/ExposureSansOriginal-Medium.ttf");
+        let semibold = include_bytes!(
+            "../../../fonts/exposure-sans/original/ExposureSansOriginal-Semibold.ttf"
+        );
+        let bold =
+            include_bytes!("../../../fonts/exposure-sans/original/ExposureSansOriginal-Bold.ttf");
+        let family =
+            FontFaces::from_weight_files(regular, &[(500, medium), (600, semibold), (700, bold)])
+                .unwrap();
+        for (weight, bytes) in [
+            (400, regular.as_slice()),
+            (500, medium.as_slice()),
+            (600, semibold.as_slice()),
+            (700, bold.as_slice()),
+        ] {
+            let expected = FontFaces::from_bytes(bytes)
+                .unwrap()
+                .run(14.0, weight)
+                .rasterize('e');
+            let actual = family.run(14.0, weight).rasterize('e');
+            assert_eq!(actual.coverage, expected.coverage);
+        }
+        assert_ne!(
+            family.run(14.0, 400).rasterize('e').coverage,
+            family.run(14.0, 700).rasterize('e').coverage
+        );
     }
 
     #[test]

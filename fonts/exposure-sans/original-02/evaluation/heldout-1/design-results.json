@@ -1,0 +1,47 @@
+{
+  "round": "heldout-1",
+  "n_votes": 48,
+  "ranking_identified": true,
+  "unranked_candidates": [],
+  "n_ties": 38,
+  "n_decisive_votes": 10,
+  "tie_tally": {
+    "original01=original02": 10,
+    "original02=v2": 14,
+    "original02=v2matched": 14
+  },
+  "identity_controls": {
+    "votes": 16,
+    "correct_ties": 16,
+    "failed_judges": [],
+    "excluded_comparison_votes": 0
+  },
+  "ranking": [
+    "original01",
+    "original02",
+    "v2",
+    "v2matched"
+  ],
+  "strengths": {
+    "original01": 0.991407,
+    "original02": 0.008193,
+    "v2": 0.0002,
+    "v2matched": 0.0002
+  },
+  "log_strength_span": 8.509,
+  "position_bias": {
+    "pairs_seen_both_orders": 24,
+    "disagreements": 0,
+    "rate": 0.0
+  },
+  "judge_agreement": {
+    "compared": 12,
+    "agreed": 7,
+    "rate": 0.583
+  },
+  "pair_tally": {
+    "original01>original02": 6.0,
+    "original02>v2": 2.0,
+    "original02>v2matched": 2.0
+  }
+}

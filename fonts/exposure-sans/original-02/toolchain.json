@@ -1,0 +1,13 @@
+{
+  "fonttools": "4.60.2",
+  "ufoLib2": "0.18.1",
+  "ufo2ft": "3.6.9",
+  "skia-pathops": "0.8.0.post2",
+  "ttfautohint-py": "0.5.1",
+  "fontMath": "0.10.0",
+  "fontbakery": "0.12.10",
+  "uharfbuzz": "0.51.7",
+  "freetype-py": "2.3.0",
+  "Pillow": "11.3.0",
+  "brotli": "1.2.0"
+}

@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="Icircumflex" format="2">
+  <advance width="294"/>
+  <unicode hex="00CE"/>
+  <anchor x="147.0" y="985.0" name="top"/>
+  <anchor x="147.0" y="0" name="bottom"/>
+  <anchor x="147.0" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="75.0" y="0.0" type="curve"/>
+      <point x="123.0" y="0.0"/>
+      <point x="171.0" y="0.0"/>
+      <point x="219.0" y="0.0" type="curve"/>
+      <point x="219.0" y="236.6666717529297"/>
+      <point x="219.0" y="473.3333435058594"/>
+      <point x="219.0" y="710.0" type="curve"/>
+      <point x="171.0" y="710.0"/>
+      <point x="123.0" y="710.0"/>
+      <point x="75.0" y="710.0" type="curve"/>
+      <point x="75.0" y="473.3333435058594"/>
+      <point x="75.0" y="236.6666717529297"/>
+    </contour>
+    <contour>
+      <point x="3.0" y="765.0" type="curve"/>
+      <point x="35.16666793823242" y="765.0"/>
+      <point x="67.33333587646484" y="765.0"/>
+      <point x="99.5" y="765.0" type="curve"/>
+      <point x="115.33333587646484" y="787.4166870117188"/>
+      <point x="131.1666717529297" y="809.8333129882812"/>
+      <point x="147.0" y="832.25" type="curve"/>
+      <point x="162.8333282470703" y="809.8333129882812"/>
+      <point x="178.6666717529297" y="787.4166870117188"/>
+      <point x="194.5" y="765.0" type="curve"/>
+      <point x="226.6666717529297" y="765.0"/>
+      <point x="258.8333435058594" y="765.0"/>
+      <point x="291.0" y="765.0" type="curve"/>
+      <point x="255.6666717529297" y="811.6666870117188"/>
+      <point x="220.3333282470703" y="858.3333129882812"/>
+      <point x="185.0" y="905.0" type="curve"/>
+      <point x="159.6666717529297" y="905.0"/>
+      <point x="134.3333282470703" y="905.0"/>
+      <point x="109.0" y="905.0" type="curve"/>
+      <point x="73.66666412353516" y="858.3333129882812"/>
+      <point x="38.33333206176758" y="811.6666870117188"/>
+    </contour>
+  </outline>
+</glyph>

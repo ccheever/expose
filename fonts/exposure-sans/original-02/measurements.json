@@ -1,0 +1,70 @@
+{
+  "measurements": {
+    "Regular": {
+      "original01": {
+        "x_height_em": 0.52,
+        "vertical_stem_em": 0.07800000000000004,
+        "e_crossbar_em": 0.069,
+        "n_counter_em": 0.292,
+        "n_advance_em": 0.584,
+        "hhea_line_em": 1.26
+      },
+      "original02": {
+        "x_height_em": 0.535,
+        "vertical_stem_em": 0.08600000000000003,
+        "e_crossbar_em": 0.073,
+        "n_counter_em": 0.276,
+        "n_advance_em": 0.584,
+        "hhea_line_em": 1.19
+      },
+      "v2": {
+        "x_height_em": 0.53564453125,
+        "vertical_stem_em": 0.08642578124999997,
+        "e_crossbar_em": 0.0732421875,
+        "n_counter_em": 0.25634765625,
+        "n_advance_em": 0.57958984375,
+        "hhea_line_em": 1.1904296875
+      }
+    },
+    "Bold": {
+      "original01": {
+        "x_height_em": 0.52,
+        "vertical_stem_em": 0.12600000000000008,
+        "e_crossbar_em": 0.11000000000000006,
+        "n_counter_em": 0.19599999999999995,
+        "n_advance_em": 0.584,
+        "hhea_line_em": 1.26
+      },
+      "original02": {
+        "x_height_em": 0.535,
+        "vertical_stem_em": 0.14400000000000002,
+        "e_crossbar_em": 0.094,
+        "n_counter_em": 0.20199999999999999,
+        "n_advance_em": 0.612,
+        "hhea_line_em": 1.19
+      },
+      "v2": {
+        "x_height_em": 0.53564453125,
+        "vertical_stem_em": 0.143903911113739,
+        "e_crossbar_em": 0.09090748429298401,
+        "n_counter_em": 0.20124247670173645,
+        "n_advance_em": 0.61083984375,
+        "hhea_line_em": 1.1904296875
+      }
+    }
+  },
+  "matched_v2_settings": {
+    "400": {
+      "size_scale": 0.9987967183226983,
+      "reference_weight": 398.45,
+      "optical_size": 14,
+      "match": "x-height and vertical n stem, not a claim of matched reading performance"
+    },
+    "700": {
+      "size_scale": 0.9987967183226983,
+      "reference_weight": 701.184,
+      "optical_size": 14,
+      "match": "x-height and vertical n stem, not a claim of matched reading performance"
+    }
+  }
+}

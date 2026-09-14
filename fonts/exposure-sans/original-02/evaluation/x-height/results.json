@@ -1,0 +1,67 @@
+{
+  "round": "x-height",
+  "n_votes": 176,
+  "ranking_identified": true,
+  "unranked_candidates": [],
+  "n_ties": 149,
+  "n_decisive_votes": 27,
+  "tie_tally": {
+    "h520=h527": 16,
+    "h520=v2": 14,
+    "h527=h535": 16,
+    "h527=v2": 14,
+    "h535=h542": 16,
+    "h535=v2": 14,
+    "h542=h550": 16,
+    "h542=v2": 14,
+    "h550=v2": 15,
+    "original01=v2": 14
+  },
+  "identity_controls": {
+    "votes": 16,
+    "correct_ties": 16,
+    "failed_judges": [],
+    "excluded_comparison_votes": 0
+  },
+  "ranking": [
+    "h520",
+    "h527",
+    "h542",
+    "h535",
+    "h550",
+    "v2",
+    "degraded",
+    "original01"
+  ],
+  "strengths": {
+    "h520": 0.22025,
+    "h527": 0.22025,
+    "h542": 0.22025,
+    "h535": 0.22025,
+    "h550": 0.112811,
+    "v2": 0.005372,
+    "degraded": 0.000686,
+    "original01": 0.000131
+  },
+  "log_strength_span": 7.427,
+  "position_bias": {
+    "pairs_seen_both_orders": 88,
+    "disagreements": 1,
+    "rate": 0.011
+  },
+  "judge_agreement": {
+    "compared": 44,
+    "agreed": 38,
+    "rate": 0.864
+  },
+  "pair_tally": {
+    "h535>degraded": 16.0,
+    "h542>v2": 2.0,
+    "h520>v2": 2.0,
+    "h527>v2": 2.0,
+    "h535>v2": 2.0,
+    "v2>original01": 2.0,
+    "h550>v2": 1.0
+  },
+  "attention_control_failed_judges": []
+}

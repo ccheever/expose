@@ -1,0 +1,38 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="Idotaccent" format="2">
+  <advance width="294"/>
+  <unicode hex="0130"/>
+  <anchor x="147.0" y="985.0" name="top"/>
+  <anchor x="147.0" y="0" name="bottom"/>
+  <anchor x="147.0" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="75.0" y="0.0" type="curve"/>
+      <point x="123.0" y="0.0"/>
+      <point x="171.0" y="0.0"/>
+      <point x="219.0" y="0.0" type="curve"/>
+      <point x="219.0" y="236.6666717529297"/>
+      <point x="219.0" y="473.3333435058594"/>
+      <point x="219.0" y="710.0" type="curve"/>
+      <point x="171.0" y="710.0"/>
+      <point x="123.0" y="710.0"/>
+      <point x="75.0" y="710.0" type="curve"/>
+      <point x="75.0" y="473.3333435058594"/>
+      <point x="75.0" y="236.6666717529297"/>
+    </contour>
+    <contour>
+      <point x="155.66250610351562" y="779.0" type="curve" smooth="yes"/>
+      <point x="188.72650146484375" y="779.0"/>
+      <point x="207.3249969482422" y="797.5985107421875"/>
+      <point x="207.3249969482422" y="830.6624755859375" type="curve" smooth="yes"/>
+      <point x="207.3249969482422" y="863.7265014648438"/>
+      <point x="188.72650146484375" y="882.3250122070312"/>
+      <point x="155.66250610351562" y="882.3250122070312" type="curve" smooth="yes"/>
+      <point x="122.59849548339844" y="882.3250122070312"/>
+      <point x="104.0" y="863.7265014648438"/>
+      <point x="104.0" y="830.6624755859375" type="curve" smooth="yes"/>
+      <point x="104.0" y="797.5985107421875"/>
+      <point x="122.59849548339844" y="779.0"/>
+    </contour>
+  </outline>
+</glyph>

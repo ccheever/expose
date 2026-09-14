@@ -1,0 +1,34 @@
+{
+  "ttf": {
+    "counts": {
+      "(not finished)": 0,
+      "INFO": 10,
+      "PASS": 240,
+      "SKIP": 136,
+      "WARN": 12
+    },
+    "report_sha256": "08d466413aae2706f9b191d9bb4169cbdb762e8d2bf986e2b23e00f098ce98aa"
+  },
+  "otf": {
+    "counts": {
+      "(not finished)": 0,
+      "INFO": 10,
+      "PASS": 212,
+      "SKIP": 172,
+      "WARN": 4
+    },
+    "report_sha256": "dc36eb918f13590c62cb57796cdecfa109ae1ad492bf667f7a0ec34302d0a9ea"
+  },
+  "variable": {
+    "counts": {
+      "(not finished)": 0,
+      "INFO": 2,
+      "PASS": 79,
+      "SKIP": 24,
+      "WARN": 2
+    },
+    "report_sha256": "134f2034df3545c729b82abdab5737473ca40f13f59dcd9854825379c3380a52"
+  },
+  "network": "Network checks skipped.",
+  "warnings": "Drawn soft hyphen; manual verification of flattened side carons."
+}

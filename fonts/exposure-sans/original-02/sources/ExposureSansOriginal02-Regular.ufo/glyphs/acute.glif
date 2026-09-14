@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="acute" format="2">
+  <advance width="350"/>
+  <unicode hex="00B4"/>
+  <outline>
+    <contour>
+      <point x="96.0" y="592.0" type="curve"/>
+      <point x="122.66666412353516" y="592.0"/>
+      <point x="149.3333282470703" y="592.0"/>
+      <point x="176.0" y="592.0" type="curve"/>
+      <point x="210.3333282470703" y="640.3333129882812"/>
+      <point x="244.6666717529297" y="688.6666870117188"/>
+      <point x="279.0" y="737.0" type="curve"/>
+      <point x="249.0" y="737.0"/>
+      <point x="219.0" y="737.0"/>
+      <point x="189.0" y="737.0" type="curve"/>
+      <point x="158.0" y="688.6666870117188"/>
+      <point x="127.0" y="640.3333129882812"/>
+    </contour>
+  </outline>
+</glyph>

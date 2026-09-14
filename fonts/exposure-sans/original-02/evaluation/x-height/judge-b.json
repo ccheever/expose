@@ -1,0 +1,434 @@
+{
+  "pres-000": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both sets of rows remain plain and readable; B's slightly fuller appearance does not establish a reliable difference in noticeability."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "At 12px, 'message', 'hotspot', and 'river' retain comparably distinct outlines; B's small width difference gives no clear advantage."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "B looks slightly stronger in 'message', but the light and dark variation across the rows is comparable in both polarities."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The c in 'can', e in 'leave', and joins in 'lunch' remain distinguishable on both sides; no reliable closure difference."
+    }
+  },
+  "pres-001": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "The rows have matching visual prominence across the three sizes and both polarities; neither side reliably draws less attention."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12px shapes of 'Personal', 'message', and 'river' look equally distinct."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Stems in 'Mobile' and bowls in 'data' show comparable density, with no reliably weaker or clogged patch on either side."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The small a/e interiors and the c/s openings look equivalent; neither side shows a reliably clearer join."
+    }
+  },
+  "pres-002": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both columns have a similarly quiet appearance at 12, 14, and 16px; I cannot reliably prefer either."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "'Connections' and 'message' have comparably clear word outlines at 12px in both polarities."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The rows show comparable stroke continuity and tonal variation, including 'Personal hotspot'."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The openings in 'can' and 'leave' and the joins in 'lunch' remain equally distinguishable."
+    }
+  },
+  "pres-003": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "I see no reliable difference in the prominence or readability of the two columns across sizes."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12px outlines and spacing of 'message' and 'Connections' visually match."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The stems and bowls in 'Mobile data' have matching apparent density in both polarities."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The c/e openings, a interiors, and s shape remain comparably clear; no differing closed join is visible."
+    }
+  },
+  "pres-004": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "B looks slightly fuller, but both columns remain unobtrusive and easy to read; the difference does not support a firm preference."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "At 12px, the slight difference in the length of 'Your list is ready' does not reliably clarify its word shapes."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "B's stronger-looking strokes do not remove a clear weak or clogged patch relative to A."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both preserve the e openings in 'leave' and the a/s shapes in 'message'; neither has a reliable openness advantage."
+    }
+  },
+  "pres-005": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both columns remain plain and readable at all three sizes; their slight fullness difference is insufficient for a preference."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest 'message' and 'hotspot' retain comparable outlines and internal separation."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Both polarities show similar variation between upright strokes and curved bowls; a darker appearance alone does not resolve this comparison."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The c in 'can' and e in 'leave' stay open on both sides, with no reliably different merged join."
+    }
+  },
+  "pres-006": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B remains comfortably legible; A's tiny, dense letters in 'message' make the raster texture conspicuous in both polarities."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12px, A's 'message' and 'Connections' form much smaller, less distinct letter groups; B preserves clearer outlines."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "A's tiny strokes alternate between pale and dark patches, especially in 'Personal hotspot'; B has more continuous, even strokes."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In A, e/a interiors and c/s openings are hard to separate at 12px; B keeps them distinguishable and the 'lunch' joins clearer."
+    }
+  },
+  "pres-007": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Across all three sizes, the rows have comparable visual prominence and remain similarly readable."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12px shapes of 'Personal', 'message', and 'river' are comparably distinct."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "I see comparable density and stroke continuity through 'Mobile data' in both polarities."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The e in 'leave', c in 'can', and joins in 'lunch' show no reliable difference in openness."
+    }
+  },
+  "pres-008": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "A appears slightly fuller, but both sets of rows remain plain and readable; I cannot reliably prefer either for noticeability."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12px 'message' and 'Connections' outlines stay clear on both sides despite the slight extent difference."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "A has slightly stronger-looking strokes in places, without a reliable improvement in evenness through the rows."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The c/e openings and the a/s shapes in 'message' remain distinguishable on both sides; neither closes a reliably different join."
+    }
+  },
+  "pres-009": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "The two columns have matching apparent prominence across sizes and polarities."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest 'message' and 'Connections' look equally distinct in outline and spacing."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The strokes in 'Personal hotspot' show equivalent apparent density, without a reliably different weak patch."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The a/e interiors and c/s openings look visually equivalent, including the joins in 'lunch'."
+    }
+  },
+  "pres-010": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "A looks a little fuller, but both columns retain a quiet appearance and clear text; no reliable preference follows."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The slight width difference in 'Your list is ready' does not reliably improve the 12px word shapes."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The fuller appearance of A does not establish more even color; both show comparable light and dark variation."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both keep the e in 'leave' and c in 'can' distinguishable, with comparable separation of the 'lunch' joins."
+    }
+  },
+  "pres-011": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A remains comfortably legible; B's tiny, dense letters in 'message' make the raster texture conspicuous in both polarities."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "At 12px, B's 'message' and 'Connections' are compressed into much smaller, less distinct letter groups; A preserves their outlines."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "B shows pale and dark patches through its tiny strokes, particularly 'Personal hotspot'; A's strokes look more continuous and even."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "B's small e/a interiors and c/s openings are difficult to separate; A keeps them more distinct, including the joins in 'lunch'."
+    }
+  },
+  "pres-012": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "The rows look equally prominent and readable at 12, 14, and 16px; I see no reliable difference."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12px shapes of 'message' and 'river' visually match in clarity."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "'Mobile data' and 'Personal hotspot' have matching apparent density in both polarities."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The small e/a interiors and the c/s openings remain comparably clear, with no reliable difference in joined strokes."
+    }
+  },
+  "pres-013": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Neither set of rows reliably draws more attention across the three sizes and two polarities."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12px outlines of 'Connections' and 'message' remain comparably distinct."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Stem and bowl density in 'Mobile data' is visually comparable; no distinct weak or clogged patch favors either side."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both keep the openings in 'can' and 'leave' distinguishable, with comparably clear joins in 'lunch'."
+    }
+  },
+  "pres-014": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "A appears slightly fuller, but both columns remain readable and restrained; that difference alone does not establish a preference."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "Both retain clear 12px outlines for 'message' and 'hotspot'; the small extent difference gives no reliable clarity advantage."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Both show comparable tonal variation through their upright strokes and bowls despite the slight fullness difference."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The e openings and a/s shapes remain distinct in both versions; I see no reliably different closure or crowded join."
+    }
+  },
+  "pres-015": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "A is slightly fuller in appearance, while both sets of rows remain plain and readable; no firm noticeability preference is supported."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest 'Your list is ready' has comparably distinct word outlines on both sides."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The slight difference in stroke strength does not establish more even color in 'Personal hotspot' or the sentence rows."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The c in 'can', e in 'leave', and joins in 'lunch' remain clear on both sides without a reliable openness advantage."
+    }
+  },
+  "pres-016": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "B looks a little fuller, but neither column reliably draws less attention while remaining clear across sizes."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12px 'message' and 'Connections' outlines remain comparably distinct despite the small extent difference."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "B's stronger appearance in some strokes does not establish more even tone through the entire row."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both retain distinguishable a/e interiors and c/s openings; no reliably different merged join is visible."
+    }
+  },
+  "pres-017": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "The rows have comparable visual prominence and readability in both polarities at all three sizes."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12px shapes and spacing of 'Personal', 'message', and 'river' look equally clear."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Both show similar stroke continuity and density through 'Mobile data' and 'Personal hotspot'."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The e in 'leave', c in 'can', and joins in 'lunch' have no reliable openness difference."
+    }
+  },
+  "pres-018": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "A looks slightly tighter, but both columns stay plain and readable; I cannot reliably favor either for noticeability."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "Despite A's slightly tighter extent, 'message' and 'Connections' remain comparably distinct at 12px."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "B looks stronger in places, but neither side reliably avoids more weak or clogged patches across both polarities."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both keep the a/e interiors and c/s openings distinguishable; the slight size difference does not establish a reliable openness gain."
+    }
+  },
+  "pres-019": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "B appears slightly fuller, but both sets of rows stay readable and visually restrained."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The small width difference in 'Your list is ready' does not reliably change the clarity of its 12px word outlines."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Both show comparable density variation through the sentence rows; B's stronger-looking strokes do not establish greater evenness."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The openings in 'can' and 'leave' and the joins in 'lunch' remain comparably distinguishable."
+    }
+  },
+  "pres-020": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "The two columns appear equally prominent and readable across the three sizes and both polarities."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12px 'message', 'Connections', and 'river' outlines visually match in clarity."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The stems and bowls in 'Mobile data' have matching apparent density; I see no reliable weak or clogged difference."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The a/e interiors and c/s openings look equivalent, and the joins in 'lunch' remain equally distinct."
+    }
+  },
+  "pres-021": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "A looks a little fuller, but both columns retain a plain, readable appearance; this is insufficient for a reliable preference."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "At 12px, the slight extent difference does not reliably improve the outlines of 'message' or 'hotspot'."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The small stroke-strength difference leaves comparable light and dark variation across both sets of rows."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The e and c openings and a/s shapes stay distinguishable on both sides; neither clearly preserves more open joins."
+    }
+  },
+  "pres-022": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "B appears slightly tighter, but both columns stay clear and restrained across sizes; no reliable noticeability preference follows."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12px shapes of 'message' and 'Connections' remain comparably clear despite their slight width difference."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "A's fuller appearance does not establish more even color; neither side has a reliably different weak or clogged patch."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The a/e interiors and c/s openings remain distinguishable on both sides, without a reliable difference in the 'lunch' joins."
+    }
+  },
+  "pres-023": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "The two sets of rows have comparable prominence and readability at all three sizes in both polarities."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest 'message' and 'Connections' have equally distinct outlines and spacing."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "I see matching apparent density and stroke continuity through 'Mobile data' and 'Personal hotspot'."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The c/e openings, a interiors, and s shapes remain equally distinguishable, with no reliably different crowded join."
+    }
+  }
+}

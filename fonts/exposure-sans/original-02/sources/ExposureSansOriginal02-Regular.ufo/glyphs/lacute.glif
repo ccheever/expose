@@ -1,0 +1,38 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="lacute" format="2">
+  <advance width="250"/>
+  <unicode hex="013A"/>
+  <anchor x="125.0" y="1009.0" name="top"/>
+  <anchor x="125.0" y="0" name="bottom"/>
+  <anchor x="172.5" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="82.0" y="0.0" type="curve"/>
+      <point x="110.66666412353516" y="0.0"/>
+      <point x="139.3333282470703" y="0.0"/>
+      <point x="168.0" y="0.0" type="curve"/>
+      <point x="168.0" y="244.6666717529297"/>
+      <point x="168.0" y="489.3333435058594"/>
+      <point x="168.0" y="734.0" type="curve"/>
+      <point x="139.3333282470703" y="734.0"/>
+      <point x="110.66666412353516" y="734.0"/>
+      <point x="82.0" y="734.0" type="curve"/>
+      <point x="82.0" y="489.3333435058594"/>
+      <point x="82.0" y="244.6666717529297"/>
+    </contour>
+    <contour>
+      <point x="46.0" y="789.0" type="curve"/>
+      <point x="72.66666412353516" y="789.0"/>
+      <point x="99.33333587646484" y="789.0"/>
+      <point x="126.0" y="789.0" type="curve"/>
+      <point x="160.3333282470703" y="837.3333129882812"/>
+      <point x="194.6666717529297" y="885.6666870117188"/>
+      <point x="229.0" y="934.0" type="curve"/>
+      <point x="199.0" y="934.0"/>
+      <point x="169.0" y="934.0"/>
+      <point x="139.0" y="934.0" type="curve"/>
+      <point x="108.0" y="885.6666870117188"/>
+      <point x="77.0" y="837.3333129882812"/>
+    </contour>
+  </outline>
+</glyph>

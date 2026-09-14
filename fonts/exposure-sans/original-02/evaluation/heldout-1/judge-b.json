@@ -1,0 +1,182 @@
+{
+  "pres-000": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both remain plain and readable across Regular, Bold, and both polarities; B's broader Bold does not establish lower noticeability."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "At 12px, 'train leaves', 'little', and 'Billy' remain distinct on both sides despite the different Bold widths."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The prose and €24.80 line show comparable stroke continuity; neither side reliably avoids more weak or dense patches."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The c in 'coat', e in 'read', and Bold @ remain distinguishable on both sides; no reliable closure difference is visible."
+    }
+  },
+  "pres-001": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A stays readable without the conspicuous tiny raster texture of B's prose and email lines."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "B's 12px 'fieldnotes.email' and 'train leaves' are much smaller and less distinct; A preserves clearer word outlines."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "B has alternating pale and dense patches through the small Bold email and price; A's strokes are more continuous."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "B's small e/a interiors and @ detail are difficult to distinguish; A keeps them clearer in both polarities."
+    }
+  },
+  "pres-002": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "The slight spacing and Bold-width differences do not reliably change the plain, readable appearance of the prose."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "Both retain distinct 12px outlines for 'leaves', 'warm coat', and 'Billy'; neither has a reliable advantage."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The timestamp and price remain clear on both sides, with comparable variation between stems and curved bowls."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both keep Bold e apertures, c openings, and @ interiors recognizable; their different shapes do not establish an openness winner."
+    }
+  },
+  "pres-003": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "A's Bold is broader, but both columns remain readable and restrained; I cannot reliably prefer either for noticeability."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest 'time to read' and 'a book for Billy' retain comparable word separation despite the Bold-width difference."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Both show comparable light and dark variation through prose, email, and €24.80; greater breadth alone does not establish evenness."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The e in 'leaves', c in 'coat', and @ remain recognizable in both weights; no reliably different closed join is visible."
+    }
+  },
+  "pres-004": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "The columns have comparable prominence in Regular and Bold at all three sizes and both polarities."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12px word outlines in 'train leaves' and 'fieldnotes.email' look equally distinct."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The timestamp, price, and prose show matching apparent density without a reliably different weak or clogged patch."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The Bold e openings and @ interiors look equivalent; the joins in 'warm' remain similarly distinct."
+    }
+  },
+  "pres-005": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B stays readable without A's conspicuous tiny raster texture in the prose and email lines."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "A's 12px 'fieldnotes.email' and 'train leaves' are much smaller and less distinct; B preserves clearer outlines."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "A alternates pale and dense patches through its small Bold email and price; B has more continuous strokes."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "A's small e/a interiors and @ detail are hard to distinguish; B keeps them clearer in both polarities."
+    }
+  },
+  "pres-006": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Neither set of rows reliably draws less attention across sizes, weights, and polarities."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12px 'train leaves', 'little', and email outlines look comparably distinct."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Both show matching apparent stroke density through the prose, timestamp, and price."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The c/e openings and Bold @ interiors look equivalent; neither side has a reliably clearer join."
+    }
+  },
+  "pres-007": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both prose columns remain plain and readable; their small spacing and weight differences do not support a firm preference."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest 'leaves', 'warm coat', and 'Billy' keep distinct outlines on both sides."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The €24.80 and 7:42 shapes remain clear in both versions, with no reliable advantage in overall text evenness."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both retain distinguishable Bold e apertures and @ interiors; no reliable closure advantage is visible in the prose joins."
+    }
+  },
+  "pres-008": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "B's Bold is slightly broader, but both columns remain readable and restrained; no reliable noticeability preference follows."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "Both keep 'time to read' and 'a book for Billy' distinct at 12px despite the differing Bold widths."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The density changes in upright strokes and bowls are comparable; neither side has a clearly worse weak or clogged patch."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The e apertures, c in 'coat', and Bold @ remain distinguishable on both sides; I cannot reliably prefer either."
+    }
+  },
+  "pres-009": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both retain a plain appearance in Regular and Bold; the slight width difference does not reliably change noticeability."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12px word shapes of 'leaves', 'little', and 'Billy' remain comparably distinct."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The prose, email, timestamp, and price have comparable stroke continuity in both polarities."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The Bold e and @ details remain recognizable on both sides, with no reliably different closed aperture or joined stroke."
+    }
+  }
+}

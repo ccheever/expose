@@ -69,6 +69,20 @@ impl HeadlessBackend {
             exposure_sans_faces: Some(exposure_sans::FontFaces::from_bytes(bytes)?),
         })
     }
+
+    /// Proof a static family using its actual weight files in the same scenes.
+    #[cfg(feature = "font-harness")]
+    pub fn with_study_font_weights(
+        regular: &'static [u8],
+        weights: &[(u16, &'static [u8])],
+    ) -> Result<Self, ttf_parser::FaceParsingError> {
+        Ok(Self {
+            text_rasterizer: TextRasterizer::ExposureSans,
+            exposure_sans_faces: Some(exposure_sans::FontFaces::from_weight_files(
+                regular, weights,
+            )?),
+        })
+    }
 }
 
 impl Default for HeadlessBackend {

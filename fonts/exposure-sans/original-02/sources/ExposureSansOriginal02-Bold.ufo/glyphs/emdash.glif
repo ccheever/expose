@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="emdash" format="2">
+  <advance width="1040"/>
+  <unicode hex="2014"/>
+  <anchor x="520.0" y="590" name="top"/>
+  <anchor x="520.0" y="0" name="bottom"/>
+  <anchor x="717.5999999999999" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="34.000003814697266" y="252.0" type="curve"/>
+      <point x="358.0" y="252.0"/>
+      <point x="682.0" y="252.0"/>
+      <point x="1006.0" y="252.0" type="curve"/>
+      <point x="1006.0" y="283.20001220703125"/>
+      <point x="1006.0" y="314.3999938964844"/>
+      <point x="1006.0" y="345.6000061035156" type="curve"/>
+      <point x="682.0" y="345.6000061035156"/>
+      <point x="358.0" y="345.6000061035156"/>
+      <point x="34.000003814697266" y="345.6000061035156" type="curve"/>
+      <point x="34.000003814697266" y="314.3999938964844"/>
+      <point x="34.000003814697266" y="283.20001220703125"/>
+    </contour>
+  </outline>
+</glyph>

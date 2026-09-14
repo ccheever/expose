@@ -1,0 +1,139 @@
+{
+  "round": "heldout-1",
+  "questions": {
+    "invisibility": "Which stays less noticeable while remaining easy to read?",
+    "wordshape": "Which has clearer word shapes at the smallest size?",
+    "color": "Which has more even text color without weak or clogged patches?",
+    "openness": "Which keeps c, e, s, a and the joins open and distinguishable?"
+  },
+  "presentations": [
+    {
+      "pres_id": "pres-000",
+      "pair_id": "p01",
+      "left": "original01",
+      "right": "original02",
+      "order": "BA",
+      "image": "blind/pres-000.png"
+    },
+    {
+      "pres_id": "pres-001",
+      "pair_id": "p04",
+      "left": "original02",
+      "right": "degraded",
+      "order": "BA",
+      "image": "blind/pres-001.png"
+    },
+    {
+      "pres_id": "pres-002",
+      "pair_id": "p00",
+      "left": "original02",
+      "right": "v2",
+      "order": "AB",
+      "image": "blind/pres-002.png"
+    },
+    {
+      "pres_id": "pres-003",
+      "pair_id": "p01",
+      "left": "original02",
+      "right": "original01",
+      "order": "AB",
+      "image": "blind/pres-003.png"
+    },
+    {
+      "pres_id": "pres-004",
+      "pair_id": "p03",
+      "left": "original02",
+      "right": "original02",
+      "order": "BA",
+      "image": "blind/pres-004.png"
+    },
+    {
+      "pres_id": "pres-005",
+      "pair_id": "p04",
+      "left": "degraded",
+      "right": "original02",
+      "order": "AB",
+      "image": "blind/pres-005.png"
+    },
+    {
+      "pres_id": "pres-006",
+      "pair_id": "p03",
+      "left": "original02",
+      "right": "original02",
+      "order": "AB",
+      "image": "blind/pres-006.png"
+    },
+    {
+      "pres_id": "pres-007",
+      "pair_id": "p02",
+      "left": "original02",
+      "right": "v2matched",
+      "order": "AB",
+      "image": "blind/pres-007.png"
+    },
+    {
+      "pres_id": "pres-008",
+      "pair_id": "p02",
+      "left": "v2matched",
+      "right": "original02",
+      "order": "BA",
+      "image": "blind/pres-008.png"
+    },
+    {
+      "pres_id": "pres-009",
+      "pair_id": "p00",
+      "left": "v2",
+      "right": "original02",
+      "order": "BA",
+      "image": "blind/pres-009.png"
+    }
+  ],
+  "strings": [
+    "The last train leaves at 7:42. Bring a little",
+    "time to read, a warm coat, and a book for Billy.",
+    "billie@fieldnotes.email   \u20ac24.80   Storage: 89%"
+  ],
+  "sizes": [
+    12,
+    16,
+    18
+  ],
+  "weights": [
+    400,
+    700
+  ],
+  "fonts": {
+    "original02": {
+      "font": "/Users/ccheever/projects/expose/fonts/exposure-sans/original-02/ExposureSansOriginal02-Variable.ttf",
+      "sha256": "f4b92d54b4930ffdf6f91c3a93d0adf25f41bd5d46151acc68511c4fd60563b0"
+    },
+    "v2": {
+      "font": "/Users/ccheever/projects/expose/fonts/exposure-sans/versions/ExposureSans-V2.ttf",
+      "sha256": "3b3b8bee05347277c9b75c38fd3186eda3646528649066d10240caf3f4d58816"
+    },
+    "original01": {
+      "font": "/Users/ccheever/projects/expose/fonts/exposure-sans/original/ExposureSansOriginal-Regular.ttf",
+      "files_by_weight": {
+        "400": "/Users/ccheever/projects/expose/fonts/exposure-sans/original/ExposureSansOriginal-Regular.ttf",
+        "700": "/Users/ccheever/projects/expose/fonts/exposure-sans/original/ExposureSansOriginal-Bold.ttf"
+      },
+      "sha256": "ec9cc5a2e6bcccf6170af2da39c765d60ac3ded1ae2ca293a6faa19b91968661"
+    },
+    "v2matched": {
+      "font": "/Users/ccheever/projects/expose/fonts/exposure-sans/versions/ExposureSans-V2.ttf",
+      "size_scale": 0.9987967183226983,
+      "weight_map": {
+        "400": 398.45,
+        "700": 701.184
+      },
+      "sha256": "3b3b8bee05347277c9b75c38fd3186eda3646528649066d10240caf3f4d58816"
+    },
+    "degraded": {
+      "font": "/Users/ccheever/projects/expose/fonts/exposure-sans/original-02/ExposureSansOriginal02-Variable.ttf",
+      "size_scale": 0.72,
+      "sha256": "f4b92d54b4930ffdf6f91c3a93d0adf25f41bd5d46151acc68511c4fd60563b0"
+    }
+  },
+  "rendering": "Native product rasterizer, same baseline and subpixel phase, no scaling of pixels, opsz14 for reference, two polarities.",
+  "harness_sha256": "84b3fbc9d7db230ad096b77941fc7f6ed43cbde89774362d4922fe6e322472b3"
+}

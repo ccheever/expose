@@ -1,0 +1,182 @@
+{
+  "pres-000": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's Bold prose and email rows are less insistent at 16 and 18 px while remaining readily readable."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "Both keep the 12 px prose words, clock and price recognizable; neither has a reliable smallest-word silhouette advantage."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "A has less dense patching around Bold 'billie@fieldnotes' and repeated joins, especially in reverse text."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "A's Bold e interiors and the inner space of @ stay more distinct in the enlarged 12 and 16 px rows."
+    }
+  },
+  "pres-001": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A is comfortably readable; B's tiny, faint Regular rows require noticeable effort at native size."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "A preserves the smallest prose, email and clock outlines, while B loses detail through severe smallness."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "A keeps continuous strokes; B's smallest Regular curves are weak and Bold joins become dense little patches."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "A retains resolvable e/a spaces and @ detail; B's smallest interiors and joins are difficult to distinguish."
+    }
+  },
+  "pres-002": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's visible Bold sentence rows feel a little less dense and insistent at 16 and 18 px."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "Both 12 px samples preserve recognizable prose words and clearly separated clock and price groups."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Local density changes in Bold do not give either side a consistent evenness advantage in both polarities."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The e/a spaces and @ interiors remain distinguishable on both sides without a reliable overall advantage."
+    }
+  },
+  "pres-003": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B's Bold prose and email rows are less insistent at native size while staying easy to read."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "Both retain clear 12 px prose, clock and price groups; the different line lengths do not give a reliable wordshape advantage."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "B has less dense patching in the Bold email row and repeated joins, particularly in reverse text."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "B keeps the small Bold e interiors and inner @ space more distinct."
+    }
+  },
+  "pres-004": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both Regular and Bold blocks are equally unobtrusive and readable at native size."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest prose, email, clock and price shapes are equally recognizable."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The enlarged Bold rows have matching-looking stroke texture; Regular shows no dependable evenness difference."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The visible Bold e and @ spaces and Regular joins are equally distinguishable."
+    }
+  },
+  "pres-005": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B reads comfortably at native size; A's very small Regular lines require extra attention to resolve."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "B preserves the 12 px prose, email and clock outlines, while A's tiny words lose visible detail."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "B maintains continuous strokes; A has weak Regular curves and cramped Bold patches at the smallest size."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "B keeps the e/a counters and @ detail distinguishable; A's smallest joins and interiors are hard to resolve."
+    }
+  },
+  "pres-006": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "The recovered samples appear visually the same in both weights and polarities."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12 px prose, clock, email and price contours appear identical."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The same stem and curve texture is visible in the enlarged Bold rows and native Regular text."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The e/a interiors, @ detail and joins appear identical."
+    }
+  },
+  "pres-007": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's Bold sentence rows look a little calmer at 16 and 18 px while remaining easy to read."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12 px prose words and numeric groups remain equally recognizable despite slightly different line lengths."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Local Bold density changes do not produce a consistently more even line across both polarities."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both preserve distinguishable e/a interiors and @ detail; no stable overall preference."
+    }
+  },
+  "pres-008": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B's Bold prose looks slightly calmer at native size while retaining clear reading."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "Both have recognizable 12 px prose, email and numeric groups; the line-length difference gives no dependable advantage."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Neither sample consistently avoids weak or dense patches better across both weights and polarities."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The small e/a interiors and @ detail remain distinguishable on both sides without a reliable overall difference."
+    }
+  },
+  "pres-009": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B's Bold sentences look slightly less insistent, especially at 16 and 18 px, while staying readable."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest prose, email, price and clock groups remain comparably recognizable."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The local density differences do not consistently improve evenness across weights and polarities."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both retain distinguishable e/a spaces and @ detail without a stable overall preference."
+    }
+  }
+}

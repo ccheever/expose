@@ -1,0 +1,434 @@
+{
+  "pres-000": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's sentence rows are slightly quieter at native size, especially at 16 px, while remaining easy to read."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "At 12 px, 'message', 'Avery' and 'river' retain equally recognizable contours and spacing."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Neither side consistently avoids weak or dense patches better across the three sizes and both polarities."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The small c/e openings and a interiors remain distinguishable on both sides without a reliable advantage."
+    }
+  },
+  "pres-001": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both sentence blocks look equally unobtrusive and readable at native size."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12 px 'Personal hotspot' and 'Your list is ready' have no reliably clearer silhouette on either side."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Stem density and light-on-dark brightness appear equivalent across the sample."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The e apertures and a counters look equally distinguishable at all three sizes."
+    }
+  },
+  "pres-002": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "The two samples appear visually the same at all three sizes and in both polarities."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest word contours and spacing appear identical."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The same stroke density and edge texture are visible on both sides."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The c, e and a spaces and joins appear identical."
+    }
+  },
+  "pres-003": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both sides have the same quiet sentence rhythm at native viewing size."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "At 12 px, 'Mobile data' and the sentence contours look equally clear."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The stroke density and reverse-polarity texture show no reliable advantage."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "No consistent difference is visible in c/e openings, a counters or joins."
+    }
+  },
+  "pres-004": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's sentence rows feel slightly less insistent, especially at 16 px, while staying readily readable."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "Both retain clear smallest-size ascenders, descenders and word gaps; neither outline reads more distinctly."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The slight density difference does not produce a reliably more even line on either side."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both preserve distinguishable e apertures and a counters; any difference is too small for a reliable preference."
+    }
+  },
+  "pres-005": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "With both samples recovered in crop views, A's sentence rows look slightly quieter while staying readable."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The visible 12 px comparison keeps 'message', 'Avery' and 'river' equally recognizable."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Both actual text samples show comparable stroke continuity without a consistent uneven patch."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The recovered c/e openings and a counters are distinguishable on both sides; no reliable preference."
+    }
+  },
+  "pres-006": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B is comfortable to read at native size; A's very small, faint sentence rows demand extra attention."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "B keeps 'message', 'Avery' and 'ready' distinct at 12 px; A's tiny outlines lose detail."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "B's strokes have steadier coverage; A has weak, patchy small curves, especially on black."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "B retains visible e and a interiors; A's smallest counters and joins are hard to resolve."
+    }
+  },
+  "pres-007": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both visible samples have a similarly quiet sentence rhythm and readable proportions."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12 px crop shows equally recognizable word contours and spacing."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Stem and curve texture look equivalent in the recovered light and dark samples."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The visible c/e openings and a counters show no dependable difference."
+    }
+  },
+  "pres-008": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B's sentence rows sit slightly more quietly at native size, with no evident loss of readability."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "Both smallest-size sentence outlines remain recognizable; the modest proportion difference gives no clear wordshape advantage."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Neither side consistently avoids weak or dense patches better across both polarities."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both keep e apertures and a interiors distinguishable; the visible difference is too small for a stable preference."
+    }
+  },
+  "pres-009": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both sides present equally quiet and readable native-size sentence blocks."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest word outlines and gaps appear visually equivalent."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The visible stem and curve coverage matches in both light and dark samples."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The c/e apertures, a counters and joins show no reliable difference."
+    }
+  },
+  "pres-010": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "In the recovered comparison, B's sentence rows look slightly calmer while remaining equally readable."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12 px 'message', 'Your list' and 'river' contours are clear on both sides."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Both visible samples maintain similar stem-to-curve density in light and dark text."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The small e openings and a counters remain distinguishable in both samples without a dependable difference."
+    }
+  },
+  "pres-011": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A reads comfortably at native size; B's tiny, faint text draws attention through the effort needed to resolve it."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "A keeps 'message' and 'ready' distinct at 12 px; B compresses those contours into much smaller detail."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "A has steadier visible strokes; B's smallest curves look weak and patchy in both polarities."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "A's e and a spaces remain clear, while B's tiny counters and joins are difficult to distinguish."
+    }
+  },
+  "pres-012": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both visible sentence blocks are equally unobtrusive and easy to read."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12 px comparison shows no reliable difference in word contours or word separation."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The light and dark samples have equivalent-looking stroke continuity and density."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The e and c apertures and a counters remain comparably clear in both samples."
+    }
+  },
+  "pres-013": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "The samples have equivalent-looking sentence rhythm and native-size reading comfort."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "At 12 px, the 'Personal hotspot' and sentence word contours are equally recognizable."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "No consistent difference in weak or clogged patches is visible in either polarity."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The visible c/e apertures, a interiors and joins are comparably distinguishable."
+    }
+  },
+  "pres-014": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Although line length varies slightly, neither visible sentence block is reliably more distracting to read."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12 px comparison preserves equally clear word gaps, ascenders and descenders."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Both samples have similar continuous strokes; neither shows a consistent weak or clogged patch."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The e apertures and a interiors remain visible on both sides without a stable advantage."
+    }
+  },
+  "pres-015": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B's longer sentence rows feel slightly quieter at 14 and 16 px while remaining easy to read."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "Both 12 px samples retain clear 'message', 'Avery' and 'river' silhouettes."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Neither side has a consistent advantage in even stem and curve coverage across polarities."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both preserve distinguishable c/e openings and a counters at the smallest size."
+    }
+  },
+  "pres-016": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's sentence rows are slightly less prominent, especially at 16 px, without making the text harder to read."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest words retain equally recognizable contours and separation on both sides."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The modest density difference does not yield reliably more even text color in either polarity."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both show visible e apertures and a interiors; neither has a clear advantage in the joins."
+    }
+  },
+  "pres-017": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both sides have comparably quiet native-size lines and comfortable reading proportions."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12 px 'Mobile data' and sentence shapes look equally clear."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Stroke weight distribution and reverse-text brightness show no reliable difference."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The c/e apertures, a interiors and joins are similarly distinguishable."
+    }
+  },
+  "pres-018": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "A looks quieter at larger sizes, while B's smallest text is a little easier to resolve; neither consistently disappears better while reading."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The 12 px contours of 'message', 'Avery' and 'river' remain recognizable on both sides."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The density difference does not give either side a consistently more even line in both polarities."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "B's small e interiors in 'message' and 'leave' are slightly more distinct, especially in the dark sample."
+    }
+  },
+  "pres-019": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's sentence rows look slightly quieter at 14 and 16 px while staying easy to read in both polarities."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest sentence words retain comparably clear outlines and spacing."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Neither side consistently avoids weak or dense regions better across all sizes."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The c/e openings, a counters and joins remain distinguishable on both sides without a reliable advantage."
+    }
+  },
+  "pres-020": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both visible text blocks look equally quiet and readable across the sizes."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest sentence contours and word gaps are comparably clear in the comparison crop."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The visible stems and curves show no consistent difference in weak or clogged coverage."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both samples keep c/e apertures and a interiors similarly distinguishable."
+    }
+  },
+  "pres-021": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B's sentence rows feel slightly less prominent at 14 and 16 px while remaining easy to read."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "Both retain recognizable smallest-size outlines in 'message', 'Avery' and the river sentence."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The modest density difference does not consistently improve evenness in either polarity."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The small e and a interiors remain distinguishable on both sides without a reliable advantage."
+    }
+  },
+  "pres-022": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "B's larger-size rows look quieter, while A's smallest letters are a little easier to resolve; neither consistently recedes better while reading."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "Both preserve recognizable 12 px word contours and spacing in the visible comparison."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The coverage difference does not create a consistent evenness advantage across polarities."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "A's small e interiors in 'message' and 'leave' remain slightly more distinct, especially on black."
+    }
+  },
+  "pres-023": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both native-size sentence blocks appear equally quiet and readable."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest word shapes and gaps show no reliable difference."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Both polarities show equivalent-looking stem and curve texture across all sizes."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The visible c/e openings, a counters and joins are equally distinguishable."
+    }
+  }
+}

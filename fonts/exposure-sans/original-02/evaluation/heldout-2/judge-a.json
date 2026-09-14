@@ -1,0 +1,182 @@
+{
+  "pres-000": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A reads comfortably at native size; B's greatly reduced text requires extra effort, especially in the figure row."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "A preserves clear smallest-size prose and 'Illinois minimum little'; B's narrow, tiny word details are harder to resolve."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "A keeps steadier Regular strokes and Bold joins; B's smallest curves are weak or cramped."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "A retains distinguishable e/a interiors and clearer clock, percent and half-fraction details than B."
+    }
+  },
+  "pres-001": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B's Bold prose is less insistent while remaining readable; Regular text is similarly comfortable on both sides."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "Both keep the smallest prose and 'Illinois minimum little' recognizable, with clear clock and figure groups."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "B has less dense clustering in Bold 'minimum' and 'coffee', especially in reverse text."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both preserve distinguishable e/a spaces, percent marks and the small half-fraction; no stable overall advantage."
+    }
+  },
+  "pres-002": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's prose and figure rows feel slightly quieter at native size while remaining readable."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "Both keep the smallest prose words and 'Illinois minimum little' clear; the clock and half-fraction are recognizable on each."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "B's figures are stronger and A's lighter, but neither has a consistent evenness advantage across Regular and Bold."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both preserve distinguishable e/a interiors and clear separation in the clock, percent and half-fraction."
+    }
+  },
+  "pres-003": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both prose blocks are comfortably readable; the small density and line-length changes do not produce a stable overall preference."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest prose and repeated-stem words remain recognizable on both sides, as do the clock and figure groups."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Bold figure strength differs slightly, but neither side consistently avoids weak or dense patches better across the card."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The e/a spaces, joins, percent marks and half-fraction remain distinguishable in both polarities."
+    }
+  },
+  "pres-004": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "Both Regular and Bold prose blocks remain similarly comfortable and unobtrusive."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest sentences and 'Illinois minimum little' have comparably recognizable contours and word gaps."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Small changes in figure and Bold density do not create a consistent evenness advantage across the card."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both maintain distinguishable e/a spaces and readable clock, percent and half-fraction detail."
+    }
+  },
+  "pres-005": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B reads comfortably; A's greatly reduced prose and figure rows need extra attention at native size."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "B preserves clearer smallest-size sentence and repeated-stem word contours than A's tiny forms."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "B's Regular strokes and Bold joins are steadier; A's smallest curves are weak or cramped."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "B retains more resolvable e/a interiors, clock punctuation, percent marks and half-fraction detail."
+    }
+  },
+  "pres-006": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "The Regular and Bold samples appear visually the same across sizes and polarities."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest prose, repeated-stem words and figure groups appear identical."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "Matching-looking stem, curve and join texture is visible in both the full card and enlarged Bold rows."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The e/a interiors and clock, percent and half-fraction details appear identical."
+    }
+  },
+  "pres-007": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's Bold prose is less insistent while staying readable; Regular text remains similarly comfortable on both sides."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest prose and repeated-stem words remain recognizable on both sides, with clear clock and figure groups."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "A has less dense clustering in Bold 'minimum' and 'coffee', particularly in reverse text."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both retain distinguishable e/a spaces, percent marks and half-fraction detail without a stable overall advantage."
+    }
+  },
+  "pres-008": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's prose and figure rows feel slightly quieter at native size while staying readable."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "Both retain clear smallest-size prose, repeated-stem words and recognizable clock and half-fraction groups."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The stronger figures on B and lighter figures on A do not create a consistent evenness advantage across weights."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "Both keep e/a spaces, joins and the small numeric punctuation distinguishable."
+    }
+  },
+  "pres-009": {
+    "invisibility": {
+      "winner": "TIE",
+      "evidence": "The recovered Regular and Bold samples appear visually the same across sizes and polarities."
+    },
+    "wordshape": {
+      "winner": "TIE",
+      "evidence": "The smallest prose words, repeated-stem words and figure groups appear identical."
+    },
+    "color": {
+      "winner": "TIE",
+      "evidence": "The same stem, curve and join texture is visible in both samples."
+    },
+    "openness": {
+      "winner": "TIE",
+      "evidence": "The e/a interiors and clock, percent and half-fraction details appear identical."
+    }
+  }
+}
