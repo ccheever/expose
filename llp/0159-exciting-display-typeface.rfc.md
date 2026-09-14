@@ -255,8 +255,8 @@ the Chicago-inspired drawing or a selection to replace it.
 The resulting **Exciting Lilt** concept is in
 [`fonts/exciting-lilt/`](../fonts/exciting-lilt/README.md), with an
 [interactive pairing specimen](../fonts/exciting-lilt/specimen.html).
-Its visual hypothesis is warmth through round bowls, gentle flares on the
-uprights, moderate stroke contrast, open counters, and flowing exits on `R/g/y`.
+Its visual hypothesis is warmth through round bowls, flared uprights,
+moderate stroke contrast, open counters, and flowing exits on `R/g/y`.
 A two-storey `a`, distinct `I/l/1`, and open-top `4` retain ordinary reading cues.
 
 The original coordinate source is
@@ -295,3 +295,52 @@ handoff, completed production family, or product-font change. The colour proof
 uses HarfBuzz/FreeType; a separate unscaled 17–96px ladder uses the shipping
 renderer. Owner preference, physical-device and native-language review, and
 hinting remain production questions. The existing Exciting v15 is preserved.
+
+## Lilt v2 drawing review
+
+**Owner-directed revision, 2026-09-14.** The owner's review of Lilt v1 found
+the clock figures, spacing, and several individual letters successful, but
+identified doubled bowl-to-stem joins and a visual identity that disappeared
+at UI sizes. The owner requested open bowl attachments, a deliberate decision
+about flare, repaired construction notches, a grounded `g`, balanced `S`
+spacing, and more room in `e`. The broader direction was more warmth in the
+frequent lowercase forms. This feedback governs the **0.002** alternate.
+
+The revision keeps the stroke's readable waist and widens the terminals.
+The shared 126-unit nominal stem now has **170-unit ends and a 110-unit waist**,
+compared with 126 and approximately 104 before: nearly triple the end-to-waist
+difference. `n/m/h` share an arch with a thinner entry and a flared foot;
+`u` rotates that construction and `r` uses the shared stem with a drawn arm.
+This makes the flare visible at 24–48px and removes the former treatment split
+between `n/h` and `m/u/r`.
+
+`b/d/p/q/g` use **open arcs**, with the attachment side supplied by the stem.
+At y=274, measured join widths fall from 153.4 to 110.6–111.2 units in
+`b/d/p/q`, and from 162.2 to 112.9 in `g`. The far side is 128 units in all five.
+The `g` bowl reaches −12 instead of +8, while its descender still reaches −217.
+
+The `k/K` polygons reach 30 units farther into the stem. `R` and `G` have
+continuous exterior contours through the previous steps, retaining the curved
+`R` exit. `S` moves right nine units without changing its advance, balancing
+its sidebearings at 26/26. The `e` crossbar is 58 units instead of 69, with its
+centre 3.5 units higher and additional headroom above. Across all 16 sampled
+quarter-pixel phases at 17px, the minimum eye increases from **8 to 10px²** in
+both polarities. `c/e/s` have more open apertures, and `a` has a curved tail with
+26 units of extra advance; accent derivatives inherit the new drawing.
+
+Digits, colon, `t/l/Q`, and the deferred `$/@/§` drawings and advances are
+byte-identical to v1. Character coverage and the kerning lookups are unchanged;
+mark anchors are regenerated for the revised outlines. The existing validation
+still passes format, composition, clock, contour, and deterministic-build checks.
+
+The original binaries and evidence are preserved in
+[`versions/v1/`](../fonts/exciting-lilt/versions/v1/README.md); its original
+source and UFO remain in commit `b17ee1d4546573e46c509c26f4b929c406ecab32`.
+[`review_v2.py`](../scripts/fonts/exciting_lilt/review_v2.py) verifies the measured
+changes and produces a [before/after drawing proof](../fonts/exciting-lilt/drawing-review-v2.png)
+and [native 17–48px comparison](../fonts/exciting-lilt/joins-at-size-v2.png).
+The latter uses the shipping rasterizer, with a separately labelled 5×
+nearest-neighbour enlargement of the 17px samples. The interactive specimen
+offers both Lilt revisions, Exciting v15, and the existing system counterpart.
+The revision is ready for owner visual comparison; it does not select a product
+font or claim that measured repairs alone settle the identity question.

@@ -7,16 +7,16 @@
   <anchor x="409.5" y="0" name="ogonek"/>
   <outline>
     <contour>
-      <point x="54.0" y="0.0" type="curve"/>
+      <point x="32.0" y="0.0" type="curve"/>
       <point x="562.0" y="0.0" type="line"/>
       <point x="562.0" y="97.0" type="line"/>
-      <point x="173.3906707763672" y="97.0" type="line"/>
-      <point x="165.4799041748047" y="282.2711486816406"/>
-      <point x="167.68301391601562" y="610.1724243164062"/>
-      <point x="180.0" y="716.0" type="curve"/>
-      <point x="54.0" y="716.0" type="line"/>
-      <point x="69.0" y="587.1199951171875"/>
-      <point x="69.0" y="128.8800048828125"/>
+      <point x="184.3751220703125" y="97.0" type="line"/>
+      <point x="163.2797393798828" y="282.2711486816406"/>
+      <point x="169.1547088623047" y="610.1724243164062"/>
+      <point x="202.0" y="716.0" type="curve"/>
+      <point x="32.0" y="716.0" type="line"/>
+      <point x="72.0" y="587.1199951171875"/>
+      <point x="72.0" y="128.8800048828125"/>
     </contour>
   </outline>
 </glyph>

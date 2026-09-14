@@ -7,14 +7,14 @@
   <anchor x="194.6" y="0" name="ogonek"/>
   <outline>
     <contour>
-      <point x="76.0" y="0.0" type="curve"/>
-      <point x="202.0" y="0.0" type="line"/>
-      <point x="187.0" y="98.63999938964844"/>
-      <point x="187.0" y="449.3599853515625"/>
-      <point x="202.0" y="548.0" type="curve"/>
-      <point x="76.0" y="548.0" type="line"/>
-      <point x="91.0" y="449.3599853515625"/>
-      <point x="91.0" y="98.63999938964844"/>
+      <point x="54.0" y="0.0" type="curve"/>
+      <point x="224.0" y="0.0" type="line"/>
+      <point x="184.0" y="98.63999938964844"/>
+      <point x="184.0" y="449.3599853515625"/>
+      <point x="224.0" y="548.0" type="curve"/>
+      <point x="54.0" y="548.0" type="line"/>
+      <point x="94.0" y="449.3599853515625"/>
+      <point x="94.0" y="98.63999938964844"/>
     </contour>
   </outline>
 </glyph>

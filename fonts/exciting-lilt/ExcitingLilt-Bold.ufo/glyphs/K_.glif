@@ -7,24 +7,24 @@
   <anchor x="504.7" y="0" name="ogonek"/>
   <outline>
     <contour>
-      <point x="180.0" y="299.0" type="line"/>
-      <point x="180.0" y="151.0" type="line"/>
+      <point x="32.0" y="0.0" type="curve"/>
+      <point x="202.0" y="0.0" type="line"/>
+      <point x="190.57681274414062" y="36.80552673339844"/>
+      <point x="182.4158477783203" y="100.47227478027344"/>
+      <point x="177.51712036132812" y="175.658203125" type="curve"/>
       <point x="304.0" y="289.0" type="line"/>
       <point x="546.0" y="0.0" type="line"/>
       <point x="708.0" y="0.0" type="line"/>
       <point x="391.0" y="378.0" type="line"/>
       <point x="674.0" y="716.0" type="line"/>
       <point x="520.0" y="716.0" type="line"/>
-    </contour>
-    <contour>
-      <point x="54.0" y="0.0" type="curve"/>
-      <point x="180.0" y="0.0" type="line"/>
-      <point x="165.0" y="128.8800048828125"/>
-      <point x="165.0" y="587.1199951171875"/>
-      <point x="180.0" y="716.0" type="curve"/>
-      <point x="54.0" y="716.0" type="line"/>
-      <point x="69.0" y="587.1199951171875"/>
-      <point x="69.0" y="128.8800048828125"/>
+      <point x="172.17929077148438" y="323.9966735839844" type="line"/>
+      <point x="170.5136260986328" y="481.5936584472656"/>
+      <point x="180.453857421875" y="646.5783081054688"/>
+      <point x="202.0" y="716.0" type="curve"/>
+      <point x="32.0" y="716.0" type="line"/>
+      <point x="72.0" y="587.1199951171875"/>
+      <point x="72.0" y="128.8800048828125"/>
     </contour>
   </outline>
 </glyph>

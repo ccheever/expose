@@ -13,6 +13,9 @@ It supplies supporting text and a comparison, never source outlines for Lilt.
 [**Open the interactive specimen**](specimen.html) · [**View the specimen image**](specimen.png) ·
 [**Download TTF**](ExcitingLilt-Bold.ttf) · [OTF](ExcitingLilt-Bold.otf) · [WOFF2](ExcitingLilt-Bold.woff2)
 
+**Current drawing: v2 / 0.002.** [Before/after proof](drawing-review-v2.png) ·
+[Native 17–48px comparison](joins-at-size-v2.png) · [Preserved v1](versions/v1/README.md).
+
 ## The concept
 
 Lilt gives the OS a warm, sculptural voice: round bowls, flared uprights,
@@ -31,6 +34,36 @@ the selected product font. It deliberately explores a different construction
 and visual direction under the owner's 2026-09-14 from-scratch brief.
 The [brief and rationale](../../llp/0159-exciting-display-typeface.rfc.md#alternate-concept-exciting-lilt)
 record that scope separately from the current Exciting runbook.
+
+## Drawing review: v2
+
+The owner's review found doubled bowl joins and a flare too restrained to give
+the face a distinct voice at ordinary display sizes. V2 redraws the attachments
+as open arcs that taper into the stem, strengthens the flare, and shares the
+written arch construction across `n/m/h`, with related forms in `u/r`.
+The default stem has 170-unit ends and a 110-unit waist: about three times the
+original end-to-waist difference. The native-size comparison shows the effect
+at 24–48px as well as the 17px reading floor.
+
+| Drawing concern | V1 | V2 |
+|---|---|---|
+| `b/d/p/q` join at half x-height | 153 units | 111 units; far bowl side stays 128 |
+| `g` join at half x-height | 162 units | 113 units; far bowl side 128 |
+| `g` bowl bottom | +8 | −12, matching round overshoot |
+| `S` left / right sidebearing | 17 / 35 | 26 / 26 |
+| `e` crossbar | 69 units | 58 units, centre raised 3.5 units |
+| `e` smallest counter at 17px | 8px² | 10px² in both polarities |
+
+The `a` has a curved tail and 26 units more advance; `c/e/s` have more open
+apertures. The `k/K` attachments overlap the stem properly, and `R/G` have
+continuous contours through the former steps. Digit, colon, `t/l/Q`, and
+low-priority `$/@/§` outlines and advances are byte-identical to v1. Kerning
+lookups are unchanged; mark anchors are regenerated for the revised drawings.
+
+[Measured results](drawing-review-v2.json) and
+[the design record](../../llp/0159-exciting-display-typeface.rfc.md#lilt-v2-drawing-review)
+make the changes inspectable. This is a stronger visual hypothesis for the same
+role; choosing its voice remains a design judgment.
 
 ## What is included
 
@@ -54,6 +87,7 @@ From the repository root, using the existing font environment:
 ```sh
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/build.py
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/validate.py
+.venv/fonts/bin/python scripts/fonts/exciting_lilt/review_v2.py
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/proof.py
 ```
 
@@ -61,7 +95,8 @@ If needed, create that environment using `scripts/fonts/bootstrap_font_toolchain
 `build.py --out /some/directory` builds an isolated copy. Build dependencies are
 the repository's existing fontTools, ufoLib2, ufo2ft and skia-pathops stack.
 There is no font download step. The scripts read no third-party font data when
-building the face. Proofing reads the two existing comparison fonts.
+building the face. Proofing reads the two existing comparison fonts and the
+preserved v1 Lilt binary.
 
 ## Evidence
 
@@ -79,7 +114,7 @@ positions, the minimum enclosed backgrounds in **both** polarities are:
 | Glyph | Minimum area, px² | Existing admission floor |
 |---|---:|---:|
 | `o` | 23 | 8 |
-| `e` | 8 | 8 |
+| `e` | 10 | 8 |
 | `A` | 7 | 4 |
 | `B`, upper / lower | 13 / 15 | 6 each |
 | `8`, upper / lower | 11 / 17 | 6 each |
@@ -106,8 +141,8 @@ connected browser was available for an automated browser interaction pass.
 
 ## Design context
 
-Scope: the new `fonts/exciting-lilt/` and `scripts/fonts/exciting_lilt/` workspace,
-plus composite resolution in the shared contour gate. The existing Exciting
+Scope: `fonts/exciting-lilt/` and `scripts/fonts/exciting_lilt/`, with v1's
+composite resolution in the shared contour gate. The existing Exciting
 outlines and product font selection stay separate.
 
 - Governing documents: [LLP 0159](../../llp/0159-exciting-display-typeface.rfc.md)
@@ -122,5 +157,6 @@ outlines and product font selection stay separate.
   The owner's fresh-concept request permits a separate visual direction; it does
   not promote this concept or mark the existing designer checkpoints complete.
 - Open questions: owner preference, non-Latin fallback, physical-size review,
-  and locale-specific polish. Document update: the new alternate-concept
-  section in LLP 0159. Hand-off: none required to complete this concept.
+  and locale-specific polish. Document updates: the alternate-concept and
+  Lilt v2 drawing-review sections in LLP 0159. Hand-off: none required to
+  complete this concept.

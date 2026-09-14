@@ -21,11 +21,13 @@ OUT=ROOT/'fonts/exciting-lilt'
 LILT=OUT/'ExcitingLilt-Bold.ttf'
 SANS=ROOT/'fonts/exposure-sans/versions/ExposureSans-V2.ttf'
 OLD=ROOT/'fonts/exciting/handoff/Exciting-Regular-v15.ttf'
+V1=OUT/'versions/v1/ExcitingLilt-Bold.ttf'
+FACES={'lilt':LILT,'sans':SANS,'old':OLD,'v1':V1}
 INK='#203d31';PAPER='#f3f0e6';MUTED='#52645a'
 
 
 def font(size,face='lilt',weight=400):
-    path={'lilt':LILT,'sans':SANS,'old':OLD}[face]
+    path=FACES[face]
     f=ImageFont.truetype(str(path),size)
     if face=='sans':
         axes=TTFont(path)['fvar'].axes
@@ -35,7 +37,7 @@ def font(size,face='lilt',weight=400):
 
 @lru_cache(maxsize=64)
 def shaping_font(size,face,weight):
-    path={'lilt':LILT,'sans':SANS,'old':OLD}[face]
+    path=FACES[face]
     ft=freetype.Face(str(path));ft.set_pixel_sizes(0,size)
     hf=hb.Font(hb.Face(path.read_bytes()));hf.scale=(size*64,size*64)
     if face=='sans':
@@ -72,7 +74,7 @@ def poster():
         shaped_text(im,x,y,s,size,face,color,weight)
     def line(y):d.line((80,y,1520,y),fill='#cbd1c1',width=1)
     text(80,70,'Exciting Lilt',34,'lilt')
-    text(1232,68,'ORIGINAL DRAWING / 01',15,weight=600)
+    text(1232,68,'ORIGINAL DRAWING / 02',15,weight=600)
     line(99)
     text(80,161,'A NEW DISPLAY VOICE FOR EXPOSE',16,weight=600)
     text(74,305,'A little more',152,'lilt')
