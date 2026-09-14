@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Dict, Mapping, Optional, Sequence
 
 from fontTools.ttLib import TTFont
+import pathops
 from ufoLib2 import Font
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -176,7 +177,7 @@ def _directed_outline_distance(points: Sequence[expand.Point], target: Sequence[
 
 
 # @ref fonts/exciting/SPEC.md#10-chain-welding [tests] — split quadrants equal one authored chain
-# @ref fonts/exciting/SPEC.md#11-cuts [tests] — cut polygons remove their filled intersection after union
+# @ref fonts/exciting/SPEC.md#11-cuts [tests] — cuts remove their filled intersection after union
 def _assert_welding_and_cuts() -> None:
     knobs = expand.resolve_knobs(expand.load_config())
     body_width = 0.50
@@ -313,6 +314,52 @@ def _assert_welding_and_cuts() -> None:
         )
     if len(cut.contours) != 2 or len(cut.counter_areas) != 1:
         raise AssertionError("contained triangle cut did not create exactly one counter")
+
+    # An independently computed superellipse area checks subtraction, not just
+    # the presence of a second contour. The outer contour must be untouched.
+    ellipse = {"center": ["W/2", "XH/2"], "rx": 0.08, "ry": 0.04}
+    rounded = expand.expand_glyph(
+        {**base_cut_glyph, "glyph": "cutRounded", "cuts": [{"superellipse": ellipse}]},
+        knobs,
+    )
+    exponent = knobs["squareness"] * 1.06
+    expected_area = 4 * 0.08 * 0.04 * math.gamma(1 + 1 / exponent) ** 2 / math.gamma(1 + 2 / exponent)
+    assert len(rounded.counter_areas) == 1
+    # The shared sampled/refitted curve approximates the analytic area.
+    assert math.isclose(rounded.counter_areas[0], expected_area, rel_tol=0.005)
+    outside = []
+    for glyph in (rounded, uncut):
+        path = pathops.Path()
+        expand._draw_contour(path, glyph.contours[0])
+        outside.append(path)
+    assert not pathops.op(*outside, pathops.PathOp.XOR), "interior cut changed outer contour"
+    for invalid in [
+        {}, {"polygon": polygon, "superellipse": ellipse},
+        {"superellipse": []}, {"superellipse": {"rx": .08, "ry": .10}},
+        {"superellipse": {**ellipse, "rx": 0}},
+        {"superellipse": {**ellipse, "ry": -0.1}},
+        {"superellipse": {**ellipse, "rx": float("nan")}},
+        {"superellipse": {**ellipse, "squareness": 3}},
+    ]:
+        try:
+            expand.expand_glyph({**base_cut_glyph, "cuts": [invalid]}, knobs)
+        except expand.ExpansionError:
+            pass
+        else:
+            raise AssertionError(f"invalid cut accepted: {invalid}")
+    with tempfile.TemporaryDirectory(prefix="exciting-cut-vocabulary-") as temporary:
+        skeleton_dir = Path(temporary)
+        source = skeleton_dir / "cut.json"
+        source.write_text(json.dumps({**base_cut_glyph, "cuts": [{"superellipse": ellipse}]}))
+        assert not provenance.skeleton_vocabulary_violations(skeleton_dir)
+        for invalid in [
+            {**ellipse, "outline": []},
+            {**ellipse, "center": [{"x": 0.2}, 0.3]},
+            {**ellipse, "rx": {"value": 0.08}},
+            [],
+        ]:
+            source.write_text(json.dumps({**base_cut_glyph, "cuts": [{"superellipse": invalid}]}))
+            assert provenance.skeleton_vocabulary_violations(skeleton_dir), invalid
 
 
 def _assert_integer_ufo(ufo_path: Path) -> None:

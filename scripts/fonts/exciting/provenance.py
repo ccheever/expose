@@ -33,7 +33,8 @@ TOP_LEVEL_KEYS = {"glyph", "codepoint", "width", "spacing", "strokes", "rings", 
 SPACING_KEYS = {"left", "right", "left_adjust", "right_adjust"}
 STROKE_KEYS = {"kind", "path", "curve", "junction", "taper", "width_scale", "apex", "joint_relief"}
 RING_KEYS = {"kind", "center", "rx", "ry", "counter_scale", "counter_rx", "counter_ry", "sides", "filled"}
-CUT_KEYS = {"polygon"}
+CUT_KEYS = {"polygon", "superellipse"}
+CUT_SUPERELLIPSE_KEYS = {"center", "rx", "ry"}
 
 
 class ProvenanceError(RuntimeError):
@@ -122,6 +123,13 @@ def skeleton_vocabulary_violations(skeleton_dir: Path) -> List[str]:
             for index, cut in enumerate(cuts):
                 if isinstance(cut, dict):
                     violations.extend(_unknown_keys(cut, CUT_KEYS, f"{relative}.cuts[{index}]"))
+                    if "superellipse" in cut:
+                        shape = cut["superellipse"]
+                        label = f"{relative}.cuts[{index}].superellipse"
+                        if isinstance(shape, dict):
+                            violations.extend(_unknown_keys(shape, CUT_SUPERELLIPSE_KEYS, label))
+                        else:
+                            violations.append(f"{label}: expected an object")
                 else:
                     violations.append(f"{relative}.cuts[{index}]: expected an object")
         else:
@@ -146,6 +154,10 @@ def skeleton_vocabulary_violations(skeleton_dir: Path) -> List[str]:
             for index, cut in enumerate(cuts):
                 if isinstance(cut, dict):
                     reject_object_geometry(cut.get("polygon"), f"{relative}.cuts[{index}].polygon")
+                    shape = cut.get("superellipse")
+                    if isinstance(shape, dict):
+                        for field in CUT_SUPERELLIPSE_KEYS:
+                            reject_object_geometry(shape.get(field), f"{relative}.cuts[{index}].superellipse.{field}")
     return violations
 
 

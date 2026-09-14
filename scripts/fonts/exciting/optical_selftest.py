@@ -39,8 +39,8 @@ def check(font_path: Path) -> None:
         for field in fields:
             assert getattr(current[table], field) == getattr(baseline[table], field), field
 
-    # The e's eye must survive every sampled translation; v13 is the negative control.
-    reports = [gates.counter_area_gate(path, font)
+    # Pin the v14 e/o contract; later A/B/4/8 floors have their own negative control.
+    reports = [gates.counter_area_gate(path, font, glyphs=('o', 'e'))
                for path, font in [(baseline_path, baseline), (font_path, current)]]
     before_gate, after_gate = reports
     assert before_gate['status'] == 'FAIL' and before_gate['measurements']['failed_glyphs'] == ['e']

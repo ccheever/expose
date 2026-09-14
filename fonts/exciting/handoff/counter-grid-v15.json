@@ -1,0 +1,197 @@
+{
+  "out": "counter-grid-v15.png",
+  "rows": [
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "Exposé: a modern operating system",
+      "size": 48,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V15 - 48PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "Exposé: a modern operating system",
+      "size": 48,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V15 - 48PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "size": 48,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V15 - 48PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "size": 48,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V15 - 48PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "abcdefghijklmnopqrstuvwxyz",
+      "size": 48,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V15 - 48PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "abcdefghijklmnopqrstuvwxyz",
+      "size": 48,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V15 - 48PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "ÀÁÂÃÄÅ Ç ÈÉÊË ÌÍÎÏ Ñ ÒÓÔÕÖ ÙÚÛÜ ÝŸ",
+      "size": 36,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V15 - 36PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "ÀÁÂÃÄÅ Ç ÈÉÊË ÌÍÎÏ Ñ ÒÓÔÕÖ ÙÚÛÜ ÝŸ",
+      "size": 36,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V15 - 36PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "àáâãäå ç èéêë ìíîï ñ òóôõö ùúûü ýÿ",
+      "size": 36,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V15 - 36PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "àáâãäå ç èéêë ìíîï ñ òóôõö ùúûü ýÿ",
+      "size": 36,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V15 - 36PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "0123456789 !@#$%^&*()-=",
+      "size": 48,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V15 - 48PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "0123456789 !@#$%^&*()-=",
+      "size": 48,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V15 - 48PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "“Hello!” ‘Yes?’ … • ¿Qué? ¡Sí!",
+      "size": 48,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V15 - 48PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "“Hello!” ‘Yes?’ … • ¿Qué? ¡Sí!",
+      "size": 48,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V15 - 48PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "$ € £ ¥ ¢ % & @ ← ↑ → ↓",
+      "size": 48,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V15 - 48PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "$ € £ ¥ ¢ % & @ ← ↑ → ↓",
+      "size": 48,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V15 - 48PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "Æ æ Œ œ Ø ø ß",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V15 - 64PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "Æ æ Œ œ Ø ø ß",
+      "size": 64,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V15 - 64PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "° × ÷ © ® ™ « »",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V15 - 64PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "° × ÷ © ® ™ « »",
+      "size": 64,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V15 - 64PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "Œuvre, encyclopædia, Straße",
+      "size": 48,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V15 - 48PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "Œuvre, encyclopædia, Straße",
+      "size": 48,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V15 - 48PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "12:34 11:11 07:45",
+      "size": 96,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V15 - 96PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "12:34 11:11 07:45",
+      "size": 96,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V15 - 96PX light"
+    }
+  ]
+}

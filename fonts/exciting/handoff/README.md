@@ -2,18 +2,20 @@
 
 Prepared 2026-08-12 at the end of Stage 1 (parametric construction), per
 [LLP 0164 Part 6](../../../llp/0164-exciting-build-runbook.plan.md).
-Updated 2026-09-13 to **v14**: a more open `e`, a two-story `æ`, squarer
-`s/S`, and a smoother, slightly lighter `g` hook, with the related accent,
-`œ`, and `$` changes. The canonical TTF, generated UFO, and current
-specimens match v14. v13 and earlier versioned binaries remain available.
-Skeletons remain the authored source until the designer handoff occurs.
+Updated 2026-09-14 to **v15**: larger triangular `A/4` openings and more
+balanced `B/8` counters, with lighter horizontal walls and unchanged outer
+geometry. Six accented As inherit the interior change. The canonical TTF,
+generated UFO, and current specimens match v15. v14 and earlier versioned
+binaries remain available. Skeletons remain the authored source until the
+designer handoff occurs.
 
-[Interactive comparison](./optical-review-v14.html) ·
-[outline comparison](./optical-comparison-v14.png) ·
-[size ladder](./optical-specimen-v14.png) ·
-[full specimen](./optical-grid-v14.png) ·
-[v14 TTF](./Exciting-Regular-v14.ttf) · [v13 TTF](./Exciting-Regular-v13.ttf).
-Previous: [v13 review](./legibility-review-v13.html).
+[Interactive comparison](./counter-review-v15.html) ·
+[outline comparison](./counter-comparison-v15.png) ·
+[size ladder](./counter-specimen-v15.png) ·
+[alert and clock proofs](./counter-context-v15.png) ·
+[full specimen](./counter-grid-v15.png) ·
+[v15 TTF](./Exciting-Regular-v15.ttf) · [v14 TTF](./Exciting-Regular-v14.ttf).
+Previous: [v14 review](./optical-review-v14.html).
 
 **Provenance:** every outline here was generated from original skeleton
 coordinates in `../skeletons/` and `../accents/`. No Chicago, Charcoal, ChicagoFLF, or any
@@ -37,10 +39,10 @@ happened.** Two owner items are open:
 
 | File | What |
 |---|---|
-| `Exciting-Regular.ufo` | Current generated v14 output, 184 glyphs including spaces, with 1129 kerning pairs; source of truth AFTER handoff |
-| `Exciting-Regular.ttf` / `Exciting-Regular-v14.ttf` | Current binary at the frozen knob set; 184 mapped characters, 185 glyphs including compiler-generated .notdef; usWeightClass 900 |
+| `Exciting-Regular.ufo` | Current generated v15 output, 184 glyphs including spaces, with 1129 kerning pairs; source of truth AFTER handoff |
+| `Exciting-Regular.ttf` / `Exciting-Regular-v15.ttf` | Current binary at the frozen knob set; 184 mapped characters, 185 glyphs including compiler-generated .notdef; usWeightClass 900 |
 | `specimen-grid.png` | Labeled specimen sheet across the display ladder, both polarities, rendered with the display tracking rule |
-| `gates-full-v14.json` | Provenance, coverage, contour, stem, tabular, and 16-phase counter gates pass; `e` minimum 8px² at 17px in both polarities; FontBakery remains SKIP (existing crash) |
+| `gates-full-v15.json` | Provenance, coverage, contour, stem, tabular and per-counter 16-phase gates pass; A/4 minima 4px², B bowls 8/8px², 8 bowls 9/8px²; FontBakery remains SKIP (existing crash) |
 | `../skeletons/` + `../accents/` + `../config/build-config.json` | Skeleton source and frozen knob values — diff any designer change against regenerated output |
 | `../tournament/SUMMARY.md` | What was tried, what won, why, with caveats |
 | `../decisions.md` | The frozen-knob log with full rationale |
@@ -55,6 +57,12 @@ terminal_angle 0, width 1.0, ascender 0.78 (raised during the first glyph
 review), descender −0.19.
 
 ## Known-weak glyphs — the honest list
+
+- **A / B / 4 / 8**: v15 opens their interiors while preserving exterior
+  geometry and layout. Triangular minima rise from 2 to 4px²; both B/8
+  bowls retain at least 8px² across the quarter-pixel grid. Each stacked
+  opening is now checked independently; compare their balance against
+  v14 in the size ladder and the alert/clock proofs.
 
 - **s / S**: v14 lengthens the outer cubic handles from 0.62 to 0.72 of
   each span, giving the continuous sweeps squarer extrema. `$` inherits S.
@@ -173,3 +181,21 @@ review), descender −0.19.
   fonts/exciting/handoff/optical-comparison-v14.json` (or the specimen/grid
   JSON). The live HTML embeds both fonts; it applies identical kerning and
   display-spacing settings to v13 and v14.
+
+- V15 changes ten interiors: A and six accents, B, 4 and 8. All outer
+  geometry and horizontal/vertical metrics match v14, along with coverage,
+  GPOS and all 121 digit/colon pairs. `counter_refinement_selftest.py`
+  checks that scope and accent subsets. `stacked_counter_selftest.py`
+  checks area, spatial identity, topology and phase failures independently.
+  A denser 64-position probe also passes, with minima A4, B8/8, 4=4,
+  8=9/8, e8 and o15px² in both polarities.
+- The new `cuts.superellipse` primitive reuses the ring-counter curve
+  profile. Cut geometry and provenance vocabulary checks pass; the broad
+  selftest's existing heavy-round B failure remains unchanged.
+- Rerender v15 comparison, ladder and grid JSON with `review_sheets.py`.
+  Rerender `counter-context-v15.json` with `context_sheets.py --sheet
+  fonts/exciting/handoff/counter-context-v15.json`. These alert/clock panels
+  are review layouts through the shipping renderer, not app screenshots.
+  The supporting Exposure Sans text uses the app's embedded font, derived
+  from Inter by Rasmus Andersson and contributors under the
+  [SIL Open Font License](../../../product/backend-headless/fonts/OFL.txt).

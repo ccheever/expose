@@ -1,0 +1,101 @@
+{
+  "out": "counter-comparison-v15.png",
+  "rows": [
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "A B 4 8",
+      "size": 120,
+      "tracking": "display",
+      "polarity": "dark",
+      "label": "v14 - 120px - dark - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "A B 4 8",
+      "size": 120,
+      "tracking": "display",
+      "polarity": "dark",
+      "label": "v15 - 120px - dark - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "A B 4 8",
+      "size": 120,
+      "tracking": "display",
+      "polarity": "light",
+      "label": "v14 - 120px - light - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "A B 4 8",
+      "size": 120,
+      "tracking": "display",
+      "polarity": "light",
+      "label": "v15 - 120px - light - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "ABBA • 48:48",
+      "size": 48,
+      "tracking": "display",
+      "polarity": "dark",
+      "label": "v14 - 48px - dark - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "ABBA • 48:48",
+      "size": 48,
+      "tracking": "display",
+      "polarity": "dark",
+      "label": "v15 - 48px - dark - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "ABBA • 48:48",
+      "size": 48,
+      "tracking": "display",
+      "polarity": "light",
+      "label": "v14 - 48px - light - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "ABBA • 48:48",
+      "size": 48,
+      "tracking": "display",
+      "polarity": "light",
+      "label": "v15 - 48px - light - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "ABBA • Battery at 4% • 08:48",
+      "size": 17,
+      "tracking": "display",
+      "polarity": "dark",
+      "label": "v14 - 17px - dark - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "ABBA • Battery at 4% • 08:48",
+      "size": 17,
+      "tracking": "display",
+      "polarity": "dark",
+      "label": "v15 - 17px - dark - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+      "text": "ABBA • Battery at 4% • 08:48",
+      "size": 17,
+      "tracking": "display",
+      "polarity": "light",
+      "label": "v14 - 17px - light - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "ABBA • Battery at 4% • 08:48",
+      "size": 17,
+      "tracking": "display",
+      "polarity": "light",
+      "label": "v15 - 17px - light - display spacing"
+    }
+  ]
+}

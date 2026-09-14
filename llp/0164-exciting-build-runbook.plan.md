@@ -5,7 +5,7 @@
 **Systems:** Typography, Build Tooling
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-12
-**Revised:** 2026-09-13
+**Revised:** 2026-09-14
 **Related:** LLP 0006, LLP 0016, LLP 0092, LLP 0096, LLP 0158, LLP 0159, LLP 0160
 
 ## Provenance
@@ -338,6 +338,66 @@ in both polarities at 17–240px, including real words and ligatures. The
 FontBakery crash remains a reported SKIP, and the designer handoff remains
 pending.
 
+### Triangular and stacked counters
+
+The v15 owner-requested pass (2026-09-14) opens the remaining tight
+`A/B/4/8` interiors. The outside geometry is identical to v14, as are all
+bearings, advances, GPOS pairs, clock widths, coverage and line metrics.
+Exactly ten outlines change: these four and the six accented capital As.
+The joined `Æ` drawing is independent and remains unchanged.
+
+- **`A/4`:** subtract slightly larger triangular openings. A's base widens
+  and lowers, and its apex rises; 4's opening extends slightly right, down
+  and up. Keep the original exterior terminals and the flush left join of 4.
+- **`B`:** open both counters with a rectangle meeting a superellipse,
+  retaining square left edges and smooth right curves. The upper opening
+  needs more relief than the lower one. This lightens the horizontal walls
+  without leaving the internal notches produced by thinning the middle
+  stroke alone. `cuts.superellipse` uses the existing counter curve profile;
+  it adds no imported outlines or new global knob.
+- **`8`:** keep the two outer rings; increase each inner radius by 10 UPM
+  horizontally and 25 UPM vertically. Both openings gain room while the
+  lower one retains the wider proportions of its bowl.
+
+The default counter gate checks every present member of `o/e/A/B/4/8`
+(`o` remains required for control builds). The existing `e/o` floor stays
+**8px²**. New engineering floors are **4px²** for the triangular `A/4`
+and **6px² per bowl** for the half-height stacked `B/8`; their shapes
+occupy less white area than a full round bowl. These are regression limits
+for this drawing, with visual review still required across the size ladder.
+
+At each sampled origin, `B/8` must contain exactly two enclosed background
+components. Identify upper/lower by centroids on opposite sides of the
+ink bounding box's vertical midpoint; their vertical bounds cannot overlap.
+Check each area independently, so a large bowl cannot mask a collapsed,
+merged, displaced or undersized second bowl. Single-counter glyphs require
+exactly one component. Reports preserve component areas, centroids, bounds,
+per-counter minima and failing origins. The 16-position grid, half-coverage
+cutoffs, dark admission and advisory light polarity remain unchanged.
+
+| Counter at 17px | v14 minimum px² | v15 minimum px² | Admission floor px² |
+|---|---:|---:|---:|
+| A | 2 | 4 | 4 |
+| B upper / lower | 3 / 7 | 8 / 8 | 6 each |
+| 4 | 2 | 4 | 4 |
+| 8 upper / lower | 6 / 4 | 9 / 8 | 6 each |
+| e | 8 | 8 | 8 |
+| o | 18 | 18 | 8 |
+
+These minima match in both polarities. A denser 64-position probe retains
+the same minima except `o`, which measures 15px² and remains above its floor.
+The preserved v14 binary now fails the new `A/B/4/8` limits and serves as
+the negative control. Historical v13/v14 tests explicitly select `e/o`.
+
+Verify with `counter_refinement_selftest.py`, `stacked_counter_selftest.py`,
+the existing phase/optical checks, cut and provenance checks, the full font
+gates, reproducible TTF/UFO rebuilds, and renderer tests. Compare v14/v15
+at 17–240px in both polarities and in alert/clock proofs beside the embedded
+Exposure Sans. `context_sheets.py` composes those review layouts from JSON
+through the shipping renderer; they are not screenshots of app integration.
+FontBakery's crash, the heavy-round B stress-build failure, and the pending
+designer handoff retain their existing status.
+
 ### 2.4 The control set — build these four first
 
 `H O n o` fixes almost every global parameter at once: stem width, round shape,
@@ -408,7 +468,7 @@ new:
 | Attribution | **Replaced by the provenance gate** — see below |
 | Coverage | Compare against the declared inventory in `build-config.json`, not against an upstream |
 | Contour integrity | **Load-bearing here.** Self-intersection after boolean union is the characteristic stroke-expansion failure |
-| Counter area floor | **New.** Measured at 17px through the shipping rasterizer at 16 fractional x/y origins. Admit on the minimum dark counter ≥8px²; report light separately |
+| Counter area floor | **New.** At 17px through the shipping rasterizer, sample 16 fractional x/y origins. Require e/o ≥8px², A/4 ≥4px², and each B/8 bowl ≥6px² with valid topology; dark admission, light advisory. See [triangular and stacked counters](#triangular-and-stacked-counters) |
 | Stem consistency | Unchanged, and matters more — a monolinear face with drifting stems has no excuse |
 | Tabular stability | Unchanged |
 | Interpolation | Applies once a second weight exists |

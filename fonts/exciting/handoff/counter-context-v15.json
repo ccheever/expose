@@ -1,0 +1,321 @@
+{
+  "out": "counter-context-v15.png",
+  "panel_width": 392,
+  "panel_height": 286,
+  "columns": 2,
+  "note": "Exciting via the shipping rasterizer, alongside the embedded Exposure Sans variable font (derived from Inter; product/backend-headless/fonts/OFL.txt). These are review layouts, not app screenshots.",
+  "panels": [
+    {
+      "label": "v14 alert dark",
+      "polarity": "dark",
+      "items": [
+        {
+          "text": "EXCITING V14 / ALERT",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 12,
+          "x": 24,
+          "y": 16
+        },
+        {
+          "text": "Battery at 4%",
+          "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+          "size": 32,
+          "x": 24,
+          "y": 60,
+          "tracking": "display"
+        },
+        {
+          "text": "Connect to power to keep",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 18,
+          "x": 24,
+          "y": 121
+        },
+        {
+          "text": "going without interruption.",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 18,
+          "x": 24,
+          "y": 147
+        },
+        {
+          "text": "Battery settings",
+          "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+          "size": 20,
+          "x": 24,
+          "y": 214,
+          "tracking": "display"
+        }
+      ]
+    },
+    {
+      "label": "v15 alert dark",
+      "polarity": "dark",
+      "items": [
+        {
+          "text": "EXCITING V15 / ALERT",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 12,
+          "x": 24,
+          "y": 16
+        },
+        {
+          "text": "Battery at 4%",
+          "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+          "size": 32,
+          "x": 24,
+          "y": 60,
+          "tracking": "display"
+        },
+        {
+          "text": "Connect to power to keep",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 18,
+          "x": 24,
+          "y": 121
+        },
+        {
+          "text": "going without interruption.",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 18,
+          "x": 24,
+          "y": 147
+        },
+        {
+          "text": "Battery settings",
+          "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+          "size": 20,
+          "x": 24,
+          "y": 214,
+          "tracking": "display"
+        }
+      ]
+    },
+    {
+      "label": "v14 alert light",
+      "polarity": "light",
+      "items": [
+        {
+          "text": "EXCITING V14 / ALERT",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 12,
+          "x": 24,
+          "y": 16
+        },
+        {
+          "text": "Battery at 4%",
+          "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+          "size": 32,
+          "x": 24,
+          "y": 60,
+          "tracking": "display"
+        },
+        {
+          "text": "Connect to power to keep",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 18,
+          "x": 24,
+          "y": 121
+        },
+        {
+          "text": "going without interruption.",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 18,
+          "x": 24,
+          "y": 147
+        },
+        {
+          "text": "Battery settings",
+          "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+          "size": 20,
+          "x": 24,
+          "y": 214,
+          "tracking": "display"
+        }
+      ]
+    },
+    {
+      "label": "v15 alert light",
+      "polarity": "light",
+      "items": [
+        {
+          "text": "EXCITING V15 / ALERT",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 12,
+          "x": 24,
+          "y": 16
+        },
+        {
+          "text": "Battery at 4%",
+          "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+          "size": 32,
+          "x": 24,
+          "y": 60,
+          "tracking": "display"
+        },
+        {
+          "text": "Connect to power to keep",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 18,
+          "x": 24,
+          "y": 121
+        },
+        {
+          "text": "going without interruption.",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 18,
+          "x": 24,
+          "y": 147
+        },
+        {
+          "text": "Battery settings",
+          "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+          "size": 20,
+          "x": 24,
+          "y": 214,
+          "tracking": "display"
+        }
+      ]
+    },
+    {
+      "label": "v14 clock dark",
+      "polarity": "dark",
+      "items": [
+        {
+          "text": "EXCITING V14 / CLOCK",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 12,
+          "x": 24,
+          "y": 16
+        },
+        {
+          "text": "MONDAY, SEPTEMBER 14",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 13,
+          "x": 24,
+          "y": 56
+        },
+        {
+          "text": "08:48",
+          "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+          "size": 96,
+          "x": 24,
+          "y": 94,
+          "tracking": "display"
+        },
+        {
+          "text": "Alarm set for 8:40 AM",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 17,
+          "x": 24,
+          "y": 229
+        }
+      ]
+    },
+    {
+      "label": "v15 clock dark",
+      "polarity": "dark",
+      "items": [
+        {
+          "text": "EXCITING V15 / CLOCK",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 12,
+          "x": 24,
+          "y": 16
+        },
+        {
+          "text": "MONDAY, SEPTEMBER 14",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 13,
+          "x": 24,
+          "y": 56
+        },
+        {
+          "text": "08:48",
+          "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+          "size": 96,
+          "x": 24,
+          "y": 94,
+          "tracking": "display"
+        },
+        {
+          "text": "Alarm set for 8:40 AM",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 17,
+          "x": 24,
+          "y": 229
+        }
+      ]
+    },
+    {
+      "label": "v14 clock light",
+      "polarity": "light",
+      "items": [
+        {
+          "text": "EXCITING V14 / CLOCK",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 12,
+          "x": 24,
+          "y": 16
+        },
+        {
+          "text": "MONDAY, SEPTEMBER 14",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 13,
+          "x": 24,
+          "y": 56
+        },
+        {
+          "text": "08:48",
+          "font": "fonts/exciting/handoff/Exciting-Regular-v14.ttf",
+          "size": 96,
+          "x": 24,
+          "y": 94,
+          "tracking": "display"
+        },
+        {
+          "text": "Alarm set for 8:40 AM",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 17,
+          "x": 24,
+          "y": 229
+        }
+      ]
+    },
+    {
+      "label": "v15 clock light",
+      "polarity": "light",
+      "items": [
+        {
+          "text": "EXCITING V15 / CLOCK",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 12,
+          "x": 24,
+          "y": 16
+        },
+        {
+          "text": "MONDAY, SEPTEMBER 14",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 13,
+          "x": 24,
+          "y": 56
+        },
+        {
+          "text": "08:48",
+          "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+          "size": 96,
+          "x": 24,
+          "y": 94,
+          "tracking": "display"
+        },
+        {
+          "text": "Alarm set for 8:40 AM",
+          "font": "product/backend-headless/fonts/ExposureSansVariable.ttf",
+          "size": 17,
+          "x": 24,
+          "y": 229
+        }
+      ]
+    }
+  ]
+}

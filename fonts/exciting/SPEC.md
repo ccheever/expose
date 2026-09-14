@@ -281,12 +281,24 @@ preserved.
 
 ## 11. Cuts
 
-A glyph may contain a top-level `cuts` array. Each item has exactly one
-`polygon` of at least three `[x, y]` points; coordinates use the expression
-language in §2 and may lie outside `[0, W]` or the vertical body box. After all
-strokes and rings have been boolean-unioned, each polygon is subtracted in
-authored order with PathOps difference. The resulting outline then undergoes
-the normal integrity, body-bound, counter, winding, and determinism checks.
+A glyph may contain a top-level `cuts` array. Each item has exactly one of:
+
+- `polygon`: at least three `[x, y]` points forming a simple, nonzero-area polygon.
+- `superellipse`: an object containing exactly `center`, `rx`, and `ry`.
+  Both radii must be positive. Its exponent is `squareness * 1.06`, matching
+  ring counters, and it uses the same sampled/refitted curve construction.
+
+Coordinates and radii use the expression language in §2 and may lie outside
+`[0, W]` or the vertical body box. After all strokes and rings have been
+boolean-unioned, each cut is subtracted in authored order with PathOps
+difference. The resulting outline then undergoes the normal integrity,
+body-bound, counter, winding, and determinism checks.
+
+V15 uses triangular cuts to open `A/4`, and adjoining rectangles and
+superellipses to open `B` with a square left edge and curved right edge.
+This avoids the notches left by thinning only B's middle bar. Interior cuts
+preserve the outside drawing; the v15 regression checks geometric equality
+because boolean cleanup can rotate a contour's starting point.
 
 ## 12. Accent composition
 
@@ -343,6 +355,14 @@ advances and kerning, 54 NFC/NFD accent pairs, independent subsets,
 `æ/œ` distinction, and counter survival across fractional pixel origins.
 The curve changes and phase-aware gate are specified in
 [LLP 0164](../../llp/0164-exciting-build-runbook.plan.md#counter-opening-and-curve-finish).
+
+`counter_refinement_selftest.py` pins v15's ten changed interiors against
+v14: `A`, its six accents, `B`, `4`, and `8`. It checks unchanged exterior
+geometry, bearings, advances, kerning, coverage, line metrics, accent
+subsets and clock shaping. `stacked_counter_selftest.py` checks each
+enclosed opening separately at 17px across fractional origins. Shape-specific
+floors and the spatial identity of stacked counters are specified in
+[LLP 0164](../../llp/0164-exciting-build-runbook.plan.md#triangular-and-stacked-counters).
 
 The v13 pass redraws the seven marks at letter weight: acute and grave at
 0.85·DIAG, circumflex at 0.75 with a lower apex, dieresis dots 0.12 em,

@@ -20,7 +20,7 @@ PHASES = {(x, y) for x in (0.0, 0.25, 0.5, 0.75) for y in (0.0, 0.25, 0.5, 0.75)
 
 
 def check_samples(result: dict) -> None:
-    assert result["measurements"]["minimum_counter_area_px2"] == 8
+    assert result["measurements"]["minimum_counter_area_px2_by_glyph"] == {"o": 8, "e": 8}
     for glyph in ("e", "o"):
         for polarity in ("dark", "light"):
             measurement = result["measurements"]["glyphs"][glyph][polarity]
@@ -54,17 +54,20 @@ def check_admission_boundary(font: TTFont) -> None:
         if (dark_low_phase and polarity == "dark" and job["text"] == "e"
                 and (job["origin_x_px"], job["origin_y_px"]) == (0.75, 0.5)):
             pixels = 7
-        return {"largest_enclosed_counter_area_px2": pixels}
+        return {
+            "largest_enclosed_counter_area_px2": pixels,
+            "enclosed_components": [{"area_px2": pixels}],
+        }
 
     with patch.object(gates.render_harness, "harness_binary", return_value=Path("mock-harness")), \
             patch.object(gates.subprocess, "run", side_effect=render), \
             patch.object(gates, "_background_components", side_effect=area):
         dark_low_phase = False
-        passed = gates.counter_area_gate(BASELINE, font)
+        passed = gates.counter_area_gate(BASELINE, font, glyphs=("o", "e"))
         check_samples(passed)
         assert passed["status"] == "PASS", passed
         dark_low_phase = True
-        failed = gates.counter_area_gate(BASELINE, font)
+        failed = gates.counter_area_gate(BASELINE, font, glyphs=("o", "e"))
         check_samples(failed)
         assert failed["status"] == "FAIL", failed
         assert failed["measurements"]["failed_glyphs"] == ["e"]
@@ -72,7 +75,7 @@ def check_admission_boundary(font: TTFont) -> None:
     with patch.object(gates.render_harness, "harness_binary", return_value=Path("stale-harness")), \
             patch.object(gates.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", "old usage")):
         try:
-            gates.counter_area_gate(BASELINE, font)
+            gates.counter_area_gate(BASELINE, font, glyphs=("o", "e"))
         except RuntimeError as error:
             assert "rebuild" in str(error)
         else:
@@ -80,9 +83,10 @@ def check_admission_boundary(font: TTFont) -> None:
 
 
 def check(candidate: Path | None) -> None:
+    # This historical v13/v14 contract predates the v15 A/B/4/8 shape floors.
     with TTFont(BASELINE) as font:
         check_admission_boundary(font)
-        baseline = gates.counter_area_gate(BASELINE, font)
+        baseline = gates.counter_area_gate(BASELINE, font, glyphs=("o", "e"))
     check_samples(baseline)
     assert baseline["status"] == "FAIL", baseline
     assert baseline["measurements"]["failed_glyphs"] == ["e"]
@@ -95,7 +99,7 @@ def check(candidate: Path | None) -> None:
           "8px² admits and a single 7px² dark phase rejects; stale binaries reject")
     if candidate is not None:
         with TTFont(candidate) as font:
-            result = gates.counter_area_gate(candidate.resolve(), font)
+            result = gates.counter_area_gate(candidate.resolve(), font, glyphs=("o", "e"))
         check_samples(result)
         assert result["status"] == "PASS", result["summary"]
         print(f"PASS: {candidate.name}: {result['summary']}")

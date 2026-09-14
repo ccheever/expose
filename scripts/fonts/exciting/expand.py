@@ -1143,12 +1143,13 @@ def _contour_sort_key(contour: Contour) -> Tuple[int, float, float, float]:
     return (0 if area < 0 else 1, min(point[0] for point in points), min(point[1] for point in points), -abs(area))
 
 
-# @ref fonts/exciting/SPEC.md#11-cuts — polygons subtract only after the glyph's filled operands are united
-def _apply_polygon_cuts(
+# @ref fonts/exciting/SPEC.md#11-cuts — interior cuts open counters without changing the outer drawing
+def _apply_cuts(
     combined: pathops.Path,
     cuts: object,
     variables: Mapping[str, float],
     glyph_name: str,
+    squareness: float,
 ) -> pathops.Path:
     if not isinstance(cuts, list):
         raise ExpansionError(f"glyph {glyph_name}: cuts must be an array")
@@ -1157,24 +1158,35 @@ def _apply_polygon_cuts(
         label = f"glyph {glyph_name} cut {index}"
         if not isinstance(cut, dict):
             raise ExpansionError(f"{label}: expected an object")
-        unknown = sorted(set(cut) - {"polygon"})
+        unknown = sorted(set(cut) - {"polygon", "superellipse"})
         if unknown:
             raise ExpansionError(f"{label}: unsupported field(s): {', '.join(unknown)}")
-        raw_polygon = cut.get("polygon")
-        if not isinstance(raw_polygon, list) or len(raw_polygon) < 3:
-            raise ExpansionError(f"{label}.polygon: expected at least three points")
-        points = [
-            _point(value, variables, f"{label}.polygon[{point_index}]")
-            for point_index, value in enumerate(raw_polygon)
-        ]
-        if contour_self_intersects(points) or abs(polygon_area(points)) <= 1e-8:
-            raise ExpansionError(f"{label}.polygon: expected a simple nonzero-area polygon")
+        if len(cut) != 1:
+            raise ExpansionError(f"{label}: expected exactly one polygon or superellipse")
+        if "polygon" in cut:
+            raw_polygon = cut["polygon"]
+            if not isinstance(raw_polygon, list) or len(raw_polygon) < 3:
+                raise ExpansionError(f"{label}.polygon: expected at least three points")
+            points = [
+                _point(value, variables, f"{label}.polygon[{point_index}]")
+                for point_index, value in enumerate(raw_polygon)
+            ]
+            if contour_self_intersects(points) or abs(polygon_area(points)) <= 1e-8:
+                raise ExpansionError(f"{label}.polygon: expected a simple nonzero-area polygon")
+            contour = Contour(points[0], tuple(Segment("line", (point,)) for point in points[1:]))
+        else:
+            shape = cut["superellipse"]
+            if not isinstance(shape, dict) or set(shape) != {"center", "rx", "ry"}:
+                raise ExpansionError(f"{label}.superellipse: expected center, rx, and ry")
+            center = _point(shape["center"], variables, f"{label}.superellipse.center")
+            rx = evaluate_expression(shape["rx"], variables, f"{label}.superellipse.rx")
+            ry = evaluate_expression(shape["ry"], variables, f"{label}.superellipse.ry")
+            if rx <= 0 or ry <= 0:
+                raise ExpansionError(f"{label}.superellipse: radii must be positive")
+            contour = _superellipse_contour(center, rx, ry, squareness * 1.06, clockwise=False)
         cutter = pathops.Path()
         cutter.fillType = pathops.FillType.WINDING
-        _draw_contour(
-            cutter,
-            Contour(points[0], tuple(Segment("line", (point,)) for point in points[1:])),
-        )
+        _draw_contour(cutter, contour)
         try:
             cutter.simplify(fix_winding=True, keep_starting_points=False, clockwise=False)
             result = pathops.op(
@@ -1352,7 +1364,7 @@ def expand_glyph(
     except pathops.PathOpsError as error:
         raise ExpansionError(f"glyph {name}: pathops union failed: {error}") from error
     cuts = skeleton.get("cuts", [])
-    combined = _apply_polygon_cuts(combined, cuts, variables, name)
+    combined = _apply_cuts(combined, cuts, variables, name, knobs["squareness"])
     contours = _path_to_contours(combined)
     # Pathops can retain a MOVE/LINE/CLOSE remnant when a buried, near-tangent
     # seam collapses exactly during union. It is not a contour and cannot

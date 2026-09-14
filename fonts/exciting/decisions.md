@@ -614,3 +614,63 @@ The designer handoff remains pending.
 [size ladder](handoff/optical-specimen-v14.png) ·
 [full specimen](handoff/optical-grid-v14.png) ·
 [gate report](handoff/gates-full-v14.json).
+
+
+## v15: triangular and stacked counters — 2026-09-14
+
+Owner asked for the A/4 openings to be less pinched, B/8 to have better
+balanced counters, and the phase gate to inspect both stacked openings.
+v14 is preserved. Global knobs, exterior geometry, bearings, advances,
+kerning, coverage and line metrics remain unchanged.
+
+A and 4 receive larger triangular cuts confined to their interiors. B's
+counters are opened with rectangles adjoining superellipses, keeping square
+left edges and curved right edges. Thinning only B's middle stroke left
+visible notches at the joins; the interior cuts avoid them. The new cut
+primitive uses the existing counter curve profile and expression vocabulary.
+8 retains its two outside rings and gains 10 UPM of inner radius horizontally
+and 25 UPM vertically. Exactly ten glyph outlines change: A, its six accents,
+B, four and eight. The independent Æ construction is unchanged.
+
+| 17px minimum, quarter-pixel origins | v14 | v15 | Floor |
+|---|---:|---:|---:|
+| A | 2 | 4 | 4 |
+| B upper/lower | 3/7 | 8/8 | 6 each |
+| 4 | 2 | 4 | 4 |
+| 8 upper/lower | 6/4 | 9/8 | 6 each |
+| e | 8 | 8 | 8 |
+| o | 18 | 18 | 8 |
+
+Areas are px² and match in both polarities. The denser 64-position probe
+retains these minima except o, which drops to 15px² and still passes. The
+new shape-specific regression floors account for triangular and half-height
+bowls; the original e/o floor is unchanged. The gate requires exactly two
+components for B/8, identifies them spatially as upper/lower and checks
+each separately. Missing, merged, extra or displaced counters fail even if
+the largest remaining component has ample area. Light polarity is still
+advisory; dark admits. Frozen v14 fails exactly the four new glyph checks.
+
+`counter_refinement_selftest.py` verifies ten changed interiors, geometrically
+identical exteriors, all bearings/advances, GPOS, coverage, line metrics,
+54 NFC/NFD accent pairs, subset builds and all 121 clock pairs.
+`stacked_counter_selftest.py` exercises inclusive area and luminance limits,
+spatial identity, single-phase defects and light-only advisory failures.
+Historical phase/optical checks retain their version-specific contracts.
+Cut geometry and provenance vocabulary checks pass. The broad construction
+selftest still fails at the pre-existing heavy-round B fixture, after its
+default and thin-square passes; FontBakery's existing crash remains SKIP.
+Neither is represented as a pass.
+
+The v14/v15 comparison, full alphabet and 17–240px ladders use the shipping
+renderer in both polarities. Alert and clock layouts put Exciting beside
+the embedded Exposure Sans, with the actual app tracking rule. They support
+judging the change in context; app integration and designer handoff remain
+separate. The interactive HTML embeds both Exciting versions and applies
+the same spacing controls to them.
+
+[Interactive comparison](handoff/counter-review-v15.html) ·
+[outline comparison](handoff/counter-comparison-v15.png) ·
+[size ladder](handoff/counter-specimen-v15.png) ·
+[alert and clock proofs](handoff/counter-context-v15.png) ·
+[full specimen](handoff/counter-grid-v15.png) ·
+[gate report](handoff/gates-full-v15.json).

@@ -19,17 +19,19 @@ where all of it lives.
 - **Evaluation machinery:** [LLP 0160](../../llp/0160-parametric-type-design-and-tournament-evaluation.plan.md)
 - **Skeleton format / expansion semantics:** [SPEC.md](./SPEC.md)
 
-Current build: **v14** (2026-09-13): a more open `e`, a two-story `æ`
-that is distinct from `œ`, squarer `s/S` sweeps, and a smoother, slightly
-lighter `g` descender. Related accents, `œ`, and `$` inherit the changes.
-The 17px counter gate now checks 16 fractional x/y positions: `e`'s minimum
-rises from 6px² in v13 to 8px² in v14, with the threshold unchanged.
-Eleven outlines change; all advance widths, GPOS kerning, clock widths,
-coverage (184 mapped characters), line metrics, and global knobs are preserved.
-[Interactive before/after](./handoff/optical-review-v14.html) ·
-[TTF](./handoff/Exciting-Regular-v14.ttf) ·
-[shipping-renderer ladder](./handoff/optical-specimen-v14.png).
-Previous: [v13](./handoff/legibility-review-v13.html), preserved alongside.
+Current build: **v15** (2026-09-14): more open triangular `A/4` counters
+and better balanced `B/8` bowls. At 17px across 16 fractional positions,
+`A/4` minima rise from 2 to 4px²; B's upper/lower counters from 3/7 to
+8/8px²; 8's from 6/4 to 9/8px², in both polarities. Each stacked counter
+is now gated independently. The existing e/o floor stays at 8px².
+Ten interiors change, including six accented As; all exterior geometry,
+bearings, advances, kerning, clock widths, 184-character coverage, line
+metrics and global knobs are preserved.
+[Interactive before/after](./handoff/counter-review-v15.html) ·
+[TTF](./handoff/Exciting-Regular-v15.ttf) ·
+[alert and clock proofs](./handoff/counter-context-v15.png) ·
+[shipping-renderer ladder](./handoff/counter-specimen-v15.png).
+Previous: [v14](./handoff/optical-review-v14.html), preserved alongside.
 
 ## Layout
 
@@ -45,12 +47,17 @@ decisions.md      the frozen-knob log — every value with its rationale
 handoff/          Stage 2 designer package, assembled when Stage 1 is done
 ```
 
-Current regression checks: `.venv/fonts/bin/python
-scripts/fonts/exciting/optical_selftest.py --font
-fonts/exciting/handoff/Exciting-Regular-v14.ttf` and `.venv/fonts/bin/python
-scripts/fonts/exciting/phase_selftest.py --font
-fonts/exciting/handoff/Exciting-Regular-v14.ttf` (run from the repo root). Each earlier `*_selftest.py` pins its own
-version's scope against its predecessor and stays as history.
+Current regression checks (from the repo root):
+
+```sh
+.venv/fonts/bin/python -B scripts/fonts/exciting/counter_refinement_selftest.py --font fonts/exciting/handoff/Exciting-Regular-v15.ttf
+.venv/fonts/bin/python -B scripts/fonts/exciting/stacked_counter_selftest.py --font fonts/exciting/handoff/Exciting-Regular-v15.ttf
+```
+
+Earlier version-specific `*_selftest.py` files retain their historical
+contracts; v14's optical check explicitly selects e/o for its gate.
+The broad `selftest.py` passes the default and thin-square builds, then
+still fails on the documented [heavy-round B fixture](../../issues/20260812-selftest-heavy-round-B-does-not-build.md).
 Accent construction and normalization scope: [SPEC §12](./SPEC.md#12-accent-composition).
 Renderer checks: `cargo test --offline -p expose-backend-headless --features
 font-harness`. The app still embeds Exposure Sans; the harness loads Exciting

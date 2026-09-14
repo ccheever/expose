@@ -39,9 +39,16 @@ COUNTER_SIZE_PX = 17.0
 # candidate retains 4px². Their midpoint is 5.5px², so the integer floor is 6px².
 # Recalibrated 2026-08-12 for sRGB-space text blending (see the cutoff note
 # below): the same fixtures now measure healthy o = 12px², clogged o = 6px².
-# Floor 8 sits between them with margin on both sides (e's eye, the tightest
-# healthy counter, measures 9px²).
+# Floor 8 sits between them with margin on both sides. The v14 e refinement
+# retains 8px² at its worst fractional origin; the old integer-only claim was 9.
 COUNTER_MINIMUM_PIXELS = 8
+# Triangular openings have less area than round bowls. Stacked bowls must each
+# retain their own floor; a large lower bowl cannot hide a clogged upper bowl.
+# @ref LLP 0164#part-4--gates — counter floors follow shape and preserve both stacked openings
+COUNTER_MINIMUM_PIXELS_BY_GLYPH = {
+    "o": COUNTER_MINIMUM_PIXELS, "e": COUNTER_MINIMUM_PIXELS, "A": 4, "B": 6, "4": 4, "8": 6,
+}
+STACKED_COUNTER_GLYPHS = frozenset(("B", "8"))
 # The text layer may land at any fractional device position. Keep the existing
 # floor and half-coverage classification, and require it at every sampled phase.
 COUNTER_ORIGIN_OFFSETS_PX = (0.0, 0.25, 0.5, 0.75)
@@ -338,18 +345,24 @@ def _background_components(path: Path, polarity: str) -> dict:
             enqueue(index + width)
 
     visited = bytearray(outside)
-    enclosed_sizes = []
+    components = []
     for start, is_background in enumerate(background_like):
         if not is_background or visited[start]:
             continue
         visited[start] = 1
         queue.append(start)
         size = 0
+        x_sum = y_sum = 0
+        x_min, y_min, x_max, y_max = width, height, 0, 0
         while queue:
             index = queue.popleft()
             size += 1
             x = index % width
             y = index // width
+            x_sum += x
+            y_sum += y
+            x_min, y_min = min(x_min, x), min(y_min, y)
+            x_max, y_max = max(x_max, x + 1), max(y_max, y + 1)
             neighbors = []
             if x:
                 neighbors.append(index - 1)
@@ -363,34 +376,101 @@ def _background_components(path: Path, polarity: str) -> dict:
                 if background_like[neighbor] and not visited[neighbor]:
                     visited[neighbor] = 1
                     queue.append(neighbor)
-        enclosed_sizes.append(size)
-    enclosed_sizes.sort(reverse=True)
+        components.append({
+            "area_px2": size,
+            "bounds_px": {"x_min": x_min, "y_min": y_min, "x_max": x_max, "y_max": y_max},
+            "centroid_px": {"x": x_sum / size + 0.5, "y": y_sum / size + 0.5},
+        })
+    # Identity follows location, not area: B/8's smaller bowl may swap by phase.
+    components.sort(key=lambda component: (component["centroid_px"]["y"], component["centroid_px"]["x"]))
+    enclosed_sizes = sorted((component["area_px2"] for component in components), reverse=True)
+    ink = [index for index, is_background in enumerate(background_like) if not is_background]
+    ink_bounds = None
+    if ink:
+        ink_bounds = {
+            "x_min": min(index % width for index in ink),
+            "y_min": min(index // width for index in ink),
+            "x_max": max(index % width for index in ink) + 1,
+            "y_max": max(index // width for index in ink) + 1,
+        }
     return {
         "background_luminance_cutoff": background_luminance_cutoff,
         "enclosed_component_areas_px2": enclosed_sizes,
+        "enclosed_components": components,
+        "bounds_convention": "half-open pixel edges; centroids use pixel centers",
         "height_px": height,
+        "ink_bounds_px": ink_bounds,
         "largest_enclosed_counter_area_px2": enclosed_sizes[0] if enclosed_sizes else 0,
         "width_px": width,
     }
 
 
-def counter_area_gate(font_path: Path, font: TTFont) -> dict:
+def _counter_sample(glyph: str, measurement: dict) -> dict:
+    """Assign counters spatially and keep topology failures separate from area."""
+    components = measurement["enclosed_components"]
+    names = ("upper", "lower") if glyph in STACKED_COUNTER_GLYPHS else ("counter",)
+    counters = {name: None for name in names}
+    errors = []
+    if len(components) != len(names):
+        errors.append(f"expected {len(names)} enclosed components, found {len(components)}")
+    if glyph in STACKED_COUNTER_GLYPHS:
+        bounds = measurement["ink_bounds_px"]
+        if bounds is None:
+            errors.append("no foreground ink bounds")
+        else:
+            midline = (bounds["y_min"] + bounds["y_max"]) / 2
+            measurement["stack_midline_y_px"] = midline
+            regions = {
+                "upper": [component for component in components if component["centroid_px"]["y"] < midline],
+                "lower": [component for component in components if component["centroid_px"]["y"] > midline],
+            }
+            for name, region in regions.items():
+                if len(region) == 1:
+                    counters[name] = region[0]
+                else:
+                    errors.append(f"expected one {name} counter, found {len(region)}")
+            if any(component["centroid_px"]["y"] == midline for component in components):
+                errors.append("counter centroid lies on the stack midline")
+            if (counters["upper"] is not None and counters["lower"] is not None
+                    and counters["upper"]["bounds_px"]["y_max"] > counters["lower"]["bounds_px"]["y_min"]):
+                errors.append("upper and lower counter vertical bounds overlap")
+    elif len(components) == 1:
+        counters["counter"] = components[0]
+    areas = {name: component["area_px2"] if component is not None else 0
+             for name, component in counters.items()}
+    below_floor = [name for name, area in areas.items() if area < COUNTER_MINIMUM_PIXELS_BY_GLYPH[glyph]]
+    return {
+        **measurement,
+        "counters": counters,
+        "counter_areas_px2": areas,
+        "topology_errors": errors,
+        "below_floor_counters": below_floor,
+        "passed": not errors and not below_floor,
+    }
+
+
+def counter_area_gate(font_path: Path, font: TTFont, *, glyphs: Sequence[str] | None = None) -> dict:
     cmap = font.getBestCmap() or {}
-    if ord("o") not in cmap:
+    if glyphs is None:
+        glyphs = [glyph for glyph in COUNTER_MINIMUM_PIXELS_BY_GLYPH if glyph == "o" or ord(glyph) in cmap]
+    else:
+        glyphs = list(dict.fromkeys(glyphs))
+        if "o" not in glyphs or any(glyph not in COUNTER_MINIMUM_PIXELS_BY_GLYPH for glyph in glyphs):
+            raise GateInputError("counter glyph selection must include o and contain only o e A B 4 8")
+    floors = {glyph: COUNTER_MINIMUM_PIXELS_BY_GLYPH[glyph] for glyph in glyphs}
+    missing = [glyph for glyph in glyphs if ord(glyph) not in cmap]
+    if missing:
         return _result(
             "FAIL",
-            "lowercase o is missing from cmap",
+            "counter glyphs missing from cmap: " + " ".join(missing),
             {
-                "failed_glyphs": ["o"],
+                "failed_glyphs": missing,
                 "glyphs": {},
-                "minimum_counter_area_px2": COUNTER_MINIMUM_PIXELS,
+                "minimum_counter_area_px2_by_glyph": floors,
                 "origin_offsets_px": list(COUNTER_ORIGIN_OFFSETS_PX),
                 "size_px": COUNTER_SIZE_PX,
             },
         )
-    glyphs = ["o"]
-    if ord("e") in cmap:
-        glyphs.append("e")
     measurements: Dict[str, Dict[str, dict]] = {
         glyph: {polarity: {"samples": []} for polarity in ("dark", "light")}
         for glyph in glyphs
@@ -452,47 +532,63 @@ def counter_area_gate(font_path: Path, font: TTFont) -> dict:
             polarity = str(job["polarity"])
             measurements[glyph][polarity]["samples"].append(
                 {
-                    **_background_components(Path(str(job["out"])), polarity),
+                    **_counter_sample(glyph, _background_components(Path(str(job["out"])), polarity)),
                     "origin_x_px": job["origin_x_px"],
                     "origin_y_px": job["origin_y_px"],
                 }
             )
 
-    for polarities in measurements.values():
+    for glyph, polarities in measurements.items():
         for measurement in polarities.values():
             samples = measurement["samples"]
-            minimum = min(sample["largest_enclosed_counter_area_px2"] for sample in samples)
+            names = samples[0]["counter_areas_px2"]
+            measurement["counters"] = {}
+            for name in names:
+                minimum = min(sample["counter_areas_px2"][name] for sample in samples)
+                measurement["counters"][name] = {
+                    "minimum_counter_area_px2": floors[glyph],
+                    "minimum_sampled_counter_area_px2": minimum,
+                    "minimum_origins_px": [
+                        {"x": sample["origin_x_px"], "y": sample["origin_y_px"]}
+                        for sample in samples if sample["counter_areas_px2"][name] == minimum
+                    ],
+                }
+            minimum = min(counter["minimum_sampled_counter_area_px2"]
+                          for counter in measurement["counters"].values())
             measurement["minimum_sampled_counter_area_px2"] = minimum
             measurement["minimum_origins_px"] = [
                 {"x": sample["origin_x_px"], "y": sample["origin_y_px"]}
                 for sample in samples
-                if sample["largest_enclosed_counter_area_px2"] == minimum
+                if min(sample["counter_areas_px2"].values()) == minimum
             ]
+            measurement["failed_origins_px"] = [
+                {"x": sample["origin_x_px"], "y": sample["origin_y_px"]}
+                for sample in samples if not sample["passed"]
+            ]
+            measurement["passed"] = all(sample["passed"] for sample in samples)
 
-    failed = [
-        glyph
-        for glyph in glyphs
-        if measurements[glyph]["dark"]["minimum_sampled_counter_area_px2"] < COUNTER_MINIMUM_PIXELS
-    ]
+    failed = [glyph for glyph in glyphs if not measurements[glyph]["dark"]["passed"]]
     status = "PASS" if not failed else "FAIL"
     parts = []
     for glyph in glyphs:
-        dark = measurements[glyph]["dark"]["minimum_sampled_counter_area_px2"]
-        light = measurements[glyph]["light"]["minimum_sampled_counter_area_px2"]
-        parts.append(f"{glyph}:dark-min={dark}px² light-advisory-min={light}px²")
+        def minima(polarity: str) -> str:
+            return "/".join(str(counter["minimum_sampled_counter_area_px2"])
+                            for counter in measurements[glyph][polarity]["counters"].values())
+        parts.append(f"{glyph}:dark-min={minima('dark')}px² light-advisory-min={minima('light')}px² floor={floors[glyph]}px²")
     summary = (
-        f"minimum_counter_area={COUNTER_MINIMUM_PIXELS}px²; "
         f"phases={len(COUNTER_ORIGIN_OFFSETS_PX) ** 2}; " + "; ".join(parts)
     )
     if failed:
-        summary += "; below floor=" + " ".join(failed)
+        summary += "; below floor or invalid topology=" + " ".join(failed)
     return _result(
         status,
         summary,
         {
             "failed_glyphs": failed,
             "glyphs": measurements,
-            "minimum_counter_area_px2": COUNTER_MINIMUM_PIXELS,
+            "minimum_counter_area_px2_by_glyph": floors,
+            "stacked_counter_rule": "exactly two components; upper/lower centroids straddle ink-bounds midline; vertical bounds do not overlap",
+            "single_counter_rule": "exactly one enclosed component",
             "origin_offsets_px": list(COUNTER_ORIGIN_OFFSETS_PX),
             "phase_sampling": "Cartesian x/y origin offsets in device pixels before scan conversion",
             "admission_polarity": "dark",
