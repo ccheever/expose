@@ -1,0 +1,142 @@
+{
+  "before_sha256": "c552b221c1323e9f83cd1ecbd67261a19d998082c13f985a386e0fef0342781b",
+  "after_sha256": "93ae1a855b72f7b5434f456f7b18b9fbe442ae52ab56d92930478a083bbe43f6",
+  "scanline_y": 274,
+  "joins": {
+    "b": {
+      "v1": {
+        "join": 153.41,
+        "far": 128.0
+      },
+      "v2": {
+        "join": 110.6,
+        "far": 128.0
+      }
+    },
+    "d": {
+      "v1": {
+        "join": 153.41,
+        "far": 128.0
+      },
+      "v2": {
+        "join": 110.6,
+        "far": 128.0
+      }
+    },
+    "p": {
+      "v1": {
+        "join": 153.45,
+        "far": 128.0
+      },
+      "v2": {
+        "join": 111.23,
+        "far": 128.0
+      }
+    },
+    "q": {
+      "v1": {
+        "join": 153.45,
+        "far": 128.0
+      },
+      "v2": {
+        "join": 111.23,
+        "far": 128.0
+      }
+    },
+    "g": {
+      "v1": {
+        "join": 162.19,
+        "far": 121.01
+      },
+      "v2": {
+        "join": 112.9,
+        "far": 128.0
+      }
+    }
+  },
+  "flare": {
+    "n": {
+      "v1": {
+        "waist": 123.35,
+        "terminal": 148.85
+      },
+      "v2": {
+        "waist": 109.75,
+        "terminal": 169.41
+      }
+    },
+    "m": {
+      "v1": {
+        "waist": 127.0,
+        "terminal": 128.0
+      },
+      "v2": {
+        "waist": 110.0,
+        "terminal": 169.41
+      }
+    },
+    "h": {
+      "v1": {
+        "waist": 124.72,
+        "terminal": 148.85
+      },
+      "v2": {
+        "waist": 112.79,
+        "terminal": 169.43
+      }
+    },
+    "r": {
+      "v1": {
+        "waist": 129.09,
+        "terminal": 129.0
+      },
+      "v2": {
+        "waist": 109.78,
+        "terminal": 169.23
+      }
+    },
+    "u": {
+      "v1": {
+        "waist": 129.0,
+        "terminal": 129.0
+      },
+      "v2": {
+        "waist": 109.75,
+        "terminal": 169.39
+      }
+    }
+  },
+  "g_bowl_baseline": {
+    "v1": 8.0,
+    "v2": -12.0
+  },
+  "junction_topology": "PASS: k/K/G one contour; R one exterior and one counter",
+  "S_sidebearings": {
+    "v1": [
+      17,
+      35
+    ],
+    "v2": [
+      26.0,
+      26.0
+    ]
+  },
+  "e_crossbar": {
+    "v1": {
+      "bottom": 247.0,
+      "top": 316.0,
+      "thickness": 69.0
+    },
+    "v2": {
+      "bottom": 256.0,
+      "top": 314.0,
+      "thickness": 58.0
+    }
+  },
+  "preserved_outlines": "0123456789:tlQ@\u00a7$",
+  "coverage_and_kerning": "Identical to v1; mark anchors regenerated for the revised outlines",
+  "e_counter_min_px2": {
+    "dark": 10,
+    "light": 10
+  }
+}

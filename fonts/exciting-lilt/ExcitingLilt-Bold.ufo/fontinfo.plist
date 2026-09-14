@@ -21,7 +21,7 @@
     <key>openTypeHheaLineGap</key>
     <integer>0</integer>
     <key>openTypeNameDescription</key>
-    <string>Exciting Lilt: an original glyphic display face with softly flared uprights. All outlines authored from scratch; no third-party font data used.</string>
+    <string>Exciting Lilt: an original glyphic display face with softly flared terminals and balanced stroke colour. All outlines authored from scratch; no third-party font data used.</string>
     <key>openTypeNameDesigner</key>
     <string>Expose / Codex</string>
     <key>openTypeNameLicense</key>
@@ -91,7 +91,7 @@ SOFTWARE.</string>
     <key>versionMajor</key>
     <integer>0</integer>
     <key>versionMinor</key>
-    <integer>3</integer>
+    <integer>4</integer>
     <key>xHeight</key>
     <integer>548</integer>
   </dict>

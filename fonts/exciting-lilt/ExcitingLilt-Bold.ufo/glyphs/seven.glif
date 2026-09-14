@@ -7,11 +7,35 @@
   <anchor x="455.7" y="0" name="ogonek"/>
   <outline>
     <contour>
-      <point x="35.0" y="716.0" type="line"/>
-      <point x="35.0" y="619.0" type="line"/>
+      <point x="41.0" y="716.0" type="line" smooth="yes"/>
+      <point x="38.0" y="716.0"/>
+      <point x="38.0" y="716.0"/>
+      <point x="38.0" y="713.0" type="curve"/>
+      <point x="34.0" y="676.6666870117188"/>
+      <point x="34.0" y="640.3333129882812"/>
+      <point x="38.0" y="604.0" type="curve"/>
+      <point x="38.0" y="601.0"/>
+      <point x="38.0" y="601.0"/>
+      <point x="41.0" y="601.0" type="curve" smooth="yes"/>
+      <point x="55.0" y="601.0"/>
+      <point x="83.0" y="619.0"/>
+      <point x="131.0" y="619.0" type="curve" smooth="yes"/>
       <point x="474.0" y="619.0" type="line"/>
-      <point x="157.0" y="0.0" type="line"/>
-      <point x="299.0" y="0.0" type="line"/>
+      <point x="209.87515258789062" y="103.24832916259766" type="line" smooth="yes"/>
+      <point x="183.4375762939453" y="51.62416458129883"/>
+      <point x="153.38148498535156" y="18.46100616455078"/>
+      <point x="147.0" y="6.0" type="curve" smooth="yes"/>
+      <point x="145.63253784179688" y="3.329784631729126"/>
+      <point x="147.0" y="3.0"/>
+      <point x="150.0" y="3.0" type="curve"/>
+      <point x="228.0" y="-3.0"/>
+      <point x="306.0" y="3.0" type="qcurve"/>
+      <point x="309.0" y="3.0"/>
+      <point x="307.6651611328125" y="3.313326120376587"/>
+      <point x="309.0" y="6.0" type="curve" smooth="yes"/>
+      <point x="315.2292175292969" y="18.537811279296875"/>
+      <point x="324.8067932128906" y="51.942359924316406"/>
+      <point x="350.6136169433594" y="103.88471984863281" type="curve" smooth="yes"/>
       <point x="613.0" y="632.0" type="line"/>
       <point x="613.0" y="716.0" type="line"/>
     </contour>

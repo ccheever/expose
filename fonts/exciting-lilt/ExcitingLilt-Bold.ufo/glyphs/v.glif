@@ -7,13 +7,39 @@
   <anchor x="401.79999999999995" y="0" name="ogonek"/>
   <outline>
     <contour>
-      <point x="9.0" y="548.0" type="line"/>
+      <point x="49.82083511352539" y="445.8547058105469" type="curve" smooth="yes"/>
       <point x="228.0" y="0.0" type="line"/>
       <point x="348.0" y="0.0" type="line"/>
-      <point x="565.0" y="548.0" type="line"/>
-      <point x="451.0" y="548.0" type="line"/>
+      <point x="526.7102661132812" y="451.3051452636719" type="line" smooth="yes"/>
+      <point x="545.8551025390625" y="499.6525573730469"/>
+      <point x="565.8455810546875" y="528.9833984375"/>
+      <point x="571.0" y="542.0" type="curve" smooth="yes"/>
+      <point x="572.1044921875" y="544.7892456054688"/>
+      <point x="571.0" y="545.0"/>
+      <point x="568.0" y="545.0" type="curve"/>
+      <point x="504.5000305175781" y="551.0"/>
+      <point x="441.0" y="545.0" type="qcurve"/>
+      <point x="438.0" y="545.0"/>
+      <point x="439.0401916503906" y="544.8139038085938"/>
+      <point x="438.0" y="542.0" type="curve" smooth="yes"/>
+      <point x="433.1457214355469" y="528.8685302734375"/>
+      <point x="432.9697570800781" y="499.2259216308594"/>
+      <point x="414.9395446777344" y="450.45184326171875" type="curve" smooth="yes"/>
       <point x="295.0" y="126.0" type="line"/>
-      <point x="146.0" y="548.0" type="line"/>
+      <point x="182.62306213378906" y="444.2756042480469" type="line" smooth="yes"/>
+      <point x="164.31153869628906" y="496.1377868652344"/>
+      <point x="163.66111755371094" y="528.7987060546875"/>
+      <point x="159.0" y="542.0" type="curve" smooth="yes"/>
+      <point x="158.00119018554688" y="544.828857421875"/>
+      <point x="159.0" y="545.0"/>
+      <point x="156.0" y="545.0" type="curve"/>
+      <point x="81.0" y="551.0"/>
+      <point x="6.0" y="545.0" type="qcurve"/>
+      <point x="3.0" y="545.0"/>
+      <point x="1.886704444885254" y="544.7857666015625"/>
+      <point x="3.0" y="542.0" type="curve" smooth="yes"/>
+      <point x="8.195379257202148" y="528.9996948242188"/>
+      <point x="29.410417556762695" y="496.9273681640625"/>
     </contour>
   </outline>
 </glyph>

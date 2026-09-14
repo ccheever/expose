@@ -256,9 +256,10 @@ The resulting **Exciting Lilt** concept is in
 [`fonts/exciting-lilt/`](../fonts/exciting-lilt/README.md), with an
 [interactive pairing specimen](../fonts/exciting-lilt/specimen.html).
 Its current visual hypothesis is a deliberate **glyphic / flare-serif**
-direction: warmth through round bowls, softly flared uprights, moderate stroke
-contrast, open counters, and flowing exits on `R/g/y`. V3 makes that direction
-consistent and tempers v2's most conspicuous feet (see the coherence review below).
+direction: warmth through round bowls, softly flared terminals, moderate stroke
+contrast, open counters, and flowing exits on `R/g/y`. V4 extends v3’s soft
+upright language to free horizontal and diagonal ends and fills out the
+straight strokes for more even colour (see the versioned reviews below).
 A two-storey `a`, distinct `I/l/1`, and open-top `4` retain ordinary reading cues.
 
 The original coordinate source is
@@ -353,6 +354,9 @@ font or claim that measured repairs alone settle the identity question.
 
 ## Lilt v3 coherence review
 
+**Historical revision:** binaries and evidence are preserved under
+[`versions/v3/`](../fonts/exciting-lilt/versions/v3/README.md); v4 is current.
+
 **Owner-directed revision, 2026-09-14.** The review of v2 verified the join,
 notch, aperture, and spacing repairs, but found the newly prominent flare
 inconsistent across the alphabet. The owner asked for a drawing pass toward
@@ -414,19 +418,116 @@ polarities. FontBakery's remaining findings are recorded in the font directory;
 its tool-version FAIL is not reported as a clean certification.
 
 [`review_v3.py`](../scripts/fonts/exciting_lilt/review_v3.py) writes
-[measured comparisons](../fonts/exciting-lilt/drawing-review-v3.json), a
-[word comparison](../fonts/exciting-lilt/drawing-review-v3.png),
-[700px details](../fonts/exciting-lilt/terminal-detail-v3.png), and
-[64 native renderer jobs](../fonts/exciting-lilt/coherence-at-size-v3.png)
+[measured comparisons](../fonts/exciting-lilt/versions/v3/drawing-review-v3.json), a
+[word comparison](../fonts/exciting-lilt/versions/v3/drawing-review-v3.png),
+[700px details](../fonts/exciting-lilt/versions/v3/terminal-detail-v3.png), and
+[64 native renderer jobs](../fonts/exciting-lilt/versions/v3/coherence-at-size-v3.png)
 covering 17/24/32/48px in both polarities. A separately labelled
-[5× enlargement](../fonts/exciting-lilt/reading-floor-v3.png) exposes the actual
+[5× enlargement](../fonts/exciting-lilt/versions/v3/reading-floor-v3.png) exposes the actual
 17px coverage pixels. The larger detail and colour specimen use HarfBuzz and
 FreeType; the native sheet uses the shipping rasterizer. None is a running
 OS screenshot.
 
 V2 binaries and evidence are preserved in
 [`versions/v2/`](../fonts/exciting-lilt/versions/v2/README.md), with their source
-and UFO in commit `75d02777`. The interactive specimen compares v3 with v2,
-v1, Exciting v15, and the existing system counterpart. The revision is ready
+and UFO in commit `75d02777`. At this revision, the interactive specimen compared
+v3 with v2, v1, Exciting v15, and the existing system counterpart. The revision was ready
 for visual comparison; owner preference, device review, native-language review,
 and a production hinting pass remain open.
+
+
+## Lilt v4 terminal and colour review
+
+**Owner-directed revision, 2026-09-14.** The owner supplied Fable’s review of
+v3 and requested another drawing pass. The review found the upright alphabet
+coherent but identified square free arms and diagonal ends, a lighter colour
+in straight letters than in bowls, and an ear-like projection at the `g`
+head. This governs **0.004**, a consistency pass within the alternate’s chosen
+glyphic direction. It does not select a product font or close the designer
+checkpoints for Exciting.
+
+### Free ends in every direction
+
+The free horizontal ends of `E/F/L/T/Z`, the `7` head, and the `1` base bar
+receive shallow convex faces, soft corners, and local flares. Related free
+ends in `I/z`, `f/t/4`, `G`’s inner bar, and `2/5` receive the same treatment.
+Top and baseline arms spread inward to keep their alignment lines. The
+horizontal strokes remain lighter than uprights; six units inside the end,
+their thickness increases by 14–18 units over the old square cuts.
+
+Free diagonal ends of `v/w/x/y/A/V/W/X/Y/K/k`, the `7` foot, and the `4` head
+now have fitted flares. Each authored cut has explicit spread values and a
+transition length. [`terminals.py`](../scripts/fonts/exciting_lilt/terminals.py)
+trims adjacent line or Bézier segments without losing their endpoint tangents
+and fits the terminal into that stroke. It never selects outlines by angle or
+applies an indiscriminate emboldening operation. The catalogue lives beside the
+original drawings in `build.py`; it is applied before accents and compound
+letters inherit those drawings. Diagonal heads/feet gain approximately
+12–22 units of horizontal span at the six-unit sample. Internal meetings,
+vertices, and already drawn curved exits are not free cuts.
+
+### More even stroke colour
+
+A standard upright now has a **120-unit waist and approximately 155-unit
+ends** (154.4 in the built TTF six units inside the crown). V3 was 110/149.9.
+The local 128-unit transitions, convex faces, and soft corners remain; the
+end-to-waist difference decreases from about 40 to 35 units. This is a modest
+increase in the body of the stroke, not a return to v2’s conspicuous feet.
+
+The custom uprights and their attached transitions receive the same ten-unit
+increase, including `l/j/f/t/a`, `B/D/P/R/J/U/M/N/Y`, `1/4`, and compounds.
+`B/D/P/R` measure 122 at their counters. At half x-height, `n/m/h` measure
+120 on the upright and 127.2 on the shoulder side, against the unchanged
+139-unit sides of `o`. The straight/round contrast is reduced without making
+all stroke orientations equally heavy.
+
+The `g` head stays at **149.9 units**, while its waist grows from 110 to 120.
+Its outer projection beyond the waist falls from 20 to 15 units. This tempers
+the ear-like appearance in the enlarged proof without widening the head.
+The [focused g comparison](../fonts/exciting-lilt/specimen.html#g-review)
+provides 17/24/48px words and an enlarged glyph in both background modes.
+**Physical-device inspection is pending:** no phone was attached locally
+for this pass. The native-renderer proofs do not stand in for that check.
+
+### Retained repairs and evidence
+
+`b/d/p/q` attachment strokes now measure 118 units and `g` 120, still below
+the 128-unit far bowl sides. The `g` bowl remains at −12, `S` at 26/26
+sidebearings, and `k/K/R/G` at their continuous topology. The independently
+drawn `u` retains its weighted lower-right return. The `a` right sidebearing
+stays 36; `an` has a 74-unit horizontal ink gap with the slightly wider `n`
+foot. Every glyph advance and every kerning lookup is unchanged from v3.
+Outer diagonal tips are fitted within that spacing. All 3,844 ASCII
+letter/figure pairs have no ink intersections with native shaping (0.1-unit²
+numerical tolerance), including repeated `xx`, `YY`, and `VV`.
+`c/e/s/o`, `0/3/6/8/9`, colon, `Q`, and deferred `$/@/§` keep exact outlines.
+The A-ogonek anchor overlaps the new curved foot by six units, and the
+long-s derivation clears the entire revised f crossbar without a loose fragment.
+
+All 351 mapped characters, canonical compositions and mark stacks, real GPOS
+kerning, contour integrity, and line clearance pass in the generated formats.
+All 1,440 clocks retain their 2,894-unit advance; all 121 digit/colon pairs
+remain unkerned. TTF, OTF, WOFF2, and UFO rebuild byte-identically. The 17px
+quarter-pixel counter minima are unchanged in both polarities: `o` 23px²,
+`e` 10px², `A` 7px², `B` 13/15px², and `8` 11/17px². FontBakery records
+65 PASS, three WARN, no ERROR/FATAL, and its existing pinned-tool-version
+FAIL; there is no font-content FAIL.
+
+[`review_v4.py`](../scripts/fonts/exciting_lilt/review_v4.py) produces the
+[measurements](../fonts/exciting-lilt/drawing-review-v4.json),
+[v3/v4 word comparison](../fonts/exciting-lilt/drawing-review-v4.png),
+[700px details](../fonts/exciting-lilt/terminal-detail-v4.png),
+[64 native 17/24/32/48px renders](../fonts/exciting-lilt/coherence-at-size-v4.png),
+and a labelled [5× view of the 17px pixels](../fonts/exciting-lilt/reading-floor-v4.png).
+The large composition uses HarfBuzz/FreeType; the native sheet uses the
+shipping rasterizer. Supporting text remains Exposure Sans V2, modified Inter
+by Rasmus Andersson and The Inter Project Authors, copyright (c) 2016,
+SIL OFL 1.1, with attribution on each proof. These are not OS screenshots.
+
+V3 binaries and evidence are preserved in
+[`versions/v3/`](../fonts/exciting-lilt/versions/v3/README.md), with source and
+UFO in commit `3f2ae4e7`. Its six review artifacts still reproduce
+byte-identically through `review_v3.py`. The interactive specimen now compares
+v4, all three preserved Lilt versions, Exciting v15, and the system counterpart.
+The drawing is a candidate for product-role comparison; owner selection,
+physical-device review, native-language polish, and production hinting remain open.

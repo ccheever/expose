@@ -13,16 +13,16 @@ It supplies supporting text and a comparison, never source outlines for Lilt.
 [**Open the interactive specimen**](specimen.html) · [**View the specimen image**](specimen.png) ·
 [**Download TTF**](ExcitingLilt-Bold.ttf) · [OTF](ExcitingLilt-Bold.otf) · [WOFF2](ExcitingLilt-Bold.woff2)
 
-**Current drawing: v3 / 0.003.** [V2 / v3 comparison](drawing-review-v3.png) ·
-[Native 17–48px proof](coherence-at-size-v3.png) · [700px details](terminal-detail-v3.png) ·
-[17px pixels, enlarged](reading-floor-v3.png) · [Preserved v2](versions/v2/README.md) ·
-[Preserved v1](versions/v1/README.md).
+**Current drawing: v4 / 0.004.** [V3 / v4 comparison](drawing-review-v4.png) ·
+[Native 17–48px proof](coherence-at-size-v4.png) · [700px details](terminal-detail-v4.png) ·
+[17px pixels, enlarged](reading-floor-v4.png) · [Focused g comparison](specimen.html#g-review) ·
+[Preserved v3](versions/v3/README.md) · [v2](versions/v2/README.md) · [v1](versions/v1/README.md).
 
 ## The concept
 
 Lilt explores a warm **glyphic / flare-serif** voice: round bowls, softly
-flared uprights, lighter horizontal strokes, and open forms. This is a deliberate
-direction for the alternate, carried consistently across its upright letters.
+flared terminals, lighter horizontal strokes, and open forms. This is a deliberate
+direction for the alternate, carried across uprights, arms, and diagonals.
 The two-storey `a`, curved `R` leg, single-storey `g`, rising `t`, and relaxed
 `y` tail carry the character.
 The intent is a confident welcome and a calm, clear alert.
@@ -39,55 +39,67 @@ and visual direction under the owner's 2026-09-14 from-scratch brief.
 The [brief and rationale](../../llp/0159-exciting-display-typeface.rfc.md#alternate-concept-exciting-lilt)
 record that scope separately from the current Exciting runbook.
 
-## Drawing review: v3
+## Drawing review: v4
 
-The owner's v2 review identified a divided alphabet: the pronounced flare in
-`H/n/m/h/r/i` sat beside parallel stems in `l/j/f/t`, the `a`, several capitals,
-and `1/4`. This pass carries the same drawing language through those letters,
-with quieter feet and transitions fitted to each form.
+The owner supplied Fable’s review of v3 and asked for one more consistency
+pass. The remaining square horizontal and diagonal ends now share the
+uprights’ soft terminal language. Fuller straight strokes bring the colour of
+whole words closer to their round letters. The flare stays restrained.
 
-The shared terminal now has a shallow **convex face**, rounded corners, and a
-flare confined to the outer 128 units of the upright. A typical end is about
-**150 units wide on a 110-unit waist**, down from 170. The long middle of a
-stem is calm. Open terminal widths in the built font are measured six units
-inside the end, clear of the curved face's single baseline extremum.
-
-| Drawing concern | V2 | V3 |
+| Drawing concern | V3 | V4 |
 |---|---|---|
-| Typical stem end / waist | 170 / 110 | ≈150 / 110 |
-| `l` and `j` uprights | Parallel, 126 / 127 wide | 110-unit waists; matching ≈150-unit heads |
-| `B/D/P/R` bowl-side uprights | 128–132 wide | ≈112 at the counters, swelling into the bowl joins |
-| `u` | Rotated `n` | Drawn lower bowl with a smooth, weighted right join |
-| `a` right sidebearing | 13 | 36 |
-| `an` horizontal ink gap, with shaping | 43 | 76 |
-| `1` and `4` | Parallel uprights | Modulated uprights; advances remain 651 |
+| Typical upright waist / end | 110 / ≈150 | 120 / ≈155 |
+| `o` side strokes | 139 | 139, unchanged |
+| `n/m/h` shoulder-side stroke at half x-height | 117.2 | 127.2 |
+| `B/D/P/R` uprights at their counters | 112 | 122 |
+| Free horizontal and diagonal ends | Square cuts | Soft crowns and fitted flares |
+| `g` head / waist | ≈150 / 110 | ≈150 / 120 |
+| `g` outer head projection beyond its waist | 20 | 15 |
+| `a` right sidebearing | 36 | 36 |
 
-`l/j` keep curved exits, `f` shares the softened foot, and `t` keeps its rising
-head while its upright tapers into that head and its lower curve. The `a`
-stem flows from the shoulder through a narrower waist into a slightly shorter
-tail; its advance increases from 635 to 650. Capitals `B/D/P/R/J/U/M/N/Y`
-receive related modulation, including continuous bowl-to-stem contours.
-Accented and compound forms inherit the revisions; `ß/Þ/þ/µ` are also brought
-into the same construction without overlapping internal flare ends.
+The free arms of `E/F/L/T/Z`, the `7` head, and the `1` base are finished,
+along with `I/z`, the `f/t/4` crossbars, `G`’s inner bar, and the free bars of
+`2/5`. Top and baseline arms swell inward so their alignment lines remain
+steady. The horizontal strokes retain their lighter weight.
 
-The `u` is drawn independently. Its lower right carries more weight, and the
-inside of the bowl meets the upright with a vertical tangent. It no longer
-inherits the `n` arch's thin entry by rotation.
+Free diagonal ends in `v/w/x/y/A/V/W/X/Y/K/k`, plus the `7` foot and `4` head,
+receive individually selected spreads and transition lengths. Their curves
+follow the stroke’s own tangents; they are not upright caps pasted onto
+slanted stems. The original outline coordinates name each free cut explicitly
+in [build.py](../../scripts/fonts/exciting_lilt/build.py), with the curve fitting
+in [terminals.py](../../scripts/fonts/exciting_lilt/terminals.py). Meetings and
+vertices are not free ends. Existing drawn curved exits remain. Outer tips are
+fitted to the existing spacing: all 3,844 ASCII letter/figure pairs clear one
+another with native shaping, including repeated `xx` and `YY`.
 
-V2's engineering repairs remain: `b/d/p/q` joins measure 108 units and `g`
-110, against 128 on the far bowl side; the `g` bowl reaches −12; `S` retains
-26/26 sidebearings; and `k/K/R/G` retain continuous junctions. The open `c/e/s`
-drawings, the `e` eye, eight other digits, colon, `Q`, and deferred `$/@/§`
-are unchanged. Kerning lookups and mapped coverage are unchanged. Attached
-accents overlap the curved terminals slightly so grid rounding cannot leave
-a floating or self-intersecting attachment.
+The 128-unit upright transitions retain their shallow convex faces and soft
+corners. A built standard end measures 154.4 units six units inside the crown;
+its waist is 120. The end-to-waist difference falls from about 40 to 35 units,
+even as the straight strokes gain weight. Custom `l/j/f/t/a`, bowled capitals,
+`J/U/M/N/Y`, figures, and compound forms carry the fuller waists too.
 
-[Measured results](drawing-review-v3.json) and
-[the design record](../../llp/0159-exciting-display-typeface.rfc.md#lilt-v3-coherence-review)
-make the revision inspectable. The [v2 evidence](versions/v2/README.md) and
-its source at commit `75d02777` remain available for comparison.
-This is a coherence pass on an alternate concept; selection as the OS's
-signature voice remains an owner design judgment.
+The `g` head stays at v3’s width while its upright fills out, reducing its
+one-sided outer projection by five units. It looks quieter in the enlarged
+and native-renderer proofs. **Physical-device inspection remains pending**:
+no phone was attached locally during this pass. The
+[focused comparison](specimen.html#g-review) supplies 17/24/48px words and an
+enlarged `g` for that review, with a background toggle.
+
+Previous repairs hold. `b/d/p/q` now join at 118 units and `g` at 120, still
+lighter than the 128-unit far bowl sides. The `g` bowl reaches −12; `S` stays
+26/26; `k/K/R/G` remain continuous; the `u` retains its drawn, weighted return;
+and `a` keeps its 36-unit right sidebearing (`an` has a 74-unit ink gap).
+All advances, mapped coverage, and kerning lookups are identical to v3.
+`c/e/s/o`, `0/3/6/8/9`, colon, `Q`, and deferred `$/@/§` keep their exact
+outlines. Derived long-s clears the whole revised f crossbar, and the A-ogonek
+anchor overlaps its curved foot so grid rounding leaves a clean attachment.
+
+[Measured results](drawing-review-v4.json) and
+[the design record](../../llp/0159-exciting-display-typeface.rfc.md#lilt-v4-terminal-and-colour-review)
+make the revision inspectable. The [v3 binaries and evidence](versions/v3/README.md)
+are preserved, with source and UFO in commit `3f2ae4e7`. The drawing is ready
+for comparison in its intended product roles; selection as the OS’s signature
+voice remains an owner design judgment.
 
 ## What is included
 
@@ -111,7 +123,7 @@ From the repository root, using the existing font environment:
 ```sh
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/build.py
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/validate.py
-.venv/fonts/bin/python scripts/fonts/exciting_lilt/review_v3.py
+.venv/fonts/bin/python scripts/fonts/exciting_lilt/review_v4.py
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/proof.py
 ```
 
@@ -120,8 +132,9 @@ If needed, create that environment using `scripts/fonts/bootstrap_font_toolchain
 the repository's existing fontTools, ufoLib2, ufo2ft and skia-pathops stack.
 There is no font download step. The scripts read no third-party font data when
 building the face. Proofing reads the two existing comparison fonts and the
-preserved v1 and v2 Lilt binaries. `review_v2.py` targets the archived v2
-files and can still reproduce the earlier review independently.
+preserved v1–v3 Lilt binaries. `review_v2.py` and `review_v3.py` target
+their archived files and reproduce those historical reviews independently.
+All six v3 review artifacts were reproduced byte-identically during this pass.
 
 ## Evidence
 
@@ -147,7 +160,7 @@ positions, the minimum enclosed backgrounds in **both** polarities are:
 The `4` is open at the top, so the existing enclosed-triangle test does not
 apply. Its shape is included in the visual and confusion-set proofs.
 The ladder covers 17, 20, 24, 32, 48, 64, and 96px in both polarities.
-The v2/v3 coherence sheet adds 64 native renderer jobs at 17/24/32/48px;
+The v3/v4 coherence sheet adds 64 native renderer jobs at 17/24/32/48px;
 the separate 17px enlargement shows the same pixels at 5× nearest-neighbour.
 The 700px detail sheet exposes terminal cuts, corners, and curve transitions.
 The colour specimen uses HarfBuzz shaping and FreeType rasterization; it is a
@@ -186,5 +199,5 @@ outlines and product font selection stay separate.
   not promote this concept or mark the existing designer checkpoints complete.
 - Open questions: owner preference, non-Latin fallback, physical-size review,
   and locale-specific polish. Document updates: the alternate-concept and
-  Lilt v3 coherence-review section in LLP 0159. Hand-off: none required to
+  Lilt v4 terminal-and-colour review section in LLP 0159. Hand-off: none required to
   complete this concept.

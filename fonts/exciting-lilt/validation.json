@@ -19,7 +19,7 @@
   "kerning": "PASS (real GPOS, accent inheritance)",
   "contours": {
     "status": "PASS",
-    "summary": "glyphs=345 contours=671 points=17007 x_range_font_units=[-176,1210] y_range_font_units=[-240,982] sanity_bounds_font_units=[-1000,2000] violations=0",
+    "summary": "glyphs=345 contours=671 points=19166 x_range_font_units=[-176,1210] y_range_font_units=[-240,982] sanity_bounds_font_units=[-1000,2000] violations=0",
     "measurements": {
       "contour_count": 671,
       "coordinate_ranges_font_units": {
@@ -33,7 +33,7 @@
         ]
       },
       "glyph_count": 345,
-      "point_count": 17007,
+      "point_count": 19166,
       "sanity_bounds_font_units": [
         -1000.0,
         2000.0
@@ -4014,7 +4014,7 @@
                 "ink_bounds_px": {
                   "x_min": 13,
                   "y_min": 17,
-                  "x_max": 24,
+                  "x_max": 25,
                   "y_max": 29
                 },
                 "largest_enclosed_counter_area_px2": 9,
@@ -4066,7 +4066,7 @@
                 "bounds_convention": "half-open pixel edges; centroids use pixel centers",
                 "height_px": 46,
                 "ink_bounds_px": {
-                  "x_min": 13,
+                  "x_min": 12,
                   "y_min": 17,
                   "x_max": 24,
                   "y_max": 30
@@ -4446,7 +4446,7 @@
                 "ink_bounds_px": {
                   "x_min": 13,
                   "y_min": 18,
-                  "x_max": 24,
+                  "x_max": 25,
                   "y_max": 30
                 },
                 "largest_enclosed_counter_area_px2": 8,
@@ -4919,7 +4919,7 @@
                 "ink_bounds_px": {
                   "x_min": 13,
                   "y_min": 17,
-                  "x_max": 24,
+                  "x_max": 25,
                   "y_max": 29
                 },
                 "largest_enclosed_counter_area_px2": 9,
@@ -4971,7 +4971,7 @@
                 "bounds_convention": "half-open pixel edges; centroids use pixel centers",
                 "height_px": 46,
                 "ink_bounds_px": {
-                  "x_min": 13,
+                  "x_min": 12,
                   "y_min": 17,
                   "x_max": 24,
                   "y_max": 30
@@ -5351,7 +5351,7 @@
                 "ink_bounds_px": {
                   "x_min": 13,
                   "y_min": 18,
-                  "x_max": 24,
+                  "x_max": 25,
                   "y_max": 30
                 },
                 "largest_enclosed_counter_area_px2": 8,
@@ -5841,7 +5841,7 @@
               {
                 "background_luminance_cutoff": ">=128",
                 "enclosed_component_areas_px2": [
-                  22,
+                  21,
                   15
                 ],
                 "enclosed_components": [
@@ -5859,7 +5859,7 @@
                     }
                   },
                   {
-                    "area_px2": 22,
+                    "area_px2": 21,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 24,
@@ -5867,8 +5867,8 @@
                       "y_max": 28
                     },
                     "centroid_px": {
-                      "x": 17.772727272727273,
-                      "y": 26.0
+                      "x": 17.88095238095238,
+                      "y": 25.928571428571427
                     }
                   }
                 ],
@@ -5880,7 +5880,7 @@
                   "x_max": 23,
                   "y_max": 29
                 },
-                "largest_enclosed_counter_area_px2": 22,
+                "largest_enclosed_counter_area_px2": 21,
                 "width_px": 36,
                 "stack_midline_y_px": 23.0,
                 "counters": {
@@ -5898,7 +5898,7 @@
                     }
                   },
                   "lower": {
-                    "area_px2": 22,
+                    "area_px2": 21,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 24,
@@ -5906,14 +5906,14 @@
                       "y_max": 28
                     },
                     "centroid_px": {
-                      "x": 17.772727272727273,
-                      "y": 26.0
+                      "x": 17.88095238095238,
+                      "y": 25.928571428571427
                     }
                   }
                 },
                 "counter_areas_px2": {
                   "upper": 15,
-                  "lower": 22
+                  "lower": 21
                 },
                 "topology_errors": [],
                 "below_floor_counters": [],
@@ -6505,12 +6505,12 @@
               {
                 "background_luminance_cutoff": ">=128",
                 "enclosed_component_areas_px2": [
-                  22,
-                  19
+                  21,
+                  18
                 ],
                 "enclosed_components": [
                   {
-                    "area_px2": 19,
+                    "area_px2": 18,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 19,
@@ -6518,12 +6518,12 @@
                       "y_max": 23
                     },
                     "centroid_px": {
-                      "x": 17.394736842105264,
-                      "y": 20.92105263157895
+                      "x": 17.5,
+                      "y": 20.833333333333332
                     }
                   },
                   {
-                    "area_px2": 22,
+                    "area_px2": 21,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 24,
@@ -6531,8 +6531,8 @@
                       "y_max": 28
                     },
                     "centroid_px": {
-                      "x": 17.772727272727273,
-                      "y": 26.0
+                      "x": 17.88095238095238,
+                      "y": 26.071428571428573
                     }
                   }
                 ],
@@ -6544,12 +6544,12 @@
                   "x_max": 23,
                   "y_max": 30
                 },
-                "largest_enclosed_counter_area_px2": 22,
+                "largest_enclosed_counter_area_px2": 21,
                 "width_px": 36,
                 "stack_midline_y_px": 24.0,
                 "counters": {
                   "upper": {
-                    "area_px2": 19,
+                    "area_px2": 18,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 19,
@@ -6557,12 +6557,12 @@
                       "y_max": 23
                     },
                     "centroid_px": {
-                      "x": 17.394736842105264,
-                      "y": 20.92105263157895
+                      "x": 17.5,
+                      "y": 20.833333333333332
                     }
                   },
                   "lower": {
-                    "area_px2": 22,
+                    "area_px2": 21,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 24,
@@ -6570,14 +6570,14 @@
                       "y_max": 28
                     },
                     "centroid_px": {
-                      "x": 17.772727272727273,
-                      "y": 26.0
+                      "x": 17.88095238095238,
+                      "y": 26.071428571428573
                     }
                   }
                 },
                 "counter_areas_px2": {
-                  "upper": 19,
-                  "lower": 22
+                  "upper": 18,
+                  "lower": 21
                 },
                 "topology_errors": [],
                 "below_floor_counters": [],
@@ -7216,7 +7216,7 @@
               {
                 "background_luminance_cutoff": "<=127",
                 "enclosed_component_areas_px2": [
-                  22,
+                  21,
                   15
                 ],
                 "enclosed_components": [
@@ -7234,7 +7234,7 @@
                     }
                   },
                   {
-                    "area_px2": 22,
+                    "area_px2": 21,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 24,
@@ -7242,8 +7242,8 @@
                       "y_max": 28
                     },
                     "centroid_px": {
-                      "x": 17.772727272727273,
-                      "y": 26.0
+                      "x": 17.88095238095238,
+                      "y": 25.928571428571427
                     }
                   }
                 ],
@@ -7255,7 +7255,7 @@
                   "x_max": 23,
                   "y_max": 29
                 },
-                "largest_enclosed_counter_area_px2": 22,
+                "largest_enclosed_counter_area_px2": 21,
                 "width_px": 36,
                 "stack_midline_y_px": 23.0,
                 "counters": {
@@ -7273,7 +7273,7 @@
                     }
                   },
                   "lower": {
-                    "area_px2": 22,
+                    "area_px2": 21,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 24,
@@ -7281,14 +7281,14 @@
                       "y_max": 28
                     },
                     "centroid_px": {
-                      "x": 17.772727272727273,
-                      "y": 26.0
+                      "x": 17.88095238095238,
+                      "y": 25.928571428571427
                     }
                   }
                 },
                 "counter_areas_px2": {
                   "upper": 15,
-                  "lower": 22
+                  "lower": 21
                 },
                 "topology_errors": [],
                 "below_floor_counters": [],
@@ -7880,12 +7880,12 @@
               {
                 "background_luminance_cutoff": "<=127",
                 "enclosed_component_areas_px2": [
-                  22,
-                  19
+                  21,
+                  18
                 ],
                 "enclosed_components": [
                   {
-                    "area_px2": 19,
+                    "area_px2": 18,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 19,
@@ -7893,12 +7893,12 @@
                       "y_max": 23
                     },
                     "centroid_px": {
-                      "x": 17.394736842105264,
-                      "y": 20.92105263157895
+                      "x": 17.5,
+                      "y": 20.833333333333332
                     }
                   },
                   {
-                    "area_px2": 22,
+                    "area_px2": 21,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 24,
@@ -7906,8 +7906,8 @@
                       "y_max": 28
                     },
                     "centroid_px": {
-                      "x": 17.772727272727273,
-                      "y": 26.0
+                      "x": 17.88095238095238,
+                      "y": 26.071428571428573
                     }
                   }
                 ],
@@ -7919,12 +7919,12 @@
                   "x_max": 23,
                   "y_max": 30
                 },
-                "largest_enclosed_counter_area_px2": 22,
+                "largest_enclosed_counter_area_px2": 21,
                 "width_px": 36,
                 "stack_midline_y_px": 24.0,
                 "counters": {
                   "upper": {
-                    "area_px2": 19,
+                    "area_px2": 18,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 19,
@@ -7932,12 +7932,12 @@
                       "y_max": 23
                     },
                     "centroid_px": {
-                      "x": 17.394736842105264,
-                      "y": 20.92105263157895
+                      "x": 17.5,
+                      "y": 20.833333333333332
                     }
                   },
                   "lower": {
-                    "area_px2": 22,
+                    "area_px2": 21,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 24,
@@ -7945,14 +7945,14 @@
                       "y_max": 28
                     },
                     "centroid_px": {
-                      "x": 17.772727272727273,
-                      "y": 26.0
+                      "x": 17.88095238095238,
+                      "y": 26.071428571428573
                     }
                   }
                 },
                 "counter_areas_px2": {
-                  "upper": 19,
-                  "lower": 22
+                  "upper": 18,
+                  "lower": 21
                 },
                 "topology_errors": [],
                 "below_floor_counters": [],
@@ -10964,7 +10964,7 @@
   },
   "four": "Open-top drawing; enclosed-counter gate does not apply.",
   "reproducibility": "PASS (byte-identical TTF, OTF, WOFF2 and UFO)",
-  "font_sha256": "b34b7225102717cb73cdba387703aefebdff912eaa8dfc4d7888821025549781",
+  "font_sha256": "18dfda55feb15c7e0c5760062da02c9725593535cbd96001d0048f601d8334e6",
   "harness_sha256": "84b3fbc9d7db230ad096b77941fc7f6ed43cbde89774362d4922fe6e322472b3",
   "limits": "Concept proof; no owner acceptance, physical-device trial, hinting program or full fontbakery certification."
 }

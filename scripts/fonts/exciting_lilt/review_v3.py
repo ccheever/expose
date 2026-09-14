@@ -17,7 +17,7 @@ import proof
 from review_v2 import gates, kerning_xml, sections, widths, render_harness
 from validate import shape
 
-OUT=proof.OUT
+OUT=proof.OUT/'versions/v3'
 
 
 def glyph(face, char):
@@ -25,10 +25,10 @@ def glyph(face, char):
 
 
 def measure():
-    faces={'v2':TTFont(proof.V2),'v3':TTFont(proof.LILT)}
+    faces={'v2':TTFont(proof.V2),'v3':TTFont(proof.V3)}
     before,after=faces.values()
     report={'before_sha256':hashlib.sha256(proof.V2.read_bytes()).hexdigest(),
-            'after_sha256':hashlib.sha256(proof.LILT.read_bytes()).hexdigest()}
+            'after_sha256':hashlib.sha256(proof.V3.read_bytes()).hexdigest()}
     # Free terminals are sampled inside their soft corners, not at the crown's
     # single baseline extremum. Counters/bars are avoided at the waist sample.
     samples={'H':(274,710,0),'n':(274,6,0),'m':(274,6,0),'h':(274,6,0),
@@ -88,7 +88,7 @@ def measure():
 
     report['a_spacing']={}
     for label,face in faces.items():
-        data=(proof.V2 if label=='v2' else proof.LILT).read_bytes()
+        data=(proof.V2 if label=='v2' else proof.V3).read_bytes()
         run=shape(data,'an')
         rsb=face['hmtx']['a'][0]-glyph(face,'a').bounds[2]
         gap=run[0][1]+glyph(face,'n').bounds[0]-glyph(face,'a').bounds[2]
@@ -126,10 +126,10 @@ def credit(im,y):
 
 def comparison():
     im=Image.new('RGB',(1800,1740),proof.PAPER);d=ImageDraw.Draw(im)
-    text(im,55,64,'Exciting Lilt / drawing review 03',34,'lilt')
+    text(im,55,64,'Exciting Lilt / drawing review 03',34,'v3')
     text(im,55,110,'One glyphic voice. Quieter feet. Curves that belong together.',23)
     d.line((900,150,900,1500),fill='#cbd1c1',width=1)
-    for x,face,label in [(55,'v2','V2 / PRESERVED'),(955,'lilt','V3 / COHERENCE PASS')]:
+    for x,face,label in [(55,'v2','V2 / PRESERVED'),(955,'v3','V3 / COHERENCE PASS')]:
         text(im,x,176,label,16,weight=600)
         for y,size,s in [(306,110,'Hello, Lilt.'),(408,87,'minimum  u n'),(508,86,'l i j f t g ß'),
                          (618,85,'B D P R H'),(727,85,'J U M N Y'),(836,86,'a an na fan'),
@@ -148,7 +148,7 @@ def comparison():
 
 def details():
     im=Image.new('RGB',(2300,1530),proof.PAPER)
-    for x,face,label in [(55,'v2','V2 / PRESERVED'),(1205,'lilt','V3 / SOFT TERMINALS AND DRAWN TRANSITIONS')]:
+    for x,face,label in [(55,'v2','V2 / PRESERVED'),(1205,'v3','V3 / SOFT TERMINALS AND DRAWN TRANSITIONS')]:
         text(im,x,54,label,18,weight=600)
         text(im,x,660,'liu',700,face)
         text(im,x,1370,'aR',700,face)
@@ -169,7 +169,7 @@ def shipping():
             for size in (17,24,32,48):
                 for s in strings:
                     pair=[]
-                    for label,p in [('v2',proof.V2),('v3',proof.LILT)]:
+                    for label,p in [('v2',proof.V2),('v3',proof.V3)]:
                         out=td/f'{len(jobs)}.ppm'
                         jobs.append({'font':str(p),'text':s,'size_px':size,'polarity':polarity,
                                      'padding_px':8,'out':str(out)})
@@ -210,7 +210,7 @@ def shipping():
         im.crop((0,0,im.width,y)).save(OUT/'reading-floor-v3.png')
         (OUT/'coherence-at-size-v3.json').write_text(json.dumps({
             'harness_sha256':hashlib.sha256(binary.read_bytes()).hexdigest(),
-            'font_sha256':{label:hashlib.sha256(p.read_bytes()).hexdigest() for label,p in [('v2',proof.V2),('v3',proof.LILT)]},
+            'font_sha256':{label:hashlib.sha256(p.read_bytes()).hexdigest() for label,p in [('v2',proof.V2),('v3',proof.V3)]},
             'sizes_px':[17,24,32,48],'polarities':['dark','light'],'strings':strings,
             'tracking':0,'native_jobs':len(jobs),'enlargement':'5x nearest-neighbour, from the native 17px render'},indent=2)+'\n')
 
