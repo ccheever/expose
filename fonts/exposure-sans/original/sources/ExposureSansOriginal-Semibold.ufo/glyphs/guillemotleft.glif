@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="guillemotleft" format="2">
+  <advance width="527"/>
+  <unicode hex="00AB"/>
+  <anchor x="263.5" y="575" name="top"/>
+  <anchor x="263.5" y="0" name="bottom"/>
+  <anchor x="363.63" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="48.339996337890625" y="241.75" type="line"/>
+      <point x="276.7699890136719" y="88.0" type="line"/>
+      <point x="276.7699890136719" y="160.29998779296875" type="line"/>
+      <point x="92.85999298095703" y="264.25" type="line"/>
+      <point x="276.7699890136719" y="368.20001220703125" type="line"/>
+      <point x="276.7699890136719" y="440.5" type="line"/>
+      <point x="48.339996337890625" y="286.75" type="line"/>
+    </contour>
+    <contour>
+      <point x="247.33999633789062" y="241.75" type="line"/>
+      <point x="475.7699890136719" y="88.0" type="line"/>
+      <point x="475.7699890136719" y="160.29998779296875" type="line"/>
+      <point x="291.8599853515625" y="264.25" type="line"/>
+      <point x="475.7699890136719" y="368.20001220703125" type="line"/>
+      <point x="475.7699890136719" y="440.5" type="line"/>
+      <point x="247.33999633789062" y="286.75" type="line"/>
+    </contour>
+  </outline>
+</glyph>

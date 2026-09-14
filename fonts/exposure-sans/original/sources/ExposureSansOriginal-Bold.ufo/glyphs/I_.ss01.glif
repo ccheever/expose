@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="I.ss01" format="2">
+  <advance width="340"/>
+  <outline>
+    <contour>
+      <point x="40.0" y="0.0" type="line"/>
+      <point x="300.0" y="0.0" type="line"/>
+      <point x="300.0" y="96.88800048828125" type="line"/>
+      <point x="233.0" y="96.88800048828125" type="line"/>
+      <point x="233.0" y="613.1119995117188" type="line"/>
+      <point x="300.0" y="613.1119995117188" type="line"/>
+      <point x="300.0" y="710.0" type="line"/>
+      <point x="40.0" y="710.0" type="line"/>
+      <point x="40.0" y="613.1119995117188" type="line"/>
+      <point x="107.0" y="613.1119995117188" type="line"/>
+      <point x="107.0" y="96.88800048828125" type="line"/>
+      <point x="40.0" y="96.88800048828125" type="line"/>
+    </contour>
+  </outline>
+</glyph>

@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="trademark" format="2">
+  <advance width="936"/>
+  <unicode hex="2122"/>
+  <anchor x="468.0" y="764.8499755859375" name="top"/>
+  <anchor x="468.0" y="0" name="bottom"/>
+  <anchor x="645.8399999999999" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="420.55999755859375" y="330.0" type="line"/>
+      <point x="482.1600036621094" y="330.0" type="line"/>
+      <point x="482.1600036621094" y="615.6900024414062" type="line"/>
+      <point x="592.3679809570312" y="330.0" type="line"/>
+      <point x="639.6320190429688" y="330.0" type="line"/>
+      <point x="750.4000244140625" y="615.6900024414062" type="line"/>
+      <point x="750.4000244140625" y="330.0" type="line"/>
+      <point x="812.0" y="330.0" type="line"/>
+      <point x="812.0" y="709.8499755859375" type="line"/>
+      <point x="748.9439697265625" y="709.8499755859375" type="line"/>
+      <point x="616.5599975585938" y="399.4429931640625" type="line"/>
+      <point x="483.6159973144531" y="709.8499755859375" type="line"/>
+      <point x="420.55999755859375" y="709.8499755859375" type="line"/>
+    </contour>
+    <contour>
+      <point x="27.959999084472656" y="658.2760009765625" type="line"/>
+      <point x="158.44000244140625" y="658.2760009765625" type="line"/>
+      <point x="158.44000244140625" y="330.0" type="line"/>
+      <point x="220.0399932861328" y="330.0" type="line"/>
+      <point x="220.0399932861328" y="658.2760009765625" type="line"/>
+      <point x="351.0799865722656" y="658.2760009765625" type="line"/>
+      <point x="351.0799865722656" y="709.8499755859375" type="line"/>
+      <point x="27.959999084472656" y="709.8499755859375" type="line"/>
+    </contour>
+  </outline>
+</glyph>

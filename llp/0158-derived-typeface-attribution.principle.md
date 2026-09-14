@@ -5,13 +5,16 @@
 **Systems:** Typography, Legal, Build Tooling, System UI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-05
+**Revised:** 2026-09-14
 **Related:** LLP 0092, LLP 0093, LLP 0094, LLP 0096, LLP 0159, LLP 0160
 
 ## The principle
 
-**Exposure Sans is Inter.** It is a modified version of Inter, created by Rasmus
+**The Inter-derived Exposure Sans versions are Inter.** V1–V4 and A1–A3
+are modified versions of Inter, created by Rasmus
 Andersson and The Inter Project Authors, copyright (c) 2016, released under the
-SIL Open Font License 1.1. Every surface that names Exposure Sans must say so.
+SIL Open Font License 1.1. Every surface that names one of these derivative
+versions must say so.
 
 This is not a footnote we satisfy once in a license file. Someone gave away
 years of skilled work under a license that asked for almost nothing in return.
@@ -21,6 +24,13 @@ technically discharges the obligation.
 
 The same rule binds every future Expose typeface that derives from someone
 else's work, whatever the license permits.
+
+**Original-drawing scope, 2026-09-14:** the owner's request for
+**Exposure Sans Original** (LLP 0092#original-drawing-study) creates a separate
+family with no upstream font input. It must describe its actual provenance,
+and must not falsely credit Inter as an outline source. The original family
+does not remove or dilute attribution on the existing derivatives. Any
+comparison that includes a derivative still credits that derivative here.
 
 ## Why this document exists
 
@@ -82,7 +92,7 @@ Attribution appears in all of these. This list is the checklist:
 3. **Font directory READMEs** — `fonts/exposure-sans/README.md` and
    `product/backend-headless/fonts/README.md` lead with the derivation, before
    any Expose-specific detail.
-4. **Every LLP that names Exposure Sans** — on first mention, in prose, not only
+4. **Every LLP that names Inter-derived Exposure Sans** — on first mention, in prose, not only
    in a Related header.
 5. **The OS itself** — Settings → About → Legal Notices lists Inter with its
    copyright line and the full OFL text. A user who wants to know what their
@@ -130,7 +140,7 @@ attribution check is not ready to ship.
 ## Scope beyond Inter
 
 - **Exposure Mono** (LLP 0093) — credits every upstream it derives from, on the
-  same terms.
+same terms.
 - **Exposure Serif** (LLP 0094) — a modified version of Source Serif 4 (Adobe,
   OFL 1.1), credited on exactly the terms Inter is credited here, with the same
   build gate. Charter is a design *target* and contributes no outline data; it
@@ -146,7 +156,7 @@ attribution check is not ready to ship.
 
 ## Decision
 
-Inter attribution is a correctness property of the Exposure Sans build, enforced
+Inter attribution is a correctness property of the Inter-derived Exposure Sans build, enforced
 by the build itself and by this checklist. Any change that weakens it is a bug
 of the same severity as a rendering regression, and is reverted on the same
 terms.

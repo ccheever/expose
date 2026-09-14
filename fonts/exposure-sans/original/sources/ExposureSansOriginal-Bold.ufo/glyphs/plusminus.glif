@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="plusminus" format="2">
+  <advance width="600"/>
+  <unicode hex="00B1"/>
+  <anchor x="300.0" y="644.0" name="top"/>
+  <anchor x="300.0" y="0" name="bottom"/>
+  <anchor x="413.99999999999994" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="54.0" y="325.0" type="line"/>
+      <point x="251.55599975585938" y="325.0" type="line"/>
+      <point x="251.55599975585938" y="123.0" type="line"/>
+      <point x="348.4440002441406" y="123.0" type="line"/>
+      <point x="348.4440002441406" y="325.0" type="line"/>
+      <point x="546.0" y="325.0" type="line"/>
+      <point x="546.0" y="421.88800048828125" type="line"/>
+      <point x="348.4440002441406" y="421.88800048828125" type="line"/>
+      <point x="348.4440002441406" y="589.0" type="line"/>
+      <point x="251.55599975585938" y="589.0" type="line"/>
+      <point x="251.55599975585938" y="421.88800048828125" type="line"/>
+      <point x="54.0" y="421.88800048828125" type="line"/>
+    </contour>
+    <contour>
+      <point x="54.0" y="0.0" type="line"/>
+      <point x="546.0" y="0.0" type="line"/>
+      <point x="546.0" y="96.88800048828125" type="line"/>
+      <point x="54.0" y="96.88800048828125" type="line"/>
+    </contour>
+  </outline>
+</glyph>

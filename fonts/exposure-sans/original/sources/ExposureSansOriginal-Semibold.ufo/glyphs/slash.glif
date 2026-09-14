@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="slash" format="2">
+  <advance width="432"/>
+  <unicode hex="002F"/>
+  <anchor x="216.0" y="829.8549194335938" name="top"/>
+  <anchor x="216.0" y="0" name="bottom"/>
+  <anchor x="298.08" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="13.191768646240234" y="-89.14510345458984" type="line"/>
+      <point x="98.8082275390625" y="-120.85489654541016" type="line"/>
+      <point x="418.8082275390625" y="743.1450805664062" type="line"/>
+      <point x="333.1917724609375" y="774.8549194335938" type="line"/>
+    </contour>
+  </outline>
+</glyph>

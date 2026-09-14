@@ -1,0 +1,750 @@
+{
+  "styles": {
+    "Regular": {
+      "status": "PASS",
+      "mapped_characters": 477,
+      "glyphs": 494,
+      "formats": [
+        "TTF",
+        "OTF",
+        "WOFF2"
+      ],
+      "normalization_pairs": 262,
+      "mark_stacks": "PASS",
+      "tabular_clock_times": 1440,
+      "tabular_pair_combinations": 169,
+      "kerning_and_alternates": "PASS",
+      "contours_and_line_clearance": "PASS",
+      "sha256": "ec9cc5a2e6bcccf6170af2da39c765d60ac3ded1ae2ca293a6faa19b91968661"
+    },
+    "Medium": {
+      "status": "PASS",
+      "mapped_characters": 477,
+      "glyphs": 494,
+      "formats": [
+        "TTF",
+        "OTF",
+        "WOFF2"
+      ],
+      "normalization_pairs": 262,
+      "mark_stacks": "PASS",
+      "tabular_clock_times": 1440,
+      "tabular_pair_combinations": 169,
+      "kerning_and_alternates": "PASS",
+      "contours_and_line_clearance": "PASS",
+      "sha256": "a1ec73be993cffa236c990684cedb8eb9c882bbb21b263841d63eb6be099e3e2"
+    },
+    "Semibold": {
+      "status": "PASS",
+      "mapped_characters": 477,
+      "glyphs": 494,
+      "formats": [
+        "TTF",
+        "OTF",
+        "WOFF2"
+      ],
+      "normalization_pairs": 262,
+      "mark_stacks": "PASS",
+      "tabular_clock_times": 1440,
+      "tabular_pair_combinations": 169,
+      "kerning_and_alternates": "PASS",
+      "contours_and_line_clearance": "PASS",
+      "sha256": "9fab3777bd2ddd73eb83a01615f566a71780ba0ff310afb63fb902c06f98f5b1"
+    },
+    "Bold": {
+      "status": "PASS",
+      "mapped_characters": 477,
+      "glyphs": 494,
+      "formats": [
+        "TTF",
+        "OTF",
+        "WOFF2"
+      ],
+      "normalization_pairs": 262,
+      "mark_stacks": "PASS",
+      "tabular_clock_times": 1440,
+      "tabular_pair_combinations": 169,
+      "kerning_and_alternates": "PASS",
+      "contours_and_line_clearance": "PASS",
+      "sha256": "94db786fba6aad328807fece33b46f6371217c3301bc1619f48cb18424102030"
+    }
+  },
+  "small_size_counters": {
+    "status": "PASS",
+    "raster_jobs": 2560,
+    "criterion": "Each vector-defined counter retains >=0.5 px² of weighted background and a pixel with >=50% background (>=25% pixel/counter overlap).",
+    "sizes_px": [
+      12,
+      14,
+      16,
+      20
+    ],
+    "origins_px": [
+      0,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "polarities": [
+      "dark",
+      "light"
+    ],
+    "minimum_counter_areas_px2": {
+      "Regular": {
+        "12": {
+          "o": {
+            "counter": {
+              "white_area_px2": 12.669,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 3.833,
+              "brightest_background_fraction": 0.969
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 4.377,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "upper": {
+              "white_area_px2": 8.218,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 10.407,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "upper": {
+              "white_area_px2": 6.829,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 8.648,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "14": {
+          "o": {
+            "counter": {
+              "white_area_px2": 17.835,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 5.874,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 6.413,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "upper": {
+              "white_area_px2": 11.379,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 14.624,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "upper": {
+              "white_area_px2": 9.408,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 12.585,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "16": {
+          "o": {
+            "counter": {
+              "white_area_px2": 23.487,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 7.819,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 8.722,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "upper": {
+              "white_area_px2": 15.891,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 19.682,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "upper": {
+              "white_area_px2": 13.007,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 16.661,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "20": {
+          "o": {
+            "counter": {
+              "white_area_px2": 37.911,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 12.845,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 14.692,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "upper": {
+              "white_area_px2": 25.524,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 31.96,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "upper": {
+              "white_area_px2": 21.102,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 27.257,
+              "brightest_background_fraction": 1
+            }
+          }
+        }
+      },
+      "Medium": {
+        "12": {
+          "o": {
+            "counter": {
+              "white_area_px2": 10.295,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 3.173,
+              "brightest_background_fraction": 0.827
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 3.483,
+              "brightest_background_fraction": 0.922
+            }
+          },
+          "B": {
+            "upper": {
+              "white_area_px2": 6.68,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 8.611,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "upper": {
+              "white_area_px2": 5.311,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 7.323,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "14": {
+          "o": {
+            "counter": {
+              "white_area_px2": 14.519,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 4.223,
+              "brightest_background_fraction": 0.984
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 4.843,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "upper": {
+              "white_area_px2": 9.2,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 12.324,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "upper": {
+              "white_area_px2": 7.642,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 10.198,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "16": {
+          "o": {
+            "counter": {
+              "white_area_px2": 19.797,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 6.091,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 6.732,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "upper": {
+              "white_area_px2": 12.331,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 16.365,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "upper": {
+              "white_area_px2": 10.491,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 13.814,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "20": {
+          "o": {
+            "counter": {
+              "white_area_px2": 31.718,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 10.709,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 11.671,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "upper": {
+              "white_area_px2": 20.748,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 26.46,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "upper": {
+              "white_area_px2": 17.248,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 22.28,
+              "brightest_background_fraction": 1
+            }
+          }
+        }
+      },
+      "Semibold": {
+        "12": {
+          "o": {
+            "counter": {
+              "white_area_px2": 8.253,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 2.284,
+              "brightest_background_fraction": 0.702
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 2.56,
+              "brightest_background_fraction": 0.843
+            }
+          },
+          "B": {
+            "upper": {
+              "white_area_px2": 5.096,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 7.151,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "upper": {
+              "white_area_px2": 4.076,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 5.888,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "14": {
+          "o": {
+            "counter": {
+              "white_area_px2": 12.076,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 3.355,
+              "brightest_background_fraction": 0.827
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 3.931,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "upper": {
+              "white_area_px2": 7.476,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 10.194,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "upper": {
+              "white_area_px2": 6.061,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 8.282,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "16": {
+          "o": {
+            "counter": {
+              "white_area_px2": 16.023,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 4.705,
+              "brightest_background_fraction": 0.953
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 4.995,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "upper": {
+              "white_area_px2": 10.1,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 13.909,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "upper": {
+              "white_area_px2": 8.041,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 11.399,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "20": {
+          "o": {
+            "counter": {
+              "white_area_px2": 25.825,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 7.453,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 8.97,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "upper": {
+              "white_area_px2": 16.858,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 22.557,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "upper": {
+              "white_area_px2": 13.471,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 18.844,
+              "brightest_background_fraction": 1
+            }
+          }
+        }
+      },
+      "Bold": {
+        "12": {
+          "o": {
+            "counter": {
+              "white_area_px2": 6.737,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 1.218,
+              "brightest_background_fraction": 0.624
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 1.713,
+              "brightest_background_fraction": 0.733
+            }
+          },
+          "B": {
+            "upper": {
+              "white_area_px2": 3.856,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 5.57,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "upper": {
+              "white_area_px2": 2.927,
+              "brightest_background_fraction": 0.969
+            },
+            "lower": {
+              "white_area_px2": 4.47,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "14": {
+          "o": {
+            "counter": {
+              "white_area_px2": 9.167,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 2.431,
+              "brightest_background_fraction": 0.749
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 2.74,
+              "brightest_background_fraction": 0.89
+            }
+          },
+          "B": {
+            "upper": {
+              "white_area_px2": 6.178,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 8.171,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "upper": {
+              "white_area_px2": 4.467,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 6.547,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "16": {
+          "o": {
+            "counter": {
+              "white_area_px2": 12.889,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 3.33,
+              "brightest_background_fraction": 0.749
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 3.894,
+              "brightest_background_fraction": 0.922
+            }
+          },
+          "B": {
+            "upper": {
+              "white_area_px2": 7.789,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 11.177,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "upper": {
+              "white_area_px2": 6.205,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 8.763,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "20": {
+          "o": {
+            "counter": {
+              "white_area_px2": 20.754,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 5.432,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 6.417,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "upper": {
+              "white_area_px2": 13.446,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 18.015,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "upper": {
+              "white_area_px2": 10.318,
+              "brightest_background_fraction": 1
+            },
+            "lower": {
+              "white_area_px2": 14.648,
+              "brightest_background_fraction": 1
+            }
+          }
+        }
+      }
+    },
+    "half_coverage_topology_diagnostics": {
+      "nonclosed_or_ambiguous_samples": 32,
+      "note": "Thin antialiased borders can connect counters to outside at this threshold; geometry-guided background measurement decides survival."
+    },
+    "harness_sha256": "84b3fbc9d7db230ad096b77941fc7f6ed43cbde89774362d4922fe6e322472b3"
+  },
+  "reproducibility": "PASS: all 12 binaries and four source UFOs rebuild byte for byte.",
+  "limits": "Visual concept, not a human reading study or a product font promotion. No italic, variable axis or non-Latin script design."
+}

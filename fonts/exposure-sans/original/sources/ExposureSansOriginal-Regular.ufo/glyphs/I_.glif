@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="I" format="2">
+  <advance width="250"/>
+  <unicode hex="0049"/>
+  <anchor x="125" y="765.0" name="top"/>
+  <anchor x="125.0" y="0" name="bottom"/>
+  <anchor x="125" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="86.0" y="0.0" type="line"/>
+      <point x="164.0" y="0.0" type="line"/>
+      <point x="164.0" y="710.0" type="line"/>
+      <point x="86.0" y="710.0" type="line"/>
+    </contour>
+  </outline>
+</glyph>

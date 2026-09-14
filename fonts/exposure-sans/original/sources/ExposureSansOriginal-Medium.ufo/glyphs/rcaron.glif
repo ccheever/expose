@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="rcaron" format="2">
+  <advance width="367"/>
+  <unicode hex="0159"/>
+  <anchor x="192" y="806.0" name="top"/>
+  <anchor x="183.5" y="0" name="bottom"/>
+  <anchor x="253.23" y="0" name="ogonek"/>
+  <outline>
+    <component base="r"/>
+    <component base="uni030C" xOffset="192.0" yOffset="586.0"/>
+  </outline>
+</glyph>

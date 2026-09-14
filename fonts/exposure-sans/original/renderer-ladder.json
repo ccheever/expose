@@ -1,0 +1,216 @@
+{
+  "out": "renderer-ladder.png",
+  "rows": [
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Regular - 12px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Regular - 14px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Regular - 16px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 20,
+      "polarity": "dark",
+      "label": "Regular - 20px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 28,
+      "polarity": "dark",
+      "label": "Regular - 28px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Semibold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Semibold - 12px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Semibold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Semibold - 14px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Semibold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Semibold - 16px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Semibold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 20,
+      "polarity": "dark",
+      "label": "Semibold - 20px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Semibold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 28,
+      "polarity": "dark",
+      "label": "Semibold - 28px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 12,
+      "polarity": "dark",
+      "label": "Bold - 12px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 14,
+      "polarity": "dark",
+      "label": "Bold - 14px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 16,
+      "polarity": "dark",
+      "label": "Bold - 16px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 20,
+      "polarity": "dark",
+      "label": "Bold - 20px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 28,
+      "polarity": "dark",
+      "label": "Bold - 28px - dark - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 12,
+      "polarity": "light",
+      "label": "Regular - 12px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 14,
+      "polarity": "light",
+      "label": "Regular - 14px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 16,
+      "polarity": "light",
+      "label": "Regular - 16px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 20,
+      "polarity": "light",
+      "label": "Regular - 20px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Regular.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 28,
+      "polarity": "light",
+      "label": "Regular - 28px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Semibold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 12,
+      "polarity": "light",
+      "label": "Semibold - 12px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Semibold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 14,
+      "polarity": "light",
+      "label": "Semibold - 14px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Semibold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 16,
+      "polarity": "light",
+      "label": "Semibold - 16px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Semibold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 20,
+      "polarity": "light",
+      "label": "Semibold - 20px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Semibold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 28,
+      "polarity": "light",
+      "label": "Semibold - 28px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 12,
+      "polarity": "light",
+      "label": "Bold - 12px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 14,
+      "polarity": "light",
+      "label": "Bold - 14px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 16,
+      "polarity": "light",
+      "label": "Bold - 16px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 20,
+      "polarity": "light",
+      "label": "Bold - 20px - light - original drawing"
+    },
+    {
+      "font": "fonts/exposure-sans/original/ExposureSansOriginal-Bold.ttf",
+      "text": "A quiet place for words. 10:48 86%  a e g m n 38",
+      "size": 28,
+      "polarity": "light",
+      "label": "Bold - 28px - light - original drawing"
+    }
+  ],
+  "note": "Native, unscaled output from the available Expose font harness; font hints are not interpreted by this rasterizer."
+}

@@ -5,18 +5,23 @@
 **Systems:** Typography, System UI, Compositor
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Revised:** 2026-09-13
+**Revised:** 2026-09-14
 **Related:** LLP 0006, LLP 0058, LLP 0093, LLP 0094, LLP 0096, LLP 0157, LLP 0158, LLP 0159, LLP 0160
 
 ## Attribution
 
-**Exposure Sans is a modified version of [Inter](https://github.com/rsms/inter),
+**The Inter-derived Exposure Sans versions (V1–V4 and A1–A3) are modified versions of [Inter](https://github.com/rsms/inter),
 copyright (c) 2016 The Inter Project Authors, created by Rasmus Andersson and
 contributors, used under the SIL Open Font License 1.1.** The letterforms are
 derived from Inter's. Expose contributes naming, integration, weight and optical-size
 selection, rasterization, proportional scaling/optical remapping of the
 owner-selected V2 working baseline, and A1's experimental contour edits. This credit is mandatory on every surface that names Exposure Sans and is enforced by
-the build. See [LLP 0158](./0158-derived-typeface-attribution.principle.md).
+the derivative build. See [LLP 0158](./0158-derived-typeface-attribution.principle.md).
+
+**Exposure Sans Original**, the separate 2026-09-14 study described below,
+is drawn entirely from new coordinates. It uses no existing font as an
+outline source and carries the repository's MIT license. The original study
+does not change the provenance of any earlier version.
 
 ## Summary
 
@@ -536,6 +541,80 @@ Four overlaps exposed by the optical shift are independently reproduced in
 unmodified Inter at those source positions; the geometry audit records them
 as inherited upstream constructions, rather than waiving unexplained crossings.
 **V2 remains the embedded product baseline.**
+
+### Original drawing study
+
+**Owner direction, 2026-09-14:** after the Exciting Lilt experiment, create
+a new Exposure Sans from scratch, keeping the mission of plain, unobtrusive
+text with the tiniest amount of individuality. This explicitly permits an
+original drawing independent of the Inter-based V2/A-series workflow above.
+It is an aesthetic candidate for owner review, not acceptance of this RFC or
+promotion to the product default. **V2 remains the embedded baseline.**
+
+The separately named **Exposure Sans Original** lives in
+[`fonts/exposure-sans/original/`](../fonts/exposure-sans/original/). Every
+letter, figure, mark and symbol originates in
+`scripts/fonts/exposure_original/drawing.py`. The builder reads no upstream
+font, traced reference, raster alphabet or Exciting/Lilt outline. Shared
+fontTools, UFO, pathops, HarfBuzz and rendering infrastructure are tools;
+they contribute no typeface drawing. Original sources and binaries use the
+repository's MIT license.
+
+The drawing uses a 1,000-unit em, 520-unit lowercase, 710-unit capitals and
+734-unit ascenders. These are this study's own proportions, not a new
+universal screen-font target or a reversal of the historical tournaments.
+The broad direction is familiar grotesque construction: two-storey `a`,
+open returning `g`, mildly oval bowls with slightly sustained tangents,
+modest stroke contrast and steady sidebearings. The small `a` exit and
+relaxed shoulders distribute individuality across ordinary text. There is
+no signature glyph or default decorative alternate.
+
+Four independently generated upright weights—Regular 400, Medium 500,
+Semibold 600 and Bold 700—control vertical, horizontal and diagonal ink
+separately. They are static fonts, not a variable font or synthetic browser
+emboldening. Optical revisions include balanced `m` shoulders, a four that
+stays open in Bold, a weight-aware `e` crossbar/counter, joined ogoneks and a
+continuous section sign. There are 477 mapped characters: printable ASCII,
+complete Latin-1 and Latin Extended-A, selected additional Latin, combining
+accents, punctuation, currency and arrows. This is not a non-Latin design.
+
+Proportional figures serve prose; `tnum` supplies stable 590-unit figures
+and 280-unit colon/decimal punctuation. `zero` and `ss01` offer a slashed
+zero and distinct `I/l` when explicitly requested. Conventional forms stay
+the default. Real GPOS kerning inherits through accented letters; mark and
+mark-to-mark positioning and dot removal support decomposed text. There is
+no italic in this first original family.
+
+The [editable specimen](../fonts/exposure-sans/original/specimen.html)
+presents reading and interface text before the enlarged alphabet, with
+weight/size/spacing controls, light/dark paper, tabular figures, downloads
+and an optional native system-font comparison. Its designed PNG uses
+HarfBuzz/FreeType; the separate small-size ladder uses the available Expose
+font harness with both polarities. Neither is a running-device screenshot.
+No browser surface was connected for a live interaction pass; the HTML and
+its links/scripts are checked statically.
+
+Validation covers all twelve TTF/OTF/WOFF2 binaries, each glyph's contour
+integrity and line-metric clearance, 262 NFC/NFD equivalences per weight,
+marks, alternate features, real kerning, every minute of a tabular clock,
+and byte-identical rebuilds of binaries and all four UFO sources. TrueType
+and WOFF2 include natural-mode ttfautohint instructions for 8–40 ppem, with
+the extra x-height-increase option disabled. The Expose rasterizer still
+uses its existing unhinted outline pipeline.
+
+The counter proof renders `o e A B 8` at 12, 14, 16 and 20px in all sixteen
+quarter-pixel origins and both polarities (2,560 images). It measures actual
+background inside the vector-defined counters. Each counter retains at
+least 0.5 pixel² of weighted background and a pixel with at least half
+background coverage. A separate half-coverage flood-fill diagnostic records
+32 nonclosed/ambiguous cases: subpixel Regular borders can connect a healthy
+counter to the surrounding background. This is not counted as clogging,
+and the diagnostic is not silently discarded. The full measurements,
+FontBakery reports and their remaining warnings accompany the family.
+
+These checks and visual refinements establish a usable original study.
+They do not establish faster reading, a preference win, native-language
+approval of every accent, physical-device acceptance or production promotion.
 
 ## Relationship to other system fonts
 

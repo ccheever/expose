@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni0308" format="2">
+  <unicode hex="0308"/>
+  <anchor x="0" y="0" name="_top"/>
+  <anchor x="0" y="220" name="top"/>
+  <outline>
+    <contour>
+      <point x="-91.0" y="14.0" type="curve" smooth="yes"/>
+      <point x="-65.4000015258789" y="14.0"/>
+      <point x="-51.0" y="29.1200008392334"/>
+      <point x="-51.0" y="56.0" type="curve" smooth="yes"/>
+      <point x="-51.0" y="82.87999725341797"/>
+      <point x="-65.4000015258789" y="98.0"/>
+      <point x="-91.0" y="98.0" type="curve" smooth="yes"/>
+      <point x="-116.5999984741211" y="98.0"/>
+      <point x="-131.0" y="82.87999725341797"/>
+      <point x="-131.0" y="56.0" type="curve" smooth="yes"/>
+      <point x="-131.0" y="29.1200008392334"/>
+      <point x="-116.5999984741211" y="14.0"/>
+    </contour>
+    <contour>
+      <point x="91.0" y="14.0" type="curve" smooth="yes"/>
+      <point x="116.5999984741211" y="14.0"/>
+      <point x="131.0" y="29.1200008392334"/>
+      <point x="131.0" y="56.0" type="curve" smooth="yes"/>
+      <point x="131.0" y="82.87999725341797"/>
+      <point x="116.5999984741211" y="98.0"/>
+      <point x="91.0" y="98.0" type="curve" smooth="yes"/>
+      <point x="65.4000015258789" y="98.0"/>
+      <point x="51.0" y="82.87999725341797"/>
+      <point x="51.0" y="56.0" type="curve" smooth="yes"/>
+      <point x="51.0" y="29.1200008392334"/>
+      <point x="65.4000015258789" y="14.0"/>
+    </contour>
+  </outline>
+</glyph>

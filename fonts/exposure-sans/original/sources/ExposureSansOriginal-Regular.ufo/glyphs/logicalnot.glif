@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="logicalnot" format="2">
+  <advance width="600"/>
+  <unicode hex="00AC"/>
+  <anchor x="300.0" y="575" name="top"/>
+  <anchor x="300.0" y="0" name="bottom"/>
+  <anchor x="413.99999999999994" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="54.0" y="336.0" type="line"/>
+      <point x="485.2799987792969" y="336.0" type="line"/>
+      <point x="485.2799987792969" y="127.0" type="line"/>
+      <point x="546.0" y="127.0" type="line"/>
+      <point x="546.0" y="396.7200012207031" type="line"/>
+      <point x="54.0" y="396.7200012207031" type="line"/>
+    </contour>
+  </outline>
+</glyph>

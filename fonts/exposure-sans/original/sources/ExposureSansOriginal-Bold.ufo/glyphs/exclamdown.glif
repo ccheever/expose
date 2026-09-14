@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="exclamdown" format="2">
+  <advance width="280"/>
+  <unicode hex="00A1"/>
+  <anchor x="140.0" y="575" name="top"/>
+  <anchor x="140.0" y="0" name="bottom"/>
+  <anchor x="193.2" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="181.0" y="314.0" type="line"/>
+      <point x="73.0" y="314.0" type="line"/>
+      <point x="64.0" y="-190.0" type="line"/>
+      <point x="190.0" y="-190.0" type="line"/>
+    </contour>
+    <contour>
+      <point x="137.47999572753906" y="520.0" type="curve" smooth="yes"/>
+      <point x="101.94720458984375" y="520.0"/>
+      <point x="81.96000671386719" y="500.0127868652344"/>
+      <point x="81.96000671386719" y="464.4800109863281" type="curve" smooth="yes"/>
+      <point x="81.96000671386719" y="428.94720458984375"/>
+      <point x="101.94720458984375" y="408.9599914550781"/>
+      <point x="137.47999572753906" y="408.9599914550781" type="curve" smooth="yes"/>
+      <point x="173.01280212402344" y="408.9599914550781"/>
+      <point x="193.0" y="428.94720458984375"/>
+      <point x="193.0" y="464.4800109863281" type="curve" smooth="yes"/>
+      <point x="193.0" y="500.0127868652344"/>
+      <point x="173.01280212402344" y="520.0"/>
+    </contour>
+  </outline>
+</glyph>

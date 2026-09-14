@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="emdash" format="2">
+  <advance width="1000"/>
+  <unicode hex="2014"/>
+  <anchor x="500.0" y="575" name="top"/>
+  <anchor x="500.0" y="0" name="bottom"/>
+  <anchor x="690.0" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="50.0" y="252.0" type="line"/>
+      <point x="950.0" y="252.0" type="line"/>
+      <point x="950.0" y="326.42999267578125" type="line"/>
+      <point x="50.0" y="326.42999267578125" type="line"/>
+    </contour>
+  </outline>
+</glyph>

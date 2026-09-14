@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="l.ss01" format="2">
+  <advance width="282"/>
+  <outline>
+    <contour>
+      <point x="82.0" y="734.0" type="line"/>
+      <point x="208.0" y="734.0" type="line"/>
+      <point x="208.0" y="118.0" type="line" smooth="yes"/>
+      <point x="208.0" y="69.0"/>
+      <point x="184.0" y="102.0999984741211"/>
+      <point x="237.0" y="102.0999984741211" type="curve"/>
+      <point x="237.0" y="-3.0" type="line"/>
+      <point x="126.0" y="-17.0"/>
+      <point x="82.0" y="28.0"/>
+      <point x="82.0" y="116.0" type="curve" smooth="yes"/>
+    </contour>
+  </outline>
+</glyph>

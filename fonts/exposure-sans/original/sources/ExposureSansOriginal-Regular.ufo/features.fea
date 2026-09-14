@@ -1,0 +1,7 @@
+languagesystem DFLT dflt;
+languagesystem latn dflt;
+@Above = [acutecomb gravecomb uni0302 uni030C tildecomb uni0304 uni0306 uni0307 uni0308 uni030A uni030B];
+feature ccmp { sub i' @Above by dotlessi; sub j' @Above by uni0237; } ccmp;
+feature tnum { sub zero by zero.tnum; sub one by one.tnum; sub two by two.tnum; sub three by three.tnum; sub four by four.tnum; sub five by five.tnum; sub six by six.tnum; sub seven by seven.tnum; sub eight by eight.tnum; sub nine by nine.tnum; sub colon by colon.tnum; sub period by period.tnum; sub comma by comma.tnum; } tnum;
+feature ss01 { featureNames { name "Distinct I and l"; }; sub I by I.ss01; sub l by l.ss01; } ss01;
+feature zero { sub zero by zero.slash; } zero;

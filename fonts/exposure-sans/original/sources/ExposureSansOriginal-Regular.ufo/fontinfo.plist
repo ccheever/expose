@@ -1,0 +1,108 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <key>ascender</key>
+    <integer>1000</integer>
+    <key>capHeight</key>
+    <integer>710</integer>
+    <key>copyright</key>
+    <string>Copyright (c) 2026 Charlie Cheever. Original drawing for Expose.</string>
+    <key>descender</key>
+    <integer>-260</integer>
+    <key>familyName</key>
+    <string>Exposure Sans Original</string>
+    <key>openTypeHeadCreated</key>
+    <string>2026/01/01 00:00:00</string>
+    <key>openTypeHheaAscender</key>
+    <integer>1000</integer>
+    <key>openTypeHheaDescender</key>
+    <integer>-260</integer>
+    <key>openTypeHheaLineGap</key>
+    <integer>0</integer>
+    <key>openTypeNameDescription</key>
+    <string>Exposure Sans Original: an original sans serif for quiet, everyday reading, with a little individuality. Every outline is drawn from original coordinates; no existing font is a build input.</string>
+    <key>openTypeNameDesigner</key>
+    <string>Expose / Codex</string>
+    <key>openTypeNameLicense</key>
+    <string>MIT License
+
+Copyright (c) 2026 Charlie Cheever
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</string>
+    <key>openTypeNameLicenseURL</key>
+    <string>https://opensource.org/license/mit/</string>
+    <key>openTypeNameManufacturer</key>
+    <string>Expose</string>
+    <key>openTypeOS2Selection</key>
+    <array>
+      <integer>7</integer>
+    </array>
+    <key>openTypeOS2TypoAscender</key>
+    <integer>1000</integer>
+    <key>openTypeOS2TypoDescender</key>
+    <integer>-260</integer>
+    <key>openTypeOS2TypoLineGap</key>
+    <integer>0</integer>
+    <key>openTypeOS2VendorID</key>
+    <string>EXPO</string>
+    <key>openTypeOS2WeightClass</key>
+    <integer>400</integer>
+    <key>openTypeOS2WidthClass</key>
+    <integer>5</integer>
+    <key>openTypeOS2WinAscent</key>
+    <integer>1040</integer>
+    <key>openTypeOS2WinDescent</key>
+    <integer>290</integer>
+    <key>postscriptBlueValues</key>
+    <array>
+      <integer>-12</integer>
+      <integer>0</integer>
+      <integer>509</integer>
+      <integer>531</integer>
+      <integer>698</integer>
+      <integer>722</integer>
+      <integer>734</integer>
+      <integer>746</integer>
+    </array>
+    <key>postscriptOtherBlues</key>
+    <array>
+      <integer>-224</integer>
+      <integer>-212</integer>
+    </array>
+    <key>postscriptStemSnapH</key>
+    <array>
+      <real>69.0</real>
+    </array>
+    <key>postscriptStemSnapV</key>
+    <array>
+      <real>78.0</real>
+    </array>
+    <key>styleName</key>
+    <string>Regular</string>
+    <key>unitsPerEm</key>
+    <integer>1000</integer>
+    <key>versionMajor</key>
+    <integer>0</integer>
+    <key>versionMinor</key>
+    <integer>1</integer>
+    <key>xHeight</key>
+    <integer>520</integer>
+  </dict>
+</plist>

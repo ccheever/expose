@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="caron.side" format="2">
+  <outline>
+    <contour>
+      <point x="0.0" y="0.0" type="line"/>
+      <point x="23.0" y="147.0" type="line"/>
+      <point x="103.5199966430664" y="147.0" type="line"/>
+      <point x="50.32500076293945" y="0.0" type="line"/>
+    </contour>
+  </outline>
+</glyph>
