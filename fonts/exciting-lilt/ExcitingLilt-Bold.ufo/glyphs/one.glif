@@ -7,8 +7,15 @@
   <anchor x="455.7" y="0" name="ogonek"/>
   <outline>
     <contour>
-      <point x="89.0" y="560.0" type="line"/>
-      <point x="146.0" y="483.0" type="line"/>
+      <point x="90.58151245117188" y="569.6235961914062" type="line" smooth="yes"/>
+      <point x="87.40779876708984" y="567.4158325195312"/>
+      <point x="86.69975280761719" y="563.1073608398438"/>
+      <point x="89.0" y="560.0" type="curve"/>
+      <point x="113.48129272460938" y="518.525146484375"/>
+      <point x="146.0" y="483.0" type="qcurve"/>
+      <point x="148.3002471923828" y="479.89263916015625"/>
+      <point x="152.68243408203125" y="479.2401123046875"/>
+      <point x="155.78822326660156" y="481.5424499511719" type="curve" smooth="yes"/>
       <point x="294.0" y="584.0" type="line"/>
       <point x="294.0" y="220.0" type="line" smooth="yes"/>
       <point x="294.0" y="173.0"/>

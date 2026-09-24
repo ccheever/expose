@@ -1,0 +1,27 @@
+{
+  "harness_sha256": "84b3fbc9d7db230ad096b77941fc7f6ed43cbde89774362d4922fe6e322472b3",
+  "font_sha256": {
+    "v3": "b34b7225102717cb73cdba387703aefebdff912eaa8dfc4d7888821025549781",
+    "v4": "18dfda55feb15c7e0c5760062da02c9725593535cbd96001d0048f601d8334e6"
+  },
+  "sizes_px": [
+    17,
+    24,
+    32,
+    48
+  ],
+  "polarities": [
+    "dark",
+    "light"
+  ],
+  "strings": [
+    "E F L T Z I  17:41  25",
+    "Hamburgefonstiv  AVWXYK",
+    "nonono lilil  Hello, little.",
+    "Good things ahead. bag dog pug"
+  ],
+  "tracking": 0,
+  "native_jobs": 64,
+  "enlargement": "5x nearest-neighbour, from the native 17px render",
+  "device_review": "Not performed; these are native rasterizer outputs, not device screenshots."
+}

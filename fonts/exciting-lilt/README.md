@@ -13,18 +13,18 @@ It supplies supporting text and a comparison, never source outlines for Lilt.
 [**Open the interactive specimen**](specimen.html) · [**View the specimen image**](specimen.png) ·
 [**Download TTF**](ExcitingLilt-Bold.ttf) · [OTF](ExcitingLilt-Bold.otf) · [WOFF2](ExcitingLilt-Bold.woff2)
 
-**Current drawing: v4 / 0.004.** [V3 / v4 comparison](drawing-review-v4.png) ·
-[Native 17–48px proof](coherence-at-size-v4.png) · [700px details](terminal-detail-v4.png) ·
-[17px pixels, enlarged](reading-floor-v4.png) · [Focused g comparison](specimen.html#g-review) ·
-[Preserved v3](versions/v3/README.md) · [v2](versions/v2/README.md) · [v1](versions/v1/README.md).
+**Current drawing: v5 / 0.005.** [V4 / v5 comparison](drawing-review-v5.png) ·
+[Native 17–48px proof](coherence-at-size-v5.png) · [700px details](terminal-detail-v5.png) ·
+[17px pixels, enlarged](reading-floor-v5.png) · [Measurements](drawing-review-v5.json) ·
+[Preserved v4](versions/v4/README.md) · [v3](versions/v3/README.md) · [v2](versions/v2/README.md) · [v1](versions/v1/README.md).
 
 ## The concept
 
 Lilt explores a warm **glyphic / flare-serif** voice: round bowls, softly
 flared terminals, lighter horizontal strokes, and open forms. This is a deliberate
 direction for the alternate, carried across uprights, arms, and diagonals.
-The two-storey `a`, curved `R` leg, single-storey `g`, rising `t`, and relaxed
-`y` tail carry the character.
+The two-storey `a`, curved `R` leg and `Q` tail, single-storey `g`, rising `t`,
+and relaxed `y` tail carry the character.
 The intent is a confident welcome and a calm, clear alert.
 
 The 716-unit cap height aligns with the current system sans's V2 proportions;
@@ -39,7 +39,48 @@ and visual direction under the owner's 2026-09-14 from-scratch brief.
 The [brief and rationale](../../llp/0159-exciting-display-typeface.rfc.md#alternate-concept-exciting-lilt)
 record that scope separately from the current Exciting runbook.
 
+## Drawing review: v5
+
+A design review of v4, letter by letter, in running text and in interface
+layouts, found the flared voice unfinished in a few places rather than wrong.
+V5 is a consistency and rhythm pass inside the same direction.
+
+| Drawing concern | V4 | V5 |
+|---|---|---|
+| Curved free ends (`c e s a r f t j g y`, `C G J S`, `2 3 5 6 9`, `? ß £ § &`) | Flat cuts beside flared uprights | Soft crown and a long, restrained flare: about +14 units, ~15% (uprights ~29%) |
+| Comma and quotes | Square-topped wedge beside a round period | Round head shared with the period and i dot |
+| `Q` tail | Straight bar pushed into the counter | Grows from the bowl's lower stroke and sweeps right like `R`'s leg; soft end |
+| `o` / `O` side strokes | 139 / 148 (c/e 127, C/G 136) | 131 / 138 |
+| Capital sidebearings | H 57 at the waist, like n (55) | Straight sides +20, round +8, open/diagonal +6 (H 77, O 42, A/V 9) |
+| Slovak `Ľ` | Side caron past the arm, read as L’ | Caron beside the stem, inside the letter |
+
+The upright terminal (`finish()` in [terminals.py](../../scripts/fonts/exciting_lilt/terminals.py))
+trims a stroke and re-enters along its tangent; on a curving stroke that
+leaves a barb on the concave side. Curved exits therefore use a new
+`flare()`: the cut's two corners slide outward along the cut, the adjoining
+curves keep their far ends and handles so the swell is spread over the whole
+approach, and the face takes the uprights' shallow crown and small round
+corners. The counter side spreads 5 units and the outer side 9, so apertures
+keep their v4 openings. Every cut is still named explicitly in
+[build.py](../../scripts/fonts/exciting_lilt/build.py).
+
+`CAPITAL_ROOM` in `build.py` records each capital's added sidebearings;
+`C`, `J` and `S` absorb the few units their flared ends gained, and `S`
+stays balanced (34/34). Lowercase, figure and punctuation advances are
+unchanged, every clock still measures 2,894 units, and kerning lookups are
+identical to v4. All 3,844 ASCII letter/figure pairs remain free of ink
+collisions. The 17px counter minima are unchanged except `o`, which opens from
+23 to 24 px². [review_v5.py](../../scripts/fonts/exciting_lilt/review_v5.py)
+asserts each change and writes the proofs linked above.
+
+Left alone deliberately: the swollen ends of the `f`/`t` crossbars and `E`/`F`
+middle arms (v4's owner-approved terminal pass), and the figure advances.
+Physical-device review remains open.
+
 ## Drawing review: v4
+
+*Historical: v4 binaries and evidence are preserved in [versions/v4](versions/v4/README.md);
+its source and UFO are in commit `37cd55e2`.*
 
 The owner supplied Fable’s review of v3 and asked for one more consistency
 pass. The remaining square horizontal and diagonal ends now share the
@@ -123,7 +164,7 @@ From the repository root, using the existing font environment:
 ```sh
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/build.py
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/validate.py
-.venv/fonts/bin/python scripts/fonts/exciting_lilt/review_v4.py
+.venv/fonts/bin/python scripts/fonts/exciting_lilt/review_v5.py
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/proof.py
 ```
 
@@ -132,9 +173,9 @@ If needed, create that environment using `scripts/fonts/bootstrap_font_toolchain
 the repository's existing fontTools, ufoLib2, ufo2ft and skia-pathops stack.
 There is no font download step. The scripts read no third-party font data when
 building the face. Proofing reads the two existing comparison fonts and the
-preserved v1–v3 Lilt binaries. `review_v2.py` and `review_v3.py` target
-their archived files and reproduce those historical reviews independently.
-All six v3 review artifacts were reproduced byte-identically during this pass.
+preserved v1–v4 Lilt binaries. `review_v2.py`, `review_v3.py` and `review_v4.py`
+target their archived files and reproduce those historical reviews independently.
+All six v4 review artifacts were reproduced byte-identically during the v5 pass.
 
 ## Evidence
 
@@ -151,7 +192,7 @@ positions, the minimum enclosed backgrounds in **both** polarities are:
 
 | Glyph | Minimum area, px² | Existing admission floor |
 |---|---:|---:|
-| `o` | 23 | 8 |
+| `o` | 24 | 8 |
 | `e` | 10 | 8 |
 | `A` | 7 | 4 |
 | `B`, upper / lower | 13 / 15 | 6 each |

@@ -5,7 +5,7 @@
 **Systems:** Typography, System UI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-05
-**Revised:** 2026-09-14
+**Revised:** 2026-09-24
 **Related:** LLP 0006, LLP 0016, LLP 0092, LLP 0093, LLP 0094, LLP 0158, LLP 0160, LLP 0164
 
 > **2026-08-12:** Construction method decided — **hybrid: parametric
@@ -259,7 +259,10 @@ Its current visual hypothesis is a deliberate **glyphic / flare-serif**
 direction: warmth through round bowls, softly flared terminals, moderate stroke
 contrast, open counters, and flowing exits on `R/g/y`. V4 extends v3’s soft
 upright language to free horizontal and diagonal ends and fills out the
-straight strokes for more even colour (see the versioned reviews below).
+straight strokes for more even colour. V5 carries the soft end into curved
+exits, rounds the comma and quotes, finishes the `Q` tail, brings `o/O` to
+their siblings' weight, and gives the capitals their own room (see the
+versioned reviews below).
 A two-storey `a`, distinct `I/l/1`, and open-top `4` retain ordinary reading cues.
 
 The original coordinate source is
@@ -438,6 +441,9 @@ and a production hinting pass remain open.
 
 ## Lilt v4 terminal and colour review
 
+**Historical revision:** binaries and evidence are preserved under
+[`versions/v4/`](../fonts/exciting-lilt/versions/v4/README.md); v5 is current.
+
 **Owner-directed revision, 2026-09-14.** The owner supplied Fable’s review of
 v3 and requested another drawing pass. The review found the upright alphabet
 coherent but identified square free arms and diagonal ends, a lighter colour
@@ -531,3 +537,83 @@ byte-identically through `review_v3.py`. The interactive specimen now compares
 v4, all three preserved Lilt versions, Exciting v15, and the system counterpart.
 The drawing is a candidate for product-role comparison; owner selection,
 physical-device review, native-language polish, and production hinting remain open.
+
+
+## Lilt v5 curved ends, punctuation and capital rhythm
+
+**Owner-requested review, 2026-09-24.** The owner asked for a fresh look at
+the whole face — as a set, glyph by glyph, and in common usage — and a new
+version based on what should be different, keeping the current one. The
+review judged v4's direction sound and found it unfinished in places. This
+governs **0.005**, a consistency and rhythm pass inside the chosen glyphic
+direction. It does not select a product font.
+
+### What the review found
+
+- **Two terminal systems.** Every straight stroke ended in v4's soft, flared
+  cap, while the curved exits of `c e s a r f t j g y`, `C G J S`, `2 3 5 6 9`,
+  `? ß £ § &` stayed flat cuts from v1/v2. At display sizes the round letters
+  read as a plainer face.
+- **Round letters outweighed their siblings.** `o` measured 139 units at its
+  sides against 127 for `c/e` and 128 for the open bowls; `O` was 148 against
+  136 for `C/G` and 135 for `D`. Words with several o's darkened.
+- **A square comma beside a round period.** The comma and quotes were
+  flat-topped wedges next to the round period, colon and i dot.
+- **A stick for a tail.** The `Q` tail was a straight bar pushed into the
+  counter, unlike the flowing `R` leg the concept names as characteristic.
+- **Lowercase-sized capital spacing.** `H` had 57 units at its waist, the same
+  as `n` (55), around a counter nearly half again as wide. Cap words and
+  capital-to-lowercase joins crowded.
+- **Slovak `Ľ`.** Its side caron was placed at the advance edge past the arm,
+  so `ĽUDIA` read as `L’UDIA`.
+
+### Changes
+
+Curved exits take the terminal language through a separate `flare()` in
+[`terminals.py`](../scripts/fonts/exciting_lilt/terminals.py). The upright
+`finish()` trims a stroke and re-enters along its tangent; on a curving stroke
+that leaves a barb on the concave side (tried first and rejected in the
+proofs). `flare()` slides the cut's two corners outward along the cut — 5
+units on the counter side, 9 on the outer side — and keeps the adjoining
+curves' far ends and handles, so the swell spreads across the whole approach.
+The face takes the uprights' shallow crown and small round corners. Measured
+eight units inside the cut, the 25 sampled curved ends widen by 12–14 units
+(about 15%, against about 29% for uprights). Apertures keep their openings.
+The `&` arm and leg use the diagonal `finish()`.
+
+`o` becomes 131 and `O` (with `Q`, `Ø`, `Œ`) 138 units at the sides. The comma
+is the period's oval with a tapering tail and a soft end; the quotes are the
+comma raised, and the left quotes its rotation. The `Q` tail grows out of the
+bowl's lower stroke, sweeps right with a slight lift like the `R` leg, and ends
+in a soft terminal; the counter is now identical to `O`'s.
+
+`CAPITAL_ROOM` in [`build.py`](../scripts/fonts/exciting_lilt/build.py) adds
+20 units to straight capital sides, 8 to round sides and 6 to open or
+diagonal sides (`H` 57 → 77 at the waist, `O` 34 → 42, `A/V` 3 → 9). `C`, `J`
+and `S` absorb the units their new ends reach; `S` stays balanced at 34/34.
+Lowercase, figure and punctuation advances and all kerning lookups are
+unchanged. `Ľ` keeps its caron 24 units right of the stem, inside the
+letter, with no added advance.
+
+Left alone deliberately: the swollen ends of the `f/t` crossbars and `E/F`
+middle arms (the owner-approved v4 treatment) and all figure advances.
+
+### Evidence
+
+All 351 mapped characters, canonical compositions, mark stacks, kerning,
+contour integrity and line clearance pass. All 1,440 clocks keep their
+2,894-unit advance. TTF, OTF, WOFF2 and UFO rebuild byte-identically. The 17px
+quarter-pixel counter minima hold in both polarities; `o` opens from 23 to
+24 px². No ink collisions occur in any of the 3,844 ASCII letter and figure
+pairs. FontBakery matches v4: 65 PASS, three WARN and the pinned-tool-version
+FAIL.
+
+[`review_v5.py`](../scripts/fonts/exciting_lilt/review_v5.py) asserts each
+change and writes the [measurements](../fonts/exciting-lilt/drawing-review-v5.json),
+[v4/v5 word comparison](../fonts/exciting-lilt/drawing-review-v5.png),
+[700px details](../fonts/exciting-lilt/terminal-detail-v5.png),
+[64 native renders](../fonts/exciting-lilt/coherence-at-size-v5.png) and the
+[5× view of the 17px pixels](../fonts/exciting-lilt/reading-floor-v5.png).
+`review_v4.py` now targets the archived v4 binaries and reproduces its six
+artifacts byte for byte. Owner preference, physical-device review,
+native-language polish and production hinting remain open.

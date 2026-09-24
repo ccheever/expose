@@ -19,8 +19,9 @@ from review_v2 import kerning_xml, sections, widths, render_harness
 from review_v3 import glyph, text, credit
 from validate import shape
 
-OUT=proof.OUT
-FONTS={'v3':proof.V3,'v4':proof.LILT}
+# Historical: targets the preserved v4 binaries now that v5 is current.
+OUT=proof.OUT/'versions/v4'
+FONTS={'v3':proof.V3,'v4':proof.V4}
 
 
 def sha(path):
@@ -114,7 +115,7 @@ def measure():
         assert len(list(glyph(after,char).contours))==count,char
     rotated=glyph(after,'n').transform(-1,0,0,-1,632,548)
     assert abs(pathops.op(rotated,glyph(after,'u'),pathops.PathOp.XOR).area)>1000
-    run=shape(proof.LILT.read_bytes(),'an')
+    run=shape(proof.V4.read_bytes(),'an')
     report['a_spacing']={'right_sidebearing':after['hmtx']['a'][0]-glyph(after,'a').bounds[2],
                          'an_horizontal_ink_gap':run[0][1]+glyph(after,'n').bounds[0]-glyph(after,'a').bounds[2]}
     assert report['a_spacing']['right_sidebearing']==36
@@ -155,10 +156,10 @@ def measure():
 
 def comparison():
     im=Image.new('RGB',(2000,1890),proof.PAPER);d=ImageDraw.Draw(im)
-    text(im,55,64,'Exciting Lilt / drawing review 04',34,'lilt')
+    text(im,55,64,'Exciting Lilt / drawing review 04',34,'v4')
     text(im,55,110,'The same terminal language, in every direction. More even colour through words.',23)
     d.line((1000,148,1000,1650),fill='#cbd1c1',width=1)
-    for x,face,label in [(55,'v3','V3 / PRESERVED'),(1055,'lilt','V4 / TERMINALS AND COLOUR')]:
+    for x,face,label in [(55,'v3','V3 / PRESERVED'),(1055,'v4','V4 / TERMINALS AND COLOUR')]:
         text(im,x,176,label,16,weight=600)
         for y,size,s in [(308,112,'E F L T Z I'),(432,106,'v w x y k'),(558,100,'A V W X Y K'),
                          (698,112,'17:41  25'),(818,89,'Hello, little.'),
@@ -177,7 +178,7 @@ def comparison():
 
 def details():
     im=Image.new('RGB',(2500,2190),proof.PAPER)
-    for x,face,label in [(55,'v3','V3 / PRESERVED'),(1305,'lilt','V4 / FITTED ENDS AND FULLER STRAIGHTS')]:
+    for x,face,label in [(55,'v3','V3 / PRESERVED'),(1305,'v4','V4 / FITTED ENDS AND FULLER STRAIGHTS')]:
         text(im,x,54,label,18,weight=600)
         text(im,x,635,'Tv',700,face)
         text(im,x,1265,'gx',700,face)

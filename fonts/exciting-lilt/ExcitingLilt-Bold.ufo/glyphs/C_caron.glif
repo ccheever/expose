@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <glyph name="Ccaron" format="2">
-  <advance width="722"/>
+  <advance width="740"/>
   <unicode hex="010C"/>
   <outline>
     <component base="C"/>
-    <component base="uni030C" xOffset="361.0" yOffset="786.0"/>
+    <component base="uni030C" xOffset="370.0" yOffset="786.0"/>
   </outline>
 </glyph>

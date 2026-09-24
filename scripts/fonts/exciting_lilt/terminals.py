@@ -110,3 +110,98 @@ def finish(path,ends):
         pen.closePath()
     assert found==specs.keys(),('missing authored cuts',specs.keys()-found)
     return output
+
+
+def _param_at_length(points,target,from_end=False):
+    """Bisection for the parameter whose arc length from the chosen end is target."""
+    total=length(points)
+    if target>=total*.9: return .1 if from_end else .9
+    lo,hi=0.,1.
+    for _ in range(30):
+        mid=(lo+hi)/2
+        piece=portion(points,mid,1) if from_end else portion(points,0,mid)
+        if (length(piece)<target)==(not from_end): lo=mid
+        else: hi=mid
+    return (lo+hi)/2
+
+
+# @ref LLP 0159#lilt-v5-curved-ends-punctuation-and-capital-rhythm — long flares for curved exits
+def flare(path,cuts,radius=7,crown=2.5):
+    """cuts = [(A, B, spread_at_A, spread_at_B), ...] on straight authored cuts.
+
+    Curved exits cannot take the upright terminal: trimming a curving stroke
+    and re-entering along its tangent leaves a barb on the concave side. Here
+    the cut's corners slide outward along the cut and the adjoining curves keep
+    their own far ends and handles, so the swell is spread over the whole
+    approach curve. The face gets the uprights' shallow crown and small round
+    corners. Nothing is selected by angle; every cut is named in build.py.
+    """
+    specs={frozenset((a,b)):(a,b,fa,fb) for a,b,fa,fb in cuts}
+    found=set();recording=RecordingPen();path.draw(recording)
+    contours=[];segments=[];cursor=None;start=None
+    for op,points in recording.value:
+        if op=='moveTo':
+            start=cursor=points[0];segments=[]
+        elif op in ('lineTo','curveTo','qCurveTo'):
+            segments.append([cursor,*points]);cursor=points[-1]
+        elif op=='closePath':
+            if cursor!=start: segments.append([cursor,start])
+            contours.append(segments)
+        else: raise ValueError(op)
+    output=pathops.Path();pen=output.getPen()
+    for segments in contours:
+        segments=[list(s) for s in segments]
+        plan={}
+        for i,pts in enumerate(segments):
+            key=frozenset((pts[0],pts[-1]))
+            if len(pts)!=2 or key not in specs: continue
+            assert key not in found,('repeated cut',key)
+            found.add(key)
+            a,b,fa,fb=specs[key]
+            s,e=pts[0],pts[1]
+            fs,fe=(fa,fb) if s==a else (fb,fa)
+            u=unit(sub(e,s))
+            s2=sub(s,mul(u,fs));e2=add(e,mul(u,fe))
+            prev=segments[i-1];nxt=segments[(i+1)%len(segments)]
+            ds=sub(s2,s);de=sub(e2,e)
+            if len(prev)==4: prev[2]=add(prev[2],ds)
+            prev[-1]=s2
+            if len(nxt)==4: nxt[1]=add(nxt[1],de)
+            nxt[0]=e2
+            segments[i]=[s2,e2]
+            plan[i]=u
+        commands=[]
+        n=len(segments)
+        # Trim neighbours for round corners after every endpoint has moved.
+        trimmed=[list(s) for s in segments]
+        for i,u in plan.items():
+            p,q=(i-1)%n,(i+1)%n
+            tp=_param_at_length(trimmed[p],radius,from_end=True)
+            tq=_param_at_length(trimmed[q],radius)
+            trimmed[p]=portion(trimmed[p],0,tp) if len(trimmed[p])>2 else [trimmed[p][0],add(trimmed[p][0],mul(sub(trimmed[p][1],trimmed[p][0]),tp))]
+            trimmed[q]=portion(trimmed[q],tq,1) if len(trimmed[q])>2 else [add(trimmed[q][0],mul(sub(trimmed[q][1],trimmed[q][0]),tq)),trimmed[q][1]]
+        for i,pts in enumerate(trimmed):
+            if i not in plan:
+                commands.append((['','','lineTo','qCurveTo','curveTo'][len(pts)],tuple(pts[1:])))
+                continue
+            u=plan[i];s2,e2=segments[i]
+            before=trimmed[(i-1)%n];after=trimmed[(i+1)%n]
+            p0=before[-1];q0=after[0]
+            tin=unit(sub(before[-1],before[-2]));tout=unit(sub(after[1],after[0]))
+            normal=(-u[1],u[0])
+            body=add(sub(before[0],s2),sub(after[-1],e2))
+            if normal[0]*body[0]+normal[1]*body[1]>0: normal=mul(normal,-1)
+            c0=add(s2,mul(u,radius));c1=sub(e2,mul(u,radius))
+            span=math.dist(c0,c1)
+            k=.5523
+            commands.extend([
+                ('curveTo',(add(p0,mul(tin,radius*k)),sub(c0,mul(u,radius*k)),c0)),
+                ('curveTo',(add(add(c0,mul(u,span/3)),mul(normal,crown*4/3)),
+                            add(sub(c1,mul(u,span/3)),mul(normal,crown*4/3)),c1)),
+                ('curveTo',(add(c1,mul(u,radius*k)),sub(q0,mul(tout,radius*k)),q0)),
+            ])
+        pen.moveTo(commands[-1][1][-1])
+        for op,pts in commands: getattr(pen,op)(*pts)
+        pen.closePath()
+    assert found==specs.keys(),('missing authored cuts',specs.keys()-found)
+    return output
