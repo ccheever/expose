@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni1F14" format="2">
+  <advance width="514"/>
+  <unicode hex="1F14"/>
+  <note>
+Breathing and acute/grave share a horizontal level; separate component anchors keep the signs distinct.
+</note>
+  <anchor x="213" y="0" name="bottom"/>
+  <anchor x="436" y="821" name="top"/>
+  <outline>
+    <component base="epsilon"/>
+    <component base="uni0313" xOffset="285" yOffset="601"/>
+    <component base="acutecomb" xOffset="441" yOffset="601"/>
+  </outline>
+</glyph>

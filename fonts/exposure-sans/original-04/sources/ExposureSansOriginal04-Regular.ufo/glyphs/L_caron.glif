@@ -1,0 +1,44 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="Lcaron" format="2">
+  <advance width="660"/>
+  <unicode hex="013D"/>
+  <anchor x="273" y="985" name="top"/>
+  <anchor x="273" y="0" name="bottom"/>
+  <anchor x="377" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="76" y="0" type="curve"/>
+      <point x="226" y="0"/>
+      <point x="375" y="0"/>
+      <point x="525" y="0" type="curve"/>
+      <point x="525" y="24"/>
+      <point x="525" y="49"/>
+      <point x="525" y="73" type="curve"/>
+      <point x="404" y="73"/>
+      <point x="283" y="73"/>
+      <point x="162" y="73" type="curve"/>
+      <point x="162" y="285"/>
+      <point x="162" y="498"/>
+      <point x="162" y="710" type="curve"/>
+      <point x="133" y="710"/>
+      <point x="105" y="710"/>
+      <point x="76" y="710" type="curve"/>
+      <point x="76" y="473"/>
+      <point x="76" y="237"/>
+    </contour>
+    <contour>
+      <point x="553" y="588" type="curve"/>
+      <point x="565" y="588"/>
+      <point x="576" y="588"/>
+      <point x="588" y="588" type="curve"/>
+      <point x="602" y="637"/>
+      <point x="617" y="686"/>
+      <point x="632" y="735" type="curve"/>
+      <point x="613" y="735"/>
+      <point x="595" y="735"/>
+      <point x="576" y="735" type="curve"/>
+      <point x="568" y="686"/>
+      <point x="561" y="637"/>
+    </contour>
+  </outline>
+</glyph>

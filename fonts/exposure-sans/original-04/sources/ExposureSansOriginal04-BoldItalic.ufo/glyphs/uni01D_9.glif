@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni01D9" format="2">
+  <advance width="728"/>
+  <unicode hex="01D9"/>
+  <anchor x="320" y="0" name="bottom"/>
+  <anchor x="426" y="8" name="ogonek"/>
+  <anchor x="715" y="649" name="horn"/>
+  <anchor x="653" y="849" name="top_right"/>
+  <anchor x="303" y="849" name="top_left"/>
+  <anchor x="522" y="1143" name="top"/>
+  <outline>
+    <component base="Udieresis"/>
+    <component base="uni030C" xOffset="527" yOffset="923"/>
+  </outline>
+</glyph>

@@ -1,0 +1,3384 @@
+{
+  "styles": {
+    "Regular": {
+      "status": "PASS",
+      "mapped_characters": 1093,
+      "glyphs": 1111,
+      "formats": [
+        "TTF",
+        "OTF",
+        "WOFF2"
+      ],
+      "normalization_pairs": 728,
+      "mark_stacks": "PASS",
+      "tabular_clock_times": 1440,
+      "tabular_pair_combinations": 169,
+      "kerning_and_alternates": "PASS",
+      "contours_and_line_clearance": "PASS",
+      "sha256": "a39e62814ee2aeabf6dbe53a80cee1a4a8d0d205d13c7393e766670c900a2265",
+      "vietnamese_vowel_tone_forms": 144,
+      "script_tests": "Vietnamese NFC/NFD, modern/polytonic Greek, Cyrillic 0400–045F plus Ukrainian Ghe; italic SRB/MKD locl"
+    },
+    "Medium": {
+      "status": "PASS",
+      "mapped_characters": 1093,
+      "glyphs": 1111,
+      "formats": [
+        "TTF",
+        "OTF",
+        "WOFF2"
+      ],
+      "normalization_pairs": 728,
+      "mark_stacks": "PASS",
+      "tabular_clock_times": 1440,
+      "tabular_pair_combinations": 169,
+      "kerning_and_alternates": "PASS",
+      "contours_and_line_clearance": "PASS",
+      "sha256": "54bcf9d67537ef9ece7cab8888c6059711897391f362d1a0c506c7a1fcbfc76b",
+      "vietnamese_vowel_tone_forms": 144,
+      "script_tests": "Vietnamese NFC/NFD, modern/polytonic Greek, Cyrillic 0400–045F plus Ukrainian Ghe; italic SRB/MKD locl"
+    },
+    "Semibold": {
+      "status": "PASS",
+      "mapped_characters": 1093,
+      "glyphs": 1111,
+      "formats": [
+        "TTF",
+        "OTF",
+        "WOFF2"
+      ],
+      "normalization_pairs": 728,
+      "mark_stacks": "PASS",
+      "tabular_clock_times": 1440,
+      "tabular_pair_combinations": 169,
+      "kerning_and_alternates": "PASS",
+      "contours_and_line_clearance": "PASS",
+      "sha256": "0fb462b6b0a740f665f0aeb74e3a11bbedb21db0b959f8c7d83aeb84a771891f",
+      "vietnamese_vowel_tone_forms": 144,
+      "script_tests": "Vietnamese NFC/NFD, modern/polytonic Greek, Cyrillic 0400–045F plus Ukrainian Ghe; italic SRB/MKD locl"
+    },
+    "Bold": {
+      "status": "PASS",
+      "mapped_characters": 1093,
+      "glyphs": 1111,
+      "formats": [
+        "TTF",
+        "OTF",
+        "WOFF2"
+      ],
+      "normalization_pairs": 728,
+      "mark_stacks": "PASS",
+      "tabular_clock_times": 1440,
+      "tabular_pair_combinations": 169,
+      "kerning_and_alternates": "PASS",
+      "contours_and_line_clearance": "PASS",
+      "sha256": "fe899921034f5a76e340a1115d7d9972528dd0d845c87fae06480224c3e4f42f",
+      "vietnamese_vowel_tone_forms": 144,
+      "script_tests": "Vietnamese NFC/NFD, modern/polytonic Greek, Cyrillic 0400–045F plus Ukrainian Ghe; italic SRB/MKD locl"
+    },
+    "Italic": {
+      "status": "PASS",
+      "mapped_characters": 1093,
+      "glyphs": 1131,
+      "formats": [
+        "TTF",
+        "OTF",
+        "WOFF2"
+      ],
+      "normalization_pairs": 728,
+      "mark_stacks": "PASS",
+      "tabular_clock_times": 1440,
+      "tabular_pair_combinations": 169,
+      "kerning_and_alternates": "PASS",
+      "contours_and_line_clearance": "PASS",
+      "sha256": "a776119d844e8ed726c24236d673d1f25fefd9e6aae4f9dd15393e071d63030f",
+      "vietnamese_vowel_tone_forms": 144,
+      "script_tests": "Vietnamese NFC/NFD, modern/polytonic Greek, Cyrillic 0400–045F plus Ukrainian Ghe; italic SRB/MKD locl"
+    },
+    "MediumItalic": {
+      "status": "PASS",
+      "mapped_characters": 1093,
+      "glyphs": 1131,
+      "formats": [
+        "TTF",
+        "OTF",
+        "WOFF2"
+      ],
+      "normalization_pairs": 728,
+      "mark_stacks": "PASS",
+      "tabular_clock_times": 1440,
+      "tabular_pair_combinations": 169,
+      "kerning_and_alternates": "PASS",
+      "contours_and_line_clearance": "PASS",
+      "sha256": "561670bf45840a3733190f84a534e2b22fc81e9b94b7919678d92751f56dabb9",
+      "vietnamese_vowel_tone_forms": 144,
+      "script_tests": "Vietnamese NFC/NFD, modern/polytonic Greek, Cyrillic 0400–045F plus Ukrainian Ghe; italic SRB/MKD locl"
+    },
+    "SemiboldItalic": {
+      "status": "PASS",
+      "mapped_characters": 1093,
+      "glyphs": 1131,
+      "formats": [
+        "TTF",
+        "OTF",
+        "WOFF2"
+      ],
+      "normalization_pairs": 728,
+      "mark_stacks": "PASS",
+      "tabular_clock_times": 1440,
+      "tabular_pair_combinations": 169,
+      "kerning_and_alternates": "PASS",
+      "contours_and_line_clearance": "PASS",
+      "sha256": "7b68e1bb60791df45f79ec08c32698bb0d78961c06c17fc015e5ccbb645c0932",
+      "vietnamese_vowel_tone_forms": 144,
+      "script_tests": "Vietnamese NFC/NFD, modern/polytonic Greek, Cyrillic 0400–045F plus Ukrainian Ghe; italic SRB/MKD locl"
+    },
+    "BoldItalic": {
+      "status": "PASS",
+      "mapped_characters": 1093,
+      "glyphs": 1131,
+      "formats": [
+        "TTF",
+        "OTF",
+        "WOFF2"
+      ],
+      "normalization_pairs": 728,
+      "mark_stacks": "PASS",
+      "tabular_clock_times": 1440,
+      "tabular_pair_combinations": 169,
+      "kerning_and_alternates": "PASS",
+      "contours_and_line_clearance": "PASS",
+      "sha256": "2d45d4bc67637015e350c11c1c454b56656bc5c458abd54cc31dcbf72dac1362",
+      "vietnamese_vowel_tone_forms": 144,
+      "script_tests": "Vietnamese NFC/NFD, modern/polytonic Greek, Cyrillic 0400–045F plus Ukrainian Ghe; italic SRB/MKD locl"
+    }
+  },
+  "small_size_counters": {
+    "status": "PASS",
+    "raster_jobs": 12288,
+    "criterion": "Each vector-defined counter retains >=0.5 px² of weighted background and a pixel with >=50% background (>=25% pixel/counter overlap).",
+    "sizes_px": [
+      12,
+      14,
+      16,
+      20
+    ],
+    "origins_px": [
+      0,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "polarities": [
+      "dark",
+      "light"
+    ],
+    "minimum_counter_areas_px2": {
+      "Regular": {
+        "12": {
+          "o": {
+            "counter": {
+              "white_area_px2": 12.334,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 3.659,
+              "brightest_background_fraction": 0.953
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 4.123,
+              "brightest_background_fraction": 0.984
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 7.537,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 9.1,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 6.196,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 8.136,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 11.727,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 6.561,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.849,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 7.825,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 6.957,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 2.841,
+              "brightest_background_fraction": 0.875
+            },
+            "second": {
+              "white_area_px2": 3.88,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 4.838,
+              "brightest_background_fraction": 0.969
+            },
+            "second": {
+              "white_area_px2": 4.617,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 4.004,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 7.877,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "14": {
+          "o": {
+            "counter": {
+              "white_area_px2": 17.14,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 5.596,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 5.664,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 10.524,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 13.736,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 8.656,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 11.897,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 16.569,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 9.457,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 11.229,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 10.623,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 10.025,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 4.358,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 5.793,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 6.991,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.323,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 6.178,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 11.163,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "16": {
+          "o": {
+            "counter": {
+              "white_area_px2": 22.815,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 7.811,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 8.061,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 15.15,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 18.54,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 12.152,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 15.404,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 22.008,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 12.938,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 15.205,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 14.979,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 13.55,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 5.937,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 8.009,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 9.807,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 10.105,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 8.797,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 14.739,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "20": {
+          "o": {
+            "counter": {
+              "white_area_px2": 36.477,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 12.511,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 13.445,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 23.831,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 29.729,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 19.523,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 25.498,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 35.066,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 21.007,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 24.682,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 24.15,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 22.061,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 10.11,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 13.587,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 16.15,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 16.026,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 13.713,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 24.322,
+              "brightest_background_fraction": 1
+            }
+          }
+        }
+      },
+      "Medium": {
+        "12": {
+          "o": {
+            "counter": {
+              "white_area_px2": 10.387,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 3.11,
+              "brightest_background_fraction": 0.875
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 3.125,
+              "brightest_background_fraction": 0.906
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 6.526,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 8.211,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 5.223,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.03,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 10.12,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 5.781,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 6.851,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 6.525,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 6.07,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 2.568,
+              "brightest_background_fraction": 0.875
+            },
+            "second": {
+              "white_area_px2": 3.441,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 4.007,
+              "brightest_background_fraction": 0.875
+            },
+            "second": {
+              "white_area_px2": 4.122,
+              "brightest_background_fraction": 0.969
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 3.424,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 7.342,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "14": {
+          "o": {
+            "counter": {
+              "white_area_px2": 14.539,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 4.759,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 4.702,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 8.894,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 12.055,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 7.273,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 9.901,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 14.432,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 8.365,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 10.101,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 9.316,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 8.944,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 3.471,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 4.915,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 5.63,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 5.493,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 4.655,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 10.35,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "16": {
+          "o": {
+            "counter": {
+              "white_area_px2": 19.442,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 6.677,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 6.253,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 12.153,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 16.102,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 9.973,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 13.457,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 19.091,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 11.225,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 13.442,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 12.105,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 11.804,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 5.012,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.1,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 7.391,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.885,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 6.693,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 13.885,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "20": {
+          "o": {
+            "counter": {
+              "white_area_px2": 32.015,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 11.253,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 10.558,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 20.57,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 26.43,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 16.275,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 21.912,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 31.183,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 18.486,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 22.018,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 20.392,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 19.593,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 8.528,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 11.544,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 12.85,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 13.013,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 11.225,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 22.901,
+              "brightest_background_fraction": 1
+            }
+          }
+        }
+      },
+      "Semibold": {
+        "12": {
+          "o": {
+            "counter": {
+              "white_area_px2": 8.547,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 2.894,
+              "brightest_background_fraction": 0.875
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 2.407,
+              "brightest_background_fraction": 0.827
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 5.609,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.293,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 4.066,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 5.899,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 8.759,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 5.201,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 5.959,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 5.247,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 5.304,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 2.006,
+              "brightest_background_fraction": 0.875
+            },
+            "second": {
+              "white_area_px2": 2.816,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 3.143,
+              "brightest_background_fraction": 0.827
+            },
+            "second": {
+              "white_area_px2": 2.949,
+              "brightest_background_fraction": 0.749
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 2.804,
+              "brightest_background_fraction": 0.875
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 6.889,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "14": {
+          "o": {
+            "counter": {
+              "white_area_px2": 12.397,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 4.012,
+              "brightest_background_fraction": 0.969
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 3.396,
+              "brightest_background_fraction": 0.937
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 7.675,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 10.189,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 6.043,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 8.404,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 12.33,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 7.081,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 9.403,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 7.952,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.86,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 2.731,
+              "brightest_background_fraction": 0.875
+            },
+            "second": {
+              "white_area_px2": 3.84,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 4.518,
+              "brightest_background_fraction": 0.984
+            },
+            "second": {
+              "white_area_px2": 4.36,
+              "brightest_background_fraction": 0.969
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 3.671,
+              "brightest_background_fraction": 0.875
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 9.63,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "16": {
+          "o": {
+            "counter": {
+              "white_area_px2": 16.42,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 5.48,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 4.909,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 10.357,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 14.185,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 8.016,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 11.409,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 16.77,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 10.233,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 11.9,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 10.443,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 10.446,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 3.819,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 5.981,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 5.741,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 5.738,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 5.042,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 13.213,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "20": {
+          "o": {
+            "counter": {
+              "white_area_px2": 26.596,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 9.592,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 7.909,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 17.376,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 23.539,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 13.477,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 18.668,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 27.176,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 16.389,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 19.41,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 17.065,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 17.117,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 7.167,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 9.741,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 10.486,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 9.723,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 9.214,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 21.589,
+              "brightest_background_fraction": 1
+            }
+          }
+        }
+      },
+      "Bold": {
+        "12": {
+          "o": {
+            "counter": {
+              "white_area_px2": 7.194,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 2.578,
+              "brightest_background_fraction": 0.859
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 1.583,
+              "brightest_background_fraction": 0.671
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 4.069,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 6.61,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 3.283,
+              "brightest_background_fraction": 0.984
+            },
+            "second": {
+              "white_area_px2": 4.986,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 7.513,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 4.433,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 5.237,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 4.53,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 4.681,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 1.297,
+              "brightest_background_fraction": 0.749
+            },
+            "second": {
+              "white_area_px2": 2.291,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 1.789,
+              "brightest_background_fraction": 0.624
+            },
+            "second": {
+              "white_area_px2": 1.876,
+              "brightest_background_fraction": 0.624
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 1.727,
+              "brightest_background_fraction": 0.749
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 6.645,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "14": {
+          "o": {
+            "counter": {
+              "white_area_px2": 10.036,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 3.306,
+              "brightest_background_fraction": 0.875
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 2.576,
+              "brightest_background_fraction": 0.827
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 6.826,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 8.835,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 4.818,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 6.845,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 10.684,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 6.205,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.766,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 6.039,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 6.52,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 2.472,
+              "brightest_background_fraction": 0.875
+            },
+            "second": {
+              "white_area_px2": 3.427,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 3.183,
+              "brightest_background_fraction": 0.796
+            },
+            "second": {
+              "white_area_px2": 3.18,
+              "brightest_background_fraction": 0.749
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 2.859,
+              "brightest_background_fraction": 0.749
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 8.778,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "16": {
+          "o": {
+            "counter": {
+              "white_area_px2": 13.909,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 4.834,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 3.601,
+              "brightest_background_fraction": 0.953
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 8.766,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 12.028,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 6.575,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 9.585,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 14.522,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 8.569,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 10.636,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 8.554,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 9.083,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 3.255,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 4.852,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 4.539,
+              "brightest_background_fraction": 0.953
+            },
+            "second": {
+              "white_area_px2": 4.606,
+              "brightest_background_fraction": 0.969
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 4.061,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 12.477,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "20": {
+          "o": {
+            "counter": {
+              "white_area_px2": 22.408,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 8.299,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 5.901,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 14.177,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 19.694,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 10.932,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 15.695,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 23.179,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 14.254,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 17.392,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 14.323,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 14.986,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 5.875,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.939,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 7.054,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.266,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 6.569,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 19.898,
+              "brightest_background_fraction": 1
+            }
+          }
+        }
+      },
+      "Italic": {
+        "12": {
+          "o": {
+            "counter": {
+              "white_area_px2": 12.271,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 3.67,
+              "brightest_background_fraction": 0.953
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 2.968,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 7.656,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 9.364,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 6.253,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 8.048,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 11.928,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 5.739,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 6.46,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 7.706,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 6.952,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 2.78,
+              "brightest_background_fraction": 0.875
+            },
+            "second": {
+              "white_area_px2": 3.755,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 5.013,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 5.067,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 3.341,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 7.883,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "14": {
+          "o": {
+            "counter": {
+              "white_area_px2": 17.13,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 5.527,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 3.951,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 10.495,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 13.822,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 8.572,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 11.764,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 16.263,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 8.029,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 9.476,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 10.729,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 10.036,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 4.519,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 5.846,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 7.42,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.354,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 5.287,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 11.269,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "16": {
+          "o": {
+            "counter": {
+              "white_area_px2": 22.561,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 7.702,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 5.728,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 15.05,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 18.622,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 12.101,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 15.432,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 21.783,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 10.92,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 13.132,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 14.951,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 13.46,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 6.019,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 8.119,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 10.057,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 9.92,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 7.586,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 14.823,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "20": {
+          "o": {
+            "counter": {
+              "white_area_px2": 36.674,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 12.263,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 10.095,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 23.998,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 30.073,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 19.466,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 25.295,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 35.083,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 18.36,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 21.727,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 24.163,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 22.036,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 10.076,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 13.576,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 16.472,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 16.464,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 12.222,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 24.282,
+              "brightest_background_fraction": 1
+            }
+          }
+        }
+      },
+      "MediumItalic": {
+        "12": {
+          "o": {
+            "counter": {
+              "white_area_px2": 10.283,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 3.077,
+              "brightest_background_fraction": 0.875
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 2.222,
+              "brightest_background_fraction": 0.875
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 6.693,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 8.286,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 5.26,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 6.965,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 10.117,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 4.731,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 5.237,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 6.585,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 6.093,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 2.511,
+              "brightest_background_fraction": 0.859
+            },
+            "second": {
+              "white_area_px2": 3.391,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 4.019,
+              "brightest_background_fraction": 0.984
+            },
+            "second": {
+              "white_area_px2": 4.012,
+              "brightest_background_fraction": 0.984
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 2.742,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 7.291,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "14": {
+          "o": {
+            "counter": {
+              "white_area_px2": 14.511,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 4.73,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 3.022,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 9.01,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 12.098,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 7.186,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 9.879,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 14.32,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 6.846,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 8.342,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 9.355,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 8.959,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 3.447,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 4.906,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 5.586,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 5.848,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 3.88,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 10.639,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "16": {
+          "o": {
+            "counter": {
+              "white_area_px2": 19.555,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 6.581,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 4.261,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 12.149,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 16.13,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 9.951,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 13.298,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 19.124,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 9.41,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 11.21,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 12.13,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 11.91,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 5.003,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.167,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 8.027,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 8.031,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 5.616,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 13.874,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "20": {
+          "o": {
+            "counter": {
+              "white_area_px2": 31.628,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 11.09,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 7.783,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 20.528,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 26.417,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 16.28,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 21.729,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 31.188,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 15.84,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 19.22,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 20.272,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 19.4,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 8.614,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 11.664,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 13.383,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 13.228,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 10.062,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 22.643,
+              "brightest_background_fraction": 1
+            }
+          }
+        }
+      },
+      "SemiboldItalic": {
+        "12": {
+          "o": {
+            "counter": {
+              "white_area_px2": 8.688,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 2.847,
+              "brightest_background_fraction": 0.875
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 1.488,
+              "brightest_background_fraction": 0.875
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 5.54,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.38,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 4.11,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 5.963,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 8.644,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 3.918,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 4.581,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 5.141,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 5.333,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 2.018,
+              "brightest_background_fraction": 0.875
+            },
+            "second": {
+              "white_area_px2": 2.857,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 2.981,
+              "brightest_background_fraction": 0.827
+            },
+            "second": {
+              "white_area_px2": 3.021,
+              "brightest_background_fraction": 0.812
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 2.233,
+              "brightest_background_fraction": 0.875
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 6.862,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "14": {
+          "o": {
+            "counter": {
+              "white_area_px2": 12.399,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 4.021,
+              "brightest_background_fraction": 0.984
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 2.145,
+              "brightest_background_fraction": 0.969
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 7.802,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 10.41,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 6.123,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 8.34,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 12.717,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 5.543,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.298,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 7.878,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.85,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 2.805,
+              "brightest_background_fraction": 0.875
+            },
+            "second": {
+              "white_area_px2": 3.963,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 4.459,
+              "brightest_background_fraction": 0.984
+            },
+            "second": {
+              "white_area_px2": 4.411,
+              "brightest_background_fraction": 0.984
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 2.958,
+              "brightest_background_fraction": 0.875
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 9.818,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "16": {
+          "o": {
+            "counter": {
+              "white_area_px2": 16.316,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 5.432,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 3.379,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 10.335,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 14.303,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 8.049,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 11.458,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 16.628,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 8.047,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 9.959,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 10.373,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 10.373,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 3.8,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 5.992,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 6.13,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 6.133,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 4.177,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 13.022,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "20": {
+          "o": {
+            "counter": {
+              "white_area_px2": 26.654,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 9.318,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 6.477,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 17.354,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 23.446,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 13.466,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 18.872,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 27.231,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 13.997,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 16.844,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 17.138,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 17.189,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 7.182,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 9.814,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 10.116,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 10.299,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 7.87,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 21.213,
+              "brightest_background_fraction": 1
+            }
+          }
+        }
+      },
+      "BoldItalic": {
+        "12": {
+          "o": {
+            "counter": {
+              "white_area_px2": 7.1,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 2.552,
+              "brightest_background_fraction": 0.859
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 1.053,
+              "brightest_background_fraction": 0.655
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 4.16,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 6.577,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 3.254,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 5.015,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 7.487,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 3.172,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 3.939,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 4.358,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 4.576,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 1.327,
+              "brightest_background_fraction": 0.749
+            },
+            "second": {
+              "white_area_px2": 2.291,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 2.062,
+              "brightest_background_fraction": 0.718
+            },
+            "second": {
+              "white_area_px2": 2.089,
+              "brightest_background_fraction": 0.718
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 1.283,
+              "brightest_background_fraction": 0.749
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 6.526,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "14": {
+          "o": {
+            "counter": {
+              "white_area_px2": 10.021,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 3.25,
+              "brightest_background_fraction": 0.875
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 1.658,
+              "brightest_background_fraction": 0.937
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 6.877,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 8.926,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 4.882,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 6.95,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 10.681,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 4.62,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 6.074,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 6.123,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 6.498,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 2.396,
+              "brightest_background_fraction": 0.875
+            },
+            "second": {
+              "white_area_px2": 3.359,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 3.198,
+              "brightest_background_fraction": 0.812
+            },
+            "second": {
+              "white_area_px2": 3.24,
+              "brightest_background_fraction": 0.843
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 2.222,
+              "brightest_background_fraction": 0.749
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 9.034,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "16": {
+          "o": {
+            "counter": {
+              "white_area_px2": 13.737,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 4.752,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 2.46,
+              "brightest_background_fraction": 0.984
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 8.693,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 12.008,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 6.615,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 9.363,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 14.675,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 6.855,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 8.514,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 8.572,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 9.039,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 3.208,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 4.95,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 4.614,
+              "brightest_background_fraction": 0.953
+            },
+            "second": {
+              "white_area_px2": 4.621,
+              "brightest_background_fraction": 0.984
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 3.218,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 12.323,
+              "brightest_background_fraction": 1
+            }
+          }
+        },
+        "20": {
+          "o": {
+            "counter": {
+              "white_area_px2": 22.575,
+              "brightest_background_fraction": 1
+            }
+          },
+          "e": {
+            "counter": {
+              "white_area_px2": 8.18,
+              "brightest_background_fraction": 1
+            }
+          },
+          "A": {
+            "counter": {
+              "white_area_px2": 4.869,
+              "brightest_background_fraction": 1
+            }
+          },
+          "B": {
+            "first": {
+              "white_area_px2": 14.387,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 19.804,
+              "brightest_background_fraction": 1
+            }
+          },
+          "8": {
+            "first": {
+              "white_area_px2": 10.953,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 15.59,
+              "brightest_background_fraction": 1
+            }
+          },
+          "α": {
+            "counter": {
+              "white_area_px2": 23.551,
+              "brightest_background_fraction": 1
+            }
+          },
+          "β": {
+            "first": {
+              "white_area_px2": 11.887,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 14.541,
+              "brightest_background_fraction": 1
+            }
+          },
+          "θ": {
+            "first": {
+              "white_area_px2": 14.155,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 14.811,
+              "brightest_background_fraction": 1
+            }
+          },
+          "в": {
+            "first": {
+              "white_area_px2": 5.911,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.928,
+              "brightest_background_fraction": 1
+            }
+          },
+          "ф": {
+            "first": {
+              "white_area_px2": 7.686,
+              "brightest_background_fraction": 1
+            },
+            "second": {
+              "white_area_px2": 7.761,
+              "brightest_background_fraction": 1
+            }
+          },
+          "я": {
+            "counter": {
+              "white_area_px2": 5.767,
+              "brightest_background_fraction": 1
+            }
+          },
+          "@": {
+            "counter": {
+              "white_area_px2": 19.999,
+              "brightest_background_fraction": 1
+            }
+          }
+        }
+      }
+    },
+    "half_coverage_topology_diagnostics": {
+      "nonclosed_or_ambiguous_samples": 748,
+      "note": "Thin antialiased borders can connect counters to outside at this threshold; geometry-guided background measurement decides survival."
+    },
+    "harness_sha256": "84b3fbc9d7db230ad096b77941fc7f6ed43cbde89774362d4922fe6e322472b3"
+  },
+  "variable": {
+    "Variable": {
+      "status": "PASS",
+      "axis": "wght 400–700",
+      "contour_weights": [
+        400,
+        425,
+        450,
+        475,
+        500,
+        525,
+        550,
+        575,
+        600,
+        625,
+        650,
+        675,
+        700
+      ],
+      "advances": "HVAR",
+      "kerning": "variable GPOS",
+      "line_metrics": "hhea and typo 953 / -237 / 0, 1.190em; V2 is 1.1904297em"
+    },
+    "Italic-Variable": {
+      "status": "PASS",
+      "axis": "wght 400–700",
+      "contour_weights": [
+        400,
+        425,
+        450,
+        475,
+        500,
+        525,
+        550,
+        575,
+        600,
+        625,
+        650,
+        675,
+        700
+      ],
+      "advances": "HVAR",
+      "kerning": "variable GPOS",
+      "line_metrics": "hhea and typo 953 / -237 / 0, 1.190em; V2 is 1.1904297em"
+    }
+  },
+  "reproducibility": "PASS: all 28 binaries rebuild byte for byte; four authoritative UFO masters and two designspaces remain unchanged.",
+  "limits": "Original candidate, not a measured human reading study or product promotion. Vietnamese, modern/polytonic Greek and the documented Cyrillic set are included. No opsz axis; coverage is not the entire V2 inventory."
+}

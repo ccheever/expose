@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="etatonos" format="2">
+  <advance width="612"/>
+  <unicode hex="03AE"/>
+  <anchor x="262" y="0" name="bottom"/>
+  <anchor x="407" y="821" name="top"/>
+  <outline>
+    <component base="eta"/>
+    <component base="acutecomb" xOffset="412" yOffset="601"/>
+  </outline>
+</glyph>

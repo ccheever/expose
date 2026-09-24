@@ -1,0 +1,26 @@
+{
+  "ttf": {
+    "(not finished)": 0,
+    "FAIL": 8,
+    "INFO": 20,
+    "PASS": 490,
+    "SKIP": 248,
+    "WARN": 20
+  },
+  "otf": {
+    "(not finished)": 0,
+    "FAIL": 8,
+    "INFO": 20,
+    "PASS": 418,
+    "SKIP": 332,
+    "WARN": 8
+  },
+  "variable": {
+    "(not finished)": 0,
+    "FAIL": 2,
+    "INFO": 4,
+    "PASS": 154,
+    "SKIP": 41,
+    "WARN": 3
+  }
+}

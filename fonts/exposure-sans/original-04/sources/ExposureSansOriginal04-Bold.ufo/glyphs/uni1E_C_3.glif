@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni1EC3" format="2">
+  <advance width="599"/>
+  <unicode hex="1EC3"/>
+  <anchor x="300" y="0" name="bottom"/>
+  <anchor x="398" y="8" name="ogonek"/>
+  <anchor x="483" y="685" name="top_right"/>
+  <anchor x="133" y="685" name="top_left"/>
+  <anchor x="483" y="870" name="top"/>
+  <outline>
+    <component base="ecircumflex"/>
+    <component base="hookabovecomb" xOffset="483" yOffset="685"/>
+  </outline>
+</glyph>

@@ -1,0 +1,30 @@
+{
+  "Regular": {
+    "status": "PASS",
+    "glyphs": 1111,
+    "detached_accent_composites_checked": 573,
+    "integer_points_anchors_advances_component_positions": true,
+    "compatible_weight_endpoints": true
+  },
+  "Bold": {
+    "status": "PASS",
+    "glyphs": 1111,
+    "detached_accent_composites_checked": 573,
+    "integer_points_anchors_advances_component_positions": true,
+    "compatible_weight_endpoints": true
+  },
+  "Italic": {
+    "status": "PASS",
+    "glyphs": 1131,
+    "detached_accent_composites_checked": 577,
+    "integer_points_anchors_advances_component_positions": true,
+    "compatible_weight_endpoints": true
+  },
+  "Bold Italic": {
+    "status": "PASS",
+    "glyphs": 1131,
+    "detached_accent_composites_checked": 577,
+    "integer_points_anchors_advances_component_positions": true,
+    "compatible_weight_endpoints": true
+  }
+}

@@ -5,7 +5,7 @@
 **Systems:** Typography, System UI, Compositor
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Revised:** 2026-09-14
+**Revised:** 2026-09-24
 **Related:** LLP 0006, LLP 0058, LLP 0093, LLP 0094, LLP 0096, LLP 0157, LLP 0158, LLP 0159, LLP 0160
 
 ## Attribution
@@ -700,8 +700,8 @@ font promotion is claimed by this candidate delivery.
 
 **2026-09-14 — scope:** the owner requested a focused Bold revision and then
 explicitly included Vietnamese, Greek, Cyrillic and italic in this delivery.
-[Original 03](../fonts/exposure-sans/original-03/README.md) is the current
-original-drawing candidate. Original 02 remains the baseline; Original 01 is
+[Original 03](../fonts/exposure-sans/original-03/README.md) was the current
+original-drawing candidate until Original 04 (below). Original 02 remains its baseline; Original 01 is
 superseded. The embedded product font remains the Inter-derived V2, credited
 under LLP 0158. This revision does not accept this RFC or promote a system font.
 
@@ -766,6 +766,58 @@ not device photographs. A physical-device photo pass, native-reader review
 and an explicit promotion decision remain before treating this original
 family as the system font. The reproducible font milestone is separately
 reviewable through the specimen, language proofs and editable source package.
+
+### Original 04 heavy-master and spacing corrections
+
+**2026-09-24 — owner-requested review.** The owner asked for a fresh look at
+the face as a set, glyph by glyph and in common usage, and a new version
+based on what should be different, keeping Original 03.
+[Original 04](../fonts/exposure-sans/original-04/README.md) is now the current
+original-drawing candidate; Original 03 is preserved unchanged beside it. V2
+remains embedded. The drawing, proportions, coverage, styles and line metrics
+are 03's. Three measured problems are corrected.
+
+**Heavy-master diagonals.** The Bold and Bold Italic masters kept their
+diagonal strokes at or below Regular width while stems grew from 86 to 144
+units. Measured perpendicular to the stroke, the Bold N diagonal was 0.47 of a
+stem (Regular 0.96, V2 Bold 0.86, SF Bold 0.72–0.91 across comparable
+strokes). Because Medium and Semibold interpolate, every weight above Regular
+had diagonals that lightened as the stems got heavier. In 04 the straight
+diagonals of N, M, K, k, z, Z, 2, 7, the 1 flag and A, their Cyrillic, Greek
+and Latin relatives with separate outlines, the math operators, arrowheads,
+guillemets and superior flags move outward along their normals, with joins
+re-intersected and point structure untouched. Bold now measures 0.80–0.89 of a
+stem on those strokes, Semibold 0.81–0.92.
+
+**Heavy-master accents.** Acute, grave and double acute (and their combining
+forms) were byte-identical in the light and heavy masters of both styles, so
+about 200 composed letters carried Regular-weight marks in Bold. They now carry
+1.33× their Regular area, matching the other bold marks (dieresis 1.36×,
+tilde 1.45×). Eleven stacked Vietnamese and Greek composites slide their tone
+mark 8–11 units to keep their clearance; source checks find no above-accent
+collisions.
+
+**Open-sided spacing.** Against SF (text optical size) and V2, 03's stem and
+round letters sit 8–12 units tighter per side — an even, deliberate choice —
+but open and diagonal sides sat 15–38 units tighter (T 16 against SF 46; Bold
+A/V/X/Y at zero or below). 04 gives T, Z, A, V, W, X, Y, S, s, v, w, x, z and
+the open sides of C, E, F, K, L, P, k, f and t proportionate room; composed
+letters follow their bases. Kerned pairs open by half the added room
+(`KERN_KEEP`), unkerned pairs by all of it. Stem and round letters keep their
+exact spacing.
+
+The four 04 UFO masters are authoritative. They were derived once from 03 by
+[`derive_from_03.py`](../scripts/fonts/exposure_original_v4/derive_from_03.py),
+which records every stroke target, spacing change and mark move; the compiler
+and checks are 03's, renamed. Validation passes all 28 binaries, shaping,
+localized forms, marks, 1,440 tabular clocks, 26 variable instances,
+12,288 counter renders and a byte-for-byte rebuild. The heavier Bold A
+diagonals reduce its worst 12px counter from 1.85 to 1.58 px² (floor 0.5).
+FontBakery pass and warning counts equal 03's; the only failures are the
+pinned-tool-version check. The [measurements](../fonts/exposure-sans/original-04/comparison-03-04.json)
+and [native-renderer sheet](../fonts/exposure-sans/original-04/native-03-04.png)
+record the before/after. Not claimed: reading speed, device photographs,
+native-reader review or promotion.
 
 ## Relationship to other system fonts
 
