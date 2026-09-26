@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare Lilt v7/Sans 06 with Lilt v8/Sans 07 at identical sizes and roles.
+"""Compare Lilt v8/Sans 07 with Lilt v8/Sans 08 at identical sizes and roles.
 
 Run with the font-toolchain Python. These are HarfBuzz/FreeType compositions,
 not device screenshots; each family's own proof contains shipping-renderer
@@ -25,8 +25,8 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'fonts/pairing'
 FACES = {}
 for generation, number, lilt in [
-    ('before', '06', 'fonts/exciting-lilt/versions/v7/ExcitingLilt-Bold.ttf'),
-    ('after', '07', 'fonts/exciting-lilt/ExcitingLilt-Bold.ttf'),
+    ('before', '07', 'fonts/exciting-lilt/ExcitingLilt-Bold.ttf'),
+    ('after', '08', 'fonts/exciting-lilt/ExcitingLilt-Bold.ttf'),
 ]:
     FACES[f'{generation}-lilt'] = ROOT / lilt
     for style in ['Regular', 'Medium', 'Semibold', 'Bold']:
@@ -118,8 +118,8 @@ def proof(reverse):
     label(40, 25, 'One pair, one more drawing', 27, ink)
     label(40, 66, 'Matched text, sizes and roles. HarfBuzz + unhinted FreeType; zero added tracking.', 15)
     for index, (generation, description) in enumerate([
-        ('before', 'BEFORE  /  Lilt v7 + Exposure Sans Original 06'),
-        ('after', 'NEW CANDIDATES  /  Lilt v8 + Exposure Sans Original 07'),
+        ('before', 'BEFORE  /  Lilt v8 + Exposure Sans Original 07'),
+        ('after', 'NEW CANDIDATE  /  Lilt v8 + Exposure Sans Original 08'),
     ]):
         x = 40 + index * 710
         label(x, 110, description, 15, ink)
@@ -191,8 +191,8 @@ def main():
     manifest = {}
     for key, path in FACES.items():
         with TTFont(path) as font:
-            expected = (0.007 if key.endswith('lilt') else 0.006) if key.startswith('before') else (
-                0.008 if key.endswith('lilt') else 0.007
+            expected = (0.008 if key.endswith('lilt') else 0.007) if key.startswith('before') else (
+                0.008 if key.endswith('lilt') else 0.008
             )
             revision = font['head'].fontRevision
             assert abs(revision - expected) < 0.00002, (key, revision, expected)
