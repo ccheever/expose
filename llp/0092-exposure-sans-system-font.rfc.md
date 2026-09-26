@@ -848,7 +848,9 @@ spellings shape equivalently. Lowercase side-carons retain their spacing.
 **Default upright l.** A short curved return extends 64 units beyond the
 stem. At 17px that is about 1.1 pixels of extra horizontal form, giving the
 default more than the old 24-unit height distinction from I. The return is
-shorter than the existing `l.ss01` alternate. The new body reaches
+shorter than the existing `l.ss01` alternate. *(Retired in Original 07,
+below: the default returns to a plain stem, per the character-variant rule
+above; `ss01` keeps the footed form.)* The new body reaches
 ĺ/ļ/ľ/ł/ŀ/ḷ/ḹ with optical spacing. Default l advances become 282/330
 (Regular/Bold), from 250/294, so some strings set slightly wider. The existing
 `ss01` still selects barred I and the longer footed l; its alternate drawings
@@ -954,6 +956,73 @@ byte in the portable package test; FontBakery reports the same counts as
 support a qualitative preference for the evener stem rhythm and the settled
 heavy punctuation. They are not a measured reading study, native-reader
 approval, physical-device photograph pass or promotion decision.
+
+### Original 07 plain l, fuller punctuation and fences
+
+**2026-09-26 — owner-authorized next drawing.** The owner asked for another
+review of Original 06 and Exciting Lilt v7 together, as sets, glyph by glyph
+and in usage, and a new version of each keeping the current ones, with one
+question for the Sans: is it boring enough?
+[Original 07](../fonts/exposure-sans/original-07/README.md) is the answer's
+drawing, a separate MIT-licensed candidate with 06's sources and binaries
+preserved. It does not accept this Draft RFC or change the embedded V2.
+
+**The verdict: the letters were boring enough; four details were not.**
+Compared glyph by glyph with SF Text (opsz 17), Helvetica Neue and V2 at
+matched x-height, and in running text at 16px, the lowercase and capitals
+follow the familiar grotesque structure this RFC asks for. What drew the eye
+was elsewhere. The first was the default `l` foot added in Original 05 — a
+disambiguation form, which the character-variant rule above calls
+disqualifying in the text face; it showed on every `l` in “little”,
+“still” and “all”. The others were heavy, tall parentheses that swelled toward
+their ends (86 units at the waist, 115 near the ends, 1,030 tall against the
+brackets' 931), and an S-bend at `C`'s inner lower terminal (16–21° in every
+master, shared by `€ Є Э ©`) that read as a beak. Beside those, the
+punctuation was timid rather than distinctive. The Regular period was 1.07
+stems where SF Text, Helvetica and V2 measure 1.31–1.50. The Bold period was
+124×115, below its own stem, and the Bold `i` dot 144×100. Commas and quotes
+were 217 units tall (references 257–278) with square heads beside a round
+period, and accent dots 81–88 (104–120). Bracket verticals were 0.80 of a stem
+(0.94–0.97). The hyphen and dashes were lighter than the letters' own
+horizontals (66/73, 94/104).
+
+**Changes.** The default upright `l` and `ľ ŀ ł ļ` return to 04's plain
+stem on `n`'s stem sidebearings (advance 268 → 222 Regular, 316 → 266 Bold);
+`ĺ ḷ ḹ` follow; `ss01` keeps the footed alternate and the italic keeps its
+cursive footed `l`. Every dot is round: punctuation 112/158 (Regular/Bold), `i j` and
+dot above 104/150, dieresis and dot below 98/138. Baseline punctuation keeps
+its sidebearings (`. , : ;` 248/258 → 268/292), tabular forms keep 280, and
+the heavy `! ¡ ? ¿` dots move 12–14 units onto their strokes' axis. Commas and
+quotes keep 06's tail, scaled with the head, and take the period's round head.
+Parentheses become circular arcs from a stem-weight waist to 70/116-unit ends
+on the brackets' −169…762, in their old advances. Bracket verticals reach
+81/136. Hyphen, soft hyphen, en and em dash reach 73/104. `C`'s inner terminal
+handle leaves square to its cut, and `G`'s bowl-to-stem handle turns one way,
+with its 2–5 unit outer notch removed. `A”`/`A’` gain the kerning `“A`/`‘A`
+already had. 29 composites per master that stack a mark at a fixed offset on
+a dieresis or dot above (Greek `ΐ ΰ ῗ ῧ ΅ ῭ ῁`, Pinyin `ǖ ǘ ǚ ǜ`, `ǟ ǡ ȫ ȱ ḯ`)
+lift it by the dot's growth. Bold `Ṥ Ṧ` then reach 1161, so the Windows
+clipping ascent rises 1160 → 1170; `USE_TYPO_METRICS` keeps line spacing on
+the 953/−237 typo metrics.
+
+Four integer-coordinate UFO masters and two designspaces remain authoritative.
+The [one-time derivation](../scripts/fonts/exposure_original_v7/derive_from_06.py)
+records every edit with before/after measurements. Its
+[revision audit](../fonts/exposure-sans/original-07/revision-validation.json)
+proves each of the 81/81/74/74 changed source records belongs to a named
+category, with only the two `A` kerning pairs added. All 28 binaries pass
+coverage, normalization, marks, localized forms, clocks, contour integrity
+and line clearance. The 26 variable instances (plain `l` at every weight) and
+the 13,312-render counter suite pass, all 28 files rebuild byte for byte, and
+FontBakery counts equal 06's. The
+[punctuation](../fonts/exposure-sans/original-07/punctuation-06-07.png),
+[fences](../fonts/exposure-sans/original-07/fences-06-07.png),
+[plain l](../fonts/exposure-sans/original-07/plain-l-06-07.png),
+[reading](../fonts/exposure-sans/original-07/reading-06-07.png) and
+[192 native renders](../fonts/exposure-sans/original-07/comparison-06-07.json)
+support a qualitative preference for quieter defaults and legible
+punctuation. They are not a measured reading study, native-reader approval,
+physical-device photograph pass or promotion decision.
 
 ## Relationship to other system fonts
 

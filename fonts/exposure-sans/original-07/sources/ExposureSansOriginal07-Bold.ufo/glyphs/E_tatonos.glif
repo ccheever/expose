@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="Etatonos" format="2">
+  <advance width="862"/>
+  <unicode hex="0389"/>
+  <anchor x="496" y="0" name="bottom"/>
+  <anchor x="635" y="0" name="ogonek"/>
+  <anchor x="60" y="622" name="greek"/>
+  <anchor x="60" y="787" name="top"/>
+  <outline>
+    <component base="Eta" xOffset="130"/>
+    <component base="tonoscomb" xOffset="60" yOffset="622"/>
+  </outline>
+</glyph>

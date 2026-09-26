@@ -1,0 +1,70 @@
+{
+  "status": "PASS",
+  "baseline_source_files_preserved": 4514,
+  "styles": {
+    "Regular": {
+      "changed_glyph_records": 81,
+      "plain_l": 8,
+      "dots": 54,
+      "commas_and_quotes": 10,
+      "fences": 4,
+      "dashes": 4,
+      "c_and_g_curves": 6,
+      "kerning_pairs_added": [
+        "A|quotedblright",
+        "A|quoteright"
+      ],
+      "kerning_values_compensated": 0,
+      "other_glyph_geometry_unchanged": 1030,
+      "groups_features_and_ss01_alternates_unchanged": true
+    },
+    "Bold": {
+      "changed_glyph_records": 81,
+      "plain_l": 8,
+      "dots": 54,
+      "commas_and_quotes": 10,
+      "fences": 4,
+      "dashes": 4,
+      "c_and_g_curves": 6,
+      "kerning_pairs_added": [
+        "A|quotedblright",
+        "A|quoteright"
+      ],
+      "kerning_values_compensated": 0,
+      "other_glyph_geometry_unchanged": 1030,
+      "groups_features_and_ss01_alternates_unchanged": true
+    },
+    "Italic": {
+      "changed_glyph_records": 74,
+      "plain_l": 0,
+      "dots": 52,
+      "commas_and_quotes": 10,
+      "fences": 4,
+      "dashes": 4,
+      "c_and_g_curves": 6,
+      "kerning_pairs_added": [
+        "A|quotedblright",
+        "A|quoteright"
+      ],
+      "kerning_values_compensated": 0,
+      "other_glyph_geometry_unchanged": 1057,
+      "groups_features_and_ss01_alternates_unchanged": true
+    },
+    "BoldItalic": {
+      "changed_glyph_records": 74,
+      "plain_l": 0,
+      "dots": 52,
+      "commas_and_quotes": 10,
+      "fences": 4,
+      "dashes": 4,
+      "c_and_g_curves": 6,
+      "kerning_pairs_added": [
+        "A|quotedblright",
+        "A|quoteright"
+      ],
+      "kerning_values_compensated": 0,
+      "other_glyph_geometry_unchanged": 1057,
+      "groups_features_and_ss01_alternates_unchanged": true
+    }
+  }
+}

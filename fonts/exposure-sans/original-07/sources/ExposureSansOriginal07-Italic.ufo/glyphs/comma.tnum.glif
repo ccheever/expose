@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="comma.tnum" format="2">
+  <advance width="280"/>
+  <outline>
+    <contour>
+      <point x="104" y="30"/>
+      <point x="118" y="8"/>
+      <point x="142" y="2" type="curve"/>
+      <point x="132" y="-47"/>
+      <point x="104" y="-82"/>
+      <point x="58" y="-112" type="curve"/>
+      <point x="65" y="-125"/>
+      <point x="73" y="-138"/>
+      <point x="81" y="-152" type="curve"/>
+      <point x="102" y="-140"/>
+      <point x="122" y="-127"/>
+      <point x="140" y="-110" type="curve"/>
+      <point x="159" y="-94"/>
+      <point x="175" y="-73"/>
+      <point x="189" y="-46" type="curve"/>
+      <point x="203" y="-19"/>
+      <point x="214" y="14"/>
+      <point x="221" y="56" type="curve"/>
+      <point x="226" y="87"/>
+      <point x="206" y="112"/>
+      <point x="175" y="112" type="curve"/>
+      <point x="144" y="112"/>
+      <point x="114" y="87"/>
+      <point x="109" y="56" type="curve"/>
+    </contour>
+  </outline>
+</glyph>

@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="guilsinglleft" format="2">
+  <advance width="341"/>
+  <unicode hex="2039"/>
+  <anchor x="171" y="590" name="top"/>
+  <anchor x="171" y="0" name="bottom"/>
+  <anchor x="235" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="46" y="236" type="curve"/>
+      <point x="128" y="185"/>
+      <point x="210" y="133"/>
+      <point x="292" y="82" type="curve"/>
+      <point x="292" y="112"/>
+      <point x="292" y="142"/>
+      <point x="292" y="172" type="curve"/>
+      <point x="230" y="203"/>
+      <point x="167" y="234"/>
+      <point x="105" y="264" type="curve"/>
+      <point x="168" y="295"/>
+      <point x="230" y="326"/>
+      <point x="292" y="358" type="curve"/>
+      <point x="292" y="387"/>
+      <point x="292" y="417"/>
+      <point x="292" y="447" type="curve"/>
+      <point x="210" y="395"/>
+      <point x="128" y="344"/>
+      <point x="46" y="293" type="curve"/>
+      <point x="46" y="274"/>
+      <point x="46" y="255"/>
+    </contour>
+  </outline>
+</glyph>

@@ -1,0 +1,116 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <key>ascender</key>
+    <integer>953</integer>
+    <key>capHeight</key>
+    <integer>710</integer>
+    <key>copyright</key>
+    <string>Copyright (c) 2026 Charlie Cheever. Original drawing for Expose.</string>
+    <key>descender</key>
+    <integer>-237</integer>
+    <key>familyName</key>
+    <string>Exposure Sans Original 07</string>
+    <key>italicAngle</key>
+    <integer>-10</integer>
+    <key>openTypeHeadCreated</key>
+    <string>2026/01/01 00:00:00</string>
+    <key>openTypeHheaAscender</key>
+    <integer>953</integer>
+    <key>openTypeHheaCaretSlopeRise</key>
+    <integer>1000</integer>
+    <key>openTypeHheaCaretSlopeRun</key>
+    <integer>176</integer>
+    <key>openTypeHheaDescender</key>
+    <integer>-237</integer>
+    <key>openTypeHheaLineGap</key>
+    <integer>0</integer>
+    <key>openTypeNameDescription</key>
+    <string>Original upright and italic UFO masters for Latin, Vietnamese, Greek and Cyrillic; Original 07 returns the default upright l to a plain stem, gives the punctuation round, larger dots, round-headed commas and quotes, dash weight, tapered parentheses and fuller brackets, and smooths C and G. No third-party typeface outline is a build input.</string>
+    <key>openTypeNameDesigner</key>
+    <string>Expose / Codex</string>
+    <key>openTypeNameLicense</key>
+    <string>MIT License
+
+Copyright (c) 2026 Charlie Cheever
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</string>
+    <key>openTypeNameLicenseURL</key>
+    <string>https://opensource.org/license/mit/</string>
+    <key>openTypeNameManufacturer</key>
+    <string>Expose</string>
+    <key>openTypeOS2Selection</key>
+    <array>
+      <integer>7</integer>
+    </array>
+    <key>openTypeOS2TypoAscender</key>
+    <integer>953</integer>
+    <key>openTypeOS2TypoDescender</key>
+    <integer>-237</integer>
+    <key>openTypeOS2TypoLineGap</key>
+    <integer>0</integer>
+    <key>openTypeOS2VendorID</key>
+    <string>EXPO</string>
+    <key>openTypeOS2WeightClass</key>
+    <integer>700</integer>
+    <key>openTypeOS2WidthClass</key>
+    <integer>5</integer>
+    <key>openTypeOS2WinAscent</key>
+    <integer>1170</integer>
+    <key>openTypeOS2WinDescent</key>
+    <integer>290</integer>
+    <key>postscriptBlueValues</key>
+    <array>
+      <integer>-12</integer>
+      <integer>0</integer>
+      <integer>535</integer>
+      <integer>546</integer>
+      <integer>710</integer>
+      <integer>722</integer>
+      <integer>734</integer>
+      <integer>746</integer>
+    </array>
+    <key>postscriptOtherBlues</key>
+    <array>
+      <integer>-234</integer>
+      <integer>-212</integer>
+    </array>
+    <key>postscriptStemSnapH</key>
+    <array>
+      <integer>104</integer>
+    </array>
+    <key>postscriptStemSnapV</key>
+    <array>
+      <integer>144</integer>
+    </array>
+    <key>styleMapStyleName</key>
+    <string>bold italic</string>
+    <key>styleName</key>
+    <string>Bold Italic</string>
+    <key>unitsPerEm</key>
+    <integer>1000</integer>
+    <key>versionMajor</key>
+    <integer>0</integer>
+    <key>versionMinor</key>
+    <integer>7</integer>
+    <key>xHeight</key>
+    <integer>535</integer>
+  </dict>
+</plist>
