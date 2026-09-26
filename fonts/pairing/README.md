@@ -1,4 +1,4 @@
-# Lilt v7 + Exposure Sans Original 06
+# Lilt v8 + Exposure Sans Original 07
 
 Matched before/after compositions for the September 2026 drawing pass:
 
@@ -6,21 +6,22 @@ Matched before/after compositions for the September 2026 drawing pass:
 - [Dark proof](pairing-dark.png)
 - [Browser gallery](index.html)
 
-Each sheet places **Lilt v6 + Sans Original 05** on the left and the new
-**Lilt v7 + Sans Original 06** candidates on the right. Text, sizes, colours,
+Each sheet places **Lilt v7 + Sans Original 06** on the left and the new
+**Lilt v8 + Sans Original 07** candidates on the right. Text, sizes, colours,
 and roles match. Lilt carries the clock, welcome, and critical-action title;
 Sans carries the body, controls, and routine settings. The bottom rows put
-the changed letters back into words at reading sizes.
+this pass's changes back into words: Lilt's `%`, `A.` and guillemets, and
+Sans's plain `l`, punctuation and parentheses at reading sizes.
 
 These are HarfBuzz / unhinted FreeType compositions with native kerning,
 zero added tracking, and real static weights. They are not device screenshots
 or evidence of physical-device legibility. Each family's evidence includes
 its own shipping-renderer proofs and glyph checks:
 
-- [Exciting Lilt v7](../exciting-lilt/README.md)
-- [Exposure Sans Original 06](../exposure-sans/original-06/README.md)
-- Preserved baselines: [Lilt v6](../exciting-lilt/versions/v6/README.md),
-  [Sans Original 05](../exposure-sans/original-05/README.md)
+- [Exciting Lilt v8](../exciting-lilt/README.md)
+- [Exposure Sans Original 07](../exposure-sans/original-07/README.md)
+- Preserved baselines: [Lilt v7](../exciting-lilt/versions/v7/README.md),
+  [Sans Original 06](../exposure-sans/original-06/README.md)
 
 Both families are original drawings under MIT. This specimen uses no
 Inter-derived fonts. [inputs.json](inputs.json) records the exact binaries.

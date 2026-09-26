@@ -6,17 +6,17 @@ messages screens, plus a few small interactions.
 
 The app references the working font outputs directly:
 
-- `fonts/exciting-lilt/ExcitingLilt-Bold.ttf` (Lilt v7, build 0.007)
-- `fonts/exposure-sans/original-06/ExposureSansOriginal06-{Regular,Medium,Semibold,Bold}.ttf` (build 0.006)
+- `fonts/exciting-lilt/ExcitingLilt-Bold.ttf` (Lilt v8, build 0.008)
+- `fonts/exposure-sans/original-07/ExposureSansOriginal07-{Regular,Medium,Semibold,Bold}.ttf` (build 0.007)
 
 That means rebuilding the app picks up newly generated font files at those
 paths without copying assets into the app. The four static sans weights avoid
 browser-synthesized weight while Exact's font loader has no variable-range
 descriptor API.
 
-These are drawing candidates. The preceding Lilt v6 and Sans Original 05
-remain in `fonts/exciting-lilt/versions/v6/` and
-`fonts/exposure-sans/original-05/`. See the
+These are drawing candidates. The preceding Lilt v7 and Sans Original 06
+remain in `fonts/exciting-lilt/versions/v7/` and
+`fonts/exposure-sans/original-06/`. See the
 [matched before/after proofs](../../fonts/pairing/README.md) for the two pairs
 at the same sizes and with the same text.
 
