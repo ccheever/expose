@@ -1,0 +1,27 @@
+{
+  "harness_sha256": "84b3fbc9d7db230ad096b77941fc7f6ed43cbde89774362d4922fe6e322472b3",
+  "font_sha256": {
+    "v6": "b4179aa60907755bf074369bf073cfa0f727a5d5218d388793e28ffbf2aa2c7b",
+    "v7": "6bd002764bc236aac21c1f5b3480675cbdf25caf6b3d7e49b75c9e60039e0b79"
+  },
+  "sizes_px": [
+    17,
+    24,
+    32,
+    48
+  ],
+  "polarities": [
+    "dark",
+    "light"
+  ],
+  "strings": [
+    "little Illinois Tiffany. Battery at 4%.",
+    "Getting started. Lily filled in.",
+    "\u0110ur\u0111a \u00b7 \u0126al \u00b7 \u0166avv\u00e1 \u00b7 \u014au\u014b \u00b7 e-mail $12",
+    "eoc off fb \u00b7 \u00a7 4 \u00b6 \u2039<>\u203a \u00b7 11:11 10:08"
+  ],
+  "tracking": 0,
+  "native_jobs": 64,
+  "enlargement": "5x nearest-neighbour of the native 17px pixels",
+  "limits": "A display-floor proof, not text-role approval or physical-device review."
+}

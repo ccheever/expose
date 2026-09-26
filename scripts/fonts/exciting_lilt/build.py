@@ -363,10 +363,23 @@ def draw_alphabet():
     put('¦', 300, rect(101,-190,98,415),rect(101,391,98,414))
     put('~', 652, shape('M53 250 C89 364 145 415 221 415 C312 415 359 328 430 328 C474 328 504 358 531 413 L594 365 C560 260 509 212 435 212 C343 212 296 299 225 299 C178 299 145 266 118 206 Z'))
     put('^', 590, polygon((55,420),(244,716),(346,716),(535,420),(423,420),(293,621),(167,420)))
-    put('*', 500, polygon((216,716),(289,716),(282,579),(403,652),(440,588),(312,526),(440,463),(403,399),(282,473),(289,335),(216,335),(222,473),(103,399),(66,463),(192,526),(66,588),(103,652),(222,579)))
+    # @ref LLP 0159#lilt-v8-punctuation-percent-and-guillemets — the asterisk's spokes end like the family's strokes
+    # Six square-cut spokes were the last sharp free ends among the marks set
+    # beside letters. Each gets the soft crown and a 2-unit spread, so the
+    # ends flare about as much as an upright's; size, height and advance stay.
+    star=polygon((216,716),(289,716),(282,579),(403,652),(440,588),(312,526),(440,463),(403,399),(282,473),(289,335),(216,335),(222,473),(103,399),(66,463),(192,526),(66,588),(103,652),(222,579))
+    put('*', 500, finish(star, [(a, b, 40, 2, 2) for a, b in [((216,716),(289,716)),((403,652),(440,588)),((440,463),(403,399)),
+                                                            ((289,335),(216,335)),((103,399),(66,463)),((66,588),(103,652))]]))
     put('#', 651, polygon((176,0),(80,0),(227,716),(323,716)),polygon((421,0),(325,0),(472,716),(568,716)),rect(35,182,557,84),rect(66,447,557,84))
-    put('%', 875, ring(30,373,336,356,84,73), ring(509,-13,336,356,84,73), polygon((141,0),(231,0),(738,716),(647,716)))
-    put('‰', 1240, drawings['%'][1], ring(874,-13,336,356,84,73))
+    # @ref LLP 0159#lilt-v8-punctuation-percent-and-guillemets — % carries the figures' colour
+    # v7's rings (84-unit sides, 73 tops) and 73-unit diagonal read light beside
+    # 120–135-unit figures in "Battery at 4%". The rings grow 16 x 14 units so
+    # their counters stay open while the sides reach 104, the tops 80 and the
+    # diagonal 96 across its stroke; advance, bounds and centring are unchanged.
+    # Heavier or larger rings let the diagonal pinch off a third pocket at 17px.
+    put('%', 875, ring(30,359,352,370,104,80), ring(493,-13,352,370,104,80), polygon((127,0),(245,0),(752,716),(634,716)))
+    # Per mille keeps a 26-unit gap between its lower rings and stays centred.
+    put('‰', 1240, moved(drawings['%'][1],-6), ring(865,-13,352,370,104,80))
     put('$', 651, moved(drawings['S'][1],dx=1), rect(293,-105,67,925))
     put('¢', 567, drawings['c'][1], polygon((223,-104),(293,-104),(375,666),(305,666)))
     put('£', 651, flare(shape('M61 0 L61 90 C142 127 172 181 172 269 L172 298 L58 298 L58 380 L172 380 L172 491 C172 647 260 729 414 729 C501 729 568 704 617 655 L555 577 C519 615 475 635 423 635 C345 635 300 589 300 501 L300 380 L486 380 L486 298 L300 298 L300 270 C300 194 273 138 217 95 L610 95 L610 0 Z'),[((555,577),(617,655),5,9)]))
@@ -416,9 +429,14 @@ def draw_alphabet():
     put('©', 868, ring(32,-13,804,742,60,59),moved(drawings['C'][1],211,130,sx=.60,sy=.64))
     put('®', 868, ring(32,-13,804,742,60,59),moved(drawings['R'][1],225,140,sx=.60,sy=.62))
     put('™', 873, moved(drawings['T'][1],0,387,sx=.53,sy=.46),moved(drawings['M'][1],352,387,sx=.53,sy=.46))
-    put('«', 623, polygon((264,525),(327,471),(173,282),(327,91),(264,36),(49,282)),polygon((508,525),(571,471),(417,282),(571,91),(508,36),(293,282)))
+    # @ref LLP 0159#lilt-v8-punctuation-percent-and-guillemets — guillemets end like the diagonals
+    # Their free ends take the soft crown and small spread of v/w/x; the
+    # chevrons' position, weight and advances are v7's.
+    chevron=polygon((264,525),(327,471),(173,282),(327,91),(264,36),(49,282))
+    chevron=finish(chevron,[((264,525),(327,471),60,6,6),((327,91),(264,36),60,6,6)])
+    put('«', 623, chevron, moved(chevron,244))
     copy('»','«',dx=623,sx=-1)
-    put('‹', 379, polygon((264,525),(327,471),(173,282),(327,91),(264,36),(49,282)))
+    put('‹', 379, chevron)
     copy('›','‹',dx=379,sx=-1)
     put('¬', 652, rect(70,339,512,87),rect(495,105,87,270))
     copy('¡','!',dx=298,dy=548,sx=-1,sy=-1)
@@ -535,7 +553,7 @@ def make_ufo():
     info.familyName, info.styleName = 'Exciting Lilt', 'Bold'
     info.unitsPerEm, info.ascender, info.descender = 1000, 1000, -260
     info.capHeight, info.xHeight = 716, 548
-    info.versionMajor, info.versionMinor = 0, 7
+    info.versionMajor, info.versionMinor = 0, 8
     info.copyright = 'Copyright (c) 2026 Charlie Cheever. Original drawing for Expose.'
     info.openTypeNameLicense = (ROOT/'LICENSE').read_text().strip()
     info.openTypeNameDesigner = 'Expose / Codex'
@@ -630,7 +648,12 @@ def make_ufo():
         for l in left:
             for r in right:
                 if name(l) in f and name(r) in f: kern[(name(l),name(r))]=value
-    pairs('AVWY','.,',-67);pairs('FPT','.,',-74)
+    pairs('VWY','.,',-67);pairs('FPT','.,',-74)
+    # @ref LLP 0159#lilt-v8-punctuation-percent-and-guillemets — A's foot stands on the baseline
+    # Grouped with V/W/Y, A. and A, sat 28 units from A's flared foot. Its
+    # diagonal-foot relatives X and K take no pair; A keeps a little for the
+    # open space above its foot, leaving a 70-unit ink gap.
+    pairs('A','.,',-25)
     pairs('A','TVWY',-48);pairs('A','CGOQ',-24)
     pairs('TVWY','A',-48);pairs('TVWY','acegopqs',-40)
     pairs('T','ruvwymn',-29);pairs('F','acego',-30)
@@ -644,6 +667,9 @@ def make_ufo():
     pairs('a','vwy',-12);pairs('bcdeop','vwy',-14)
     pairs('vwy','acego',-15);pairs('f','.,',-30)
     pairs('‘“','A',-53);pairs('.,','’”',-35)
+    # The closing side mirrors “A with the same 215-unit ink gap beside the
+    # apex; straight quotes take the value that gives that gap on both sides.
+    pairs('A','’”',-46);pairs('\'"','A',-69);pairs('A','\'"',-69)
     # @ref LLP 0159#lilt-v6-crossbar-rhythm-and-symbol-joins — space repeated crossbars locally
     # Keep the ordinary letter advances; these facing bars need a little more
     # air in off, little, Getting, Battery and left than a generic sidebearing.
@@ -693,12 +719,12 @@ def build(out):
         font=compiler(compiled_source,removeOverlaps=True,overlapsBackend='pathops',useProductionNames=False)
         font['head'].created=font['head'].modified=EPOCH
         font.recalcTimestamp=False
-        font['name'].setName('Version 0.007',5,3,1,0x409)
+        font['name'].setName('Version 0.008',5,3,1,0x409)
         path=out/f'ExcitingLilt-Bold.{ext}'
         font.save(path);paths.append(path)
     web=TTFont(paths[0],recalcTimestamp=False);web.flavor='woff2'
     web.save(out/'ExcitingLilt-Bold.woff2');paths.append(out/'ExcitingLilt-Bold.woff2')
-    report={'family':'Exciting Lilt','style':'Bold','version':'0.007',
+    report={'family':'Exciting Lilt','style':'Bold','version':'0.008',
             'glyphs':len(TTFont(paths[0]).getGlyphOrder()),'source_glyphs':len(f),
             'mapped_characters':sum(len(g.unicodes) for g in f),
             'kerning_pairs':len(f.kerning),'compositions':compositions,

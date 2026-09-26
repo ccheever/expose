@@ -1,0 +1,411 @@
+{
+  "font_sha256": {
+    "v7": "6bd002764bc236aac21c1f5b3480675cbdf25caf6b3d7e49b75c9e60039e0b79",
+    "v8": "efec8e746ab476f26e217d0231fff84b536499538cd4d0b0a5fd93093f586568"
+  },
+  "source_sha256": {
+    "build.py": "bcfd07b6043b17fd283e13bb95a4908a17685bf5c33659e18f551309b2fbaac2",
+    "terminals.py": "36565e690cbed871f49555f54c88a6e7311ef3a57bf2020f9e368f859a2b0632"
+  },
+  "v7_archive": {
+    "status": "PASS",
+    "files": 400,
+    "source_commit": "154c21469044813f48b8ce8e9c1e1fbed9235126"
+  },
+  "changed_mapped_outlines": [
+    "%",
+    "*",
+    "«",
+    "»",
+    "‰",
+    "‹",
+    "›"
+  ],
+  "changed_advances": [],
+  "retained": "Coverage, line metrics, weight, every advance and every outline outside % ‰ « » ‹ › * are byte-identical to v7; clocks and figures are untouched.",
+  "kerning": {
+    "previous_pairs": 2969,
+    "current_pairs": 3029,
+    "A_period_comma": "-67 → -25 for 10 A letters (A and its composed forms)",
+    "A_closing_quotes": "-46 (’ ”), new",
+    "straight_quotes_around_A": "-69 (' \" on either side), new",
+    "pairs_added": 60
+  },
+  "ink_gaps_units": {
+    "A.": {
+      "v7": 28,
+      "v8": 70
+    },
+    "A,": {
+      "v7": 28,
+      "v8": 70
+    },
+    "Á.": {
+      "v7": 28,
+      "v8": 70
+    },
+    "Ą,": {
+      "v7": 28,
+      "v8": 70
+    },
+    "X.": {
+      "v7": 103,
+      "v8": 103
+    },
+    "K.": {
+      "v7": 105,
+      "v8": 105
+    },
+    "L.": {
+      "v7": 96,
+      "v8": 96
+    },
+    "“A": {
+      "v7": 215,
+      "v8": 215
+    },
+    "A”": {
+      "v7": 261,
+      "v8": 215
+    },
+    "‘A": {
+      "v7": 215,
+      "v8": 215
+    },
+    "A’": {
+      "v7": 261,
+      "v8": 215
+    },
+    "\"A": {
+      "v7": 284,
+      "v8": 215
+    },
+    "A\"": {
+      "v7": 283,
+      "v8": 214
+    },
+    "'A": {
+      "v7": 284,
+      "v8": 215
+    },
+    "A'": {
+      "v7": 283,
+      "v8": 214
+    }
+  },
+  "percent": {
+    "v7": {
+      "ring_sides": [
+        84.0,
+        84.0
+      ],
+      "ring_top_bottom": [
+        73.0,
+        73.0
+      ],
+      "diagonal_across_stroke": 74.1,
+      "bounds": [
+        30,
+        -13,
+        845,
+        729
+      ],
+      "counter_areas_units2": [
+        27778,
+        27778
+      ],
+      "advance": 875
+    },
+    "v8": {
+      "ring_sides": [
+        104.0,
+        104.0
+      ],
+      "ring_top_bottom": [
+        80.0,
+        80.0
+      ],
+      "diagonal_across_stroke": 96.3,
+      "bounds": [
+        30,
+        -13,
+        845,
+        729
+      ],
+      "counter_areas_units2": [
+        23810,
+        23810
+      ],
+      "advance": 875
+    },
+    "figure_reference": {
+      "0_sides": [
+        135.0,
+        135.0
+      ],
+      "0_top_bottom": [
+        85.0,
+        85.0
+      ]
+    },
+    "permille": {
+      "left": 24,
+      "right": 23,
+      "advance": 1240,
+      "lower_ring_gap": 26.0
+    },
+    "counters_17px_16_phases": {
+      "v7": {
+        "%": {
+          "dark": {
+            "minimum_counter_areas_px2": [
+              6,
+              6
+            ],
+            "mean_counter_areas_px2": [
+              7.25,
+              7.5
+            ]
+          },
+          "light": {
+            "minimum_counter_areas_px2": [
+              6,
+              6
+            ],
+            "mean_counter_areas_px2": [
+              7.25,
+              7.5
+            ]
+          }
+        },
+        "‰": {
+          "dark": {
+            "minimum_counter_areas_px2": [
+              6,
+              6,
+              6
+            ],
+            "mean_counter_areas_px2": [
+              7.25,
+              7.5,
+              7.69
+            ]
+          },
+          "light": {
+            "minimum_counter_areas_px2": [
+              6,
+              6,
+              6
+            ],
+            "mean_counter_areas_px2": [
+              7.25,
+              7.5,
+              7.69
+            ]
+          }
+        }
+      },
+      "v8": {
+        "%": {
+          "dark": {
+            "minimum_counter_areas_px2": [
+              5,
+              6
+            ],
+            "mean_counter_areas_px2": [
+              6.31,
+              6.62
+            ]
+          },
+          "light": {
+            "minimum_counter_areas_px2": [
+              5,
+              6
+            ],
+            "mean_counter_areas_px2": [
+              6.31,
+              6.62
+            ]
+          }
+        },
+        "‰": {
+          "dark": {
+            "minimum_counter_areas_px2": [
+              6,
+              6,
+              6
+            ],
+            "mean_counter_areas_px2": [
+              6.38,
+              6.38,
+              6.38
+            ]
+          },
+          "light": {
+            "minimum_counter_areas_px2": [
+              6,
+              6,
+              6
+            ],
+            "mean_counter_areas_px2": [
+              6.38,
+              6.38,
+              6.38
+            ]
+          }
+        }
+      }
+    }
+  },
+  "finished_ends": {
+    "spec": "guillemets: 60-unit transition, 6-unit spread each side of an 83-unit stroke; asterisk: 40-unit transition, 2-unit spread each side of a 73-unit spoke",
+    "«": {
+      "v7_bounds": [
+        49,
+        36,
+        571,
+        525
+      ],
+      "v8_bounds": [
+        49,
+        35,
+        573,
+        526
+      ],
+      "ink_area_change_pct": 0.8
+    },
+    "»": {
+      "v7_bounds": [
+        52,
+        36,
+        574,
+        525
+      ],
+      "v8_bounds": [
+        50,
+        35,
+        574,
+        526
+      ],
+      "ink_area_change_pct": 0.8
+    },
+    "‹": {
+      "v7_bounds": [
+        49,
+        36,
+        327,
+        525
+      ],
+      "v8_bounds": [
+        49,
+        35,
+        329,
+        526
+      ],
+      "ink_area_change_pct": 0.8
+    },
+    "›": {
+      "v7_bounds": [
+        52,
+        36,
+        330,
+        525
+      ],
+      "v8_bounds": [
+        50,
+        35,
+        330,
+        526
+      ],
+      "ink_area_change_pct": 0.8
+    },
+    "*": {
+      "v7_bounds": [
+        66,
+        335,
+        440,
+        716
+      ],
+      "v8_bounds": [
+        68,
+        335,
+        438,
+        716
+      ],
+      "ink_area_change_pct": -0.0
+    }
+  },
+  "letter_digit_pairs": {
+    "characters": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ĐđĦħŦŧĿŀŊŋĸŉ",
+    "tested": 5476,
+    "ink_collisions": {},
+    "area_tolerance_units2": 0.1
+  },
+  "punctuation_gaps": {
+    "method": "unhinted FreeType at 1 px per unit; smallest same-row gap after HarfBuzz shaping",
+    "tested_pairs": 1116,
+    "minimum_gap_units": 40,
+    "documented_exceptions": [
+      "(j",
+      "[j",
+      "{j"
+    ],
+    "below_minimum": {
+      "v7": [
+        "[j 15",
+        "(j 18",
+        "{j 22",
+        "A, 28",
+        "A. 28"
+      ],
+      "v8": [
+        "[j 15",
+        "(j 18",
+        "{j 22"
+      ]
+    },
+    "tightest_v8": [
+      "[j 15",
+      "(j 18",
+      "{j 22",
+      "f] 52",
+      "¡j 54",
+      "f} 57",
+      "r? 59",
+      "T? 61",
+      "‘v 64",
+      "‘y 64",
+      "“v 64",
+      "“y 64"
+    ]
+  },
+  "clocks": {
+    "status": "PASS",
+    "times": 1440,
+    "pair_combinations": 121,
+    "advance_units": 2894
+  },
+  "phase_counter_minima": {
+    "o": {
+      "dark": 24,
+      "light": 24
+    },
+    "e": {
+      "dark": 10,
+      "light": 10
+    },
+    "A": {
+      "dark": 7,
+      "light": 7
+    },
+    "B": {
+      "dark": 13,
+      "light": 13
+    },
+    "8": {
+      "dark": 11,
+      "light": 11
+    }
+  },
+  "evidence_limits": "A display candidate. 17px is the inherited minimum, not a text-role approval. Native rasterizer outputs are not physical-device screenshots."
+}

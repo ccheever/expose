@@ -263,7 +263,10 @@ straight strokes for more even colour. V5 carries the soft end into curved
 exits, rounds the comma and quotes, finishes the `Q` tail, brings `o/O` to
 their siblings' weight, and gives the capitals their own room. V6 adds a
 little space and quieter swelling to repeated `f/t` crossbars and redraws
-the congested joins of `@/§` (see the versioned reviews below).
+the congested joins of `@/§`. V7 puts the stem letters on `n`'s rhythm,
+fills out `e` and completes Latin Extended-A. V8 fixes `A`'s punctuation
+kerning, gives `%` the figures' colour and finishes the guillemets and
+asterisk (see the versioned reviews below).
 A two-storey `a`, distinct `I/l/1`, and open-top `4` retain ordinary reading cues.
 
 The original coordinate source is
@@ -274,7 +277,7 @@ build. This independent construction is the scope of the fresh study, not a
 retroactive change to LLP 0164's skeleton pipeline. It uses the repository MIT
 license. The editable UFO and TTF/OTF/WOFF2 files are reproducible outputs.
 
-The prototype has one Bold weight, 351 mapped characters, 352 glyphs, and 2,797
+The prototype has one Bold weight, 363 mapped characters, 364 glyphs, and 3,029
 kerning pairs, including accent inheritance. Cap height is **716/1000**, aligned
 with the current V2 counterpart rather than the older 727.5/1000 target above;
 x-height is **548/1000**. Line metrics are +1000/−260, with Windows clearance
@@ -763,6 +766,70 @@ PASS, three WARN and the pinned-tool-version FAIL, now written by
 The [v6 archive](../fonts/exciting-lilt/versions/v6/README.md) holds the
 exact source snapshot, hash manifest and a tested rebuild; `review_v6.py`
 targets it and reproduces its seven artifacts byte for byte.
+
+These comparisons use HarfBuzz/FreeType and the shipping rasterizer; none is
+a running-device screenshot. **17px remains a display floor**, not a text-role
+approval. This candidate does not select the product font or accept this
+Draft RFC. Owner comparison, physical-device and native-language review, and
+production hinting remain open.
+
+## Lilt v8 punctuation, percent and guillemets
+
+**Owner-requested candidate, 2026-09-26.** The owner asked for another
+review of Lilt v7 and Exposure Sans Original 06 — as sets, glyph by glyph
+and in common usage — and a new version of each, keeping the current ones.
+V7's letters measured consistent, so this pass looked at what sits beside
+them. One kerning class was wrong and three symbols were out of voice.
+V8 / **0.008** corrects them; no advance changes, and the display role, one
+Bold weight, 17px floor, proportions and charter remain.
+
+**A's punctuation.** V7 kerned `A` with `V W Y` against the period and
+comma (−67). Unlike them, `A` stands on the baseline, so “USA.” and “A,”
+left the dot 28 units from its flared foot. Unkerned, the diagonal-foot
+`X.` and `K.` measure 103 and 105; `A.` keeps −25 for the open space above
+its foot, a **70-unit** ink gap. The closing quotes were unkerned against
+`A` (261 units) while `“A` measured 215; `A”` and `A’` now take −46 for the
+same gap, and straight quotes on either side take −69 (214–215). Every
+composed `A` inherits these pairs: 60 are added, for **3,029**.
+
+**Percent colour.** In “Battery at 4%”, a critical-alert phrase this face
+exists for, `%` read a weight lighter than the figure beside it: ring sides
+84 and tops 73 against the `0`'s 135 and 85, and a diagonal 74 across its
+stroke. The rings grow 16 × 14 units so the counters stay open while the
+sides reach 104, the tops 80 and the diagonal 96; advance, bounds and
+centring are v7's. Heavier or larger rings were measured through the
+shipping rasterizer and rejected: they let the diagonal pinch off a third
+enclosed pocket at some 17px phases. The rings keep exactly two counters in
+all sixteen phases, at 5 and 6 px² minimum (v7: 6 and 6). `‰` follows,
+re-centred with a 26-unit gap between its lower rings, at 6 / 6 / 6 px².
+
+**Soft ends for the last sharp marks.** The guillemets `« » ‹ ›` and the
+asterisk kept square-cut free ends beside letters that all end softly.
+They take the v4 pass's upright and diagonal finish — a shallow
+crown, round corners and a small spread (6 units a side on the guillemets'
+83-unit strokes, 2 on the asterisk's 73-unit spokes) — with position,
+weight and advances unchanged.
+
+[`review_v8.py`](../scripts/fonts/exciting_lilt/review_v8.py) verifies the
+frozen v7 archive; that only `% ‰ « » ‹ › *` change outline and only the
+`A` punctuation and quote pairs change kerning; every measurement above;
+all 5,476 letter/figure pairs; and, new in v8, 1,116 letter/figure ×
+punctuation pairs (`. , : ; ! ? ’ ” ) ] }` after, `“ ‘ ( [ { ¿ ¡` before),
+none overlapping and none closer than 40 units except `(j [j {j`, where a
+descender sits under an opening fence. It writes the
+[measurements](../fonts/exciting-lilt/drawing-review-v8.json),
+[before/after proof](../fonts/exciting-lilt/drawing-review-v8.png),
+[enlarged glyphs](../fonts/exciting-lilt/terminal-detail-v8.png),
+[64 native 17–48px renders](../fonts/exciting-lilt/coherence-at-size-v8.png)
+and [5× views of the 17px pixels](../fonts/exciting-lilt/reading-floor-v8.png).
+All 363 mapped characters, normalization, mark stacks, format loading, line
+clearance, contour and 16-phase counter checks pass; all 1,440 clocks stay
+2,894 units wide; TTF, OTF, WOFF2 and UFO rebuild byte-identically; FontBakery
+is unchanged at 65 PASS, three WARN and the pinned-tool-version FAIL. The
+[v7 archive](../fonts/exciting-lilt/versions/v7/README.md) holds the exact
+source snapshot, hash manifest and a tested rebuild; `review_v7.py` targets
+it and reproduces its six artifacts byte for byte, now that its symbol table
+replays the recorded order instead of a hash-seeded set order.
 
 These comparisons use HarfBuzz/FreeType and the shipping rasterizer; none is
 a running-device screenshot. **17px remains a display floor**, not a text-role

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure and proof Lilt v7 against the complete, frozen v6 drawing."""
+"""Measure and proof the preserved Lilt v7 against the complete, frozen v6 drawing."""
 # @ref LLP 0159#lilt-v7-stem-spacing-e-f-and-coverage — spacing, e, f and Latin Extended-A completion
 from __future__ import annotations
 
@@ -22,11 +22,14 @@ from review_v2 import render_harness, sections
 from review_v3 import credit, glyph, text
 from validate import shape
 
-OUT = proof.OUT
-FONTS = {'v6': proof.V6, 'v7': proof.LILT}
+OUT = proof.OUT / 'versions/v7'
+FONTS = {'v6': proof.V6, 'v7': proof.V7}
 RESPACED = set('iıjlłĳȷG')
 REDRAWN = set('efß')
 CENTRED = set('\'"<>$§¶←→↑↓↔')
+# Set iteration follows the per-process hash seed; replay the order the
+# committed v7 report recorded so the preserved review reproduces byte for byte.
+CENTRED_ORDER = '>\'$↑↓¶<←§"↔→'
 NEW = 'ĐđĦħŦŧĿŀŊŋĸŉ'
 STRINGS = [
     'little Illinois Tiffany. Battery at 4%.',
@@ -66,7 +69,7 @@ def measure():
     before, after = faces['v6'], faces['v7']
     data = {label: path.read_bytes() for label, path in FONTS.items()}
     report = {'font_sha256': {label: sha(p) for label, p in FONTS.items()},
-              'source_sha256': {name: sha(Path(__file__).with_name(name)) for name in ('build.py', 'terminals.py')},
+              'source_sha256': {name: sha(proof.V7.parent / 'source' / name) for name in ('build.py', 'terminals.py')},
               'v6_archive': frozen_v6()}
     old_cmap, new_cmap = before.getBestCmap(), after.getBestCmap()
     assert set(old_cmap) <= set(new_cmap)
@@ -144,7 +147,8 @@ def measure():
 
     # Symbols are centred in their advances.
     centred = {}
-    for char in CENTRED:
+    assert set(CENTRED_ORDER) == CENTRED
+    for char in CENTRED_ORDER:
         b = glyph(after, char).bounds; advance = after['hmtx'][new_cmap[ord(char)]][0]
         centred[char] = {'left': round(b[0]), 'right': round(advance - b[2])}
         assert abs(centred[char]['left'] - centred[char]['right']) <= 2, (char, centred[char])
@@ -204,10 +208,10 @@ def measure():
 def comparison():
     im = Image.new('RGB', (2000, 1790), proof.PAPER)
     d = ImageDraw.Draw(im)
-    text(im, 55, 60, 'Exciting Lilt / drawing review 07', 32, 'lilt')
+    text(im, 55, 60, 'Exciting Lilt / drawing review 07', 32, 'v7')
     text(im, 55, 105, 'Stems on one rhythm. A fuller e. Hooks on the ascender line. The rest of Latin Extended-A.', 23)
     d.line((1000, 145, 1000, 1580), fill='#cbd1c1')
-    for x, face, label in [(55, 'v6', 'V6 / PRESERVED'), (1055, 'lilt', 'V7 / CANDIDATE')]:
+    for x, face, label in [(55, 'v6', 'V6 / PRESERVED'), (1055, 'v7', 'V7 / CANDIDATE')]:
         text(im, x, 173, label, 17, weight=600)
         for y, size, run in [
             (292, 84, 'little Illinois'), (403, 84, 'Tiffany filled'), (514, 84, 'minimum will'),
@@ -228,7 +232,7 @@ def comparison():
 
 def details():
     im = Image.new('RGB', (2500, 2310), proof.PAPER)
-    for x, face, label in [(55, 'v6', 'V6 / PRESERVED'), (1305, 'lilt', 'V7 / CANDIDATE')]:
+    for x, face, label in [(55, 'v6', 'V6 / PRESERVED'), (1305, 'v7', 'V7 / CANDIDATE')]:
         text(im, x, 54, label, 19, weight=600)
         text(im, x, 620, 'eoc', 560, face)
         text(im, x, 1290, 'fb ß', 560, face)

@@ -27,7 +27,8 @@ V3=OUT/'versions/v3/ExcitingLilt-Bold.ttf'
 V4=OUT/'versions/v4/ExcitingLilt-Bold.ttf'
 V5=OUT/'versions/v5/ExcitingLilt-Bold.ttf'
 V6=OUT/'versions/v6/ExcitingLilt-Bold.ttf'
-FACES={'lilt':LILT,'sans':SANS,'old':OLD,'v1':V1,'v2':V2,'v3':V3,'v4':V4,'v5':V5,'v6':V6}
+V7=OUT/'versions/v7/ExcitingLilt-Bold.ttf'
+FACES={'lilt':LILT,'sans':SANS,'old':OLD,'v1':V1,'v2':V2,'v3':V3,'v4':V4,'v5':V5,'v6':V6,'v7':V7}
 INK='#203d31';PAPER='#f3f0e6';MUTED='#52645a'
 
 
@@ -79,7 +80,7 @@ def poster():
         shaped_text(im,x,y,s,size,face,color,weight)
     def line(y):d.line((80,y,1520,y),fill='#cbd1c1',width=1)
     text(80,70,'Exciting Lilt',34,'lilt')
-    text(1232,68,'ORIGINAL DRAWING / 07',15,weight=600)
+    text(1232,68,'ORIGINAL DRAWING / 08',15,weight=600)
     line(99)
     text(80,161,'A NEW DISPLAY VOICE FOR EXPOSE',16,weight=600)
     text(74,305,'A little more',152,'lilt')

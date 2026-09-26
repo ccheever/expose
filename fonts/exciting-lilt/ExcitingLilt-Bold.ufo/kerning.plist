@@ -67,9 +67,17 @@
       <key>Ydieresis</key>
       <integer>-48</integer>
       <key>comma</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
       <key>period</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
+      <key>quotedbl</key>
+      <integer>-69</integer>
+      <key>quotedblright</key>
+      <integer>-46</integer>
+      <key>quoteright</key>
+      <integer>-46</integer>
+      <key>quotesingle</key>
+      <integer>-69</integer>
       <key>uni0122</key>
       <integer>-24</integer>
       <key>uni0162</key>
@@ -142,9 +150,17 @@
       <key>Ydieresis</key>
       <integer>-48</integer>
       <key>comma</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
       <key>period</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
+      <key>quotedbl</key>
+      <integer>-69</integer>
+      <key>quotedblright</key>
+      <integer>-46</integer>
+      <key>quoteright</key>
+      <integer>-46</integer>
+      <key>quotesingle</key>
+      <integer>-69</integer>
       <key>uni0122</key>
       <integer>-24</integer>
       <key>uni0162</key>
@@ -217,9 +233,17 @@
       <key>Ydieresis</key>
       <integer>-48</integer>
       <key>comma</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
       <key>period</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
+      <key>quotedbl</key>
+      <integer>-69</integer>
+      <key>quotedblright</key>
+      <integer>-46</integer>
+      <key>quoteright</key>
+      <integer>-46</integer>
+      <key>quotesingle</key>
+      <integer>-69</integer>
       <key>uni0122</key>
       <integer>-24</integer>
       <key>uni0162</key>
@@ -292,9 +316,17 @@
       <key>Ydieresis</key>
       <integer>-48</integer>
       <key>comma</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
       <key>period</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
+      <key>quotedbl</key>
+      <integer>-69</integer>
+      <key>quotedblright</key>
+      <integer>-46</integer>
+      <key>quoteright</key>
+      <integer>-46</integer>
+      <key>quotesingle</key>
+      <integer>-69</integer>
       <key>uni0122</key>
       <integer>-24</integer>
       <key>uni0162</key>
@@ -367,9 +399,17 @@
       <key>Ydieresis</key>
       <integer>-48</integer>
       <key>comma</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
       <key>period</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
+      <key>quotedbl</key>
+      <integer>-69</integer>
+      <key>quotedblright</key>
+      <integer>-46</integer>
+      <key>quoteright</key>
+      <integer>-46</integer>
+      <key>quotesingle</key>
+      <integer>-69</integer>
       <key>uni0122</key>
       <integer>-24</integer>
       <key>uni0162</key>
@@ -442,9 +482,17 @@
       <key>Ydieresis</key>
       <integer>-48</integer>
       <key>comma</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
       <key>period</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
+      <key>quotedbl</key>
+      <integer>-69</integer>
+      <key>quotedblright</key>
+      <integer>-46</integer>
+      <key>quoteright</key>
+      <integer>-46</integer>
+      <key>quotesingle</key>
+      <integer>-69</integer>
       <key>uni0122</key>
       <integer>-24</integer>
       <key>uni0162</key>
@@ -517,9 +565,17 @@
       <key>Ydieresis</key>
       <integer>-48</integer>
       <key>comma</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
       <key>period</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
+      <key>quotedbl</key>
+      <integer>-69</integer>
+      <key>quotedblright</key>
+      <integer>-46</integer>
+      <key>quoteright</key>
+      <integer>-46</integer>
+      <key>quotesingle</key>
+      <integer>-69</integer>
       <key>uni0122</key>
       <integer>-24</integer>
       <key>uni0162</key>
@@ -592,9 +648,17 @@
       <key>Ydieresis</key>
       <integer>-48</integer>
       <key>comma</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
       <key>period</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
+      <key>quotedbl</key>
+      <integer>-69</integer>
+      <key>quotedblright</key>
+      <integer>-46</integer>
+      <key>quoteright</key>
+      <integer>-46</integer>
+      <key>quotesingle</key>
+      <integer>-69</integer>
       <key>uni0122</key>
       <integer>-24</integer>
       <key>uni0162</key>
@@ -667,9 +731,17 @@
       <key>Ydieresis</key>
       <integer>-48</integer>
       <key>comma</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
       <key>period</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
+      <key>quotedbl</key>
+      <integer>-69</integer>
+      <key>quotedblright</key>
+      <integer>-46</integer>
+      <key>quoteright</key>
+      <integer>-46</integer>
+      <key>quotesingle</key>
+      <integer>-69</integer>
       <key>uni0122</key>
       <integer>-24</integer>
       <key>uni0162</key>
@@ -742,9 +814,17 @@
       <key>Ydieresis</key>
       <integer>-48</integer>
       <key>comma</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
       <key>period</key>
-      <integer>-67</integer>
+      <integer>-25</integer>
+      <key>quotedbl</key>
+      <integer>-69</integer>
+      <key>quotedblright</key>
+      <integer>-46</integer>
+      <key>quoteright</key>
+      <integer>-46</integer>
+      <key>quotesingle</key>
+      <integer>-69</integer>
       <key>uni0122</key>
       <integer>-24</integer>
       <key>uni0162</key>
@@ -4520,6 +4600,29 @@
       <key>ydieresis</key>
       <integer>-28</integer>
     </dict>
+    <key>quotedbl</key>
+    <dict>
+      <key>A</key>
+      <integer>-69</integer>
+      <key>Aacute</key>
+      <integer>-69</integer>
+      <key>Abreve</key>
+      <integer>-69</integer>
+      <key>Acircumflex</key>
+      <integer>-69</integer>
+      <key>Adieresis</key>
+      <integer>-69</integer>
+      <key>Agrave</key>
+      <integer>-69</integer>
+      <key>Amacron</key>
+      <integer>-69</integer>
+      <key>Aogonek</key>
+      <integer>-69</integer>
+      <key>Aring</key>
+      <integer>-69</integer>
+      <key>Atilde</key>
+      <integer>-69</integer>
+    </dict>
     <key>quotedblleft</key>
     <dict>
       <key>A</key>
@@ -4611,6 +4714,29 @@
       <integer>-60</integer>
       <key>Atilde</key>
       <integer>-60</integer>
+    </dict>
+    <key>quotesingle</key>
+    <dict>
+      <key>A</key>
+      <integer>-69</integer>
+      <key>Aacute</key>
+      <integer>-69</integer>
+      <key>Abreve</key>
+      <integer>-69</integer>
+      <key>Acircumflex</key>
+      <integer>-69</integer>
+      <key>Adieresis</key>
+      <integer>-69</integer>
+      <key>Agrave</key>
+      <integer>-69</integer>
+      <key>Amacron</key>
+      <integer>-69</integer>
+      <key>Aogonek</key>
+      <integer>-69</integer>
+      <key>Aring</key>
+      <integer>-69</integer>
+      <key>Atilde</key>
+      <integer>-69</integer>
     </dict>
     <key>r</key>
     <dict>

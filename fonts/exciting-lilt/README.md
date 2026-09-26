@@ -13,10 +13,10 @@ It supplies supporting text and a comparison, never source outlines for Lilt.
 [**Open the interactive specimen**](specimen.html) · [**View the specimen image**](specimen.png) ·
 [**Download TTF**](ExcitingLilt-Bold.ttf) · [OTF](ExcitingLilt-Bold.otf) · [WOFF2](ExcitingLilt-Bold.woff2)
 
-**Current drawing: v7 / 0.007.** [V6 / v7 comparison](drawing-review-v7.png) ·
-[Native 17–48px proof](coherence-at-size-v7.png) · [Enlarged details](terminal-detail-v7.png) ·
-[17px pixels, enlarged](reading-floor-v7.png) · [Measurements](drawing-review-v7.json) ·
-[Preserved v6](versions/v6/README.md) · [v5](versions/v5/README.md) ·
+**Current drawing: v8 / 0.008.** [V7 / v8 comparison](drawing-review-v8.png) ·
+[Native 17–48px proof](coherence-at-size-v8.png) · [Enlarged details](terminal-detail-v8.png) ·
+[17px pixels, enlarged](reading-floor-v8.png) · [Measurements](drawing-review-v8.json) ·
+[Preserved v7](versions/v7/README.md) · [v6](versions/v6/README.md) · [v5](versions/v5/README.md) ·
 [v4](versions/v4/README.md) · [v3](versions/v3/README.md) · [v2](versions/v2/README.md) · [v1](versions/v1/README.md).
 
 ## The concept
@@ -40,7 +40,68 @@ and visual direction under the owner's 2026-09-14 from-scratch brief.
 The [brief and rationale](../../llp/0159-exciting-display-typeface.rfc.md#alternate-concept-exciting-lilt)
 record that scope separately from the current Exciting runbook.
 
+## Drawing review: v8
+
+The owner asked for another review of both faces — as sets, glyph by glyph
+and in common usage — and a new version of each, keeping the current ones.
+V7's letters measured consistent, so this pass looked at what sits beside
+them: punctuation fit, the percent sign and the marks that never received
+the family's soft ends. One kerning class was wrong and three symbols were
+out of voice.
+
+| Drawing concern | V7 | V8 |
+|---|---|---|
+| `A.` / `A,` (A's flared foot on the baseline) | kerned −67 with V/W/Y; 28-unit ink gap | −25; 70-unit gap (unkerned `X.` 103, `K.` 105) |
+| `A”` / `A’` beside `“A` / `‘A` (−53, 215-unit gap) | unkerned; 261-unit gap | −46; 215, the same gap |
+| Straight quotes around `A` | unkerned; 283–284 | −69 either side; 214–215 |
+| `%` ring sides · tops · diagonal across its stroke | 84 · 73 · 74 (figures: `0` 135 · 85) | 104 · 80 · 96, rings 16 × 14 units larger |
+| `%` counters at 17px, 16 phases (min px²) | 6 / 6 | 5 / 6; `‰` 6 / 6 / 6 in both |
+| `« » ‹ ›` and `*` free ends | square cuts | the family's soft crown; spread 6 (guillemets) and 2 (asterisk) per side |
+
+`A` was grouped with `V`, `W` and `Y` for the period and comma, but unlike
+them it stands on the baseline: “USA.” and “A,” put the dot against the
+flared foot. Its diagonal-foot relatives `X` and `K` take no pair; `A` keeps
+−25 for the open space above its foot. The closing quotes now mirror `“A`
+with the same ink gap beside the apex, and straight quotes on either side
+match it. Every composed `A` (`À Á Â Ã Ä Å Ā Ă Ą`) inherits both, for
+**3,029 pairs** (from 2,969); no other kerning value changes.
+
+In “Battery at 4%”, one of the critical-alert phrases Lilt exists for, the
+percent sign read a weight lighter than the figure beside it. Its rings
+grow 16 × 14 units so their counters stay open while the sides reach 104,
+the tops 80 and the diagonal 96 across its stroke; the advance, bounds and
+centring are v7's. A ladder of heavier and larger rings was measured through
+the shipping rasterizer first: past this point the diagonal pinches off a
+third enclosed pocket at some 17px phases. `‰` follows, re-centred, with a
+26-unit gap between its lower rings.
+
+The guillemets and the asterisk were the last marks set beside letters with
+sharp, square-cut ends. Their free ends take the soft crown and small spread
+of `v`, `w` and `x`; position, weight and advances are unchanged.
+
+[review_v8.py](../../scripts/fonts/exciting_lilt/review_v8.py) verifies the
+frozen v7 archive, that only `% ‰ « » ‹ › *` change outline and only the
+`A` punctuation and quote pairs change kerning, every measurement above, the
+17px `%`/`‰` counters in both polarities, all 5,476 letter/figure pairs, and
+— new in v8 — 1,116 letter/figure × punctuation pairs (`. , : ; ! ? ’ ” ) ] }`
+after, `“ ‘ ( [ { ¿ ¡` before): none overlaps, and none sits closer than 40
+units except the descender of `j` under an opening fence. Format,
+normalization, marks, clocks, contours, 16-phase counter floors and
+deterministic builds also pass, with FontBakery unchanged. **17px remains
+the inherited minimum**, not approval for an everyday text role. Owner
+comparison and physical-device review remain open.
+
+V7's binaries, editable UFO, original drawing source, license, reports and
+specimens are preserved with an exact hash manifest in
+[versions/v7](versions/v7/README.md). Its documented rebuild reproduces all
+three binary formats and the UFO byte for byte; `review_v7.py` now targets
+the archive and reproduces its six review artifacts exactly (its symbol
+table now replays the recorded order instead of a hash-seeded set order).
+
 ## Drawing review: v7
+
+*Historical: the complete v7 source, binaries and evidence are preserved in
+[versions/v7](versions/v7/README.md).*
 
 The owner asked for a fresh review of Lilt v6 and Exposure Sans Original 05
 as sets, glyph by glyph and in common usage, and a new version of each. The
@@ -85,7 +146,10 @@ base letter's kerning (172 pairs), for **2,969 pairs** in all.
 frozen v6 archive, that only the named outlines and advances change, the
 stem measurements, the `e` and hook geometry, symbol centring, the twelve
 new letters and their kerning, and all 5,476 letter/figure pairs, then
-writes the proofs linked above. Format, normalization, marks, clocks,
+writes the [v6/v7 comparison](drawing-review-v7.png),
+[native 17–48px proof](coherence-at-size-v7.png),
+[enlarged details](terminal-detail-v7.png) and
+[17px pixels](reading-floor-v7.png). Format, normalization, marks, clocks,
 contours, 16-phase counter floors and deterministic builds also pass. **17px
 remains the inherited minimum**, not approval for an everyday text role.
 Owner comparison and physical-device review remain open.
@@ -256,7 +320,7 @@ voice remains an owner design judgment.
   punctuation, and arrows. No claim of complete Unicode or global script coverage.
 - All ten digits have a 651-unit advance; a centred 290-unit colon makes every
   `HH:MM` clock 2,894 units wide. Digits and colons receive no pair kerning.
-- 2,969 kerning pairs, including accented and barred-letter inheritance; mark and mark-to-mark GPOS;
+- 3,029 kerning pairs, including accented and barred-letter inheritance; mark and mark-to-mark GPOS;
   dot removal before above marks on `i/j`; native side carons, ogoneks, and
   Latvian comma forms. NFC/NFD equivalents shape identically.
 - Installable TTF and OTF, browser WOFF2, and an editable
@@ -271,7 +335,7 @@ From the repository root, using the existing font environment:
 ```sh
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/build.py
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/validate.py
-.venv/fonts/bin/python scripts/fonts/exciting_lilt/review_v7.py
+.venv/fonts/bin/python scripts/fonts/exciting_lilt/review_v8.py
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/proof.py
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/fontbakery_check.py
 ```
@@ -281,10 +345,10 @@ If needed, create that environment using `scripts/fonts/bootstrap_font_toolchain
 the repository's existing fontTools, ufoLib2, ufo2ft and skia-pathops stack.
 There is no font download step. The scripts read no third-party font data when
 building the face. Proofing reads the two existing comparison fonts and the
-preserved v1–v6 Lilt binaries. `review_v2.py` through `review_v6.py` target
+preserved v1–v7 Lilt binaries. `review_v2.py` through `review_v7.py` target
 their archived files and reproduce those historical reviews independently.
-All seven v6 review artifacts were reproduced byte-identically during the v7
-pass. The [v6 archive](versions/v6/README.md) also provides a tested rebuild
+All six v7 review artifacts were reproduced byte-identically during the v8
+pass. The [v7 archive](versions/v7/README.md) also provides a tested rebuild
 command using its exact source snapshot.
 
 ## Evidence
@@ -310,8 +374,10 @@ positions, the minimum enclosed backgrounds in **both** polarities are:
 
 The `4` is open at the top, so the existing enclosed-triangle test does not
 apply. Its shape is included in the visual and confusion-set proofs.
+`review_v8.py` measures the `%` and `‰` rings the same way: 5 / 6 and
+6 / 6 / 6 px², with exactly two and three enclosed counters in every phase.
 The ladder covers 17, 20, 24, 32, 48, 64, and 96px in both polarities.
-The v6/v7 coherence sheet adds 64 native renderer jobs at 17/24/32/48px;
+The v7/v8 coherence sheet adds 64 native renderer jobs at 17/24/32/48px;
 the separate 17px enlargement shows the same pixels at 5× nearest-neighbour.
 The 700px detail sheet exposes terminal cuts, corners, and curve transitions.
 The colour specimen uses HarfBuzz shaping and FreeType rasterization; it is a
@@ -352,5 +418,5 @@ outlines and product font selection stay separate.
   not promote this concept or mark the existing designer checkpoints complete.
 - Open questions: owner preference, non-Latin fallback, physical-size review,
   and locale-specific polish. Document updates: the alternate-concept and
-  Lilt v7 stem-spacing, e, f and coverage section in LLP 0159. Hand-off: none
-  required to complete this concept.
+  Lilt v8 punctuation, percent and guillemets section in LLP 0159. Hand-off:
+  none required to complete this concept.

@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="underscore" format="2">
+  <advance width="550"/>
+  <unicode hex="005F"/>
+  <anchor x="275.0" y="605" name="top"/>
+  <anchor x="275.0" y="0" name="bottom"/>
+  <anchor x="385.0" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="0.0" y="-127.0" type="line"/>
+      <point x="550.0" y="-127.0" type="line"/>
+      <point x="550.0" y="-43.0" type="line"/>
+      <point x="0.0" y="-43.0" type="line"/>
+    </contour>
+  </outline>
+</glyph>
