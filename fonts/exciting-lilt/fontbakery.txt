@@ -150,3 +150,4 @@ And a  SKIP happens when the check does not apply to the given font.
 
 
 DONE!
+A report in JSON format has been saved to "/var/folders/ld/7bxg3rcx2l3_l0fpvn_b3_8w0000gn/T/lilt-fontbakery-0qijcunn/report.json"

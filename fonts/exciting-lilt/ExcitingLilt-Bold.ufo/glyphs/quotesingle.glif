@@ -7,10 +7,10 @@
   <anchor x="170.79999999999998" y="0" name="ogonek"/>
   <outline>
     <contour>
-      <point x="65.0" y="716.0" type="line"/>
-      <point x="83.0" y="480.0" type="line"/>
-      <point x="170.0" y="480.0" type="line"/>
-      <point x="192.0" y="716.0" type="line"/>
+      <point x="59.0" y="716.0" type="line"/>
+      <point x="77.0" y="480.0" type="line"/>
+      <point x="164.0" y="480.0" type="line"/>
+      <point x="186.0" y="716.0" type="line"/>
     </contour>
   </outline>
 </glyph>

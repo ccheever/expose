@@ -1,0 +1,22 @@
+{
+  "tool": "FontBakery 0.12.10 (repository-pinned)",
+  "command": "fontbakery check-universal --no-progress --loglevel WARN fonts/exciting-lilt/ExcitingLilt-Bold.ttf",
+  "exit_code": 1,
+  "counts": {
+    "ERROR": "0",
+    "FATAL": "0",
+    "FAIL": "1",
+    "WARN": "3",
+    "INFO": "2",
+    "SKIP": "36",
+    "PASS": "65"
+  },
+  "nonpassing_checks": {
+    "com.google.fonts/check/alt_caron": "WARN",
+    "com.google.fonts/check/contour_count": "WARN",
+    "com.google.fonts/check/fontbakery_version": "FAIL",
+    "com.google.fonts/check/soft_hyphen": "WARN"
+  },
+  "font_sha256": "b4179aa60907755bf074369bf073cfa0f727a5d5218d388793e28ffbf2aa2c7b",
+  "observations": "The revised @ no longer appears in contour_count; that warning now lists only the deliberately drawn soft hyphen. Tool-version FAIL remains unchanged."
+}

@@ -1,0 +1,196 @@
+{
+  "font_sha256": {
+    "v5": "f146f44a0f9e4e3d4106b00f101b7e9219cf9ba548508fba13d58870ea919e47",
+    "v6": "b4179aa60907755bf074369bf073cfa0f727a5d5218d388793e28ffbf2aa2c7b"
+  },
+  "source_sha256": {
+    "build.py": "a42bc13231a92218bc37fc7ed11b440d16ffe323ee5e7252e16d7a7b661dd567",
+    "terminals.py": "36565e690cbed871f49555f54c88a6e7311ef3a57bf2020f9e368f859a2b0632"
+  },
+  "v5_archive": {
+    "status": "PASS",
+    "files": 385,
+    "source_commit": "73dd9ea60231e40f0ec7ba909e665b2bf71e5b3a"
+  },
+  "changed_mapped_outlines": [
+    "@",
+    "f",
+    "t",
+    "§",
+    "ţ",
+    "ť",
+    "ſ",
+    "ț"
+  ],
+  "retained": "All glyph advances and bearings, line metrics, weight, proportions and coverage are identical to v5. All other mapped outlines are byte-identical, including a/e/g/Q/R, capitals, figures and round punctuation.",
+  "crossbars": {
+    "f": {
+      "measurement": "left/right thickness 6 units inside the free face",
+      "v5": [
+        100.0,
+        102.0
+      ],
+      "v6": [
+        94.0,
+        94.0
+      ],
+      "bounds_unchanged": [
+        12.0,
+        0.0,
+        377.4444580078125,
+        766.0
+      ],
+      "changed_region_bounds": [
+        12.0,
+        454.0,
+        355.0,
+        556.0
+      ]
+    },
+    "t": {
+      "measurement": "left/right thickness 6 units inside the free face",
+      "v5": [
+        100.0,
+        102.0
+      ],
+      "v6": [
+        94.0,
+        94.0
+      ],
+      "bounds_unchanged": [
+        13.0,
+        -12.0,
+        393.5,
+        720.0
+      ],
+      "changed_region_bounds": [
+        13.0,
+        454.0,
+        365.0,
+        556.0
+      ]
+    }
+  },
+  "pair_spacing": {
+    "ff": {
+      "v5": {
+        "advance": 780,
+        "gap_at_crossbar_midline": 47.0
+      },
+      "v6": {
+        "advance": 792,
+        "gap_at_crossbar_midline": 59.0
+      }
+    },
+    "ft": {
+      "v5": {
+        "advance": 795,
+        "gap_at_crossbar_midline": 48.0
+      },
+      "v6": {
+        "advance": 805,
+        "gap_at_crossbar_midline": 58.0
+      }
+    },
+    "tf": {
+      "v5": {
+        "advance": 795,
+        "gap_at_crossbar_midline": 52.0
+      },
+      "v6": {
+        "advance": 805,
+        "gap_at_crossbar_midline": 62.0
+      }
+    },
+    "tt": {
+      "v5": {
+        "advance": 810,
+        "gap_at_crossbar_midline": 53.0
+      },
+      "v6": {
+        "advance": 822,
+        "gap_at_crossbar_midline": 65.0
+      }
+    }
+  },
+  "kerning": {
+    "previous_pairs": 2772,
+    "current_pairs": 2797,
+    "retained_pairs": "all",
+    "added_pairs_with_accent_inheritance": 25
+  },
+  "symbols": {
+    "@": {
+      "bounds_unchanged": [
+        22.0,
+        -14.0,
+        911.0,
+        757.0
+      ],
+      "contour_counts": {
+        "v5": 4,
+        "v6": 2
+      },
+      "inner_counter_area_units2": {
+        "v5": 44086.5,
+        "v6": 52426.25
+      },
+      "inner_counter_increase_percent": 18.9,
+      "topology": "Three counters become one: the inner a stays enclosed while the surrounding spiral and return open."
+    },
+    "§": {
+      "bounds_unchanged": [
+        32.0,
+        -178.0,
+        594.0,
+        752.0
+      ],
+      "contour_counts": {
+        "v5": 2,
+        "v6": 2
+      },
+      "inner_counter_area_units2": {
+        "v5": 57256.33,
+        "v6": 65411.33
+      },
+      "inner_counter_increase_percent": 14.2,
+      "terminals": "The upper and lower free ends retain their v5 thickness."
+    }
+  },
+  "ASCII_letter_digit_pairs": {
+    "characters": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+    "tested": 3844,
+    "ink_collisions": {},
+    "area_tolerance_units2": 0.1,
+    "advance_changes": "only ff / ft / tf / tt"
+  },
+  "clocks": {
+    "status": "PASS",
+    "times": 1440,
+    "pair_combinations": 121,
+    "advance_units": 2894
+  },
+  "phase_counter_minima": {
+    "o": {
+      "dark": 24,
+      "light": 24
+    },
+    "e": {
+      "dark": 10,
+      "light": 10
+    },
+    "A": {
+      "dark": 7,
+      "light": 7
+    },
+    "B": {
+      "dark": 13,
+      "light": 13
+    },
+    "8": {
+      "dark": 11,
+      "light": 11
+    }
+  },
+  "evidence_limits": "A display candidate. 17px is the inherited minimum, not a text-role approval. Native rasterizer outputs are not physical-device screenshots."
+}

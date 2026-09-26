@@ -26,7 +26,8 @@ V2=OUT/'versions/v2/ExcitingLilt-Bold.ttf'
 V3=OUT/'versions/v3/ExcitingLilt-Bold.ttf'
 V4=OUT/'versions/v4/ExcitingLilt-Bold.ttf'
 V5=OUT/'versions/v5/ExcitingLilt-Bold.ttf'
-FACES={'lilt':LILT,'sans':SANS,'old':OLD,'v1':V1,'v2':V2,'v3':V3,'v4':V4,'v5':V5}
+V6=OUT/'versions/v6/ExcitingLilt-Bold.ttf'
+FACES={'lilt':LILT,'sans':SANS,'old':OLD,'v1':V1,'v2':V2,'v3':V3,'v4':V4,'v5':V5,'v6':V6}
 INK='#203d31';PAPER='#f3f0e6';MUTED='#52645a'
 
 
@@ -78,7 +79,7 @@ def poster():
         shaped_text(im,x,y,s,size,face,color,weight)
     def line(y):d.line((80,y,1520,y),fill='#cbd1c1',width=1)
     text(80,70,'Exciting Lilt',34,'lilt')
-    text(1232,68,'ORIGINAL DRAWING / 06',15,weight=600)
+    text(1232,68,'ORIGINAL DRAWING / 07',15,weight=600)
     line(99)
     text(80,161,'A NEW DISPLAY VOICE FOR EXPOSE',16,weight=600)
     text(74,305,'A little more',152,'lilt')
@@ -111,8 +112,8 @@ def poster():
     text(78,1429,'abcdefghijklmnopqrstuvwxyz',70,'lilt')
     text(78,1508,'0123456789 & @ € £ $ % ! ?',68,'lilt')
     line(1557)
-    text(80,1610,'À bientôt. ¡Qué alegría! Schön, dass du da bist.',38,'lilt')
-    text(80,1661,'Round bowls · Soft flared terminals · Tabular figures · 351 characters · 17px and above',19,color=MUTED)
+    text(80,1610,'À bientôt. ¡Qué alegría! Schön, dass du da bist. Đurđa.',38,'lilt')
+    text(80,1661,'Round bowls · Soft flared terminals · Tabular figures · 363 characters · 17px and above',19,color=MUTED)
     line(1710)
     text(80,1755,'Exciting Lilt is original drawing. This is a concept specimen, not a running OS screenshot.',18)
     text(80,1790,'Supporting text: Exposure Sans V2, a modified version of Inter by Rasmus Andersson and The Inter Project Authors.',17,color=MUTED)

@@ -1,0 +1,27 @@
+{
+  "harness_sha256": "84b3fbc9d7db230ad096b77941fc7f6ed43cbde89774362d4922fe6e322472b3",
+  "font_sha256": {
+    "v5": "f146f44a0f9e4e3d4106b00f101b7e9219cf9ba548508fba13d58870ea919e47",
+    "v6": "b4179aa60907755bf074369bf073cfa0f727a5d5218d388793e28ffbf2aa2c7b"
+  },
+  "sizes_px": [
+    17,
+    24,
+    32,
+    48
+  ],
+  "polarities": [
+    "dark",
+    "light"
+  ],
+  "strings": [
+    "Getting started. Battery at 4%.",
+    "Tiffany left the little lift off.",
+    "hi@example.org  \u00a7 12\u201314",
+    "@ \u00a7  ff ft tf tt  11:11 10:08"
+  ],
+  "tracking": 0,
+  "native_jobs": 64,
+  "enlargement": "5x nearest-neighbour of the native 17px pixels",
+  "limits": "A display-floor proof, not text-role approval or physical-device review."
+}

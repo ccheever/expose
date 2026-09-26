@@ -5,7 +5,7 @@
 **Systems:** Typography, System UI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-05
-**Revised:** 2026-09-25
+**Revised:** 2026-09-26
 **Related:** LLP 0006, LLP 0016, LLP 0092, LLP 0093, LLP 0094, LLP 0158, LLP 0160, LLP 0164
 
 > **2026-08-12:** Construction method decided — **hybrid: parametric
@@ -625,6 +625,9 @@ native-language polish and production hinting remain open.
 
 ## Lilt v6 crossbar rhythm and symbol joins
 
+**Historical revision:** the complete source, UFO, binaries and evidence are
+preserved under [`versions/v6/`](../fonts/exciting-lilt/versions/v6/README.md).
+
 **Owner-requested candidate, 2026-09-25.** After reviewing Lilt v5 and Exposure
 Sans Original 04 together, in realistic runs and as individual glyphs, the
 owner requested another drawing of each while preserving the previous ones.
@@ -689,4 +692,80 @@ These comparisons use HarfBuzz/FreeType and the shipping rasterizer; none is a
 running-device screenshot. **17px remains a display floor**, not a new text-role
 approval. This candidate does not select the product font or accept this Draft
 RFC. Owner comparison, physical-device and native-language review, and
+production hinting remain open.
+
+
+## Lilt v7 stem spacing, e, f and coverage
+
+**Owner-requested candidate, 2026-09-26.** After reviewing Lilt v6 and
+Exposure Sans Original 05 together — as sets, glyph by glyph and in common
+usage — the owner asked for another drawing of each while preserving the
+previous ones. The review measured v6 against its own references. Its
+outlines are consistent: uprights 118–128 units, capitals 120–135, round
+horizontals 78–87, diagonals modulated the same way in `v w y A V W`. Five
+things were not consistent, and one common Latin block was missing. V7 /
+**0.007** corrects those inside the warm, glyphic direction; the display
+role, one Bold weight, 17px floor, proportions and charter remain.
+
+**Stem letters on n's rhythm.** `i` and `ı` carried 79 units of sidebearing
+on each side while `n`'s stem has 55 and 57; `l` carried 71 on its stem
+side and `j` 75. In “little”, “Illinois”, “minimum”, “will” and “Lily” the
+narrow letters floated. V7 draws `i ı l` at `n`'s stem position and gives
+`i ı j` `n`'s right side: advances 278 → 232 (`i ı`), 291 → 275 (`l`), 296 →
+278 (`j`). Every composed `í ì î ï ĩ ī ĭ į ĺ ļ ľ ł ĳ ȷ` follows, `ĺ`'s acute
+centres on the stem instead of the footed advance, and `ł`'s slash keeps its
+geometry. `G`'s right side measured 77 against a straight capital stem's 59
+and `O`'s 42; it gives up 22 units and its `AVWXY` pairs relax from −22 to
+−10. No other advance changes.
+
+**A fuller e.** Alone among the round letters, `e` was drawn light: 61 units
+at the crest against `o`'s 78 and `c`'s 80, with 117 units on its right
+side. Its eye's top and right wall move in so the crest measures 70 and the
+sides 121 and 117; the bar sits four units lower (252–310) to keep the eye's
+height. A ladder of eye heights was measured through the shipping rasterizer
+before choosing: crests of 76 dropped the 17px eye from 10 to 8 px², the
+admission floor, so the crest settles at 70 and the eye keeps v6's 10 px² in
+all sixteen phases. `æ` and `œ` inherit the change.
+
+**Hooks on the ascender line.** `f` and `ß` reached 766, 26 units above the
+740 ascender, and stood taller than `b h k l` beside them. Their hooks now
+overshoot the line by 13 like a round letter; crossbar, stem and flares are
+untouched, and `ſ` follows.
+
+**Centred symbols.** `' "` were 13 units left of centre, `< >` 15, `$` 10,
+`§` 10, `¶` 24 and `← →` 12; each is now centred within a unit, with `↑ ↓ ↔`
+derived as before.
+
+**The rest of Latin Extended-A.** `Đ đ Ħ ħ Ŧ ŧ Ŀ ŀ Ŋ ŋ ĸ ŉ` were unmapped, so
+Croatian, Serbian Latin, Bosnian and Vietnamese `Đ`, Maltese `Ħ`, Sámi `Ŧ Ŋ`
+and Catalan `Ŀ` fell to the missing-glyph box. `Đ` shares `Ð`'s drawing; the
+other barred forms add one lighter horizontal to their base letter; `Ŋ ŋ`
+run the right stem through the baseline into a hook of `j`'s depth with the
+family's soft curved terminal, the `N` diagonal meeting the footless stem
+just below the baseline. Each new letter inherits its base's kerning (172
+pairs, for **2,969**), and coverage rises from 351 to **363 mapped
+characters**; every code point from U+0100 to U+017F is now mapped.
+
+[`review_v7.py`](../scripts/fonts/exciting_lilt/review_v7.py) verifies the
+frozen v6 archive, that only the named outlines and advances change, the
+stem measurements, the `e` and hook geometry, symbol centring, the new
+letters and their kerning, and all 5,476 letter/figure pairs, and writes the
+[measurements](../fonts/exciting-lilt/drawing-review-v7.json),
+[before/after proof](../fonts/exciting-lilt/drawing-review-v7.png),
+[enlarged letters](../fonts/exciting-lilt/terminal-detail-v7.png),
+[64 native 17–48px renders](../fonts/exciting-lilt/coherence-at-size-v7.png)
+and [5× views of the 17px pixels](../fonts/exciting-lilt/reading-floor-v7.png).
+All 363 mapped characters, normalization, mark stacks, format loading, line
+clearance and contour checks pass; all 1,440 clocks stay 2,894 units wide;
+TTF, OTF, WOFF2 and UFO rebuild byte-identically. FontBakery remains at 65
+PASS, three WARN and the pinned-tool-version FAIL, now written by
+[`fontbakery_check.py`](../scripts/fonts/exciting_lilt/fontbakery_check.py).
+The [v6 archive](../fonts/exciting-lilt/versions/v6/README.md) holds the
+exact source snapshot, hash manifest and a tested rebuild; `review_v6.py`
+targets it and reproduces its seven artifacts byte for byte.
+
+These comparisons use HarfBuzz/FreeType and the shipping rasterizer; none is
+a running-device screenshot. **17px remains a display floor**, not a text-role
+approval. This candidate does not select the product font or accept this
+Draft RFC. Owner comparison, physical-device and native-language review, and
 production hinting remain open.

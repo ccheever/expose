@@ -1,6 +1,6 @@
 {
   "coverage": {
-    "mapped": 351,
+    "mapped": 363,
     "ASCII_and_Latin1": "PASS",
     "required_symbols": "PASS"
   },
@@ -19,9 +19,9 @@
   "kerning": "PASS (real GPOS, accent inheritance)",
   "contours": {
     "status": "PASS",
-    "summary": "glyphs=345 contours=669 points=20381 x_range_font_units=[-176,1210] y_range_font_units=[-240,982] sanity_bounds_font_units=[-1000,2000] violations=0",
+    "summary": "glyphs=357 contours=687 points=21255 x_range_font_units=[-176,1210] y_range_font_units=[-240,982] sanity_bounds_font_units=[-1000,2000] violations=0",
     "measurements": {
-      "contour_count": 669,
+      "contour_count": 687,
       "coordinate_ranges_font_units": {
         "x_font_units": [
           -176.0,
@@ -32,8 +32,8 @@
           982.0
         ]
       },
-      "glyph_count": 345,
-      "point_count": 20381,
+      "glyph_count": 357,
+      "point_count": 21255,
       "sanity_bounds_font_units": [
         -1000.0,
         2000.0
@@ -1990,11 +1990,11 @@
               {
                 "background_luminance_cutoff": ">=128",
                 "enclosed_component_areas_px2": [
-                  14
+                  13
                 ],
                 "enclosed_components": [
                   {
-                    "area_px2": 14,
+                    "area_px2": 13,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 21,
@@ -2002,8 +2002,8 @@
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.642857142857142,
-                      "y": 22.571428571428573
+                      "x": 17.5,
+                      "y": 22.653846153846153
                     }
                   }
                 ],
@@ -2015,11 +2015,11 @@
                   "x_max": 22,
                   "y_max": 29
                 },
-                "largest_enclosed_counter_area_px2": 14,
+                "largest_enclosed_counter_area_px2": 13,
                 "width_px": 35,
                 "counters": {
                   "counter": {
-                    "area_px2": 14,
+                    "area_px2": 13,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 21,
@@ -2027,13 +2027,13 @@
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.642857142857142,
-                      "y": 22.571428571428573
+                      "x": 17.5,
+                      "y": 22.653846153846153
                     }
                   }
                 },
                 "counter_areas_px2": {
-                  "counter": 14
+                  "counter": 13
                 },
                 "topology_errors": [],
                 "below_floor_counters": [],
@@ -2266,14 +2266,14 @@
                   {
                     "area_px2": 12,
                     "bounds_px": {
-                      "x_min": 16,
+                      "x_min": 15,
                       "y_min": 21,
                       "x_max": 20,
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 18.0,
-                      "y": 22.5
+                      "x": 17.666666666666668,
+                      "y": 22.666666666666668
                     }
                   }
                 ],
@@ -2291,14 +2291,14 @@
                   "counter": {
                     "area_px2": 12,
                     "bounds_px": {
-                      "x_min": 16,
+                      "x_min": 15,
                       "y_min": 21,
                       "x_max": 20,
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 18.0,
-                      "y": 22.5
+                      "x": 17.666666666666668,
+                      "y": 22.666666666666668
                     }
                   }
                 },
@@ -2310,6 +2310,60 @@
                 "passed": true,
                 "origin_x_px": 0.75,
                 "origin_y_px": 0.25
+              },
+              {
+                "background_luminance_cutoff": ">=128",
+                "enclosed_component_areas_px2": [
+                  10
+                ],
+                "enclosed_components": [
+                  {
+                    "area_px2": 10,
+                    "bounds_px": {
+                      "x_min": 15,
+                      "y_min": 21,
+                      "x_max": 19,
+                      "y_max": 24
+                    },
+                    "centroid_px": {
+                      "x": 17.0,
+                      "y": 22.7
+                    }
+                  }
+                ],
+                "bounds_convention": "half-open pixel edges; centroids use pixel centers",
+                "height_px": 46,
+                "ink_bounds_px": {
+                  "x_min": 13,
+                  "y_min": 20,
+                  "x_max": 22,
+                  "y_max": 30
+                },
+                "largest_enclosed_counter_area_px2": 10,
+                "width_px": 35,
+                "counters": {
+                  "counter": {
+                    "area_px2": 10,
+                    "bounds_px": {
+                      "x_min": 15,
+                      "y_min": 21,
+                      "x_max": 19,
+                      "y_max": 24
+                    },
+                    "centroid_px": {
+                      "x": 17.0,
+                      "y": 22.7
+                    }
+                  }
+                },
+                "counter_areas_px2": {
+                  "counter": 10
+                },
+                "topology_errors": [],
+                "below_floor_counters": [],
+                "passed": true,
+                "origin_x_px": 0.0,
+                "origin_y_px": 0.5
               },
               {
                 "background_luminance_cutoff": ">=128",
@@ -2358,60 +2412,6 @@
                 },
                 "counter_areas_px2": {
                   "counter": 12
-                },
-                "topology_errors": [],
-                "below_floor_counters": [],
-                "passed": true,
-                "origin_x_px": 0.0,
-                "origin_y_px": 0.5
-              },
-              {
-                "background_luminance_cutoff": ">=128",
-                "enclosed_component_areas_px2": [
-                  13
-                ],
-                "enclosed_components": [
-                  {
-                    "area_px2": 13,
-                    "bounds_px": {
-                      "x_min": 15,
-                      "y_min": 21,
-                      "x_max": 20,
-                      "y_max": 24
-                    },
-                    "centroid_px": {
-                      "x": 17.5,
-                      "y": 22.653846153846153
-                    }
-                  }
-                ],
-                "bounds_convention": "half-open pixel edges; centroids use pixel centers",
-                "height_px": 46,
-                "ink_bounds_px": {
-                  "x_min": 13,
-                  "y_min": 20,
-                  "x_max": 22,
-                  "y_max": 30
-                },
-                "largest_enclosed_counter_area_px2": 13,
-                "width_px": 35,
-                "counters": {
-                  "counter": {
-                    "area_px2": 13,
-                    "bounds_px": {
-                      "x_min": 15,
-                      "y_min": 21,
-                      "x_max": 20,
-                      "y_max": 24
-                    },
-                    "centroid_px": {
-                      "x": 17.5,
-                      "y": 22.653846153846153
-                    }
-                  }
-                },
-                "counter_areas_px2": {
-                  "counter": 13
                 },
                 "topology_errors": [],
                 "below_floor_counters": [],
@@ -2476,20 +2476,20 @@
               {
                 "background_luminance_cutoff": ">=128",
                 "enclosed_component_areas_px2": [
-                  11
+                  10
                 ],
                 "enclosed_components": [
                   {
-                    "area_px2": 11,
+                    "area_px2": 10,
                     "bounds_px": {
-                      "x_min": 15,
+                      "x_min": 16,
                       "y_min": 21,
                       "x_max": 20,
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.772727272727273,
-                      "y": 22.772727272727273
+                      "x": 18.0,
+                      "y": 22.7
                     }
                   }
                 ],
@@ -2501,25 +2501,25 @@
                   "x_max": 22,
                   "y_max": 30
                 },
-                "largest_enclosed_counter_area_px2": 11,
+                "largest_enclosed_counter_area_px2": 10,
                 "width_px": 35,
                 "counters": {
                   "counter": {
-                    "area_px2": 11,
+                    "area_px2": 10,
                     "bounds_px": {
-                      "x_min": 15,
+                      "x_min": 16,
                       "y_min": 21,
                       "x_max": 20,
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.772727272727273,
-                      "y": 22.772727272727273
+                      "x": 18.0,
+                      "y": 22.7
                     }
                   }
                 },
                 "counter_areas_px2": {
-                  "counter": 11
+                  "counter": 10
                 },
                 "topology_errors": [],
                 "below_floor_counters": [],
@@ -2530,20 +2530,20 @@
               {
                 "background_luminance_cutoff": ">=128",
                 "enclosed_component_areas_px2": [
-                  11
+                  10
                 ],
                 "enclosed_components": [
                   {
-                    "area_px2": 11,
+                    "area_px2": 10,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 21,
-                      "x_max": 20,
+                      "x_max": 19,
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.227272727272727,
-                      "y": 22.772727272727273
+                      "x": 17.0,
+                      "y": 22.7
                     }
                   }
                 ],
@@ -2555,25 +2555,25 @@
                   "x_max": 22,
                   "y_max": 30
                 },
-                "largest_enclosed_counter_area_px2": 11,
+                "largest_enclosed_counter_area_px2": 10,
                 "width_px": 35,
                 "counters": {
                   "counter": {
-                    "area_px2": 11,
+                    "area_px2": 10,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 21,
-                      "x_max": 20,
+                      "x_max": 19,
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.227272727272727,
-                      "y": 22.772727272727273
+                      "x": 17.0,
+                      "y": 22.7
                     }
                   }
                 },
                 "counter_areas_px2": {
-                  "counter": 11
+                  "counter": 10
                 },
                 "topology_errors": [],
                 "below_floor_counters": [],
@@ -2584,11 +2584,11 @@
               {
                 "background_luminance_cutoff": ">=128",
                 "enclosed_component_areas_px2": [
-                  11
+                  10
                 ],
                 "enclosed_components": [
                   {
-                    "area_px2": 11,
+                    "area_px2": 10,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 21,
@@ -2596,8 +2596,8 @@
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.227272727272727,
-                      "y": 22.772727272727273
+                      "x": 17.3,
+                      "y": 22.9
                     }
                   }
                 ],
@@ -2609,11 +2609,11 @@
                   "x_max": 22,
                   "y_max": 30
                 },
-                "largest_enclosed_counter_area_px2": 11,
+                "largest_enclosed_counter_area_px2": 10,
                 "width_px": 35,
                 "counters": {
                   "counter": {
-                    "area_px2": 11,
+                    "area_px2": 10,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 21,
@@ -2621,13 +2621,13 @@
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.227272727272727,
-                      "y": 22.772727272727273
+                      "x": 17.3,
+                      "y": 22.9
                     }
                   }
                 },
                 "counter_areas_px2": {
-                  "counter": 11
+                  "counter": 10
                 },
                 "topology_errors": [],
                 "below_floor_counters": [],
@@ -2638,11 +2638,11 @@
               {
                 "background_luminance_cutoff": ">=128",
                 "enclosed_component_areas_px2": [
-                  11
+                  10
                 ],
                 "enclosed_components": [
                   {
-                    "area_px2": 11,
+                    "area_px2": 10,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 21,
@@ -2650,8 +2650,8 @@
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.772727272727273,
-                      "y": 22.772727272727273
+                      "x": 17.7,
+                      "y": 22.9
                     }
                   }
                 ],
@@ -2663,11 +2663,11 @@
                   "x_max": 22,
                   "y_max": 30
                 },
-                "largest_enclosed_counter_area_px2": 11,
+                "largest_enclosed_counter_area_px2": 10,
                 "width_px": 35,
                 "counters": {
                   "counter": {
-                    "area_px2": 11,
+                    "area_px2": 10,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 21,
@@ -2675,13 +2675,13 @@
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.772727272727273,
-                      "y": 22.772727272727273
+                      "x": 17.7,
+                      "y": 22.9
                     }
                   }
                 },
                 "counter_areas_px2": {
-                  "counter": 11
+                  "counter": 10
                 },
                 "topology_errors": [],
                 "below_floor_counters": [],
@@ -2750,6 +2750,26 @@
                 "minimum_sampled_counter_area_px2": 10,
                 "minimum_origins_px": [
                   {
+                    "x": 0.0,
+                    "y": 0.5
+                  },
+                  {
+                    "x": 0.75,
+                    "y": 0.5
+                  },
+                  {
+                    "x": 0.0,
+                    "y": 0.75
+                  },
+                  {
+                    "x": 0.25,
+                    "y": 0.75
+                  },
+                  {
+                    "x": 0.5,
+                    "y": 0.75
+                  },
+                  {
                     "x": 0.75,
                     "y": 0.75
                   }
@@ -2758,6 +2778,26 @@
             },
             "minimum_sampled_counter_area_px2": 10,
             "minimum_origins_px": [
+              {
+                "x": 0.0,
+                "y": 0.5
+              },
+              {
+                "x": 0.75,
+                "y": 0.5
+              },
+              {
+                "x": 0.0,
+                "y": 0.75
+              },
+              {
+                "x": 0.25,
+                "y": 0.75
+              },
+              {
+                "x": 0.5,
+                "y": 0.75
+              },
               {
                 "x": 0.75,
                 "y": 0.75
@@ -2879,11 +2919,11 @@
               {
                 "background_luminance_cutoff": "<=127",
                 "enclosed_component_areas_px2": [
-                  14
+                  13
                 ],
                 "enclosed_components": [
                   {
-                    "area_px2": 14,
+                    "area_px2": 13,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 21,
@@ -2891,8 +2931,8 @@
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.642857142857142,
-                      "y": 22.571428571428573
+                      "x": 17.5,
+                      "y": 22.653846153846153
                     }
                   }
                 ],
@@ -2904,11 +2944,11 @@
                   "x_max": 22,
                   "y_max": 29
                 },
-                "largest_enclosed_counter_area_px2": 14,
+                "largest_enclosed_counter_area_px2": 13,
                 "width_px": 35,
                 "counters": {
                   "counter": {
-                    "area_px2": 14,
+                    "area_px2": 13,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 21,
@@ -2916,13 +2956,13 @@
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.642857142857142,
-                      "y": 22.571428571428573
+                      "x": 17.5,
+                      "y": 22.653846153846153
                     }
                   }
                 },
                 "counter_areas_px2": {
-                  "counter": 14
+                  "counter": 13
                 },
                 "topology_errors": [],
                 "below_floor_counters": [],
@@ -3155,14 +3195,14 @@
                   {
                     "area_px2": 12,
                     "bounds_px": {
-                      "x_min": 16,
+                      "x_min": 15,
                       "y_min": 21,
                       "x_max": 20,
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 18.0,
-                      "y": 22.5
+                      "x": 17.666666666666668,
+                      "y": 22.666666666666668
                     }
                   }
                 ],
@@ -3180,14 +3220,14 @@
                   "counter": {
                     "area_px2": 12,
                     "bounds_px": {
-                      "x_min": 16,
+                      "x_min": 15,
                       "y_min": 21,
                       "x_max": 20,
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 18.0,
-                      "y": 22.5
+                      "x": 17.666666666666668,
+                      "y": 22.666666666666668
                     }
                   }
                 },
@@ -3199,6 +3239,60 @@
                 "passed": true,
                 "origin_x_px": 0.75,
                 "origin_y_px": 0.25
+              },
+              {
+                "background_luminance_cutoff": "<=127",
+                "enclosed_component_areas_px2": [
+                  10
+                ],
+                "enclosed_components": [
+                  {
+                    "area_px2": 10,
+                    "bounds_px": {
+                      "x_min": 15,
+                      "y_min": 21,
+                      "x_max": 19,
+                      "y_max": 24
+                    },
+                    "centroid_px": {
+                      "x": 17.0,
+                      "y": 22.7
+                    }
+                  }
+                ],
+                "bounds_convention": "half-open pixel edges; centroids use pixel centers",
+                "height_px": 46,
+                "ink_bounds_px": {
+                  "x_min": 13,
+                  "y_min": 20,
+                  "x_max": 22,
+                  "y_max": 30
+                },
+                "largest_enclosed_counter_area_px2": 10,
+                "width_px": 35,
+                "counters": {
+                  "counter": {
+                    "area_px2": 10,
+                    "bounds_px": {
+                      "x_min": 15,
+                      "y_min": 21,
+                      "x_max": 19,
+                      "y_max": 24
+                    },
+                    "centroid_px": {
+                      "x": 17.0,
+                      "y": 22.7
+                    }
+                  }
+                },
+                "counter_areas_px2": {
+                  "counter": 10
+                },
+                "topology_errors": [],
+                "below_floor_counters": [],
+                "passed": true,
+                "origin_x_px": 0.0,
+                "origin_y_px": 0.5
               },
               {
                 "background_luminance_cutoff": "<=127",
@@ -3247,60 +3341,6 @@
                 },
                 "counter_areas_px2": {
                   "counter": 12
-                },
-                "topology_errors": [],
-                "below_floor_counters": [],
-                "passed": true,
-                "origin_x_px": 0.0,
-                "origin_y_px": 0.5
-              },
-              {
-                "background_luminance_cutoff": "<=127",
-                "enclosed_component_areas_px2": [
-                  13
-                ],
-                "enclosed_components": [
-                  {
-                    "area_px2": 13,
-                    "bounds_px": {
-                      "x_min": 15,
-                      "y_min": 21,
-                      "x_max": 20,
-                      "y_max": 24
-                    },
-                    "centroid_px": {
-                      "x": 17.5,
-                      "y": 22.653846153846153
-                    }
-                  }
-                ],
-                "bounds_convention": "half-open pixel edges; centroids use pixel centers",
-                "height_px": 46,
-                "ink_bounds_px": {
-                  "x_min": 13,
-                  "y_min": 20,
-                  "x_max": 22,
-                  "y_max": 30
-                },
-                "largest_enclosed_counter_area_px2": 13,
-                "width_px": 35,
-                "counters": {
-                  "counter": {
-                    "area_px2": 13,
-                    "bounds_px": {
-                      "x_min": 15,
-                      "y_min": 21,
-                      "x_max": 20,
-                      "y_max": 24
-                    },
-                    "centroid_px": {
-                      "x": 17.5,
-                      "y": 22.653846153846153
-                    }
-                  }
-                },
-                "counter_areas_px2": {
-                  "counter": 13
                 },
                 "topology_errors": [],
                 "below_floor_counters": [],
@@ -3365,20 +3405,20 @@
               {
                 "background_luminance_cutoff": "<=127",
                 "enclosed_component_areas_px2": [
-                  11
+                  10
                 ],
                 "enclosed_components": [
                   {
-                    "area_px2": 11,
+                    "area_px2": 10,
                     "bounds_px": {
-                      "x_min": 15,
+                      "x_min": 16,
                       "y_min": 21,
                       "x_max": 20,
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.772727272727273,
-                      "y": 22.772727272727273
+                      "x": 18.0,
+                      "y": 22.7
                     }
                   }
                 ],
@@ -3390,25 +3430,25 @@
                   "x_max": 22,
                   "y_max": 30
                 },
-                "largest_enclosed_counter_area_px2": 11,
+                "largest_enclosed_counter_area_px2": 10,
                 "width_px": 35,
                 "counters": {
                   "counter": {
-                    "area_px2": 11,
+                    "area_px2": 10,
                     "bounds_px": {
-                      "x_min": 15,
+                      "x_min": 16,
                       "y_min": 21,
                       "x_max": 20,
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.772727272727273,
-                      "y": 22.772727272727273
+                      "x": 18.0,
+                      "y": 22.7
                     }
                   }
                 },
                 "counter_areas_px2": {
-                  "counter": 11
+                  "counter": 10
                 },
                 "topology_errors": [],
                 "below_floor_counters": [],
@@ -3419,20 +3459,20 @@
               {
                 "background_luminance_cutoff": "<=127",
                 "enclosed_component_areas_px2": [
-                  11
+                  10
                 ],
                 "enclosed_components": [
                   {
-                    "area_px2": 11,
+                    "area_px2": 10,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 21,
-                      "x_max": 20,
+                      "x_max": 19,
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.227272727272727,
-                      "y": 22.772727272727273
+                      "x": 17.0,
+                      "y": 22.7
                     }
                   }
                 ],
@@ -3444,25 +3484,25 @@
                   "x_max": 22,
                   "y_max": 30
                 },
-                "largest_enclosed_counter_area_px2": 11,
+                "largest_enclosed_counter_area_px2": 10,
                 "width_px": 35,
                 "counters": {
                   "counter": {
-                    "area_px2": 11,
+                    "area_px2": 10,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 21,
-                      "x_max": 20,
+                      "x_max": 19,
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.227272727272727,
-                      "y": 22.772727272727273
+                      "x": 17.0,
+                      "y": 22.7
                     }
                   }
                 },
                 "counter_areas_px2": {
-                  "counter": 11
+                  "counter": 10
                 },
                 "topology_errors": [],
                 "below_floor_counters": [],
@@ -3473,11 +3513,11 @@
               {
                 "background_luminance_cutoff": "<=127",
                 "enclosed_component_areas_px2": [
-                  11
+                  10
                 ],
                 "enclosed_components": [
                   {
-                    "area_px2": 11,
+                    "area_px2": 10,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 21,
@@ -3485,8 +3525,8 @@
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.227272727272727,
-                      "y": 22.772727272727273
+                      "x": 17.3,
+                      "y": 22.9
                     }
                   }
                 ],
@@ -3498,11 +3538,11 @@
                   "x_max": 22,
                   "y_max": 30
                 },
-                "largest_enclosed_counter_area_px2": 11,
+                "largest_enclosed_counter_area_px2": 10,
                 "width_px": 35,
                 "counters": {
                   "counter": {
-                    "area_px2": 11,
+                    "area_px2": 10,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 21,
@@ -3510,13 +3550,13 @@
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.227272727272727,
-                      "y": 22.772727272727273
+                      "x": 17.3,
+                      "y": 22.9
                     }
                   }
                 },
                 "counter_areas_px2": {
-                  "counter": 11
+                  "counter": 10
                 },
                 "topology_errors": [],
                 "below_floor_counters": [],
@@ -3527,11 +3567,11 @@
               {
                 "background_luminance_cutoff": "<=127",
                 "enclosed_component_areas_px2": [
-                  11
+                  10
                 ],
                 "enclosed_components": [
                   {
-                    "area_px2": 11,
+                    "area_px2": 10,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 21,
@@ -3539,8 +3579,8 @@
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.772727272727273,
-                      "y": 22.772727272727273
+                      "x": 17.7,
+                      "y": 22.9
                     }
                   }
                 ],
@@ -3552,11 +3592,11 @@
                   "x_max": 22,
                   "y_max": 30
                 },
-                "largest_enclosed_counter_area_px2": 11,
+                "largest_enclosed_counter_area_px2": 10,
                 "width_px": 35,
                 "counters": {
                   "counter": {
-                    "area_px2": 11,
+                    "area_px2": 10,
                     "bounds_px": {
                       "x_min": 15,
                       "y_min": 21,
@@ -3564,13 +3604,13 @@
                       "y_max": 24
                     },
                     "centroid_px": {
-                      "x": 17.772727272727273,
-                      "y": 22.772727272727273
+                      "x": 17.7,
+                      "y": 22.9
                     }
                   }
                 },
                 "counter_areas_px2": {
-                  "counter": 11
+                  "counter": 10
                 },
                 "topology_errors": [],
                 "below_floor_counters": [],
@@ -3639,6 +3679,26 @@
                 "minimum_sampled_counter_area_px2": 10,
                 "minimum_origins_px": [
                   {
+                    "x": 0.0,
+                    "y": 0.5
+                  },
+                  {
+                    "x": 0.75,
+                    "y": 0.5
+                  },
+                  {
+                    "x": 0.0,
+                    "y": 0.75
+                  },
+                  {
+                    "x": 0.25,
+                    "y": 0.75
+                  },
+                  {
+                    "x": 0.5,
+                    "y": 0.75
+                  },
+                  {
                     "x": 0.75,
                     "y": 0.75
                   }
@@ -3647,6 +3707,26 @@
             },
             "minimum_sampled_counter_area_px2": 10,
             "minimum_origins_px": [
+              {
+                "x": 0.0,
+                "y": 0.5
+              },
+              {
+                "x": 0.75,
+                "y": 0.5
+              },
+              {
+                "x": 0.0,
+                "y": 0.75
+              },
+              {
+                "x": 0.25,
+                "y": 0.75
+              },
+              {
+                "x": 0.5,
+                "y": 0.75
+              },
               {
                 "x": 0.75,
                 "y": 0.75
@@ -11012,7 +11092,7 @@
   },
   "four": "Open-top drawing; enclosed-counter gate does not apply.",
   "reproducibility": "PASS (byte-identical TTF, OTF, WOFF2 and UFO)",
-  "font_sha256": "b4179aa60907755bf074369bf073cfa0f727a5d5218d388793e28ffbf2aa2c7b",
+  "font_sha256": "6bd002764bc236aac21c1f5b3480675cbdf25caf6b3d7e49b75c9e60039e0b79",
   "harness_sha256": "84b3fbc9d7db230ad096b77941fc7f6ed43cbde89774362d4922fe6e322472b3",
   "limits": "Concept proof; no owner acceptance, physical-device trial, hinting program or full fontbakery certification."
 }

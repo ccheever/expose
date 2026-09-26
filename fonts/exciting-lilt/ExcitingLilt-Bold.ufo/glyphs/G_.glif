@@ -1,10 +1,10 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <glyph name="G" format="2">
-  <advance width="793"/>
+  <advance width="771"/>
   <unicode hex="0047"/>
-  <anchor x="396.5" y="786.0" name="top"/>
-  <anchor x="396.5" y="0" name="bottom"/>
-  <anchor x="555.0999999999999" y="0" name="ogonek"/>
+  <anchor x="385.5" y="786.0" name="top"/>
+  <anchor x="385.5" y="0" name="bottom"/>
+  <anchor x="539.6999999999999" y="0" name="ogonek"/>
   <outline>
     <contour>
       <point x="704.1373901367188" y="613.2116088867188" type="curve" smooth="yes"/>

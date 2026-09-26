@@ -1,0 +1,98 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <key>ascender</key>
+    <integer>1000</integer>
+    <key>capHeight</key>
+    <integer>716</integer>
+    <key>copyright</key>
+    <string>Copyright (c) 2026 Charlie Cheever. Original drawing for Expose.</string>
+    <key>descender</key>
+    <integer>-260</integer>
+    <key>familyName</key>
+    <string>Exciting Lilt</string>
+    <key>openTypeHeadCreated</key>
+    <string>2026/01/01 00:00:00</string>
+    <key>openTypeHheaAscender</key>
+    <integer>1000</integer>
+    <key>openTypeHheaDescender</key>
+    <integer>-260</integer>
+    <key>openTypeHheaLineGap</key>
+    <integer>0</integer>
+    <key>openTypeNameDescription</key>
+    <string>Exciting Lilt: an original glyphic display face with softly flared terminals and balanced stroke colour. All outlines authored from scratch; no third-party font data used.</string>
+    <key>openTypeNameDesigner</key>
+    <string>Expose / Codex</string>
+    <key>openTypeNameLicense</key>
+    <string>MIT License
+
+Copyright (c) 2026 Charlie Cheever
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</string>
+    <key>openTypeNameManufacturer</key>
+    <string>Expose</string>
+    <key>openTypeOS2Selection</key>
+    <array>
+      <integer>7</integer>
+    </array>
+    <key>openTypeOS2TypoAscender</key>
+    <integer>1000</integer>
+    <key>openTypeOS2TypoDescender</key>
+    <integer>-260</integer>
+    <key>openTypeOS2TypoLineGap</key>
+    <integer>0</integer>
+    <key>openTypeOS2VendorID</key>
+    <string>EXPO</string>
+    <key>openTypeOS2WeightClass</key>
+    <integer>700</integer>
+    <key>openTypeOS2WidthClass</key>
+    <integer>5</integer>
+    <key>openTypeOS2WinAscent</key>
+    <integer>1000</integer>
+    <key>openTypeOS2WinDescent</key>
+    <integer>280</integer>
+    <key>postscriptBlueValues</key>
+    <array>
+      <integer>-13</integer>
+      <integer>0</integer>
+      <integer>536</integer>
+      <integer>562</integer>
+      <integer>704</integer>
+      <integer>729</integer>
+      <integer>740</integer>
+      <integer>766</integer>
+    </array>
+    <key>postscriptOtherBlues</key>
+    <array>
+      <integer>-217</integer>
+      <integer>-205</integer>
+    </array>
+    <key>styleName</key>
+    <string>Bold</string>
+    <key>unitsPerEm</key>
+    <integer>1000</integer>
+    <key>versionMajor</key>
+    <integer>0</integer>
+    <key>versionMinor</key>
+    <integer>6</integer>
+    <key>xHeight</key>
+    <integer>548</integer>
+  </dict>
+</plist>

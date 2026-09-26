@@ -13,10 +13,10 @@ It supplies supporting text and a comparison, never source outlines for Lilt.
 [**Open the interactive specimen**](specimen.html) · [**View the specimen image**](specimen.png) ·
 [**Download TTF**](ExcitingLilt-Bold.ttf) · [OTF](ExcitingLilt-Bold.otf) · [WOFF2](ExcitingLilt-Bold.woff2)
 
-**Current drawing: v6 / 0.006.** [V5 / v6 comparison](drawing-review-v6.png) ·
-[Native 17–48px proof](coherence-at-size-v6.png) · [Enlarged details](terminal-detail-v6.png) ·
-[17px pixels, enlarged](reading-floor-v6.png) · [Spacing study](spacing-study-v6.png) ·
-[Measurements](drawing-review-v6.json) · [Preserved v5](versions/v5/README.md) ·
+**Current drawing: v7 / 0.007.** [V6 / v7 comparison](drawing-review-v7.png) ·
+[Native 17–48px proof](coherence-at-size-v7.png) · [Enlarged details](terminal-detail-v7.png) ·
+[17px pixels, enlarged](reading-floor-v7.png) · [Measurements](drawing-review-v7.json) ·
+[Preserved v6](versions/v6/README.md) · [v5](versions/v5/README.md) ·
 [v4](versions/v4/README.md) · [v3](versions/v3/README.md) · [v2](versions/v2/README.md) · [v1](versions/v1/README.md).
 
 ## The concept
@@ -40,7 +40,66 @@ and visual direction under the owner's 2026-09-14 from-scratch brief.
 The [brief and rationale](../../llp/0159-exciting-display-typeface.rfc.md#alternate-concept-exciting-lilt)
 record that scope separately from the current Exciting runbook.
 
+## Drawing review: v7
+
+The owner asked for a fresh review of Lilt v6 and Exposure Sans Original 05
+as sets, glyph by glyph and in common usage, and a new version of each. The
+v6 drawing measured consistent: stems, horizontals and overshoots agree
+across the alphabet. What the review found was rhythm, one light letter, two
+tall hooks, a few off-centre symbols and a coverage gap.
+
+| Drawing concern | V6 | V7 |
+|---|---|---|
+| `i` / `ı` stem sidebearings (n's stem: 55 / 57) | 79 / 79, advance 278 | 55 / 57, advance 232 |
+| `l` stem side · `j` stem side | 71 · 75 | 55 · 57 (advances 291 → 275, 296 → 278) |
+| `G` right sidebearing | 77 (a straight capital stem has 59) | 55; the outline is unchanged |
+| `e` crest (o's is 78) · bar | 61 · 256–314 | 70 · 252–310; the 17px eye keeps 10 px² |
+| `f` / `ß` hook top (ascender 740) | 766 | 753, a round overshoot |
+| `' " < > $ § ¶ ← →` in their advances | 6–24 units off centre | centred within 1 unit |
+| Latin Extended-A | `Đ đ Ħ ħ Ŧ ŧ Ŀ ŀ Ŋ ŋ ĸ ŉ` missing | all 128 code points mapped |
+
+In “little”, “Illinois”, “minimum”, “will” and “Lily” the stem letters
+floated: `i` carried 24 more units per side than `n`'s stem and `l` 16 more.
+V7 puts `i`, `ı`, `l` and `j` on `n`'s stem sidebearings; every composed
+`í ì î ï ĩ ī ĭ į ĺ ļ ľ ł ĳ ȷ` follows, and `ĺ`'s acute now centres on the
+stem rather than on the footed advance. `G`'s right side was spaced like a
+straight stem plus 18; it gives up 22 units and its `AVWXY` pairs relax from
+−22 to −10. No other advance changes.
+
+The `e` was the one letter drawn lighter than its siblings: 61 units at the
+crest against `o`'s 78 and `c`'s 80, with 117 units on its right side. The
+eye's top and right wall move in so the crest measures 70 and the sides 121
+and 117, and the bar sits four units lower to keep the eye's height. At 17px
+the enclosed eye still measures 10 px² in all sixteen phases, as in v6. The
+`f` and `ß` hooks reached 26 units above the ascender; they now overshoot it
+by 13 like a round letter, with the crossbar, stem and flares untouched.
+
+Twelve letters complete Latin Extended-A: `Đ đ` (Croatian, Bosnian, Serbian
+Latin, Vietnamese), `Ħ ħ` (Maltese), `Ŧ ŧ Ŋ ŋ` (Sámi), `Ŀ ŀ` (Catalan) and
+the rare `ĸ ŉ`. The barred forms add one lighter horizontal to their base
+letter; `Ŋ` and `ŋ` run the right stem through the baseline into a hook of
+`j`'s depth, ending in the family's soft curved terminal. Each inherits its
+base letter's kerning (172 pairs), for **2,969 pairs** in all.
+
+[review_v7.py](../../scripts/fonts/exciting_lilt/review_v7.py) verifies the
+frozen v6 archive, that only the named outlines and advances change, the
+stem measurements, the `e` and hook geometry, symbol centring, the twelve
+new letters and their kerning, and all 5,476 letter/figure pairs, then
+writes the proofs linked above. Format, normalization, marks, clocks,
+contours, 16-phase counter floors and deterministic builds also pass. **17px
+remains the inherited minimum**, not approval for an everyday text role.
+Owner comparison and physical-device review remain open.
+
+V6's binaries, editable UFO, original drawing source, license, reports and
+specimens are preserved with an exact hash manifest in
+[versions/v6](versions/v6/README.md). Its documented rebuild reproduces all
+three binary formats and the UFO byte for byte; `review_v6.py` now targets
+the archive and reproduces its seven review artifacts exactly.
+
 ## Drawing review: v6
+
+*Historical: the complete v6 source, binaries and evidence are preserved in
+[versions/v6](versions/v6/README.md).*
 
 The owner asked for another candidate after a review of Lilt alongside
 Exposure Sans Original 04. V6 is a small optical pass within Lilt's warm,
@@ -192,12 +251,12 @@ voice remains an owner design judgment.
 
 ## What is included
 
-- 351 mapped characters / 352 glyphs: complete printable ASCII and Latin-1,
-  selected extended Latin, Romanian comma accents, combining marks, currency,
+- 363 mapped characters / 364 glyphs: complete printable ASCII, Latin-1 and
+  Latin Extended-A, Romanian comma accents, combining marks, currency,
   punctuation, and arrows. No claim of complete Unicode or global script coverage.
 - All ten digits have a 651-unit advance; a centred 290-unit colon makes every
   `HH:MM` clock 2,894 units wide. Digits and colons receive no pair kerning.
-- 2,797 kerning pairs, including accented inheritance; mark and mark-to-mark GPOS;
+- 2,969 kerning pairs, including accented and barred-letter inheritance; mark and mark-to-mark GPOS;
   dot removal before above marks on `i/j`; native side carons, ogoneks, and
   Latvian comma forms. NFC/NFD equivalents shape identically.
 - Installable TTF and OTF, browser WOFF2, and an editable
@@ -212,8 +271,9 @@ From the repository root, using the existing font environment:
 ```sh
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/build.py
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/validate.py
-.venv/fonts/bin/python scripts/fonts/exciting_lilt/review_v6.py
+.venv/fonts/bin/python scripts/fonts/exciting_lilt/review_v7.py
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/proof.py
+.venv/fonts/bin/python scripts/fonts/exciting_lilt/fontbakery_check.py
 ```
 
 If needed, create that environment using `scripts/fonts/bootstrap_font_toolchain.sh`.
@@ -221,11 +281,11 @@ If needed, create that environment using `scripts/fonts/bootstrap_font_toolchain
 the repository's existing fontTools, ufoLib2, ufo2ft and skia-pathops stack.
 There is no font download step. The scripts read no third-party font data when
 building the face. Proofing reads the two existing comparison fonts and the
-preserved v1–v5 Lilt binaries. `review_v2.py`, `review_v3.py`, `review_v4.py` and
-`review_v5.py` target their archived files and reproduce those historical reviews
-independently. All six v5 review artifacts were reproduced byte-identically
-during the v6 pass. The [v5 archive](versions/v5/README.md) also provides a
-tested rebuild command using its exact source snapshot.
+preserved v1–v6 Lilt binaries. `review_v2.py` through `review_v6.py` target
+their archived files and reproduce those historical reviews independently.
+All seven v6 review artifacts were reproduced byte-identically during the v7
+pass. The [v6 archive](versions/v6/README.md) also provides a tested rebuild
+command using its exact source snapshot.
 
 ## Evidence
 
@@ -251,7 +311,7 @@ positions, the minimum enclosed backgrounds in **both** polarities are:
 The `4` is open at the top, so the existing enclosed-triangle test does not
 apply. Its shape is included in the visual and confusion-set proofs.
 The ladder covers 17, 20, 24, 32, 48, 64, and 96px in both polarities.
-The v5/v6 coherence sheet adds 64 native renderer jobs at 17/24/32/48px;
+The v6/v7 coherence sheet adds 64 native renderer jobs at 17/24/32/48px;
 the separate 17px enlargement shows the same pixels at 5× nearest-neighbour.
 The 700px detail sheet exposes terminal cuts, corners, and curve transitions.
 The colour specimen uses HarfBuzz shaping and FreeType rasterization; it is a
@@ -259,10 +319,11 @@ designed composition. The separate ladder uses Expose's actual rasterizer.
 Neither is a screenshot of the running OS.
 
 [FontBakery output](fontbakery.txt) and its [summary](fontbakery-summary.json)
-record 65 passing checks. The only FAIL is the repository-pinned FontBakery
-version being older than upstream; the remaining warnings concern decomposed
-side carons and the deliberately drawn soft hyphen (also reported by the
-contour-count check). The new `@` no longer appears in the contour warning.
+record 65 passing checks, written by
+[fontbakery_check.py](../../scripts/fonts/exciting_lilt/fontbakery_check.py).
+The only FAIL is the repository-pinned FontBakery version being older than
+upstream; the remaining warnings concern decomposed side carons and the
+deliberately drawn soft hyphen (also reported by the contour-count check).
 There are no font-content FAILs or tool ERROR/FATAL results.
 These warnings are recorded rather than presented as a clean certification.
 
@@ -291,5 +352,5 @@ outlines and product font selection stay separate.
   not promote this concept or mark the existing designer checkpoints complete.
 - Open questions: owner preference, non-Latin fallback, physical-size review,
   and locale-specific polish. Document updates: the alternate-concept and
-  Lilt v6 crossbar-rhythm and symbol-join section in LLP 0159. Hand-off: none required to
-  complete this concept.
+  Lilt v7 stem-spacing, e, f and coverage section in LLP 0159. Hand-off: none
+  required to complete this concept.

@@ -1,0 +1,433 @@
+{
+  "font_sha256": {
+    "v6": "b4179aa60907755bf074369bf073cfa0f727a5d5218d388793e28ffbf2aa2c7b",
+    "v7": "6bd002764bc236aac21c1f5b3480675cbdf25caf6b3d7e49b75c9e60039e0b79"
+  },
+  "source_sha256": {
+    "build.py": "67b478a85bcf25f6b7c3a088e0f41329455af12a164a2e3e2d7ef2f5e2622dd4",
+    "terminals.py": "36565e690cbed871f49555f54c88a6e7311ef3a57bf2020f9e368f859a2b0632"
+  },
+  "v6_archive": {
+    "status": "PASS",
+    "files": 389,
+    "source_commit": "69dc378b3c42fd72857be59b369c7158eb8d617a"
+  },
+  "coverage": {
+    "mapped_before": 351,
+    "mapped_after": 363,
+    "added": [
+      "Đ",
+      "đ",
+      "Ħ",
+      "ħ",
+      "ĸ",
+      "Ŀ",
+      "ŀ",
+      "ŉ",
+      "Ŋ",
+      "ŋ",
+      "Ŧ",
+      "ŧ"
+    ],
+    "latin_extended_a_missing": []
+  },
+  "changed_mapped_outlines": [
+    "\"",
+    "$",
+    "'",
+    "<",
+    ">",
+    "e",
+    "f",
+    "i",
+    "l",
+    "§",
+    "¶",
+    "ß",
+    "æ",
+    "è",
+    "é",
+    "ê",
+    "ë",
+    "ì",
+    "í",
+    "î",
+    "ï",
+    "ē",
+    "ĕ",
+    "ė",
+    "ę",
+    "ě",
+    "Ĝ",
+    "Ğ",
+    "Ġ",
+    "Ģ",
+    "ĩ",
+    "ī",
+    "ĭ",
+    "į",
+    "ı",
+    "ĳ",
+    "ĵ",
+    "ĺ",
+    "ļ",
+    "ľ",
+    "ł",
+    "œ",
+    "ſ",
+    "←",
+    "→",
+    "↔"
+  ],
+  "changed_advances": [
+    "G",
+    "i",
+    "j",
+    "l",
+    "ì",
+    "í",
+    "î",
+    "ï",
+    "Ĝ",
+    "Ğ",
+    "Ġ",
+    "Ģ",
+    "ĩ",
+    "ī",
+    "ĭ",
+    "į",
+    "ı",
+    "ĳ",
+    "ĵ",
+    "ĺ",
+    "ļ",
+    "ľ",
+    "ł",
+    "ȷ"
+  ],
+  "retained": "Line metrics, weight, proportions, figures, clocks, capitals other than G, and every lowercase outside i/ı/j/l/ł/e/f/ß are byte-identical to v6.",
+  "stem_spacing": {
+    "n_reference": {
+      "left": 55.0,
+      "right": 56.8
+    },
+    "i": {
+      "v6": {
+        "left": 79.0,
+        "right": 79.0,
+        "advance": 278
+      },
+      "v7": {
+        "left": 55.0,
+        "right": 57.0,
+        "advance": 232
+      }
+    },
+    "ı": {
+      "v6": {
+        "left": 79.0,
+        "right": 79.0,
+        "advance": 278
+      },
+      "v7": {
+        "left": 55.0,
+        "right": 57.0,
+        "advance": 232
+      }
+    },
+    "j": {
+      "v6": {
+        "left": 101.0,
+        "right": 75.0,
+        "advance": 296
+      },
+      "v7": {
+        "left": 101.0,
+        "right": 57.0,
+        "advance": 278
+      }
+    },
+    "l": {
+      "v6": {
+        "left": 71.0,
+        "right": 100.0,
+        "advance": 291
+      },
+      "v7": {
+        "left": 55.0,
+        "right": 100.0,
+        "advance": 275
+      }
+    },
+    "G": {
+      "v6": {
+        "advance": 793,
+        "right": 77.0
+      },
+      "v7": {
+        "advance": 771,
+        "right": 55.0
+      }
+    }
+  },
+  "e": {
+    "o_crest": 78.0,
+    "crest": {
+      "v6": 61.0,
+      "v7": 70.0
+    },
+    "bar": {
+      "v6": [
+        256.0,
+        314.0
+      ],
+      "v7": [
+        252.0,
+        310.0
+      ]
+    },
+    "sides_at_400": {
+      "v6": [
+        119.4,
+        111.8
+      ],
+      "v7": [
+        121.3,
+        117.3
+      ]
+    },
+    "eye_area_units2": {
+      "v6": 43994.8,
+      "v7": 42380.3
+    }
+  },
+  "ascender_hooks": {
+    "ascender": 740,
+    "round_overshoot": 13,
+    "f": {
+      "v6": 766,
+      "v7": 753
+    },
+    "ß": {
+      "v6": 766,
+      "v7": 753
+    },
+    "b": {
+      "v6": 740,
+      "v7": 740
+    }
+  },
+  "centred_symbols": {
+    ">": {
+      "left": 72,
+      "right": 71
+    },
+    "'": {
+      "left": 59,
+      "right": 58
+    },
+    "$": {
+      "left": 24,
+      "right": 25
+    },
+    "↑": {
+      "left": 52,
+      "right": 53
+    },
+    "↓": {
+      "left": 52,
+      "right": 53
+    },
+    "¶": {
+      "left": 58,
+      "right": 58
+    },
+    "<": {
+      "left": 71,
+      "right": 72
+    },
+    "←": {
+      "left": 32,
+      "right": 32
+    },
+    "§": {
+      "left": 22,
+      "right": 23
+    },
+    "\"": {
+      "left": 59,
+      "right": 58
+    },
+    "↔": {
+      "left": 32,
+      "right": 32
+    },
+    "→": {
+      "left": 32,
+      "right": 32
+    }
+  },
+  "new_letters": {
+    "Đ": {
+      "base": "D",
+      "advance": 784,
+      "bounds": [
+        20,
+        0,
+        740,
+        716
+      ]
+    },
+    "đ": {
+      "base": "d",
+      "advance": 690,
+      "bounds": [
+        37,
+        -12,
+        662,
+        740
+      ]
+    },
+    "Ħ": {
+      "base": "H",
+      "advance": 788,
+      "bounds": [
+        40,
+        0,
+        748,
+        716
+      ]
+    },
+    "ħ": {
+      "base": "h",
+      "advance": 632,
+      "bounds": [
+        0,
+        0,
+        586,
+        740
+      ]
+    },
+    "Ŧ": {
+      "base": "T",
+      "advance": 667,
+      "bounds": [
+        23,
+        0,
+        644,
+        716
+      ]
+    },
+    "ŧ": {
+      "base": "t",
+      "advance": 405,
+      "bounds": [
+        13,
+        -12,
+        394,
+        720
+      ]
+    },
+    "Ŀ": {
+      "base": "L",
+      "advance": 611,
+      "bounds": [
+        60,
+        0,
+        582,
+        716
+      ]
+    },
+    "ŀ": {
+      "base": "l",
+      "advance": 470,
+      "bounds": [
+        38,
+        -10,
+        402,
+        740
+      ]
+    },
+    "Ŋ": {
+      "base": "N",
+      "advance": 802,
+      "bounds": [
+        60,
+        -217,
+        743,
+        716
+      ]
+    },
+    "ŋ": {
+      "base": "n",
+      "advance": 632,
+      "bounds": [
+        38,
+        -217,
+        576,
+        562
+      ]
+    },
+    "ĸ": {
+      "base": "k",
+      "advance": 592,
+      "bounds": [
+        38,
+        0,
+        590,
+        548
+      ]
+    },
+    "ŉ": {
+      "base": "n",
+      "advance": 782,
+      "bounds": [
+        21,
+        0,
+        736,
+        727
+      ]
+    }
+  },
+  "kerning": {
+    "previous_pairs": 2797,
+    "current_pairs": 2969,
+    "G_to_AVWXY": "-22 → -10 after the tighter right side",
+    "pairs_inherited_by_new_letters": 172
+  },
+  "letter_digit_pairs": {
+    "characters": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ĐđĦħŦŧĿŀŊŋĸŉ",
+    "tested": 5476,
+    "ink_collisions": {},
+    "area_tolerance_units2": 0.1
+  },
+  "clocks": {
+    "status": "PASS",
+    "times": 1440,
+    "pair_combinations": 121,
+    "advance_units": 2894
+  },
+  "phase_counter_minima": {
+    "o": {
+      "dark": 24,
+      "light": 24
+    },
+    "e": {
+      "dark": 10,
+      "light": 10
+    },
+    "A": {
+      "dark": 7,
+      "light": 7
+    },
+    "B": {
+      "dark": 13,
+      "light": 13
+    },
+    "8": {
+      "dark": 11,
+      "light": 11
+    }
+  },
+  "evidence_limits": "A display candidate. 17px is the inherited minimum, not a text-role approval. Native rasterizer outputs are not physical-device screenshots."
+}

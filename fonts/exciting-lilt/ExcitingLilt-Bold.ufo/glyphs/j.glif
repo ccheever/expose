@@ -1,10 +1,10 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <glyph name="j" format="2">
-  <advance width="296"/>
+  <advance width="278"/>
   <unicode hex="006A"/>
-  <anchor x="148.0" y="825.0" name="top"/>
-  <anchor x="148.0" y="0" name="bottom"/>
-  <anchor x="207.2" y="0" name="ogonek"/>
+  <anchor x="139.0" y="825.0" name="top"/>
+  <anchor x="139.0" y="0" name="bottom"/>
+  <anchor x="194.6" y="0" name="ogonek"/>
   <outline>
     <contour>
       <point x="221.0" y="420.0" type="line" smooth="yes"/>

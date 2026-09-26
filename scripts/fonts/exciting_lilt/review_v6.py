@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure and proof Lilt v6 against the complete, frozen v5 drawing."""
+"""Measure and proof the preserved Lilt v6 against the complete, frozen v5 drawing."""
 # @ref LLP 0159#lilt-v6-crossbar-rhythm-and-symbol-joins — local rhythm and symbol refinements
 from __future__ import annotations
 
@@ -23,8 +23,8 @@ from review_v3 import credit, glyph, text
 from review_v5 import face_width
 from validate import shape
 
-OUT = proof.OUT
-FONTS = {'v5': proof.V5, 'v6': proof.LILT}
+OUT = proof.OUT / 'versions/v6'
+FONTS = {'v5': proof.V5, 'v6': proof.V6}
 PAIR_SPACE = {'ff': 12, 'ft': 10, 'tf': 10, 'tt': 12}
 STRINGS = [
     'Getting started. Battery at 4%.',
@@ -52,7 +52,7 @@ def measure():
     before, after = faces.values()
     data = {label: path.read_bytes() for label, path in FONTS.items()}
     report = {'font_sha256': {label: sha(p) for label, p in FONTS.items()},
-              'source_sha256': {name: sha(Path(__file__).with_name(name))
+              'source_sha256': {name: sha(proof.V6.parent / 'source' / name)
                                 for name in ('build.py', 'terminals.py')},
               'v5_archive': frozen_v5()}
     assert before.getBestCmap() == after.getBestCmap()
@@ -161,10 +161,10 @@ def measure():
 def comparison():
     im = Image.new('RGB', (2000, 1790), proof.PAPER)
     d = ImageDraw.Draw(im)
-    text(im, 55, 60, 'Exciting Lilt / drawing review 06', 32, 'lilt')
+    text(im, 55, 60, 'Exciting Lilt / drawing review 06', 32, 'v6')
     text(im, 55, 105, 'A little more air between crossbars. Clearer joins in @ and §.', 23)
     d.line((1000, 145, 1000, 1580), fill='#cbd1c1')
-    for x, face, label in [(55, 'v5', 'V5 / PRESERVED'), (1055, 'lilt', 'V6 / CANDIDATE')]:
+    for x, face, label in [(55, 'v5', 'V5 / PRESERVED'), (1055, 'v6', 'V6 / CANDIDATE')]:
         text(im, x, 173, label, 17, weight=600)
         for y, size, run in [
             (292, 84, 'Getting started'), (403, 84, 'little · Battery'), (514, 86, 'off · Tiffany'),
@@ -185,7 +185,7 @@ def comparison():
 
 def details():
     im = Image.new('RGB', (2500, 2310), proof.PAPER)
-    for x, face, label in [(55, 'v5', 'V5 / PRESERVED'), (1305, 'lilt', 'V6 / CANDIDATE')]:
+    for x, face, label in [(55, 'v5', 'V5 / PRESERVED'), (1305, 'v6', 'V6 / CANDIDATE')]:
         text(im, x, 54, label, 19, weight=600)
         text(im, x, 679, '@', 700, face)
         text(im, x, 1490, '§', 700, face)
@@ -200,7 +200,7 @@ def spacing_study():
     # what local spacing does before the small crossbar drawing change.
     with tempfile.TemporaryDirectory(prefix='lilt-spacing-study-') as td:
         candidate = TTFont(proof.V5, recalcTimestamp=False)
-        revised = TTFont(proof.LILT)
+        revised = TTFont(proof.V6)
         candidate['GPOS'] = copy.deepcopy(revised['GPOS'])
         path = Path(td) / 'spacing-only.ttf'
         candidate.save(path)
@@ -208,7 +208,7 @@ def spacing_study():
         im = Image.new('RGB', (2400, 770), proof.PAPER)
         for x, face, label in [(45, 'v5', 'V5 / preserved'),
                                 (845, 'spacing-study-v6', 'Spacing only'),
-                                (1645, 'lilt', 'V6 / spacing + quieter ends')]:
+                                (1645, 'v6', 'V6 / spacing + quieter ends')]:
             text(im, x, 54, label, 20, weight=600)
             for y, size, run in [(174, 72, 'Getting started'), (279, 78, 'off · little'),
                                  (386, 78, 'ft  tf  tt'), (487, 44, 'Battery at 4%.'),

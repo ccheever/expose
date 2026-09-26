@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "command": ".venv/fonts/bin/python fonts/exciting-lilt/versions/v6/rebuild.py --out /tmp/exciting-lilt-v6-rebuild",
+  "binary_formats": "byte-identical TTF, OTF, WOFF2",
+  "ufo_files_byte_identical": 360,
+  "sha256": {
+    "ExcitingLilt-Bold.ttf": "b4179aa60907755bf074369bf073cfa0f727a5d5218d388793e28ffbf2aa2c7b",
+    "ExcitingLilt-Bold.otf": "7046a053a3fda981c6dc85eaec070a69b6e50ec8c02b4c6c224cb24a213bb4a3",
+    "ExcitingLilt-Bold.woff2": "3585bee01b921d63bea8c39f83b85f1e1d94d7fdc72b797792ace23d5d6d1b0d"
+  }
+}
