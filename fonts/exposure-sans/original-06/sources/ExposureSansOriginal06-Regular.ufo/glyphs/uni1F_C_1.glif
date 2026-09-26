@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni1FC1" format="2">
+  <advance width="350"/>
+  <unicode hex="1FC1"/>
+  <note>
+Original 03: spacing polytonic accent, from the family’s original combining-mark components.
+</note>
+  <anchor x="175" y="945" name="top"/>
+  <outline>
+    <component base="uni0308" xOffset="175" yOffset="601"/>
+    <component base="uni0342" xOffset="175" yOffset="786"/>
+  </outline>
+</glyph>

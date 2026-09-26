@@ -5,7 +5,7 @@
 **Systems:** Typography, System UI, Compositor
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Revised:** 2026-09-25
+**Revised:** 2026-09-26
 **Related:** LLP 0006, LLP 0058, LLP 0093, LLP 0094, LLP 0096, LLP 0157, LLP 0158, LLP 0159, LLP 0160
 
 ## Attribution
@@ -882,6 +882,78 @@ identifiers. They are not a measured reading study, native-reader approval,
 physical-device photograph pass or promotion decision. The charter, 1,093
 mapped characters, 535-unit x-height, 710-unit caps, 1.190em line box and
 2,640-unit tabular clocks remain unchanged.
+
+### Original 06 stem spacing and heavy-master centering
+
+**2026-09-26 — owner-authorized next drawing.** After reviewing Original 05
+and Exciting Lilt v6 together, as sets, glyph by glyph and in common usage,
+the owner asked for another version of each while keeping the current ones.
+[Original 06](../fonts/exposure-sans/original-06/README.md) is a separate,
+MIT-licensed candidate with 05's sources and binaries preserved. The review
+measured 05 against its own references rather than against taste: stems,
+horizontals and overshoots agree to a unit or two across the alphabet, but
+the spacing of the stem letters and the placement of the heavy master's
+symbols did not. This pass does not accept this Draft RFC or change the
+embedded V2.
+
+**Stem letters on the n / H standard.** `i` sat 11 units (Regular) and 8
+(Bold) looser than the `n` stem on each side, `l` 14 looser on its stem
+side, and `I` 11 and 7 looser than `H`. In “Illinois”, “still”, “will” and
+“Lily” the stem letters floated. 06 moves `i ı I` onto the `n`/`H` stem
+sidebearings (68/68 and 76/76 Regular; 61/61 and 68/68 Bold), `l` and
+`l.ss01` onto `n`'s stem side, and `j` and dotless `j` onto `i`'s. The `ij`
+and `IJ` ligatures, 60 Latin, Greek and Cyrillic composites per master, the
+`ĺ ļ ľ ł ŀ` family and the italic masters follow; Regular `i`, `l` and `I`
+set 22, 14 and 22 units narrower. The only kerning pairs on these letters
+(`r` + `i`) already matched `r` + `n` and stay.
+
+**A centred heavy master.** The Bold dots kept Regular's left sidebearing
+while growing 32 units wider, so Bold `. , : ; … ! ' "` sat 11–19 units right
+of centre and the Bold `9` 6 right; Medium and Semibold inherited part of the
+drift. Bold hyphen, dashes, minus, equal and not signs had grown upward only
+(+14 at the centre), the middle dot +12, the closing quotes +12 while the
+opening quotes dropped 12, the tilde dropped 16; the Bold dieresis and dot
+accents had grown rightward by 8. 06 re-centres each of these inside its
+advance or on Regular's vertical centre, in Bold and Bold Italic, and moves
+Regular's exclamation marks 7 units the other way for the same reason.
+Kerning pairs that touch a re-centred glyph are compensated by the same
+shift, so tuned pair gaps stay put and only unkerned neighbours change.
+
+**Room and repairs.** Bold `( )` ended 9 units past their advance on the
+inner side (Regular 45) and Bold `/ \` 4 past on both sides (Regular 23);
+they gain 39 and 22 units. `Ŀ` carried a 458-unit advance around a 563-unit
+`L` in Regular and an `L` 140 units left of the origin in Bold; it is now
+`L`'s outline with its dot, on `L`'s advance, in all four masters. Bold
+capitals with a breathing or tonos (`Ἁ Ἀ Ά Ὑ …`) kept Regular-sized advances
+and overlapped the next letter by 27–37 units; 26 upright and 26 italic
+composites repeat Regular's advance shortfall on the heavy base.
+
+Nothing else moves: `n`, `H`, the round letters, figures, `s/S`, `§`, `&`,
+`@`, the `l` foot, the inset `Ľ` caron and the `ss01` alternates keep their
+05 geometry; groups and feature code are unchanged. Four integer-coordinate
+UFO masters and two designspaces remain authoritative. The
+[one-time derivation](../scripts/fonts/exposure_original_v6/derive_from_05.py)
+records every shift, dependent glyph, kerning compensation and before/after
+measurement; 66/128/66/128 source glyph records change in
+Regular/Bold/Italic/Bold Italic, 351 kerning values are compensated in each
+heavy master, and the
+[revision audit](../fonts/exposure-sans/original-06/revision-validation.json)
+proves every changed record belongs to a named category. The family name and
+version are Exposure Sans Original 06 / 0.006.
+
+All 28 TTF/OTF/WOFF2 binaries pass the coverage, normalization, marks,
+localized forms, clock, contour, line-clearance, `Ŀ`, polytonic-advance and
+centred-punctuation checks; the 26 variable outline instances and the
+13,312-render counter suite pass unchanged; all 28 files rebuild byte for
+byte in the portable package test; FontBakery reports the same counts as
+05, with the pinned-tool-version check its only failure. The
+[spacing](../fonts/exposure-sans/original-06/spacing-05-06.png),
+[centering](../fonts/exposure-sans/original-06/centering-05-06.png),
+[ordinary reading](../fonts/exposure-sans/original-06/reading-05-06.png) and
+[192 native renders](../fonts/exposure-sans/original-06/comparison-05-06.json)
+support a qualitative preference for the evener stem rhythm and the settled
+heavy punctuation. They are not a measured reading study, native-reader
+approval, physical-device photograph pass or promotion decision.
 
 ## Relationship to other system fonts
 

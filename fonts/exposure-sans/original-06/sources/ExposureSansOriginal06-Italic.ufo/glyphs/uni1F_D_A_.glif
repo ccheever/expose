@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni1FDA" format="2">
+  <advance width="430"/>
+  <unicode hex="1FDA"/>
+  <anchor x="267" y="0" name="bottom"/>
+  <anchor x="267" y="0" name="ogonek"/>
+  <anchor x="177" y="622" name="greek"/>
+  <anchor x="215" y="842" name="top"/>
+  <outline>
+    <component base="Iota" xOffset="192"/>
+    <component base="gravecomb" xOffset="221" yOffset="622"/>
+  </outline>
+</glyph>

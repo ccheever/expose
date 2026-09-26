@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni1EC1" format="2">
+  <advance width="568"/>
+  <unicode hex="1EC1"/>
+  <anchor x="284" y="0" name="bottom"/>
+  <anchor x="378" y="8" name="ogonek"/>
+  <anchor x="467" y="685" name="top_right"/>
+  <anchor x="117" y="685" name="top_left"/>
+  <anchor x="117" y="905" name="top"/>
+  <outline>
+    <component base="ecircumflex"/>
+    <component base="gravecomb" xOffset="117" yOffset="685"/>
+  </outline>
+</glyph>
