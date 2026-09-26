@@ -10,6 +10,7 @@
 
 mod exposure_sans;
 mod font5x7;
+pub mod pixel_fit;
 
 #[cfg(feature = "font-harness")]
 pub mod font_harness;

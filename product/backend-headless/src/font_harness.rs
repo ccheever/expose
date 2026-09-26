@@ -10,6 +10,7 @@ use expose_scene::Color;
 use ttf_parser::{Face, Tag};
 
 use crate::exposure_sans::{FontRun, RasterizedGlyph};
+pub use crate::pixel_fit::FitMode;
 
 /// The requested text/background polarity for an RGB specimen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,13 +77,22 @@ impl Error for HarnessError {}
 /// One runtime-loaded face. The caller owns the bytes for at least this long.
 pub struct RuntimeFont<'data> {
     face: Face<'data>,
+    fit: FitMode,
 }
 
 impl<'data> RuntimeFont<'data> {
     pub fn from_bytes(bytes: &'data [u8]) -> Result<Self, HarnessError> {
         let face = Face::parse(bytes, 0)
             .map_err(|error| HarnessError::new(format!("could not parse TTF face: {error}")))?;
-        Ok(Self { face })
+        Ok(Self {
+            face,
+            fit: FitMode::Off,
+        })
+    }
+
+    /// Select small-size fitting for everything this font renders.
+    pub fn set_fit(&mut self, fit: FitMode) {
+        self.fit = fit;
     }
 
     /// Select a variable-font axis for both shaping and rasterization.
@@ -234,7 +244,7 @@ impl<'data> RuntimeFont<'data> {
         origin.validate()?;
         let tracking_px = tracking_em * size_px;
 
-        let run = FontRun::new(&self.face, size_px);
+        let run = FontRun::new(&self.face, size_px).with_fit(self.fit);
         let baseline = run.ascender();
         let nominal_bottom = (run.ascender() - run.descender()).round() as i32;
         let shaped = run.shape_harness(text);
@@ -521,6 +531,8 @@ mod tests {
             RuntimeFont::from_bytes(include_bytes!("../fonts/ExposureSansVariable.ttf")).unwrap();
         font.set_variation(*b"wght", 500.0).unwrap();
         font.set_variation(*b"opsz", 14.0).unwrap();
+        // The product fits small text by default; the harness must reproduce it exactly.
+        font.set_fit(FitMode::from_env());
         // The app clips accent overhang at its nominal text rectangle while
         // specimens expand to retain it. Keep that existing default-origin
         // comparison, and use in-box text when translating the clip boundary.

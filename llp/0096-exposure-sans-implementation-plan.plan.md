@@ -5,7 +5,7 @@
 **Systems:** Typography, Build Tooling
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Revised:** 2026-09-12
+**Revised:** 2026-09-26
 **Related:** LLP 0006, LLP 0092, LLP 0157, LLP 0158, LLP 0159, LLP 0160, LLP 0164
 
 ## Attribution
@@ -399,6 +399,11 @@ ballots used the previous renderer; they do not establish that vertical grid
 fitting is necessary at high density. Re-evaluate the corrected pipeline
 before choosing that trade. Remaining work is in
 `issues/20260812-exposure-sans-phase2-residue.md`.
+
+**Vertical fitting, 2026-09-26:** the rasterizer now fits text below 24 device
+pixels per em (LLP 0006 § Rendering configuration), and harness jobs take
+`"fit": "vertical"`. Phase 1 and 2 re-tests at 12–16px should judge fitted
+renders, since that is what the product now draws at those sizes.
 
 ## Part 10 — Release
 

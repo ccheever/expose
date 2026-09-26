@@ -1,10 +1,11 @@
 //! Interim Exposure Sans outline rasterization for LLP 0157 rung 2.
 //!
 //! Rustybuzz shapes each text run before the existing CPU scan converter
-//! rasterizes its glyphs without hinting. GPOS kerning, substitutions, and
-//! mark offsets share one positioning path with the font specimen harness.
-//! This is still an interim stack: paragraph bidi/script itemization, font
-//! fallback, line breaking, and sophisticated small-size hinting remain separate.
+//! rasterizes its glyphs. Small text is fitted vertically first (see
+//! `pixel_fit`); TrueType hint programs are never run. GPOS kerning,
+//! substitutions, and mark offsets share one positioning path with the font
+//! specimen harness. This is still an interim stack: paragraph bidi/script
+//! itemization, font fallback, and line breaking remain separate.
 //!
 //! Exposure Sans is a modified version of Inter (<https://github.com/rsms/inter>),
 //! copyright (c) 2016 The Inter Project Authors, created by Rasmus Andersson and
@@ -14,7 +15,7 @@
 //!
 //! @ref LLP 0157#2-real-text — CPU glyphs make the rung independently visible.
 //! @ref LLP 0006#rendering-configuration — grayscale AA, no subpixel AA, and
-//! trust the outline rather than full grid fitting.
+//! slight (vertical-only) fitting for small text rather than full grid fitting.
 //! @ref LLP 0092#decision — Exposure Sans is Expose's system UI face.
 //! @ref LLP 0158#required-surfaces — embedding a face obliges crediting Inter.
 //! @ref LLP 0006#interim-cpu-text-shaping — shape runs before rasterizing their positioned glyphs
@@ -24,6 +25,7 @@ use std::cmp::Ordering;
 use expose_scene::Transform;
 use ttf_parser::{Face, GlyphId, OutlineBuilder, Tag};
 
+use crate::pixel_fit::{self, FitMode, RecordedOutline, VerticalFit, Zones};
 use crate::DeviceRect;
 
 // @ref LLP 0158#required-surfaces — these bytes carry Inter's design; OFL.txt ships beside them
@@ -39,6 +41,7 @@ const MAX_CURVE_STEPS: usize = 64;
 
 pub(crate) struct FontFaces {
     variable: Face<'static>,
+    fit: FitMode,
     #[cfg(feature = "font-harness")]
     study_weights: Vec<(u16, Face<'static>)>,
 }
@@ -48,6 +51,7 @@ impl FontFaces {
     pub(crate) fn from_bytes(bytes: &'static [u8]) -> Result<Self, ttf_parser::FaceParsingError> {
         Ok(Self {
             variable: Face::parse(bytes, 0)?,
+            fit: FitMode::Off,
             study_weights: Vec::new(),
         })
     }
@@ -69,6 +73,7 @@ impl FontFaces {
         Self {
             variable: Face::parse(VARIABLE_BYTES, 0)
                 .expect("embedded Exposure Sans Variable must remain a valid TTF"),
+            fit: FitMode::from_env(),
             #[cfg(feature = "font-harness")]
             study_weights: Vec::new(),
         }
@@ -95,13 +100,15 @@ impl FontFaces {
         // The font parser clamps to the selected face's declared axis range:
         // V1–V3 still resolve below 14 to 14; V4 can use its 11–14 interval.
         run.face.set_variation(Tag::from_bytes(b"opsz"), size);
-        run
+        run.with_fit(self.fit)
     }
 }
 
 pub(crate) struct FontRun<'data> {
     face: Face<'data>,
     scale: f32,
+    fit: FitMode,
+    zones: Option<Zones>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -128,7 +135,21 @@ impl<'data> FontRun<'data> {
         Self {
             face: face.clone(),
             scale,
+            fit: FitMode::Off,
+            zones: None,
         }
+    }
+
+    /// Select small-size fitting. Zones are measured once, after the run's
+    /// variations are set, so they follow the instance being drawn.
+    // @ref LLP 0006#rendering-configuration — vertical-only fitting for small device sizes
+    pub(crate) fn with_fit(mut self, fit: FitMode) -> Self {
+        self.fit = fit;
+        self.zones = match fit {
+            FitMode::Off => None,
+            FitMode::Vertical => Zones::measure(&self.face),
+        };
+        self
     }
 
     pub(crate) fn ascender(&self) -> f32 {
@@ -200,7 +221,11 @@ impl<'data> FontRun<'data> {
         clip: Option<DeviceRect>,
     ) -> RasterizedGlyph {
         let mut outline = EdgeBuilder::new(self.scale, transform);
-        if self.face.outline_glyph(glyph_id, &mut outline).is_none() {
+        if let Some((recorded, fit)) = self.vertical_fit(glyph_id, transform) {
+            // The baseline moves to a whole device row; fitted heights are measured from it.
+            outline.fit = Some((transform.ty.round(), fit));
+            recorded.replay(&mut outline, |y| y);
+        } else if self.face.outline_glyph(glyph_id, &mut outline).is_none() {
             return RasterizedGlyph::empty();
         }
         outline.finish();
@@ -208,6 +233,25 @@ impl<'data> FontRun<'data> {
             return RasterizedGlyph::empty();
         };
         mask
+    }
+
+    /// The glyph's recorded outline and vertical fit, when fitting is on and
+    /// the glyph is small on the device.
+    fn vertical_fit(
+        &self,
+        glyph_id: GlyphId,
+        transform: Transform,
+    ) -> Option<(RecordedOutline, VerticalFit)> {
+        let zones = self.zones.as_ref()?;
+        let pixels_per_unit = self.scale * transform.sy;
+        let ppem = pixels_per_unit * f32::from(self.face.units_per_em());
+        if !(pixels_per_unit > 0.0 && ppem < pixel_fit::FIT_MAX_PPEM) {
+            return None;
+        }
+        let mut recorded = RecordedOutline::default();
+        self.face.outline_glyph(glyph_id, &mut recorded)?;
+        let fit = pixel_fit::fit(&recorded, zones, pixels_per_unit);
+        Some((recorded, fit))
     }
 
     fn glyph_id(&self, character: char) -> GlyphId {
@@ -260,6 +304,8 @@ struct Edge {
 struct EdgeBuilder {
     scale: f32,
     transform: Transform,
+    /// Baseline row and vertical fit for small text; `None` draws as designed.
+    fit: Option<(f32, VerticalFit)>,
     start: Option<Point>,
     current: Option<Point>,
     edges: Vec<Edge>,
@@ -270,6 +316,7 @@ impl EdgeBuilder {
         Self {
             scale,
             transform,
+            fit: None,
             start: None,
             current: None,
             edges: Vec::new(),
@@ -278,8 +325,14 @@ impl EdgeBuilder {
 
     fn point(&self, x: f32, y: f32) -> Point {
         // Font coordinates grow upward; RGBA8 device coordinates grow down.
-        let (x, y) = self.transform.apply(x * self.scale, -y * self.scale);
-        Point { x, y }
+        let (x, device_y) = self.transform.apply(x * self.scale, -y * self.scale);
+        match &self.fit {
+            Some((baseline, fit)) => Point {
+                x,
+                y: baseline - fit.map(y),
+            },
+            None => Point { x, y: device_y },
+        }
     }
 
     fn push_to(&mut self, to: Point) {

@@ -6,7 +6,7 @@ use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 use expose_backend_headless::font_harness::{
-    display_tracking_em, OriginOffset, Polarity, RgbBitmap, RuntimeFont,
+    display_tracking_em, FitMode, OriginOffset, Polarity, RgbBitmap, RuntimeFont,
 };
 
 #[derive(Debug)]
@@ -21,6 +21,7 @@ struct Job {
     optical_size: Option<f32>,
     tracking_em: f32,
     origin: OriginOffset,
+    fit: FitMode,
 }
 
 fn main() {
@@ -33,7 +34,7 @@ fn main() {
 fn run() -> Result<(), String> {
     let arguments: Vec<_> = env::args_os().collect();
     if arguments.len() == 2 && arguments[1] == OsStr::new("--capabilities") {
-        println!("{{\"origin_offsets_px\":true}}");
+        println!("{{\"origin_offsets_px\":true,\"fit\":[\"off\",\"vertical\"]}}");
         return Ok(());
     }
     if arguments.len() != 3 || arguments[1] != OsStr::new("--batch") {
@@ -67,6 +68,7 @@ fn render_job(job: &Job, fonts: &HashMap<PathBuf, Vec<u8>>) -> Result<(), String
         .ok_or_else(|| format!("font bytes disappeared for {}", job.font.display()))?;
     let mut font = RuntimeFont::from_bytes(bytes)
         .map_err(|error| format!("{}: {error}", job.font.display()))?;
+    font.set_fit(job.fit);
     for (tag, value) in [(*b"wght", job.weight), (*b"opsz", job.optical_size)] {
         if let Some(value) = value {
             font.set_variation(tag, value)
@@ -209,6 +211,17 @@ fn job_from_json(value: &JsonValue, index: usize) -> Result<Job, String> {
         origin: OriginOffset {
             x_px: origin_coordinate("origin_x_px")?,
             y_px: origin_coordinate("origin_y_px")?,
+        },
+        // Optional small-size fitting: "vertical" or "off" (the default).
+        fit: match object.get("fit") {
+            None => FitMode::Off,
+            Some(JsonValue::String(mode)) if mode == "off" => FitMode::Off,
+            Some(JsonValue::String(mode)) if mode == "vertical" => FitMode::Vertical,
+            Some(other) => {
+                return Err(format!(
+                    "jobs[{index}].fit must be \"vertical\" or \"off\", got {other:?}"
+                ))
+            }
         },
     })
 }

@@ -5,7 +5,7 @@
 **Systems:** Graphics, UI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-09-12
+**Revised:** 2026-09-26
 **Related:** LLP 0003, LLP 0092, LLP 0093, LLP 0094, LLP 0095, LLP 0157, LLP 0159, LLP 0164
 
 ## Summary
@@ -39,6 +39,8 @@ Expose targets high-DPI mobile screens (400+ ppi). This puts us in the same posi
 These settings define Expose's rendering philosophy. They are system-wide defaults, not per-app choices:
 
 1. **Hinting: slight or none.** FreeType's "slight" hinting mode adjusts vertical metrics (so baselines align cleanly) without distorting horizontal features. This is the closest to the iOS approach: letterforms stay faithful to the design. Full/medium hinting should not be used — it distorts glyph shapes to fit the pixel grid, which is unnecessary at mobile display densities and produces the "Windows look."
+
+   **Implemented in the interim CPU rasterizer, 2026-09-26:** below 24 device pixels per em, `pixel_fit.rs` snaps each glyph's baseline, x-height, cap height, ascender, descender and horizontal strokes to whole device rows and interpolates everything else; horizontal positions stay fractional. It is on by default (`EXPOSE_TEXT_FIT=off` disables it), reaches only small text at phone densities, and is the difference between soft and crisp text at 1x and 2x. The specimen harness enables it per job (`"fit": "vertical"`) so historical proofs stay reproducible.
 
 2. **Antialiasing: grayscale only.** No subpixel rendering (no ClearType-style LCD filtering). At 400+ ppi, subpixel rendering is unnecessary — individual subpixels are invisible. Grayscale AA is simpler, has no color fringing artifacts, and works correctly at any display rotation.
 
@@ -74,7 +76,9 @@ scale/translation are applied to the outline before scan conversion at device
 resolution. Glyph allocation is clipped to the visible text rectangle first.
 The harness uses the same fractional positioning at its requested pixel size.
 This replaces integer-positioned glyph masks and post-raster scaling. It does
-not implement hinting or stem darkening. See LLP 0092 § Quiet UI comparison.
+not run TrueType hint programs or stem darkening; small text instead gets the
+rasterizer's own vertical fitting (§ Rendering configuration, item 1). See
+LLP 0092 § Quiet UI comparison.
 
 The harness path also accepts a per-run tracking value in em, applied
 cumulatively between shaped glyphs. `display_tracking_em` (0 through 24px,
