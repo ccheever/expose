@@ -1,0 +1,44 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="I.ss01" format="2">
+  <advance width="340"/>
+  <outline>
+    <contour>
+      <point x="40" y="0" type="curve"/>
+      <point x="127" y="0"/>
+      <point x="213" y="0"/>
+      <point x="300" y="0" type="curve"/>
+      <point x="300" y="31"/>
+      <point x="300" y="61"/>
+      <point x="300" y="92" type="curve"/>
+      <point x="281" y="92"/>
+      <point x="261" y="92"/>
+      <point x="242" y="92" type="curve"/>
+      <point x="242" y="267"/>
+      <point x="242" y="443"/>
+      <point x="242" y="618" type="curve"/>
+      <point x="261" y="618"/>
+      <point x="281" y="618"/>
+      <point x="300" y="618" type="curve"/>
+      <point x="300" y="649"/>
+      <point x="300" y="679"/>
+      <point x="300" y="710" type="curve"/>
+      <point x="213" y="710"/>
+      <point x="127" y="710"/>
+      <point x="40" y="710" type="curve"/>
+      <point x="40" y="679"/>
+      <point x="40" y="649"/>
+      <point x="40" y="618" type="curve"/>
+      <point x="59" y="618"/>
+      <point x="79" y="618"/>
+      <point x="98" y="618" type="curve"/>
+      <point x="98" y="443"/>
+      <point x="98" y="267"/>
+      <point x="98" y="92" type="curve"/>
+      <point x="79" y="92"/>
+      <point x="59" y="92"/>
+      <point x="40" y="92" type="curve"/>
+      <point x="40" y="61"/>
+      <point x="40" y="31"/>
+    </contour>
+  </outline>
+</glyph>

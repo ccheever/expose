@@ -1,0 +1,38 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="brokenbar" format="2">
+  <advance width="266"/>
+  <unicode hex="00A6"/>
+  <anchor x="133" y="824" name="top"/>
+  <anchor x="133" y="0" name="bottom"/>
+  <anchor x="184" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="77" y="414" type="curve"/>
+      <point x="114" y="414"/>
+      <point x="152" y="414"/>
+      <point x="189" y="414" type="curve"/>
+      <point x="189" y="532"/>
+      <point x="189" y="651"/>
+      <point x="189" y="769" type="curve"/>
+      <point x="152" y="769"/>
+      <point x="114" y="769"/>
+      <point x="77" y="769" type="curve"/>
+      <point x="77" y="651"/>
+      <point x="77" y="532"/>
+    </contour>
+    <contour>
+      <point x="77" y="-158" type="curve"/>
+      <point x="114" y="-158"/>
+      <point x="152" y="-158"/>
+      <point x="189" y="-158" type="curve"/>
+      <point x="189" y="-40"/>
+      <point x="189" y="78"/>
+      <point x="189" y="196" type="curve"/>
+      <point x="152" y="196"/>
+      <point x="114" y="196"/>
+      <point x="77" y="196" type="curve"/>
+      <point x="77" y="78"/>
+      <point x="77" y="-40"/>
+    </contour>
+  </outline>
+</glyph>

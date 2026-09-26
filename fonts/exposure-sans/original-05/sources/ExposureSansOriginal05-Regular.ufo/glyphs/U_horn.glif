@@ -1,0 +1,91 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="Uhorn" format="2">
+  <advance width="770"/>
+  <unicode hex="01AF"/>
+  <note>
+Original 03 final Vietnamese review: U-specific horn extends further right and above the stem; continuous original outline, with preserved weight compatibility.
+</note>
+  <anchor x="350" y="765" name="top"/>
+  <anchor x="350" y="0" name="bottom"/>
+  <anchor x="451" y="8" name="ogonek"/>
+  <anchor x="609" y="649" name="horn"/>
+  <outline>
+    <contour>
+      <point x="72" y="710" type="curve"/>
+      <point x="72" y="558"/>
+      <point x="72" y="406"/>
+      <point x="72" y="254" type="curve" smooth="yes"/>
+      <point x="72" y="253"/>
+      <point x="72" y="253"/>
+      <point x="72" y="253" type="curve" smooth="yes"/>
+      <point x="72" y="76"/>
+      <point x="172" y="-12"/>
+      <point x="349" y="-12" type="curve" smooth="yes"/>
+      <point x="350" y="-12"/>
+      <point x="350" y="-12"/>
+      <point x="350" y="-12" type="curve" smooth="yes"/>
+      <point x="528" y="-12"/>
+      <point x="628" y="76"/>
+      <point x="628" y="252" type="curve" smooth="yes"/>
+      <point x="628" y="252"/>
+      <point x="628" y="253"/>
+      <point x="628" y="253" type="curve" smooth="yes"/>
+      <point x="628" y="383"/>
+      <point x="628" y="513"/>
+      <point x="628" y="643" type="curve"/>
+      <point x="678" y="659"/>
+      <point x="722" y="693"/>
+      <point x="739" y="737" type="curve" smooth="yes"/>
+      <point x="755" y="787"/>
+      <point x="744" y="830"/>
+      <point x="724" y="856" type="curve"/>
+      <point x="708" y="846"/>
+      <point x="692" y="838"/>
+      <point x="676" y="828" type="curve"/>
+      <point x="694" y="807"/>
+      <point x="701" y="780"/>
+      <point x="689" y="753" type="curve" smooth="yes"/>
+      <point x="688" y="751"/>
+      <point x="688" y="750"/>
+      <point x="687" y="749" type="curve" smooth="yes"/>
+      <point x="678" y="730"/>
+      <point x="656" y="712"/>
+      <point x="628" y="699" type="curve"/>
+      <point x="628" y="702"/>
+      <point x="628" y="706"/>
+      <point x="628" y="710" type="curve"/>
+      <point x="599" y="710"/>
+      <point x="571" y="710"/>
+      <point x="542" y="710" type="curve"/>
+      <point x="542" y="558"/>
+      <point x="542" y="406"/>
+      <point x="542" y="254" type="curve" smooth="yes"/>
+      <point x="542" y="245"/>
+      <point x="542" y="237"/>
+      <point x="541" y="229" type="curve" smooth="yes"/>
+      <point x="541" y="229"/>
+      <point x="541" y="229"/>
+      <point x="541" y="229" type="curve"/>
+      <point x="534" y="115"/>
+      <point x="474" y="61"/>
+      <point x="350" y="61" type="curve" smooth="yes"/>
+      <point x="350" y="61"/>
+      <point x="350" y="61"/>
+      <point x="350" y="61" type="curve" smooth="yes"/>
+      <point x="225" y="61"/>
+      <point x="166" y="115"/>
+      <point x="159" y="229" type="curve"/>
+      <point x="159" y="229"/>
+      <point x="159" y="229"/>
+      <point x="159" y="229" type="curve" smooth="yes"/>
+      <point x="158" y="237"/>
+      <point x="158" y="245"/>
+      <point x="158" y="254" type="curve" smooth="yes"/>
+      <point x="158" y="406"/>
+      <point x="158" y="558"/>
+      <point x="158" y="710" type="curve"/>
+      <point x="129" y="710"/>
+      <point x="101" y="710"/>
+    </contour>
+  </outline>
+</glyph>

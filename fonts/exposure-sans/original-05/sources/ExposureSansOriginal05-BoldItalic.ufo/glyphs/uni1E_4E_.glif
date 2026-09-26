@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni1E4E" format="2">
+  <advance width="771"/>
+  <unicode hex="1E4E"/>
+  <anchor x="342" y="0" name="bottom"/>
+  <anchor x="480" y="24" name="ogonek"/>
+  <anchor x="695" y="613" name="horn"/>
+  <anchor x="546" y="1155" name="top"/>
+  <anchor x="716" y="1081" name="top_right"/>
+  <anchor x="366" y="1081" name="top_left"/>
+  <outline>
+    <component base="Otilde"/>
+    <component base="uni0308" xOffset="562" yOffset="997"/>
+  </outline>
+</glyph>

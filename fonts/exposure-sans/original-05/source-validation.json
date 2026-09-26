@@ -1,0 +1,58 @@
+{
+  "Regular": {
+    "status": "PASS",
+    "glyphs": 1111,
+    "detached_accent_composites_checked": 573,
+    "integer_points_anchors_advances_component_positions": true,
+    "compatible_weight_endpoints": true,
+    "revision_checks": {
+      "capital_caron_advance_matches_L": true,
+      "capital_caron_clear_of_stem": true,
+      "upright_l_foot_beyond_stem": 64,
+      "l_derivatives_and_Cyrillic_S_s_inherit": true,
+      "heavy_s_S_pocket_direction_reversals": null
+    }
+  },
+  "Bold": {
+    "status": "PASS",
+    "glyphs": 1111,
+    "detached_accent_composites_checked": 573,
+    "integer_points_anchors_advances_component_positions": true,
+    "compatible_weight_endpoints": true,
+    "revision_checks": {
+      "capital_caron_advance_matches_L": true,
+      "capital_caron_clear_of_stem": true,
+      "upright_l_foot_beyond_stem": 64,
+      "l_derivatives_and_Cyrillic_S_s_inherit": true,
+      "heavy_s_S_pocket_direction_reversals": 0
+    }
+  },
+  "Italic": {
+    "status": "PASS",
+    "glyphs": 1131,
+    "detached_accent_composites_checked": 577,
+    "integer_points_anchors_advances_component_positions": true,
+    "compatible_weight_endpoints": true,
+    "revision_checks": {
+      "capital_caron_advance_matches_L": true,
+      "capital_caron_clear_of_stem": true,
+      "upright_l_foot_beyond_stem": null,
+      "l_derivatives_and_Cyrillic_S_s_inherit": true,
+      "heavy_s_S_pocket_direction_reversals": null
+    }
+  },
+  "Bold Italic": {
+    "status": "PASS",
+    "glyphs": 1131,
+    "detached_accent_composites_checked": 577,
+    "integer_points_anchors_advances_component_positions": true,
+    "compatible_weight_endpoints": true,
+    "revision_checks": {
+      "capital_caron_advance_matches_L": true,
+      "capital_caron_clear_of_stem": true,
+      "upright_l_foot_beyond_stem": null,
+      "l_derivatives_and_Cyrillic_S_s_inherit": true,
+      "heavy_s_S_pocket_direction_reversals": 0
+    }
+  }
+}

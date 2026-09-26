@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni1FD7" format="2">
+  <advance width="284"/>
+  <unicode hex="1FD7"/>
+  <anchor x="142" y="0" name="bottom"/>
+  <anchor x="325" y="674" name="top_right"/>
+  <anchor x="-25" y="674" name="top_left"/>
+  <anchor x="142" y="901" name="top"/>
+  <outline>
+    <component base="iotadieresis"/>
+    <component base="uni0342" xOffset="142" yOffset="748"/>
+  </outline>
+</glyph>

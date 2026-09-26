@@ -1,0 +1,142 @@
+{
+  "status": "PASS",
+  "baseline_source_files_preserved": 4514,
+  "styles": {
+    "Regular": {
+      "direct_geometry_or_advance_edits": [
+        "Lcaron",
+        "l",
+        "lacute",
+        "lcaron",
+        "ldot",
+        "lslash",
+        "uni013C",
+        "uni1E37",
+        "uni1E39"
+      ],
+      "affected_including_composite_descendants": [
+        "Lcaron",
+        "l",
+        "lacute",
+        "lcaron",
+        "ldot",
+        "lslash",
+        "uni013C",
+        "uni1E37",
+        "uni1E39"
+      ],
+      "other_glyph_geometry_unchanged": 1102,
+      "kerning_groups_features_and_ss01_sources_unchanged": true
+    },
+    "Bold": {
+      "direct_geometry_or_advance_edits": [
+        "Lcaron",
+        "S",
+        "Scedilla",
+        "l",
+        "lacute",
+        "lcaron",
+        "ldot",
+        "lslash",
+        "s",
+        "scedilla",
+        "section",
+        "uni013C",
+        "uni1E37",
+        "uni1E39"
+      ],
+      "affected_including_composite_descendants": [
+        "Lcaron",
+        "S",
+        "Sacute",
+        "Scaron",
+        "Scedilla",
+        "Scircumflex",
+        "l",
+        "lacute",
+        "lcaron",
+        "ldot",
+        "lslash",
+        "s",
+        "sacute",
+        "scaron",
+        "scedilla",
+        "scircumflex",
+        "section",
+        "uni013C",
+        "uni0218",
+        "uni0219",
+        "uni0405",
+        "uni0455",
+        "uni1E37",
+        "uni1E39",
+        "uni1E60",
+        "uni1E61",
+        "uni1E62",
+        "uni1E63",
+        "uni1E64",
+        "uni1E65",
+        "uni1E66",
+        "uni1E67",
+        "uni1E68",
+        "uni1E69"
+      ],
+      "other_glyph_geometry_unchanged": 1097,
+      "kerning_groups_features_and_ss01_sources_unchanged": true
+    },
+    "Italic": {
+      "direct_geometry_or_advance_edits": [
+        "Lcaron",
+        "Lcaron.accent"
+      ],
+      "affected_including_composite_descendants": [
+        "Lcaron",
+        "Lcaron.accent"
+      ],
+      "other_glyph_geometry_unchanged": 1129,
+      "kerning_groups_features_and_ss01_sources_unchanged": true
+    },
+    "BoldItalic": {
+      "direct_geometry_or_advance_edits": [
+        "Lcaron",
+        "Lcaron.accent",
+        "S",
+        "Scedilla",
+        "s",
+        "scedilla",
+        "section"
+      ],
+      "affected_including_composite_descendants": [
+        "Lcaron",
+        "Lcaron.accent",
+        "S",
+        "Sacute",
+        "Scaron",
+        "Scedilla",
+        "Scircumflex",
+        "s",
+        "sacute",
+        "scaron",
+        "scedilla",
+        "scircumflex",
+        "section",
+        "uni0218",
+        "uni0219",
+        "uni0405",
+        "uni0455",
+        "uni1E60",
+        "uni1E61",
+        "uni1E62",
+        "uni1E63",
+        "uni1E64",
+        "uni1E65",
+        "uni1E66",
+        "uni1E67",
+        "uni1E68",
+        "uni1E69"
+      ],
+      "other_glyph_geometry_unchanged": 1124,
+      "kerning_groups_features_and_ss01_sources_unchanged": true
+    }
+  }
+}

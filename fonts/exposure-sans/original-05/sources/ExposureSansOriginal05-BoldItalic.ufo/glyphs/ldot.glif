@@ -1,0 +1,38 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="ldot" format="2">
+  <advance width="418"/>
+  <unicode hex="0140"/>
+  <anchor x="304" y="789" name="top"/>
+  <anchor x="165" y="0" name="bottom"/>
+  <anchor x="244" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="31" y="0" type="curve"/>
+      <point x="79" y="0"/>
+      <point x="127" y="0"/>
+      <point x="175" y="0" type="curve"/>
+      <point x="218" y="245"/>
+      <point x="261" y="489"/>
+      <point x="304" y="734" type="curve"/>
+      <point x="256" y="734"/>
+      <point x="208" y="734"/>
+      <point x="160" y="734" type="curve"/>
+      <point x="117" y="489"/>
+      <point x="74" y="245"/>
+    </contour>
+    <contour>
+      <point x="363" y="360" type="curve" smooth="yes"/>
+      <point x="402" y="360"/>
+      <point x="429" y="381"/>
+      <point x="436" y="419" type="curve" smooth="yes"/>
+      <point x="443" y="457"/>
+      <point x="423" y="478"/>
+      <point x="384" y="478" type="curve" smooth="yes"/>
+      <point x="344" y="478"/>
+      <point x="319" y="457"/>
+      <point x="312" y="419" type="curve" smooth="yes"/>
+      <point x="305" y="381"/>
+      <point x="323" y="360"/>
+    </contour>
+  </outline>
+</glyph>

@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="omega1" format="2">
+  <advance width="816"/>
+  <unicode hex="03D6"/>
+  <note>
+Greek pi symbol: omega-form body with its distinguishing upper bar.
+</note>
+  <anchor x="408" y="590" name="top"/>
+  <anchor x="408" y="0" name="bottom"/>
+  <outline>
+    <contour>
+      <point x="54" y="602" type="line"/>
+      <point x="762" y="602" type="line"/>
+      <point x="762" y="676" type="line"/>
+      <point x="54" y="676" type="line"/>
+    </contour>
+    <component base="omega"/>
+  </outline>
+</glyph>
