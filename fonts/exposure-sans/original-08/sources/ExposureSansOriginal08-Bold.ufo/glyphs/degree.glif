@@ -1,0 +1,38 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="degree" format="2">
+  <advance width="379"/>
+  <unicode hex="00B0"/>
+  <anchor x="190" y="757" name="top"/>
+  <anchor x="190" y="0" name="bottom"/>
+  <anchor x="262" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="190" y="452" type="curve" smooth="yes"/>
+      <point x="264" y="452"/>
+      <point x="325" y="508"/>
+      <point x="325" y="577" type="curve" smooth="yes"/>
+      <point x="325" y="646"/>
+      <point x="264" y="702"/>
+      <point x="190" y="702" type="curve" smooth="yes"/>
+      <point x="115" y="702"/>
+      <point x="55" y="646"/>
+      <point x="55" y="577" type="curve" smooth="yes"/>
+      <point x="55" y="508"/>
+      <point x="115" y="452"/>
+    </contour>
+    <contour>
+      <point x="190" y="531" type="curve" smooth="yes"/>
+      <point x="170" y="531"/>
+      <point x="155" y="551"/>
+      <point x="155" y="577" type="curve" smooth="yes"/>
+      <point x="155" y="603"/>
+      <point x="170" y="623"/>
+      <point x="190" y="623" type="curve" smooth="yes"/>
+      <point x="209" y="623"/>
+      <point x="224" y="603"/>
+      <point x="224" y="577" type="curve" smooth="yes"/>
+      <point x="224" y="551"/>
+      <point x="209" y="531"/>
+    </contour>
+  </outline>
+</glyph>

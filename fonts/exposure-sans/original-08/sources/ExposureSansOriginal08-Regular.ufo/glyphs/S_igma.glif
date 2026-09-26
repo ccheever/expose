@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="Sigma" format="2">
+  <advance width="615"/>
+  <unicode hex="03A3"/>
+  <anchor x="308" y="765" name="top"/>
+  <anchor x="308" y="0" name="bottom"/>
+  <outline>
+    <contour>
+      <point x="52" y="0" type="curve"/>
+      <point x="225" y="0"/>
+      <point x="399" y="0"/>
+      <point x="572" y="0" type="curve"/>
+      <point x="572" y="24"/>
+      <point x="572" y="49"/>
+      <point x="572" y="73" type="curve"/>
+      <point x="438" y="73"/>
+      <point x="305" y="73"/>
+      <point x="171" y="73" type="curve"/>
+      <point x="236" y="167"/>
+      <point x="301" y="261"/>
+      <point x="366" y="355" type="curve"/>
+      <point x="303" y="449"/>
+      <point x="240" y="543"/>
+      <point x="177" y="637" type="curve"/>
+      <point x="305" y="637"/>
+      <point x="434" y="637"/>
+      <point x="562" y="637" type="curve"/>
+      <point x="562" y="661"/>
+      <point x="562" y="686"/>
+      <point x="562" y="710" type="curve"/>
+      <point x="392" y="710"/>
+      <point x="222" y="710"/>
+      <point x="52" y="710" type="curve"/>
+      <point x="52" y="686"/>
+      <point x="52" y="661"/>
+      <point x="52" y="637" type="curve"/>
+      <point x="124" y="543"/>
+      <point x="196" y="449"/>
+      <point x="268" y="355" type="curve"/>
+      <point x="196" y="261"/>
+      <point x="124" y="167"/>
+      <point x="52" y="73" type="curve"/>
+      <point x="52" y="49"/>
+      <point x="52" y="24"/>
+    </contour>
+  </outline>
+</glyph>

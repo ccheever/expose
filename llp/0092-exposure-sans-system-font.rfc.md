@@ -384,9 +384,21 @@ The previous plan spent its largest phase on (5) under the name "warmth" and
 said nothing about (1) or (2). We ship our own rasterizer
 (`product/backend-headless/src/exposure_sans.rs`, per LLP 0157), so we control
 both halves — a position almost nobody designing a typeface is in. The
-rasterizer requirements now live in LLP 0096 Phase 0, and vertical-only grid
-fitting remains an experiment after the fractional-position/device-density
-corrections above; its benefit is not established on the revised pipeline.
+rasterizer requirements now live in LLP 0096 Phase 0.
+
+**Vertical grid fitting, 2026-09-26.** The owner found the 1x specimens at
+11–18px soft and asked for special rendering at small sizes. The rasterizer
+now fits glyphs below 24 device pixels per em
+(`product/backend-headless/src/pixel_fit.rs`). Baseline, x-height, cap height,
+ascender and descender, and each horizontal stroke, land on whole device rows;
+horizontal positions stay fractional. A FreeType comparison came first:
+vertical-only fitting was visibly crisper with spacing intact, while full
+fitting with integer advances produced the uneven letterspacing this RFC
+rejects. The product enables fitting by default (`EXPOSE_TEXT_FIT=off`
+disables it); the specimen harness asks for it per job. See
+[Original 08](../fonts/exposure-sans/original-08/README.md#small-sizes) and
+LLP 0006 § Rendering configuration. At the target phones' density it touches
+only text under about 9pt; its value is at 1x and 2x.
 
 ### Character variants: default to Inter's defaults
 
@@ -399,6 +411,11 @@ The rule: **use Inter's default form unless a variant measurably reduces
 misreads without adding flavor.** Disambiguation forms — tailed `l`, slashed
 zero — are noticeable, and noticeable is disqualifying here. They belong in
 Exposure Mono (LLP 0093), where code, hashes, and identifiers actually live.
+
+**Owner exception, 2026-09-26:** the Original drawings keep a short footed
+default `l`. Original 07 removed it under this rule; after seeing the plain
+stem, the owner chose the foot, and Original 08 restores it. The slashed
+zero and every other disambiguation form stay opt-in.
 
 This implies a system decision worth stating plainly: **the OS renders serial
 numbers, 2FA codes, hashes, and identifiers in Exposure Mono, not Exposure
@@ -850,7 +867,8 @@ stem. At 17px that is about 1.1 pixels of extra horizontal form, giving the
 default more than the old 24-unit height distinction from I. The return is
 shorter than the existing `l.ss01` alternate. *(Retired in Original 07,
 below: the default returns to a plain stem, per the character-variant rule
-above; `ss01` keeps the footed form.)* The new body reaches
+above; `ss01` keeps the footed form. Restored in Original 08 at the owner's
+request.)* The new body reaches
 ĺ/ļ/ľ/ł/ŀ/ḷ/ḹ with optical spacing. Default l advances become 282/330
 (Regular/Bold), from 250/294, so some strings set slightly wider. The existing
 `ss01` still selects barred I and the longer footed l; its alternate drawings
@@ -1023,6 +1041,28 @@ FontBakery counts equal 06's. The
 support a qualitative preference for quieter defaults and legible
 punctuation. They are not a measured reading study, native-reader approval,
 physical-device photograph pass or promotion decision.
+
+### Original 08 the footed l returns
+
+**2026-09-26 — owner request.** After seeing Original 07, the owner preferred
+the footed `l`. [Original 08](../fonts/exposure-sans/original-08/README.md)
+is 07 with the upright `l` family restored from Original 06: `l ľ ł ļ` are 06's
+records exactly, `ĺ ḷ ḹ` follow the restored advance (222 → 268 Regular,
+266 → 316 Bold), and `ŀ` takes 06's footed body with 07's round 112/158 dot
+where 06 placed its dot. The italic, the `ss01` alternates, kerning, groups,
+features and every other glyph are 07's. The character-variant rule above
+records the exception.
+
+[`derive_from_07.py`](../scripts/fonts/exposure_original_v8/derive_from_07.py)
+records the derivation, and the
+[revision audit](../fonts/exposure-sans/original-08/revision-validation.json)
+proves that exactly eight records change in each upright master and none in
+the italics. All 28 binaries pass the full validation, including the foot at
+all 26 variable instances, and rebuild byte for byte; FontBakery counts equal
+07's. The same pass added small-size vertical fitting to the rasterizer (see
+§ Where crispness actually comes from), with unfitted and fitted proofs in the
+08 directory. The family name and version are Exposure Sans Original 08 /
+0.008. The product continues to embed V2.
 
 ## Relationship to other system fonts
 

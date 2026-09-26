@@ -1,0 +1,62 @@
+{
+  "status": "PASS",
+  "baseline_source_files_preserved": 4514,
+  "styles": {
+    "Regular": {
+      "changed_glyph_records": 8,
+      "changed": [
+        "l",
+        "lacute",
+        "lcaron",
+        "ldot",
+        "lslash",
+        "uni013C",
+        "uni1E37",
+        "uni1E39"
+      ],
+      "restored_from_original_06": [
+        "l",
+        "lcaron",
+        "lslash",
+        "uni013C"
+      ],
+      "other_glyph_geometry_unchanged": 1103,
+      "kerning_groups_features_unchanged": true
+    },
+    "Bold": {
+      "changed_glyph_records": 8,
+      "changed": [
+        "l",
+        "lacute",
+        "lcaron",
+        "ldot",
+        "lslash",
+        "uni013C",
+        "uni1E37",
+        "uni1E39"
+      ],
+      "restored_from_original_06": [
+        "l",
+        "lcaron",
+        "lslash",
+        "uni013C"
+      ],
+      "other_glyph_geometry_unchanged": 1103,
+      "kerning_groups_features_unchanged": true
+    },
+    "Italic": {
+      "changed_glyph_records": 0,
+      "changed": [],
+      "restored_from_original_06": [],
+      "other_glyph_geometry_unchanged": 1131,
+      "kerning_groups_features_unchanged": true
+    },
+    "BoldItalic": {
+      "changed_glyph_records": 0,
+      "changed": [],
+      "restored_from_original_06": [],
+      "other_glyph_geometry_unchanged": 1131,
+      "kerning_groups_features_unchanged": true
+    }
+  }
+}

@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="Wcircumflex" format="2">
+  <advance width="1017"/>
+  <unicode hex="0174"/>
+  <anchor x="509" y="0" name="bottom"/>
+  <anchor x="693" y="0" name="ogonek"/>
+  <anchor x="509" y="923" name="top"/>
+  <anchor x="692" y="849" name="top_right"/>
+  <anchor x="342" y="849" name="top_left"/>
+  <outline>
+    <component base="W"/>
+    <component base="uni0302" xOffset="509" yOffset="765"/>
+  </outline>
+</glyph>

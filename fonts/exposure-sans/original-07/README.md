@@ -1,5 +1,8 @@
 # Exposure Sans Original 07
 
+*Superseded by [Original 08](../original-08/README.md), which keeps everything
+here except the plain `l`: at the owner's request 08 restores the footed `l`.*
+
 A new candidate in the quiet original sans family. The review behind it asked
 one question: is the face boring enough? Its letters are. A few details were
 not: the default `l` had a foot, the parentheses were heavy and tall, the `C`

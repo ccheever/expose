@@ -12,16 +12,18 @@ it — see [LLP 0158](../../llp/0158-derived-typeface-attribution.principle.md).
 The upstream license ships as `build/OFL.txt` alongside the binaries and must
 travel with them wherever they go.
 
-The separately named **[Exposure Sans Original 07](original-07/README.md)**
+The separately named **[Exposure Sans Original 08](original-08/README.md)**
 is an independent drawing under MIT. It adds Vietnamese, modern/polytonic Greek,
-core Cyrillic and a full italic family, with four editable UFO masters. 07
-returns the default upright `l` to a plain stem and gives the punctuation
-ordinary size and weight: round, larger dots, round-headed commas and quotes,
-dashes at the horizontals' weight, tapered parentheses on the brackets'
-height and fuller brackets. It also smooths `C` and `G`.
-[Original 06](original-06/README.md), [Original 05](original-05/README.md),
-[Original 04](original-04/README.md) and [Original 03](original-03/README.md)
-remain preserved with their editable sources, binaries and evidence.
+core Cyrillic and a full italic family, with four editable UFO masters. 08 is
+Original 07 (round, fuller punctuation, round-headed commas and quotes,
+tapered parentheses, fuller brackets and dashes, smooth `C` and `G`) with the
+footed default `l` restored at the owner's request.
+[Original 07](original-07/README.md), [Original 06](original-06/README.md),
+[Original 05](original-05/README.md), [Original 04](original-04/README.md) and
+[Original 03](original-03/README.md) remain preserved with their editable
+sources, binaries and evidence. The same pass added
+[small-size vertical fitting](original-08/README.md#small-sizes) to Expose's
+own rasterizer.
 V2 remains embedded in the product.
 
 This directory is the tracked workspace for [LLP 0096](../../llp/0096-exposure-sans-implementation-plan.plan.md).
@@ -35,10 +37,10 @@ the method for converging it is [LLP 0160](../../llp/0160-parametric-type-design
 - `versions/` — preserved V1, the V2 working baseline, the V3 proportion study,
   and the [V4 upright/italic refinement candidate](versions/V4.md),
   with reproducible binaries, OFL, and [an interactive comparison](versions/index.html).
-- `original-07/` — current original-drawing multilingual candidate and editable
-  sources; `original-06/` is preserved as its comparison baseline, followed by
-  `original-05/`, `original-04/`, `original-03/` and `original-02/`; `original/`
-  is superseded.
+- `original-08/` — current original-drawing multilingual candidate and editable
+  sources; `original-07/` is preserved as its comparison baseline, followed by
+  `original-06/`, `original-05/`, `original-04/`, `original-03/` and
+  `original-02/`; `original/` is superseded.
 
 ## Generated locally, ignored by git
 

@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni04DE" format="2">
+  <advance width="573"/>
+  <unicode hex="04DE"/>
+  <anchor x="243" y="0" name="bottom"/>
+  <anchor x="351" y="0" name="ogonek"/>
+  <anchor x="407" y="931" name="top"/>
+  <anchor x="577" y="857" name="top_right"/>
+  <anchor x="227" y="857" name="top_left"/>
+  <outline>
+    <component base="uni0417"/>
+    <component base="uni0308" xOffset="423" yOffset="773"/>
+  </outline>
+</glyph>

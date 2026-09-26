@@ -1,0 +1,42 @@
+{
+  "Regular": {
+    "status": "PASS",
+    "outline_coordinates_advances_names_layout_variations_match_TTF": true
+  },
+  "Medium": {
+    "status": "PASS",
+    "outline_coordinates_advances_names_layout_variations_match_TTF": true
+  },
+  "Semibold": {
+    "status": "PASS",
+    "outline_coordinates_advances_names_layout_variations_match_TTF": true
+  },
+  "Bold": {
+    "status": "PASS",
+    "outline_coordinates_advances_names_layout_variations_match_TTF": true
+  },
+  "Italic": {
+    "status": "PASS",
+    "outline_coordinates_advances_names_layout_variations_match_TTF": true
+  },
+  "MediumItalic": {
+    "status": "PASS",
+    "outline_coordinates_advances_names_layout_variations_match_TTF": true
+  },
+  "SemiboldItalic": {
+    "status": "PASS",
+    "outline_coordinates_advances_names_layout_variations_match_TTF": true
+  },
+  "BoldItalic": {
+    "status": "PASS",
+    "outline_coordinates_advances_names_layout_variations_match_TTF": true
+  },
+  "Variable": {
+    "status": "PASS",
+    "outline_coordinates_advances_names_layout_variations_match_TTF": true
+  },
+  "Italic-Variable": {
+    "status": "PASS",
+    "outline_coordinates_advances_names_layout_variations_match_TTF": true
+  }
+}

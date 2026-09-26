@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="acutecomb" format="2">
+  <unicode hex="0301"/>
+  <anchor x="-44" y="0" name="_top"/>
+  <anchor x="-5" y="220" name="top"/>
+  <outline>
+    <contour>
+      <point x="-123" y="0" type="curve"/>
+      <point x="-96" y="0"/>
+      <point x="-70" y="0"/>
+      <point x="-43" y="0" type="curve"/>
+      <point x="-1" y="48"/>
+      <point x="43" y="97"/>
+      <point x="86" y="145" type="curve"/>
+      <point x="56" y="145"/>
+      <point x="26" y="145"/>
+      <point x="-4" y="145" type="curve"/>
+      <point x="-44" y="97"/>
+      <point x="-84" y="48"/>
+    </contour>
+  </outline>
+</glyph>

@@ -1,0 +1,62 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="quotedblright" format="2">
+  <advance width="492"/>
+  <unicode hex="201D"/>
+  <anchor x="246" y="781" name="top"/>
+  <anchor x="246" y="-12" name="bottom"/>
+  <anchor x="325" y="-12" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="73" y="614"/>
+      <point x="93" y="585"/>
+      <point x="124" y="573" type="curve"/>
+      <point x="122" y="522"/>
+      <point x="95" y="481"/>
+      <point x="49" y="451" type="curve"/>
+      <point x="60" y="437"/>
+      <point x="72" y="423"/>
+      <point x="83" y="409" type="curve"/>
+      <point x="106" y="421"/>
+      <point x="130" y="435"/>
+      <point x="152" y="454" type="curve"/>
+      <point x="174" y="473"/>
+      <point x="194" y="497"/>
+      <point x="208" y="528" type="curve"/>
+      <point x="222" y="559"/>
+      <point x="231" y="598"/>
+      <point x="231" y="647" type="curve"/>
+      <point x="231" y="691"/>
+      <point x="196" y="726"/>
+      <point x="152" y="726" type="curve"/>
+      <point x="109" y="726"/>
+      <point x="73" y="691"/>
+      <point x="73" y="647" type="curve"/>
+    </contour>
+    <contour>
+      <point x="300" y="614"/>
+      <point x="320" y="585"/>
+      <point x="351" y="573" type="curve"/>
+      <point x="349" y="522"/>
+      <point x="322" y="481"/>
+      <point x="276" y="451" type="curve"/>
+      <point x="287" y="437"/>
+      <point x="299" y="423"/>
+      <point x="310" y="409" type="curve"/>
+      <point x="333" y="421"/>
+      <point x="357" y="435"/>
+      <point x="379" y="454" type="curve"/>
+      <point x="401" y="473"/>
+      <point x="421" y="497"/>
+      <point x="435" y="528" type="curve"/>
+      <point x="449" y="559"/>
+      <point x="458" y="598"/>
+      <point x="458" y="647" type="curve"/>
+      <point x="458" y="691"/>
+      <point x="423" y="726"/>
+      <point x="379" y="726" type="curve"/>
+      <point x="336" y="726"/>
+      <point x="300" y="691"/>
+      <point x="300" y="647" type="curve"/>
+    </contour>
+  </outline>
+</glyph>
