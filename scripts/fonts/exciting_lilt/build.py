@@ -265,8 +265,11 @@ def draw_alphabet():
              ((35,716),(35,628),75,0,14),((325,716),(325,628),75,0,14)],
         'Z':[((48,716),(48,622),96,0,18),((624,94),(624,0),96,18,0)],
         'z':[((40,548),(40,462),86,0,16),((513,86),(513,0),86,16,0)],
-        'f':[((12,548),(12,462),60,7,7),((355,548),(355,462),78,8,8)],
-        't':[((13,548),(13,462),60,7,7),((365,548),(365,462),78,8,8)],
+        # @ref LLP 0159#lilt-v6-crossbar-rhythm-and-symbol-joins — quieter facing crossbars
+        # Retain the bar reach, crown and soft corners; halve the end swelling
+        # after checking the positive pair spacing in running words.
+        'f':[((12,548),(12,462),60,4,4),((355,548),(355,462),78,4,4)],
+        't':[((13,548),(13,462),60,4,4),((365,548),(365,462),78,4,4)],
         'G':[((414,377),(414,286),80,7,7)],
         '1':[((109,92),(109,0),88,16,0),((579,92),(579,0),88,16,0)],
         '2':[((605,95),(605,0),92,16,0)],
@@ -368,10 +371,25 @@ def draw_alphabet():
     put('€', 722, drawings['C'][1], rect(4,400,473,66), rect(4,251,445,66))
     put('¥', 692, drawings['Y'][1], rect(99,271,494,68),rect(99,142,494,68))
     put('¤', 651, ring(124,161,403,403,84,84), *[polygon((x,y),(x+58,y-58),(x+150,y+34),(x+92,y+92)) for x,y in [(68,167),(432,531)]], *[polygon((x,y),(x+58,y+58),(x+150,y-34),(x+92,y-92)) for x,y in [(68,556),(432,192)]])
-    put('@', 942,
-        minus(ring(22,-14,889,771,88,88),polygon((656,-80),(970,-80),(970,170),(770,170),(656,60))),
-        ring(255,165,366,451,92,71),
-        shape('M581 610 L688 610 L649 342 C635 251 651 211 699 211 C779 211 823 277 823 375 L911 375 C911 213 832 123 716 123 C615 123 560 171 553 257 Z'))
+    # @ref LLP 0159#lilt-v6-crossbar-rhythm-and-symbol-joins — a continuous @ return and open counter
+    # Draw the bowl-to-return transition instead of intersecting an oval with
+    # a hook. The outer spiral keeps its 88-unit sides and top; its free exit
+    # and the inner head receive the family's restrained soft terminal.
+    at = shape('M686 103 C622 81 551 74 478 74 '
+        'C251 74 110 186 110 367 C110 558 250 669 471 669 '
+        'C687 669 823 563 823 383 C823 277 783 211 713 211 '
+        'C671 211 651 243 663 326 L705 610 L599 610 L591 562 '
+        'C561 598 515 616 445 616 C327 616 255 529 255 390 '
+        'C255 250 324 165 435 165 C493 165 541 195 565 235 '
+        'C574 248 583 250 587 234 C605 159 644 123 716 123 '
+        'C840 123 911 219 911 382 '
+        'C911 610 738 757 471 757 C195 757 22 608 22 367 '
+        'C22 126 195 -14 473 -14 C559 -14 641 -4 717 22 Z')
+    at = finish(at, [((705,610),(599,610),42,3,3)])
+    at = flare(at, [((686,103),(717,22),3,5)])
+    put('@', 942, minus(at, shape('M439 236 C373 236 342 292 342 390 '
+        'C342 489 380 545 444 545 C511 545 549 493 549 400 '
+        'C549 303 507 236 439 236 Z')))
     put('&', 755, shape('M685 398 C666 291 633 212 587 148 L725 0 L568 0 L505 68 C432 14 355 -13 267 -13 C121 -13 29 70 29 198 C29 304 92 374 198 429 C144 492 120 537 120 590 C120 676 191 729 297 729 C409 729 479 671 479 584 C479 501 425 450 342 407 L511 228 C540 279 560 335 574 398 Z'))
     # The arm and the leg are free ends like any diagonal foot (v5).
     drawings['&'] = (755, finish(drawings['&'][1], [((574,398),(685,398),60,6,6),((725,0),(568,0),84,2,10)]))
@@ -437,8 +455,20 @@ def draw_alphabet():
         put(ch, 940,moved(drawings[num][1],0,365,sx=.53,sy=.49),polygon((244,0),(322,0),(712,716),(634,716)),moved(drawings[den][1],584,0,sx=.53,sy=.49))
     put('µ',632,drawings['u'][1],shape('M55 -77 '+terminal(52,-205)+'L175 224 L55 224 Z'))
     put('¶',619,minus(union(oval(34,278,438,438),rect(261,0,276,716)),union(rect(357,-1,65,623),rect(120,371,138,252))))
-    put('§',607,flare(shape('M538 681 C471 731 393 752 310 752 C166 752 85 694 85 595 C85 534 112 493 170 458 C78 423 32 369 32 292 C32 212 83 159 190 117 L343 57 C394 37 423 13 423 -20 C423 -64 382 -90 311 -90 C231 -90 160 -60 97 -6 L44 -82 C116 -146 207 -178 310 -178 C459 -178 544 -120 544 -20 C544 42 514 84 456 119 C549 153 594 208 594 284 C594 364 543 417 438 459 L285 519 C234 539 205 563 205 596 C205 640 245 666 312 666 C377 666 437 644 491 606 Z'),[((491,606),(538,681),5,9),((97,-6),(44,-82),5,9)]))
-    drawings['§'] = (607,minus(drawings['§'][1],shape('M276 416 C194 392 153 354 153 306 C153 255 188 223 260 195 L352 159 C432 183 473 222 473 270 C473 321 438 353 366 381 Z')))
+    # @ref LLP 0159#lilt-v6-crossbar-rhythm-and-symbol-joins — rounded waists and a roomier § counter
+    put('§',607,flare(shape('M538 681 C471 731 393 752 310 752 C166 752 85 694 85 595 '
+        'C85 538 113 495 161 469 C179 458 181 453 164 446 C77 409 32 366 32 292 '
+        'C32 212 83 159 190 117 L343 57 C394 37 423 13 423 -20 '
+        'C423 -64 382 -90 311 -90 C231 -90 160 -60 97 -6 L44 -82 '
+        'C116 -146 207 -178 310 -178 C459 -178 544 -120 544 -20 '
+        'C544 42 515 83 465 107 C447 118 445 123 462 130 C549 167 594 215 594 284 '
+        'C594 364 543 417 438 459 L285 519 C234 539 205 563 205 596 '
+        'C205 640 245 666 312 666 C377 666 437 644 491 606 Z'),
+        [((491,606),(538,681),5,9),((97,-6),(44,-82),5,9)]))
+    drawings['§'] = (607,minus(drawings['§'][1],shape('M286 421 '
+        'C277 425 273 425 263 422 C184 396 145 357 145 306 '
+        'C145 250 183 214 256 186 L342 152 C349 149 354 149 363 152 '
+        'C442 178 481 220 481 270 C481 326 443 362 370 390 Z')))
     return drawings
 
 
@@ -480,7 +510,7 @@ def make_ufo():
     info.familyName, info.styleName = 'Exciting Lilt', 'Bold'
     info.unitsPerEm, info.ascender, info.descender = 1000, 1000, -260
     info.capHeight, info.xHeight = 716, 548
-    info.versionMajor, info.versionMinor = 0, 5
+    info.versionMajor, info.versionMinor = 0, 6
     info.copyright = 'Copyright (c) 2026 Charlie Cheever. Original drawing for Expose.'
     info.openTypeNameLicense = (ROOT/'LICENSE').read_text().strip()
     info.openTypeNameDesigner = 'Expose / Codex'
@@ -588,6 +618,11 @@ def make_ufo():
     pairs('a','vwy',-12);pairs('bcdeop','vwy',-14)
     pairs('vwy','acego',-15);pairs('f','.,',-30)
     pairs('‘“','A',-53);pairs('.,','’”',-35)
+    # @ref LLP 0159#lilt-v6-crossbar-rhythm-and-symbol-joins — space repeated crossbars locally
+    # Keep the ordinary letter advances; these facing bars need a little more
+    # air in off, little, Getting, Battery and left than a generic sidebearing.
+    pairs('f','f',12);pairs('f','t',10)
+    pairs('t','f',10);pairs('t','t',12)
     # Left and right class inheritance across all composed Latin letters.
     inherited={name(ch):name(base) for ch,base,mark in compositions}
     inherited.update({name('Ø'):'O',name('ø'):'o',name('Ł'):'L',name('ł'):'l'})
@@ -630,12 +665,12 @@ def build(out):
         font=compiler(compiled_source,removeOverlaps=True,overlapsBackend='pathops',useProductionNames=False)
         font['head'].created=font['head'].modified=EPOCH
         font.recalcTimestamp=False
-        font['name'].setName('Version 0.005',5,3,1,0x409)
+        font['name'].setName('Version 0.006',5,3,1,0x409)
         path=out/f'ExcitingLilt-Bold.{ext}'
         font.save(path);paths.append(path)
     web=TTFont(paths[0],recalcTimestamp=False);web.flavor='woff2'
     web.save(out/'ExcitingLilt-Bold.woff2');paths.append(out/'ExcitingLilt-Bold.woff2')
-    report={'family':'Exciting Lilt','style':'Bold','version':'0.005',
+    report={'family':'Exciting Lilt','style':'Bold','version':'0.006',
             'glyphs':len(TTFont(paths[0]).getGlyphOrder()),'source_glyphs':len(f),
             'mapped_characters':sum(len(g.unicodes) for g in f),
             'kerning_pairs':len(f.kerning),'compositions':compositions,

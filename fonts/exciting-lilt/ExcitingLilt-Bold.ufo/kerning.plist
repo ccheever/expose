@@ -3978,8 +3978,18 @@
     <dict>
       <key>comma</key>
       <integer>-30</integer>
+      <key>f</key>
+      <integer>12</integer>
       <key>period</key>
       <integer>-30</integer>
+      <key>t</key>
+      <integer>10</integer>
+      <key>tcaron</key>
+      <integer>10</integer>
+      <key>uni0163</key>
+      <integer>10</integer>
+      <key>uni021B</key>
+      <integer>10</integer>
     </dict>
     <key>o</key>
     <dict>
@@ -4548,6 +4558,32 @@
       <key>uni0123</key>
       <integer>-16</integer>
     </dict>
+    <key>t</key>
+    <dict>
+      <key>f</key>
+      <integer>10</integer>
+      <key>t</key>
+      <integer>12</integer>
+      <key>tcaron</key>
+      <integer>12</integer>
+      <key>uni0163</key>
+      <integer>12</integer>
+      <key>uni021B</key>
+      <integer>12</integer>
+    </dict>
+    <key>tcaron</key>
+    <dict>
+      <key>f</key>
+      <integer>10</integer>
+      <key>t</key>
+      <integer>12</integer>
+      <key>tcaron</key>
+      <integer>12</integer>
+      <key>uni0163</key>
+      <integer>12</integer>
+      <key>uni021B</key>
+      <integer>12</integer>
+    </dict>
     <key>uni0122</key>
     <dict>
       <key>A</key>
@@ -5084,6 +5120,19 @@
       <key>ydieresis</key>
       <integer>-29</integer>
     </dict>
+    <key>uni0163</key>
+    <dict>
+      <key>f</key>
+      <integer>10</integer>
+      <key>t</key>
+      <integer>12</integer>
+      <key>tcaron</key>
+      <integer>12</integer>
+      <key>uni0163</key>
+      <integer>12</integer>
+      <key>uni021B</key>
+      <integer>12</integer>
+    </dict>
     <key>uni021A</key>
     <dict>
       <key>A</key>
@@ -5264,6 +5313,19 @@
       <integer>-29</integer>
       <key>ydieresis</key>
       <integer>-29</integer>
+    </dict>
+    <key>uni021B</key>
+    <dict>
+      <key>f</key>
+      <integer>10</integer>
+      <key>t</key>
+      <integer>12</integer>
+      <key>tcaron</key>
+      <integer>12</integer>
+      <key>uni0163</key>
+      <integer>12</integer>
+      <key>uni021B</key>
+      <integer>12</integer>
     </dict>
     <key>v</key>
     <dict>

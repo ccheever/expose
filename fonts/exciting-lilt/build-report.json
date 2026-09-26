@@ -1,11 +1,11 @@
 {
   "family": "Exciting Lilt",
   "style": "Bold",
-  "version": "0.005",
+  "version": "0.006",
   "glyphs": 352,
   "source_glyphs": 353,
   "mapped_characters": 351,
-  "kerning_pairs": 2772,
+  "kerning_pairs": 2797,
   "compositions": [
     [
       "À",
@@ -835,8 +835,8 @@
   ],
   "provenance": "Original coordinates in scripts/fonts/exciting_lilt/build.py; no font inputs.",
   "sha256": {
-    "ExcitingLilt-Bold.ttf": "f146f44a0f9e4e3d4106b00f101b7e9219cf9ba548508fba13d58870ea919e47",
-    "ExcitingLilt-Bold.otf": "c79f9d57fb89b0b2d69ea9f5bcfc4ec2e3ce8cb54d20bf2b2d4e4765e76a9800",
-    "ExcitingLilt-Bold.woff2": "59dd2aa6c8faf0bc0c686a7a139024cd3565bfbbf6dda881a663eb753b89f4c7"
+    "ExcitingLilt-Bold.ttf": "b4179aa60907755bf074369bf073cfa0f727a5d5218d388793e28ffbf2aa2c7b",
+    "ExcitingLilt-Bold.otf": "7046a053a3fda981c6dc85eaec070a69b6e50ec8c02b4c6c224cb24a213bb4a3",
+    "ExcitingLilt-Bold.woff2": "3585bee01b921d63bea8c39f83b85f1e1d94d7fdc72b797792ace23d5d6d1b0d"
   }
 }

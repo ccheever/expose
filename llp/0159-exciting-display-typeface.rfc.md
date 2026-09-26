@@ -5,7 +5,7 @@
 **Systems:** Typography, System UI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-05
-**Revised:** 2026-09-24
+**Revised:** 2026-09-25
 **Related:** LLP 0006, LLP 0016, LLP 0092, LLP 0093, LLP 0094, LLP 0158, LLP 0160, LLP 0164
 
 > **2026-08-12:** Construction method decided — **hybrid: parametric
@@ -261,8 +261,9 @@ contrast, open counters, and flowing exits on `R/g/y`. V4 extends v3’s soft
 upright language to free horizontal and diagonal ends and fills out the
 straight strokes for more even colour. V5 carries the soft end into curved
 exits, rounds the comma and quotes, finishes the `Q` tail, brings `o/O` to
-their siblings' weight, and gives the capitals their own room (see the
-versioned reviews below).
+their siblings' weight, and gives the capitals their own room. V6 adds a
+little space and quieter swelling to repeated `f/t` crossbars and redraws
+the congested joins of `@/§` (see the versioned reviews below).
 A two-storey `a`, distinct `I/l/1`, and open-top `4` retain ordinary reading cues.
 
 The original coordinate source is
@@ -273,7 +274,7 @@ build. This independent construction is the scope of the fresh study, not a
 retroactive change to LLP 0164's skeleton pipeline. It uses the repository MIT
 license. The editable UFO and TTF/OTF/WOFF2 files are reproducible outputs.
 
-The prototype has one Bold weight, 351 mapped characters, 352 glyphs, and 2,772
+The prototype has one Bold weight, 351 mapped characters, 352 glyphs, and 2,797
 kerning pairs, including accent inheritance. Cap height is **716/1000**, aligned
 with the current V2 counterpart rather than the older 727.5/1000 target above;
 x-height is **548/1000**. Line metrics are +1000/−260, with Windows clearance
@@ -304,8 +305,8 @@ hinting remain production questions. The existing Exciting v15 is preserved.
 
 ## Lilt v2 drawing review
 
-This section records the preserved **0.002** drawing. The current revision is
-**0.003**, documented below.
+This section records the preserved **0.002** drawing. Later revisions are
+documented below; the current candidate is **0.006**.
 
 **Owner-directed revision, 2026-09-14.** The owner's review of Lilt v1 found
 the clock figures, spacing, and several individual letters successful, but
@@ -358,7 +359,7 @@ font or claim that measured repairs alone settle the identity question.
 ## Lilt v3 coherence review
 
 **Historical revision:** binaries and evidence are preserved under
-[`versions/v3/`](../fonts/exciting-lilt/versions/v3/README.md); v4 is current.
+[`versions/v3/`](../fonts/exciting-lilt/versions/v3/README.md); see later revisions below.
 
 **Owner-directed revision, 2026-09-14.** The review of v2 verified the join,
 notch, aperture, and spacing repairs, but found the newly prominent flare
@@ -442,7 +443,7 @@ and a production hinting pass remain open.
 ## Lilt v4 terminal and colour review
 
 **Historical revision:** binaries and evidence are preserved under
-[`versions/v4/`](../fonts/exciting-lilt/versions/v4/README.md); v5 is current.
+[`versions/v4/`](../fonts/exciting-lilt/versions/v4/README.md); see later revisions below.
 
 **Owner-directed revision, 2026-09-14.** The owner supplied Fable’s review of
 v3 and requested another drawing pass. The review found the upright alphabet
@@ -541,6 +542,9 @@ physical-device review, native-language polish, and production hinting remain op
 
 ## Lilt v5 curved ends, punctuation and capital rhythm
 
+**Historical revision:** the complete source, UFO, binaries and evidence are
+preserved under [`versions/v5/`](../fonts/exciting-lilt/versions/v5/README.md).
+
 **Owner-requested review, 2026-09-24.** The owner asked for a fresh look at
 the whole face — as a set, glyph by glyph, and in common usage — and a new
 version based on what should be different, keeping the current one. The
@@ -617,3 +621,72 @@ change and writes the [measurements](../fonts/exciting-lilt/drawing-review-v5.js
 `review_v4.py` now targets the archived v4 binaries and reproduces its six
 artifacts byte for byte. Owner preference, physical-device review,
 native-language polish and production hinting remain open.
+
+
+## Lilt v6 crossbar rhythm and symbol joins
+
+**Owner-requested candidate, 2026-09-25.** After reviewing Lilt v5 and Exposure
+Sans Original 04 together, in realistic runs and as individual glyphs, the
+owner requested another drawing of each while preserving the previous ones.
+V6 / **0.006** is a local optical pass within the warm, glyphic direction.
+The display role, one Bold weight, 17px floor, proportions and charter remain.
+
+The `f/t` crossbars formed a dense horizontal rhythm in “Getting started”,
+“little”, “Battery”, “off” and “Tiffany”. A spacing-only proof came first:
+`ff/tt` gain **12 units**, `ft/tf` **10**, without changing ordinary advances.
+That separates the facing bars; a second, modest drawing change quiets the
+swell at their ends. Six units inside the free faces, the bar ends now measure
+**94 units** on both sides, against v5's 100 left / 102 right. Their reach,
+shallow crowns and soft corners remain. All outline differences in `f/t` are
+inside the crossbar band: `t`'s rising head and curved exit and `f`'s head and
+foot remain byte-identical outside it. Their derived forms inherit the change.
+
+The resulting midline gaps are **59/58/62/65 units** in `ff/ft/tf/tt`, against
+47/48/52/53. All 2,772 previous kerning pairs stay intact. The four new pairs
+and their composed `t` derivatives add 25 entries, giving **2,797 pairs**;
+NFC/NFD forms retain identical shaping.
+
+`@` is redrawn as a continuous spiral and bowl-to-return transition. This
+removes the pointed overlap at the lower exit and opens the surrounding loop.
+It has one inner `a` counter instead of three closed spaces; that inner
+counter is **18.9% larger**. Its new free exit and inner head share the soft
+terminal language. `§` keeps its established free ends, rounds the waist
+turns, and enlarges the softly cornered central counter by **14.2%**. These
+are optical refinements, not a new symbol style. Both retain exact advances
+and bounding boxes.
+
+Every glyph advance and bearing, all line metrics, weight and coverage stay
+identical to v5. Only `f/t/@/§` and `ţ/ť/ț/ſ` change outlines. The established
+`a/e/g/Q/R`, capital rhythm, round punctuation and all figures remain exact.
+All 351 mapped characters, normalization, mark stacks, format loading, line
+clearance and contour checks pass. All 1,440 clocks stay **2,894 units** wide,
+with 651-unit figures and the 290-unit colon; all 121 digit/colon pairs remain
+unkerned. All 3,844 ASCII letter/figure pairs clear without ink intersections.
+The 17px quarter-pixel counter minima stay 24 (`o`), 10 (`e`), 7 (`A`), 13/15
+(`B`), and 11/17 (`8`) px² in both polarities. TTF, OTF, WOFF2 and UFO rebuild
+byte-identically.
+
+[`review_v6.py`](../scripts/fonts/exciting_lilt/review_v6.py) checks these
+boundaries and creates [measurements](../fonts/exciting-lilt/drawing-review-v6.json),
+the [before/after proof](../fonts/exciting-lilt/drawing-review-v6.png),
+[enlarged symbols and crossbars](../fonts/exciting-lilt/terminal-detail-v6.png),
+the [spacing-only comparison](../fonts/exciting-lilt/spacing-study-v6.png),
+[64 native 17–48px renders](../fonts/exciting-lilt/coherence-at-size-v6.png),
+and [5× views of the 17px pixels](../fonts/exciting-lilt/reading-floor-v6.png).
+FontBakery remains at 65 PASS, three WARN, no ERROR/FATAL and the known
+repository-pinned-tool-version FAIL. `@` no longer appears in its contour
+warning; the soft hyphen still does. The complete tool output remains linked
+from the font README.
+
+The [v5 archive](../fonts/exciting-lilt/versions/v5/README.md) includes exact
+source snapshots and a hash manifest as well as the UFO, binaries, license,
+reports and proofs. Its documented source rebuild reproduces all three font
+formats and the UFO exactly. `review_v5.py` now targets the archive and
+reproduces its six historical review artifacts byte for byte. Earlier archives
+are untouched.
+
+These comparisons use HarfBuzz/FreeType and the shipping rasterizer; none is a
+running-device screenshot. **17px remains a display floor**, not a new text-role
+approval. This candidate does not select the product font or accept this Draft
+RFC. Owner comparison, physical-device and native-language review, and
+production hinting remain open.

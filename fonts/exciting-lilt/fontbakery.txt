@@ -59,11 +59,7 @@ Start ... running 107 individual check executions.
          The following glyphs do not have the recommended number of contours:   
                                                                                 
                                                                                 
-          - Glyph name: at    Contours detected: 4    Expected: 2               
-                                                                                
           - Glyph name: uni00AD   Contours detected: 1    Expected: 0           
-                                                                                
-          - Glyph name: at    Contours detected: 4    Expected: 2               
                                                                                 
           - Glyph name: uni00AD   Contours detected: 1    Expected: 0           
                                                                                 

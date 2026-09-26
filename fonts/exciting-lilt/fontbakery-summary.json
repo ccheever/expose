@@ -17,5 +17,6 @@
     "com.google.fonts/check/fontbakery_version": "FAIL",
     "com.google.fonts/check/soft_hyphen": "WARN"
   },
-  "font_sha256": "f146f44a0f9e4e3d4106b00f101b7e9219cf9ba548508fba13d58870ea919e47"
+  "font_sha256": "b4179aa60907755bf074369bf073cfa0f727a5d5218d388793e28ffbf2aa2c7b",
+  "observations": "The revised @ no longer appears in contour_count; that warning now lists only the deliberately drawn soft hyphen. Tool-version FAIL remains unchanged."
 }

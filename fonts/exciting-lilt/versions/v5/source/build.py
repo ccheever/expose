@@ -1,0 +1,651 @@
+#!/usr/bin/env python3
+"""Build Exciting Lilt from original cubic outlines; no font is an input.
+
+Run with .venv/fonts/bin/python scripts/fonts/exciting_lilt/build.py.
+Coordinates are font units, y up. This file is the editable drawing source.
+"""
+# @ref LLP 0159#alternate-concept-exciting-lilt — fresh modulated display drawing
+from __future__ import annotations
+
+import argparse
+import copy
+import hashlib
+import json
+from pathlib import Path
+import unicodedata
+
+import pathops
+from fontTools import agl
+from fontTools.misc.transform import Transform
+from fontTools.svgLib.path import parse_path
+from fontTools.ttLib import TTFont
+import ufoLib2
+from ufoLib2.objects import Anchor
+from ufo2ft import compileTTF, compileOTF
+from terminals import finish, flare
+
+ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_OUT = ROOT / "fonts/exciting-lilt"
+EPOCH = 3849984000  # 2026-01-01 in the OpenType epoch; reproducible output.
+
+
+def shape(d):
+    p = pathops.Path()
+    parse_path(d, p.getPen())
+    return p
+
+
+def polygon(*points):
+    return shape("M" + " L".join(f"{x} {y}" for x, y in points) + " Z")
+
+
+def rect(x, y, w, h):
+    return polygon((x, y), (x+w, y), (x+w, y+h), (x, y+h))
+
+
+def oval(x, y, w, h):
+    a, b, cx, cy = w/2, h/2, x+w/2, y+h/2
+    k = 0.55228475
+    return shape(f"M{cx} {y} C{cx-a*k} {y} {x} {cy-b*k} {x} {cy} "
+                 f"C{x} {cy+b*k} {cx-a*k} {y+h} {cx} {y+h} "
+                 f"C{cx+a*k} {y+h} {x+w} {cy+b*k} {x+w} {cy} "
+                 f"C{x+w} {cy-b*k} {cx+a*k} {y} {cx} {y} Z")
+
+
+def union(*parts):
+    p = pathops.Path()
+    for part in parts:
+        p = pathops.op(p, part, pathops.PathOp.UNION)
+    return p
+
+
+def minus(a, b):
+    return pathops.op(a, b, pathops.PathOp.DIFFERENCE)
+
+
+def moved(p, dx=0, dy=0, sx=1, sy=1):
+    return p.transform(sx, 0, 0, sy, dx, dy)
+
+
+# @ref LLP 0159#lilt-v4-terminal-and-colour-review — fuller waists with restrained ends
+def terminal(x, y=0, w=126, top=False, depth=128, reverse=False, swell=17.5):
+    """From left to right waist at a foot, right to left at a head.
+
+    A 126-unit nominal stem has a 120-unit waist and about 155-unit ends.
+    The shallow convex face reaches the baseline/cap line at its centre.
+    Curvature lives near the terminal, leaving the middle of an upright calm.
+    """
+    def point(a, b):
+        return f'{x+w-a if top != reverse else x+a} {y+(-1 if top else 1)*b*depth/128}'
+    edge=3-swell
+    return (f'C{point(3,76)} {point(-5,32)} {point(edge+1,10)} '
+            f'C{point(edge-1,6)} {point(edge,4)} {point(edge+4,3)} '
+            f'C{point(30,-1)} {point(w-30,-1)} {point(w-edge-4,3)} '
+            f'C{point(w-edge,4)} {point(w-edge+1,6)} {point(w-edge-1,10)} '
+            f'C{point(w+5,32)} {point(w-3,76)} {point(w-3,128)} ')
+
+
+def stem(x, y=0, h=716, w=126):
+    depth=min(128,h/2)
+    return shape(f'M{x+3} {y+depth} '+terminal(x,y,w,depth=depth)+
+                 f'L{x+w-3} {y+h-depth} '+terminal(x,y+h,w,top=True,depth=depth)+
+                 f'L{x+3} {y+depth} Z')
+
+
+def arch(left, right):
+    """A written entry, round shoulder and flared foot; shared by n/h/m."""
+    crest=left+.74*(right-left)
+    return shape(f'M{left+90} 458 C{left+128} 525 {crest-65} 562 {crest} 562 '
+                 f'C{right+48} 562 {right+131} 475 {right+131} 320 '
+                 f'C{right+131} 242 {right+123} 198 {right+123} 128 '
+                 + terminal(right,reverse=True) +
+                 f'L{right+3} 312 '
+                 f'C{right+3} 427 {right-34} 482 {crest-12} 482 '
+                 f'C{crest-85} 482 {left+142} 443 {left+90} 399 Z')
+
+
+def open_bowl():
+    # @ref LLP 0159#lilt-v2-drawing-review — the attachment side belongs to the stem alone
+    return shape('M142 458 C194 529 249 562 340 562 '
+                 'C503 562 600 449 600 274 C600 99 503 -12 340 -12 '
+                 'C254 -12 192 25 142 98 L142 179 '
+                 'C186 111 248 68 324 68 C420 68 472 148 472 274 '
+                 'C472 401 420 482 324 482 C248 482 186 439 142 371 Z')
+
+
+def ring(x, y, w, h, vertical=126, horizontal=86):
+    return minus(oval(x, y, w, h), oval(x+vertical, y+horizontal, w-2*vertical, h-2*horizontal))
+
+
+def name(ch):
+    return agl.UV2AGL.get(ord(ch), f"uni{ord(ch):04X}")
+
+
+def draw_alphabet():
+    drawings = {}
+    def put(ch, width, *parts):
+        drawings[ch] = (width, union(*parts))
+    def copy(ch, source, width=None, **transform):
+        aw, p = drawings[source]
+        put(ch, width or aw, moved(p, **transform))
+
+    # Lowercase: round bowls, lighter cross strokes, unhurried curved exits.
+    # @ref LLP 0159#lilt-v5-curved-ends-punctuation-and-capital-rhythm — o matches c/e and the open bowls
+    put('o', 606, ring(32, -12, 542, 574, 131, 78))
+    put('c', 567, shape('M515 488 C460 539 396 562 310 562 C137 562 32 453 32 274 C32 97 132 -12 307 -12 C409 -12 486 18 537 72 L460 158 C420 105 372 70 312 70 C212 70 159 151 159 275 C159 400 214 482 314 482 C372 482 412 460 452 424 Z'))
+    put('e', 597, shape('M563 256 L159 256 C167 134 221 70 321 70 C386 70 437 96 479 143 L544 82 C490 21 412 -12 308 -12 C133 -12 32 99 32 274 C32 448 138 562 304 562 C470 562 566 450 566 285 C566 274 565 267 563 256 Z'))
+    drawings['e'] = (597, minus(drawings['e'][1], shape('M155 314 L449 314 C445 439 391 501 304 501 C220 501 168 441 155 314 Z')))
+    put('n', 632, stem(52,0,548),arch(52,445))
+    put('h', 632, stem(52,0,740),arch(52,445))
+    put('m', 934, stem(52,0,548),arch(52,408),arch(408,751))
+    # @ref LLP 0159#lilt-v3-coherence-review — u carries weight into its lower right
+    put('u', 632, stem(454,0,548),shape('M175 420 '+terminal(52,548,top=True)+
+        'L55 224 C55 66 133 -12 272 -12 C366 -12 428 34 478 122 L478 284 L457 284 '
+        'C457 158 405 70 306 70 C218 70 175 116 175 224 L175 420 Z'))
+    put('b', 637, stem(52,0,740,124),open_bowl())
+    put('d', 637, stem(461,0,740,124),moved(open_bowl(),dx=637,sx=-1))
+    put('p', 637, stem(52,-205,753,124),open_bowl())
+    put('q', 637, stem(461,-205,753,124),moved(open_bowl(),dx=637,sx=-1))
+    put('a', 650, shape('M74 494 C129 540 201 562 295 562 C459 562 554 479 554 327 C554 278 546 217 546 158 C546 101 564 73 605 91 L614 12 C589 -3 565 -12 540 -12 C480 -12 445 18 424 74 C383 15 318 -12 235 -12 C110 -12 32 54 32 159 C32 277 134 341 305 341 L424 341 L424 356 C424 443 379 487 292 487 C227 487 175 467 129 429 Z'))
+    drawings['a'] = (650, minus(drawings['a'][1], shape('M424 269 L314 269 C211 269 157 236 157 177 C157 117 194 77 257 77 C350 77 424 140 424 224 Z')))
+    put('g', 637, moved(open_bowl(),dx=637,sx=-1),shape('M580 420 '+terminal(457,548,top=True,swell=15)+
+        'L460 274 C460 178 457 98 457 31 C457 -78 410 -128 311 -128 C232 -128 175 -99 121 -54 '
+        'L66 -132 C133 -188 216 -217 316 -217 C481 -217 583 -131 583 36 '
+        'C583 150 580 220 580 274 L580 420 Z'))
+    put('r', 419, stem(52,0,548),shape('M144 458 C192 534 271 562 348 562 C374 562 396 558 411 550 L389 423 C366 439 343 455 319 455 C245 455 189 426 144 389 Z'))
+    put('s', 529, shape('M457 511 C406 546 345 562 274 562 C137 562 52 497 52 397 C52 292 134 261 250 230 C333 208 377 191 377 147 C377 99 337 70 270 70 C205 70 143 94 97 133 L35 61 C95 12 176 -12 270 -12 C412 -12 498 54 498 161 C498 264 416 301 303 330 C216 353 172 368 172 411 C172 455 210 482 270 482 C323 482 367 465 407 436 Z'))
+    put('i', 278, stem(76, 0, 548, 126), oval(68, 638, 142, 130))
+    put('l', 291, shape('M191 612 '+terminal(68,740,top=True)+
+        'L71 178 C71 41 110 -9 190 -9 C213 -9 235 -6 253 0 L253 85 '
+        'C211 80 191 99 191 150 L191 612 Z'))
+    put('j', 296, shape('M221 420 '+terminal(98,548,top=True)+
+        'L101 54 C101 -59 88 -120 44 -120 C25 -120 10 -117 -6 -111 L-24 -200 '
+        'C0 -210 27 -215 58 -215 C168 -215 229 -160 229 -39 '
+        'C229 56 221 144 221 222 L221 420 Z'), oval(90, 638, 142, 130))
+    put('f', 390, shape('M89 128 '+terminal(86)+
+        'L209 376 C209 423 209 449 212 462 L355 462 L355 548 L212 548 L212 586 '
+        'C212 643 235 672 284 672 C308 672 330 666 350 657 L376 745 '
+        'C345 758 309 766 268 766 C152 766 86 704 86 581 L86 548 L12 548 L12 462 '
+        'L86 462 C89 437 89 411 89 376 L89 128 Z'))
+    put('t', 405, shape('M81 685 C122 699 170 711 222 720 C225 720 228 718 227 714 '
+        'C214 675 213 625 213 588 L213 548 L365 548 L365 462 L213 462 L213 192 '
+        'C213 120 234 85 286 85 C316 85 342 94 366 107 L392 26 '
+        'C355 1 309 -12 258 -12 C146 -12 94 49 94 177 L94 462 L13 462 L13 548 L94 548 '
+        'L94 579 C94 622 92 656 79 679 C78 682 78 684 81 685 Z'))
+    put('k', 592, stem(52, 0, 740), polygon((148,260),(427,548),(572,548),(344,299),(588,0),(434,0),(256,222),(148,143)))
+    put('v', 574, polygon((9,548),(146,548),(295,126),(451,548),(565,548),(348,0),(228,0)))
+    put('w', 844, polygon((12,548),(145,548),(256,135),(369,515),(474,515),(593,135),(706,548),(832,548),(656,0),(533,0),(418,360),(309,0),(188,0)))
+    put('x', 570, polygon((17,548),(161,548),(293,353),(430,548),(555,548),(356,282),(564,0),(419,0),(277,210),(130,0),(5,0),(214,281)))
+    put('y', 580, shape('M8 548 L145 548 L297 139 L456 548 L574 548 L353 -31 C302 -162 243 -217 145 -217 C105 -217 66 -210 36 -195 L65 -105 C86 -114 110 -119 131 -119 C179 -119 210 -88 238 -18 L245 0 Z'))
+    put('z', 546, polygon((40,548),(508,548),(508,470),(190,86),(513,86),(513,0),(28,0),(28,78),(346,462),(40,462)))
+
+    # Capitals share the modulation and round overshoot.
+    put('H', 748, stem(54), stem(568), rect(150,319,449,92))
+    put('O', 772, ring(34,-13,704,742,138,86))
+    put('C', 722, shape('M694 602 C621 687 523 729 395 729 C176 729 34 582 34 358 C34 134 173 -13 391 -13 C524 -13 628 37 702 126 L614 199 C555 126 488 83 396 83 C254 83 170 188 170 358 C170 528 256 634 399 634 C488 634 552 598 610 528 Z'))
+    put('G', 770, shape('M694 602 C621 687 523 729 395 729 C176 729 34 582 34 358 C34 134 173 -13 391 -13 C524 -13 628 37 708 102 L708 377 L414 377 L414 286 L578 286 L578 151 C526 106 465 83 396 83 C254 83 170 188 170 358 C170 528 256 634 399 634 C488 634 552 598 610 528 Z'))
+    # Bowled capitals carry the same waist into their counters; the flare blends
+    # into a bowl at attached ends instead of adding a second stroke over it.
+    back='C49 36 57 78 57 136 L57 580 C57 639 49 679 41.5 708 C42 712 43 714 44.5 714 C82 717 120 716 182 716 '
+    put('D', 756, minus(shape('M41.5 10 '+back+
+        'L337 716 C575 716 720 585 720 358 C720 131 575 0 337 0 L182 0 C120 0 82 0 44.5 4 C43 4 42 7 41.5 10 Z'),
+        shape('M182 96 L326 96 C490 96 585 188 585 358 C585 528 490 620 326 620 L182 620 C182 548 179 454 179 358 C179 262 182 168 182 96 Z')))
+    put('B', 674, minus(shape('M41.5 10 '+back+
+        'L344 716 C512 716 608 649 608 530 C608 453 566 398 497 374 C593 350 640 289 640 202 C640 74 539 0 353 0 L182 0 C120 0 82 0 44.5 4 C43 4 42 7 41.5 10 Z'),
+        union(shape('M182 413 L329 413 C426 413 477 450 477 517 C477 588 427 625 329 625 L182 625 C182 579 179 546 179 517 C179 488 182 451 182 413 Z'),
+              shape('M182 91 L342 91 C451 91 506 131 506 208 C506 285 450 327 342 327 L182 327 C182 280 179 242 179 208 C179 174 182 134 182 91 Z'))))
+    upper_counter=shape('M184 331 L328 331 C435 331 490 381 490 479 C490 576 435 624 328 624 L184 624 C184 570 179 529 179 479 C179 429 184 386 184 331 Z')
+    put('P', 656, minus(shape('M57 128 '+terminal(54)+
+        'C177 178 177 213 184 239 L340 239 C521 239 622 325 622 478 C622 630 525 716 344 716 L182 716 '
+        'C120 716 82 717 44.5 714 C43 714 42 712 41.5 708 C49 679 57 639 57 580 L57 128 Z'),upper_counter))
+    put('R', 700, minus(shape('M57 128 '+terminal(54)+
+        'C177 178 177 213 184 239 L348 239 C394 176 440 87 483 42 C530 -8 597 -17 682 4 L666 90 '
+        'C620 82 591 90 566 119 C539 148 511 192 484 259 C477 273 480 278 493 284 '
+        'C564 313 622 380 622 478 C622 630 525 716 344 716 L182 716 '
+        'C120 716 82 717 44.5 714 C43 714 42 712 41.5 708 C49 679 57 639 57 580 L57 128 Z'),upper_counter))
+    put('A', 715, polygon((7,0),(292,716),(421,716),(708,0),(563,0),(354,553),(135,0)), rect(160,185,389,86))
+    put('E', 610, stem(54), rect(160,622,407,94), rect(160,317,354,90), rect(160,0,423,94))
+    put('F', 584, stem(54), rect(160,622,397,94), rect(160,317,342,90))
+    put('I', 361, stem(117), rect(35,0,290,88), rect(35,628,290,88))
+    put('J', 555, shape('M486 588 '+terminal(359,716,w=130,top=True)+
+        'L362 270 C362 142 332 84 255 84 C195 84 159 119 136 190 L29 145 '
+        'C65 43 145 -13 265 -13 C409 -13 489 64 489 219 C489 373 486 478 486 588 Z'))
+    put('K', 721, stem(54), polygon((150,299),(520,716),(674,716),(391,378),(708,0),(546,0),(304,289),(150,151)))
+    put('L', 585, stem(54), rect(160,0,402,97))
+    put('M', 894, shape('M57 128 '+terminal(54)+
+        'L177 512 L390 57 L499 57 L717 512 L717 128 '+terminal(714)+
+        'L837 580 C837 639 845 679 852.5 708 C854.5 712 853.5 714 849.5 714 C806 717 749 716 691 716 L450 189 L207 716 '
+        'C144 716 82 717 44.5 714 C43 714 42 712 41.5 708 C49 679 57 639 57 580 L57 128 Z'))
+    put('N', 762, shape('M57 128 '+terminal(54)+
+        'L177 539 L568 3 C612 -1 672 -1 718.5 3 C722.5 4 723.5 6 721.5 10 '
+        'C713 32 705 76 705 128 L705 588 '+terminal(582,716,top=True)+
+        'L585 197 L196 716 L182 716 C120 716 82 717 44.5 714 C43 714 42 712 41.5 708 C49 679 57 639 57 580 L57 128 Z'))
+    # The tail grows out of the bowl's lower stroke and sweeps right like R's leg;
+    # it no longer pokes into the counter. Its free end is finished with the others.
+    put('Q', 772, drawings['O'][1], shape('M390 42 C470 -20 590 -76 738 -64 L730 -150 C580 -162 455 -120 336 0 Z'))
+    # A continuous S, including its spine; no joined oval ledges.
+    put('S', 651, shape('M596 632 C520 696 437 729 332 729 C160 729 57 648 57 522 C57 390 168 347 298 309 C410 276 481 249 481 179 C481 115 425 81 335 81 C239 81 156 121 88 191 L17 112 C97 29 208 -13 335 -13 C512 -13 616 67 616 198 C616 331 505 379 365 420 C255 452 191 478 191 538 C191 600 246 635 333 635 C411 635 481 604 535 554 Z'))
+    copy('S','S',dx=9)
+    put('T', 651, rect(15,619,621,97), stem(262,0,654,127))
+    put('U', 746, shape('M177 588 '+terminal(54,716,top=True)+
+        'L57 269 C57 79 168 -13 373 -13 C578 -13 688 79 688 269 L688 588 '+terminal(565,716,top=True)+
+        'L568 270 C568 145 497 83 374 83 C250 83 177 145 177 270 L177 588 Z'))
+    put('V', 706, polygon((7,716),(154,716),(363,157),(574,716),(699,716),(418,0),(288,0)))
+    put('W', 1000, polygon((15,716),(157,716),(311,153),(452,666),(561,666),(711,153),(854,716),(985,716),(780,0),(645,0),(498,495),(360,0),(223,0)))
+    put('X', 708, polygon((25,716),(176,716),(361,447),(550,716),(684,716),(426,367),(697,0),(544,0),(340,289),(140,0),(5,0),(274,370)))
+    put('Y', 692, shape('M285 128 '+terminal(282,w=133)+
+        'L412 286 L684 716 L551 716 L354 393 L159 716 L8 716 L285 286 L285 128 Z'))
+    put('Z', 657, polygon((48,716),(618,716),(618,629),(207,94),(624,94),(624,0),(30,0),(30,87),(441,622),(48,622)))
+
+    # Lining figures: identical advances, no numeral kerning, open-top four.
+    put('0', 651, ring(38,-13,575,742,135,85))
+    put('1', 651, shape('M89 560 L301 716 C340 718 389 718 429 713 C432 712 434 710 432 706 '
+        'C421 676 418 631 418 588 L418 220 C418 160 420 115 433 96 '
+        'C482 92 530 92 579 92 L579 0 L109 0 L109 92 L279 92 '
+        'C291 132 294 173 294 220 L294 584 L146 483 Z'))
+    put('2', 651, shape('M40 552 C81 670 179 729 317 729 C485 729 586 643 586 506 C586 386 503 309 390 225 L210 95 L605 95 L605 0 L42 0 L42 87 L304 296 C394 368 452 422 452 501 C452 586 402 634 316 634 C235 634 182 594 150 515 Z'))
+    put('3', 651, shape('M67 650 C139 702 222 729 326 729 C491 729 587 657 587 540 C587 457 538 395 455 370 C552 348 607 288 607 200 C607 68 497 -13 320 -13 C205 -13 108 21 37 87 L99 167 C156 111 229 81 314 81 C415 81 473 125 473 200 C473 279 411 320 294 320 L236 320 L236 409 L294 409 C399 409 455 447 455 516 C455 592 404 635 317 635 C243 635 180 611 126 570 Z'))
+    put('4', 651, stem(426,0,716,122), rect(25,158,597,93),
+        polygon((25,251),(239,716),(345,716),(139,251)))
+    put('5', 651, shape('M103 716 L564 716 L564 621 L210 621 L195 432 C237 453 286 465 339 465 C503 465 603 377 603 230 C603 78 494 -13 320 -13 C205 -13 112 21 44 88 L109 166 C166 111 233 81 313 81 C412 81 470 135 470 227 C470 320 415 374 320 374 C261 374 211 357 171 325 L68 350 Z'))
+    put('6', 651, ring(45,-13,563,461,126,87), shape('M45 218 L45 345 C45 595 154 729 352 729 C440 729 515 705 577 659 L519 578 C472 615 420 634 356 634 C228 634 171 531 171 349 L171 206 Z'))
+    copy('9','6', dx=651, dy=716, sx=-1, sy=-1)
+    put('7', 651, polygon((35,716),(613,716),(613,632),(299,0),(157,0),(474,619),(35,619)))
+    put('8', 651, minus(union(oval(67,335,517,394),oval(33,-13,585,420)), union(oval(190,416,271,230),oval(163,72,325,253))))
+
+    # @ref LLP 0159#lilt-v4-terminal-and-colour-review — free cuts, fitted individually
+    # Each entry is (cut A, cut B, transition depth, A spread, B spread).
+    # Top/baseline arms swell inward; diagonals follow their own entry tangents.
+    ends={
+        'E':[((567,716),(567,622),100,0,18),((514,407),(514,317),88,9,9),((583,94),(583,0),104,18,0)],
+        'F':[((557,716),(557,622),100,0,18),((502,407),(502,317),88,9,9)],
+        'L':[((562,97),(562,0),100,18,0)],
+        'T':[((15,716),(15,619),105,0,18),((636,716),(636,619),105,0,18)],
+        'I':[((35,88),(35,0),75,14,0),((325,88),(325,0),75,14,0),
+             ((35,716),(35,628),75,0,14),((325,716),(325,628),75,0,14)],
+        'Z':[((48,716),(48,622),96,0,18),((624,94),(624,0),96,18,0)],
+        'z':[((40,548),(40,462),86,0,16),((513,86),(513,0),86,16,0)],
+        'f':[((12,548),(12,462),60,7,7),((355,548),(355,462),78,8,8)],
+        't':[((13,548),(13,462),60,7,7),((365,548),(365,462),78,8,8)],
+        'G':[((414,377),(414,286),80,7,7)],
+        '1':[((109,92),(109,0),88,16,0),((579,92),(579,0),88,16,0)],
+        '2':[((605,95),(605,0),92,16,0)],
+        '5':[((564,716),(564,621),92,0,16)],
+        '7':[((35,716),(35,619),96,0,18),((299,0),(157,0),116,10,10)],
+        '4':[((622,251),(622,158),65,8,8),((239,716),(345,716),94,9,9)],
+        'v':[((9,548),(146,548),110,6,13),((451,548),(565,548),104,13,6)],
+        'w':[((12,548),(145,548),106,8,12),((706,548),(832,548),106,12,8)],
+        'x':[((17,548),(161,548),96,8,11),((430,548),(555,548),96,11,8),
+             ((564,0),(419,0),96,3,11),((130,0),(5,0),96,11,2)],
+        'y':[((8,548),(145,548),108,5,13),((456,548),(574,548),108,13,3)],
+        'A':[((7,0),(135,0),120,4,12),((563,0),(708,0),120,12,4)],
+        'V':[((7,716),(154,716),120,4,12),((574,716),(699,716),120,12,4)],
+        'W':[((15,716),(157,716),116,9,12),((854,716),(985,716),116,12,9)],
+        'X':[((25,716),(176,716),108,10,12),((550,716),(684,716),108,12,10),
+             ((697,0),(544,0),108,8,12),((140,0),(5,0),108,12,2)],
+        'Y':[((8,716),(159,716),116,5,12),((551,716),(684,716),116,12,5)],
+        'K':[((520,716),(674,716),112,12,9),((708,0),(546,0),112,9,12)],
+        'k':[((427,548),(572,548),100,11,8),((588,0),(434,0),100,1,11)],
+    }
+    # @ref LLP 0159#lilt-v5-curved-ends-punctuation-and-capital-rhythm — curved exits share the soft end
+    # Curved strokes now end the way the uprights do: a shallow crown, soft
+    # corners and a restrained flare (~15% over the stroke, against the stems'
+    # ~29%). The counter side spreads less than the outer side so apertures
+    # keep their v4 openings. Cuts are named inner point first.
+    def soft(inner, outer, fi=5, fo=9):
+        return (inner, outer, fi, fo)
+    curved={
+        'c':[soft((452,424),(515,488)),soft((460,158),(537,72))],
+        'e':[soft((479,143),(544,82))],
+        's':[soft((407,436),(457,511)),soft((97,133),(35,61))],
+        'a':[soft((129,429),(74,494)),soft((605,91),(614,12),3,5)],
+        'r':[soft((389,423),(411,550),4,8)],
+        'f':[soft((350,657),(376,745))],
+        't':[soft((366,107),(392,26))],
+        'l':[soft((253,85),(253,0),4,7)],
+        'j':[soft((-6,-111),(-24,-200))],
+        'g':[soft((121,-54),(66,-132))],
+        'y':[soft((65,-105),(36,-195))],
+        'C':[soft((610,528),(694,602)),soft((614,199),(702,126))],
+        'G':[soft((610,528),(694,602))],
+        'J':[soft((136,190),(29,145))],
+        'S':[soft((544,554),(605,632)),soft((97,191),(26,112))],
+        'R':[soft((666,90),(682,4),4,7)],
+        'Q':[soft((738,-64),(730,-150),7,7)],
+        '1':[soft((146,483),(89,560),7,7)],
+        '2':[soft((150,515),(40,552))],
+        '3':[soft((126,570),(67,650)),soft((99,167),(37,87))],
+        '5':[soft((109,166),(44,88))],
+        '6':[soft((519,578),(577,659))],
+        '9':[soft((132,138),(74,57))],
+    }
+    for char,cuts in ends.items():
+        width,path=drawings[char]
+        drawings[char]=(width,union(finish(path,cuts)))
+    for char,cuts in curved.items():
+        width,path=drawings[char]
+        drawings[char]=(width,union(flare(path,cuts)))
+
+    # Original punctuation, mathematics, currency and utility marks.
+    put('.', 276, oval(67,-7,142,139))
+    # @ref LLP 0159#lilt-v5-curved-ends-punctuation-and-capital-rhythm — comma and quotes share the round dot
+    comma=union(oval(67,-7,142,139),shape('M209 62 C209 -30 175 -105 96 -150 L64 -112 C112 -76 133 -40 136 0 Z'))
+    put(',', 276, flare(comma,[((96,-150),(64,-112),4,2)],radius=6,crown=2))
+    put(':', 290, oval(78,130,134,130), oval(78,456,134,130))
+    put(';', 290, moved(drawings[','][1],7,0), oval(78,406,134,130))
+    put('!', 298, oval(78,-7,142,139), polygon((74,716),(224,716),(204,228),(95,228)))
+    put('?', 558, flare(shape('M28 569 C73 674 161 729 287 729 C438 729 533 650 533 526 C533 430 477 377 401 328 C338 288 316 264 316 214 L316 199 L203 199 L203 225 C203 311 237 348 310 397 C369 437 404 468 404 522 C404 590 359 632 285 632 C214 632 165 598 135 530 Z'),[((135,530),(28,569),5,9)]), oval(190,-7,140,139))
+    put('-', 409, rect(43,263,323,91))
+    put('–', 650, rect(39,263,572,83))
+    put('—', 1000, rect(39,263,922,83))
+    put('_', 550, rect(0,-127,550,84))
+    put('+', 652, rect(70,269,512,90), rect(280,58,93,512))
+    put('±', 652, moved(drawings['+'][1],0,119),rect(70,0,512,87))
+    put('=', 652, rect(70,170,512,86), rect(70,372,512,86))
+    put('×', 652, polygon((113,73),(51,139),(258,348),(51,555),(117,621),(326,414),(534,621),(600,555),(392,348),(600,139),(534,73),(326,281)))
+    put('÷', 652, rect(70,300,512,87), oval(264,500,125,120), oval(264,67,125,120))
+    put('/', 434, polygon((1,-108),(106,-108),(433,763),(328,763)))
+    copy('\\','/',dx=434,sx=-1)
+    put('(', 357, shape('M320 799 C201 654 150 509 150 318 C150 127 201 -18 320 -163 L239 -207 C88 -47 31 116 31 318 C31 520 88 683 239 843 Z'))
+    copy(')','(',dx=357,sx=-1)
+    put('[', 357, polygon((79,-183),(79,821),(320,821),(320,741),(184,741),(184,-103),(320,-103),(320,-183)))
+    copy(']','[',dx=357,sx=-1)
+    put('{', 409, shape('M365 821 L365 739 L322 739 C272 739 248 713 248 657 L248 476 C248 391 216 341 155 318 C216 295 248 245 248 160 L248 -21 C248 -77 272 -103 322 -103 L365 -103 L365 -185 L305 -185 C198 -185 140 -128 140 -20 L140 160 C140 239 111 275 43 277 L43 359 C111 361 140 397 140 476 L140 656 C140 764 198 821 305 821 Z'))
+    copy('}','{',dx=409,sx=-1)
+    put('<', 652, polygon((566,619),(566,510),(179,322),(566,133),(566,24),(57,278),(57,366)))
+    copy('>','<',dx=652,sx=-1)
+    put('|', 300, rect(101,-190,98,995))
+    put('¦', 300, rect(101,-190,98,415),rect(101,391,98,414))
+    put('~', 652, shape('M53 250 C89 364 145 415 221 415 C312 415 359 328 430 328 C474 328 504 358 531 413 L594 365 C560 260 509 212 435 212 C343 212 296 299 225 299 C178 299 145 266 118 206 Z'))
+    put('^', 590, polygon((55,420),(244,716),(346,716),(535,420),(423,420),(293,621),(167,420)))
+    put('*', 500, polygon((216,716),(289,716),(282,579),(403,652),(440,588),(312,526),(440,463),(403,399),(282,473),(289,335),(216,335),(222,473),(103,399),(66,463),(192,526),(66,588),(103,652),(222,579)))
+    put('#', 651, polygon((176,0),(80,0),(227,716),(323,716)),polygon((421,0),(325,0),(472,716),(568,716)),rect(35,182,557,84),rect(66,447,557,84))
+    put('%', 875, ring(30,373,336,356,84,73), ring(509,-13,336,356,84,73), polygon((141,0),(231,0),(738,716),(647,716)))
+    put('‰', 1240, drawings['%'][1], ring(874,-13,336,356,84,73))
+    put('$', 651, moved(drawings['S'][1],dx=-9), rect(283,-105,67,925))
+    put('¢', 567, drawings['c'][1], polygon((223,-104),(293,-104),(375,666),(305,666)))
+    put('£', 651, flare(shape('M61 0 L61 90 C142 127 172 181 172 269 L172 298 L58 298 L58 380 L172 380 L172 491 C172 647 260 729 414 729 C501 729 568 704 617 655 L555 577 C519 615 475 635 423 635 C345 635 300 589 300 501 L300 380 L486 380 L486 298 L300 298 L300 270 C300 194 273 138 217 95 L610 95 L610 0 Z'),[((555,577),(617,655),5,9)]))
+    put('€', 722, drawings['C'][1], rect(4,400,473,66), rect(4,251,445,66))
+    put('¥', 692, drawings['Y'][1], rect(99,271,494,68),rect(99,142,494,68))
+    put('¤', 651, ring(124,161,403,403,84,84), *[polygon((x,y),(x+58,y-58),(x+150,y+34),(x+92,y+92)) for x,y in [(68,167),(432,531)]], *[polygon((x,y),(x+58,y+58),(x+150,y-34),(x+92,y-92)) for x,y in [(68,556),(432,192)]])
+    put('@', 942,
+        minus(ring(22,-14,889,771,88,88),polygon((656,-80),(970,-80),(970,170),(770,170),(656,60))),
+        ring(255,165,366,451,92,71),
+        shape('M581 610 L688 610 L649 342 C635 251 651 211 699 211 C779 211 823 277 823 375 L911 375 C911 213 832 123 716 123 C615 123 560 171 553 257 Z'))
+    put('&', 755, shape('M685 398 C666 291 633 212 587 148 L725 0 L568 0 L505 68 C432 14 355 -13 267 -13 C121 -13 29 70 29 198 C29 304 92 374 198 429 C144 492 120 537 120 590 C120 676 191 729 297 729 C409 729 479 671 479 584 C479 501 425 450 342 407 L511 228 C540 279 560 335 574 398 Z'))
+    # The arm and the leg are free ends like any diagonal foot (v5).
+    drawings['&'] = (755, finish(drawings['&'][1], [((574,398),(685,398),60,6,6),((725,0),(568,0),84,2,10)]))
+    drawings['&'] = (755, minus(drawings['&'][1], union(shape('M264 359 C194 317 156 272 156 206 C156 126 204 80 283 80 C340 80 393 99 438 138 Z'),shape('M283 474 C342 509 370 539 370 580 C370 620 342 647 300 647 C257 647 229 621 229 582 C229 549 246 518 283 474 Z'))))
+    put("'", 244, polygon((65,716),(192,716),(170,480),(83,480)))
+    put('"', 434, drawings["'"][1], moved(drawings["'"][1],190))
+    put('’', 262, moved(drawings[','][1],-11,595))
+    copy('‘','’',dx=262,dy=1172,sx=-1,sy=-1)
+    put('”', 478, drawings['’'][1],moved(drawings['’'][1],216))
+    put('“', 478, drawings['‘'][1],moved(drawings['‘'][1],216))
+    copy('‚',',')
+    put('„', 484, drawings[','][1],moved(drawings[','][1],208))
+    put('…', 816, drawings['.'][1],moved(drawings['.'][1],270),moved(drawings['.'][1],540))
+    put('·', 276, oval(71,267,134,130))
+    put('•', 410, oval(61,174,288,288))
+    put('°', 410, ring(39,418,332,332,78,76))
+    put('←', 825, rect(106,272,675,91),polygon((317,615),(20,316),(317,20),(383,84),(191,272),(383,550)))
+    copy('→','←',dx=825,sx=-1)
+    put('↑', 700, moved(drawings['←'][1].transform(0,-1,1,0,32,750)))
+    copy('↓','↑',dy=716,sy=-1)
+    put('↔', 925, drawings['←'][1],moved(drawings['→'][1],100))
+    put('©', 868, ring(32,-13,804,742,60,59),moved(drawings['C'][1],211,130,sx=.60,sy=.64))
+    put('®', 868, ring(32,-13,804,742,60,59),moved(drawings['R'][1],225,140,sx=.60,sy=.62))
+    put('™', 873, moved(drawings['T'][1],0,387,sx=.53,sy=.46),moved(drawings['M'][1],352,387,sx=.53,sy=.46))
+    put('«', 623, polygon((264,525),(327,471),(173,282),(327,91),(264,36),(49,282)),polygon((508,525),(571,471),(417,282),(571,91),(508,36),(293,282)))
+    copy('»','«',dx=623,sx=-1)
+    put('‹', 379, polygon((264,525),(327,471),(173,282),(327,91),(264,36),(49,282)))
+    copy('›','‹',dx=379,sx=-1)
+    put('¬', 652, rect(70,339,512,87),rect(495,105,87,270))
+    copy('¡','!',dx=298,dy=548,sx=-1,sy=-1)
+    copy('¿','?',dx=558,dy=548,sx=-1,sy=-1)
+    # Extensions that cannot be assembled by Unicode canonical decomposition.
+    put('Ø',772,drawings['O'][1],polygon((72,-52),(159,-52),(702,768),(615,768)))
+    put('ø',606,drawings['o'][1],polygon((53,-48),(126,-48),(557,600),(484,600)))
+    put('Æ',967,moved(drawings['A'][1],sx=.88),moved(drawings['E'][1],417,sx=.89))
+    put('æ',948,moved(drawings['a'][1],sx=.89),moved(drawings['e'][1],403,sx=.89))
+    put('Œ',1087,moved(drawings['O'][1],sx=.87),moved(drawings['E'][1],541,sx=.89))
+    put('œ',969,moved(drawings['o'][1],sx=.90),moved(drawings['e'][1],427,sx=.90))
+    put('ß',651,flare(shape('M55 128 '+terminal(52,w=128)+
+        'L177 384 C177 433 180 473 180 515 C180 621 219 674 297 674 C364 674 400 632 400 555 '
+        'C400 487 360 438 296 408 L296 312 C420 277 484 237 484 166 C484 112 447 80 378 80 '
+        'C344 80 314 86 282 100 L262 12 C301 -5 347 -13 394 -13 C524 -13 613 48 613 170 '
+        'C613 265 548 333 421 375 C487 413 526 477 526 559 C526 689 444 766 292 766 '
+        'C137 766 55 679 55 512 L55 128 Z'),[((282,100),(262,12),5,9)]))
+    put('ð',622,ring(37,-12,548,561,124,86),shape('M172 710 L248 773 C467 661 585 511 585 287 L471 264 C471 454 384 599 172 710 Z'),polygon((117,587),(440,749),(474,683),(151,521)))
+    put('Ð',756,drawings['D'][1],rect(0,315,344,83))
+    # A joined form has one upright: layering complete flared letters leaves
+    # false terminals halfway along thorn's ascender or micro's descender.
+    put('Þ',656,stem(54),shape('M142 586 L344 586 C525 586 622 500 622 348 C622 195 521 109 340 109 '
+        'L142 109 L142 201 L328 201 C435 201 490 251 490 349 C490 446 435 494 328 494 L142 494 Z'))
+    put('þ',637,stem(52,-205,945,124),open_bowl())
+    put('Ł',585,drawings['L'][1],polygon((0,253),(335,478),(335,382),(0,157)))
+    put('ł',333,drawings['l'][1],polygon((0,269),(300,471),(300,376),(0,174)))
+    put('ı',278,stem(76,0,548,126))
+    put('ȷ',296,minus(drawings['j'][1],rect(-100,600,600,300)))
+    put('Ĳ',916,drawings['I'][1],moved(drawings['J'][1],361))
+    put('ĳ',574,drawings['i'][1],moved(drawings['j'][1],278))
+    # Clear the whole flared crossbar when deriving long s, including its crown.
+    put('ſ',390,minus(drawings['f'][1],rect(212,440,220,130)))
+    for ch, src in [('¹','1'),('²','2'),('³','3'),('ª','a'),('º','o')]:
+        put(ch, round(drawings[src][0]*.60),moved(drawings[src][1],0,370,sx=.60,sy=.60))
+    for ch, num, den in [('¼','1','4'),('½','1','2'),('¾','3','4')]:
+        put(ch, 940,moved(drawings[num][1],0,365,sx=.53,sy=.49),polygon((244,0),(322,0),(712,716),(634,716)),moved(drawings[den][1],584,0,sx=.53,sy=.49))
+    put('µ',632,drawings['u'][1],shape('M55 -77 '+terminal(52,-205)+'L175 224 L55 224 Z'))
+    put('¶',619,minus(union(oval(34,278,438,438),rect(261,0,276,716)),union(rect(357,-1,65,623),rect(120,371,138,252))))
+    put('§',607,flare(shape('M538 681 C471 731 393 752 310 752 C166 752 85 694 85 595 C85 534 112 493 170 458 C78 423 32 369 32 292 C32 212 83 159 190 117 L343 57 C394 37 423 13 423 -20 C423 -64 382 -90 311 -90 C231 -90 160 -60 97 -6 L44 -82 C116 -146 207 -178 310 -178 C459 -178 544 -120 544 -20 C544 42 514 84 456 119 C549 153 594 208 594 284 C594 364 543 417 438 459 L285 519 C234 539 205 563 205 596 C205 640 245 666 312 666 C377 666 437 644 491 606 Z'),[((491,606),(538,681),5,9),((97,-6),(44,-82),5,9)]))
+    drawings['§'] = (607,minus(drawings['§'][1],shape('M276 416 C194 392 153 354 153 306 C153 255 188 223 260 195 L352 159 C432 183 473 222 473 270 C473 321 438 353 366 381 Z')))
+    return drawings
+
+
+def mark_drawings():
+    acute = polygon((-74,0),(18,0),(135,142),(5,142))
+    grave = moved(acute,sx=-1)
+    return {
+        '\u0300': grave, '\u0301': acute,
+        '\u0302': polygon((-165,0),(-63,142),(63,142),(165,0),(61,0),(0,72),(-61,0)),
+        '\u0303': shape('M-176 13 C-162 98 -126 139 -68 139 C-13 139 16 95 57 95 C83 95 99 113 112 144 L178 112 C163 27 127 -14 69 -14 C14 -14 -15 30 -56 30 C-82 30 -98 12 -111 -19 Z'),
+        '\u0304': rect(-157,29,314,73),
+        '\u0306': shape('M-169 137 L-93 137 C-85 86 -51 61 0 61 C51 61 85 86 93 137 L169 137 C162 31 102 -17 0 -17 C-102 -17 -162 31 -169 137 Z'),
+        '\u0307': oval(-60,14,120,111),
+        '\u0308': union(oval(-157,10,116,110),oval(41,10,116,110)),
+        '\u030A': ring(-116,-15,232,224,59,56),
+        '\u030B': union(moved(acute,-96,sx=.76),moved(acute,87,sx=.76)),
+        '\u030C': polygon((-165,142),(-63,0),(63,0),(165,142),(61,142),(0,70),(-61,142)),
+        '\u0327': shape('M-25 0 L51 0 L16 -51 C101 -50 142 -84 142 -135 C142 -196 85 -228 -3 -228 C-43 -228 -82 -221 -116 -205 L-95 -146 C-71 -159 -39 -166 -12 -166 C25 -166 44 -154 44 -135 C44 -114 20 -103 -41 -103 L-57 -70 Z'),
+        '\u0328': shape('M-11 0 L69 0 C-10 -49 -45 -88 -45 -128 C-45 -154 -29 -169 -4 -169 C16 -169 36 -162 52 -150 L82 -207 C50 -230 11 -240 -23 -240 C-86 -240 -128 -204 -128 -147 C-128 -93 -88 -45 -11 0 Z'),
+        '\u0326': shape('M-46 -48 L47 -48 L44 -101 C41 -160 13 -200 -35 -230 L-65 -199 C-30 -174 -14 -150 -12 -130 L-46 -130 Z'),
+    }
+
+
+# Flared curved ends reach a few units past their v4 cuts; C, J and S absorb
+# that so their visible room matches the rest (S stays balanced, as in v2).
+CAPITAL_ROOM = {
+    'A': (6, 6), 'B': (20, 8), 'C': (8, 10), 'D': (20, 8), 'E': (20, 6), 'F': (20, 6),
+    'G': (8, 15), 'H': (20, 20), 'I': (12, 12), 'J': (13, 11), 'K': (20, 6), 'L': (20, 6),
+    'M': (20, 20), 'N': (20, 20), 'O': (8, 8), 'P': (20, 8), 'Q': (8, 8), 'R': (20, 6),
+    'S': (12, 8), 'T': (8, 8), 'U': (20, 20), 'V': (6, 6), 'W': (6, 6), 'X': (6, 6),
+    'Y': (6, 6), 'Z': (8, 8), 'Æ': (6, 6), 'Œ': (8, 6), 'Ø': (8, 8), 'Ð': (20, 8),
+    'Þ': (20, 8), 'Ł': (20, 6), 'Ĳ': (12, 11),
+}
+
+
+def make_ufo():
+    f = ufoLib2.Font()
+    info = f.info
+    info.familyName, info.styleName = 'Exciting Lilt', 'Bold'
+    info.unitsPerEm, info.ascender, info.descender = 1000, 1000, -260
+    info.capHeight, info.xHeight = 716, 548
+    info.versionMajor, info.versionMinor = 0, 5
+    info.copyright = 'Copyright (c) 2026 Charlie Cheever. Original drawing for Expose.'
+    info.openTypeNameLicense = (ROOT/'LICENSE').read_text().strip()
+    info.openTypeNameDesigner = 'Expose / Codex'
+    info.openTypeNameManufacturer = 'Expose'
+    info.openTypeNameDescription = 'Exciting Lilt: an original glyphic display face with softly flared terminals and balanced stroke colour. All outlines authored from scratch; no third-party font data used.'
+    info.openTypeOS2WeightClass = 700
+    info.openTypeOS2WidthClass = 5
+    info.openTypeOS2VendorID = 'EXPO'
+    info.openTypeOS2TypoAscender, info.openTypeOS2TypoDescender = 1000, -260
+    info.openTypeOS2TypoLineGap = 0
+    info.openTypeHheaAscender, info.openTypeHheaDescender, info.openTypeHheaLineGap = 1000, -260, 0
+    info.openTypeOS2WinAscent, info.openTypeOS2WinDescent = 1000, 280
+    info.openTypeOS2Selection = [7]
+    info.openTypeHeadCreated = '2026/01/01 00:00:00'
+    info.postscriptBlueValues = [-13,0,536,562,704,729,740,766]
+    info.postscriptOtherBlues = [-217,-205]
+    drawings = draw_alphabet()
+    # @ref LLP 0159#lilt-v5-curved-ends-punctuation-and-capital-rhythm — capitals get cap-sized room
+    # v4 capitals carried lowercase-sized sidebearings (H 57 at its waist, n 55)
+    # around counters nearly half as wide again. Straight sides gain 20, round
+    # sides 8, open and diagonal sides 6; figures and lowercase are unchanged.
+    for ch, (left, right) in CAPITAL_ROOM.items():
+        width, path = drawings[ch]
+        drawings[ch] = (width + left + right, moved(path, dx=left))
+    for ch, (width, path) in drawings.items():
+        g = f.newGlyph(name(ch))
+        g.unicodes, g.width = [ord(ch)], width
+        path.draw(g.getPen())
+        top = max(548, path.bounds[3]) + 57
+        ogonek_x,ogonek_y={'A':(639,6),'a':(487,0),'E':(514,0),'e':(384,0),
+                           'I':(245,0),'i':(154,6),'U':(477,5),'u':(499,6)}.get(ch,(width*.7,0))
+        if ch in 'AEIU': ogonek_x += CAPITAL_ROOM[ch][0]
+        # Attached accents overlap the shallow terminal crown, rather than
+        # touching at a single rounded-grid point or floating below the edge.
+        g.anchors = [Anchor(width/2,top,'top'),Anchor(width/2,6 if ch=='T' else 0,'bottom'),Anchor(ogonek_x,ogonek_y,'ogonek')]
+    for ch, width in [(' ',280),('\u00a0',280),('\u2002',500),('\u2003',1000),('\u2009',180),('\u202f',180),('\u2007',651)]:
+        g=f.newGlyph(name(ch));g.unicodes=[ord(ch)];g.width=width
+    g=f.newGlyph('.notdef');g.width=651
+    minus(rect(60,0,531,716),rect(139,79,373,558)).draw(g.getPen())
+    for ch, p in mark_drawings().items():
+        g=f.newGlyph(name(ch));g.unicodes=[ord(ch)];g.width=0
+        p.draw(g.getPen())
+        label = 'ogonek' if ord(ch)==0x328 else 'bottom' if ord(ch) in (0x326,0x327) else 'top'
+        g.anchors=[Anchor(0,0,'_'+label),Anchor(0,190 if label=='top' else -245,label)]
+    side=f.newGlyph('caron.side');side.width=0
+    polygon((0,0),(24,152),(94,152),(52,0)).draw(side.getPen())
+    # Original precomposed accents + GPOS marks for decomposed text.
+    compositions=[]
+    for cp in list(range(0xC0,0x180))+[0x218,0x219,0x21A,0x21B]:
+        ch=chr(cp)
+        if name(ch) in f:
+            continue
+        decomp=unicodedata.normalize('NFD',ch)
+        if len(decomp)!=2 or name(decomp[0]) not in f or name(decomp[1]) not in f:
+            continue
+        base, accent=decomp
+        below=ord(accent) in (0x326,0x327,0x328)
+        base_name=name({'i':'ı','j':'ȷ'}.get(base,base) if not below else base)
+        source=f[base_name]
+        label='ogonek' if ord(accent)==0x328 else 'bottom' if below else 'top'
+        anchor=next(a for a in source.anchors if a.name==label)
+        g=f.newGlyph(name(ch));g.unicodes=[cp];g.width=source.width
+        pen=g.getPen();pen.addComponent(base_name,Transform())
+        if ch == 'ģ':
+            # Latvian lowercase g carries a turned comma above its bowl.
+            pen.addComponent('comma',Transform(-.65,0,0,-.65,source.width/2+89.7,701))
+        elif ch == 'Ľ':
+            # Slovak Ľ keeps its mark beside the stem, inside the open arm space;
+            # v4 hung it past the arm, which read as L + apostrophe.
+            pen.addComponent('caron.side',Transform().translate(54+126+CAPITAL_ROOM['L'][0]+24,594))
+        elif ch in 'ďľť':
+            # These carons are upright side marks, clear of the ascender.
+            pen.addComponent('caron.side',Transform().translate(source.width-23,594))
+            g.width += 85
+        elif ch in 'ĢĶķĻļŅņŖŗ':
+            pen.addComponent(name('\u0326'),Transform().translate(source.width/2,0))
+        else:
+            pen.addComponent(name(accent),Transform().translate(anchor.x,anchor.y))
+        compositions.append((ch,base,accent))
+    for spacing, combining in [('`','\u0300'),('´','\u0301'),('¨','\u0308'),('¯','\u0304'),('¸','\u0327')]:
+        if name(spacing) in f: continue
+        g=f.newGlyph(name(spacing));g.unicodes=[ord(spacing)];g.width=390
+        y=0 if combining=='\u0327' else 653
+        g.getPen().addComponent(name(combining),Transform().translate(195,y))
+    # Soft hyphen has an ordinary outline; line-break handling is the layout engine's job.
+    g=f.newGlyph('uni00AD');g.unicodes=[0xAD];g.width=f['hyphen'].width
+    g.getPen().addComponent('hyphen',Transform())
+
+    kern={}
+    def pairs(left,right,value):
+        for l in left:
+            for r in right:
+                if name(l) in f and name(r) in f: kern[(name(l),name(r))]=value
+    pairs('AVWY','.,',-67);pairs('FPT','.,',-74)
+    pairs('A','TVWY',-48);pairs('A','CGOQ',-24)
+    pairs('TVWY','A',-48);pairs('TVWY','acegopqs',-40)
+    pairs('T','ruvwymn',-29);pairs('F','acego',-30)
+    pairs('L','TVWY',-58);pairs('L','CGOQ',-20)
+    pairs('L','’”',-74);pairs('’”','A',-60)
+    pairs('P','A',-49);pairs('P','aeo',-21)
+    pairs('K','CGOQ',-22);pairs('K','aeou',-17)
+    pairs('CGOQ','AVWXY',-22);pairs('R','TVWY',-17)
+    pairs('vwy','.,',-48);pairs('.,','vwy',-28)
+    pairs('r','.,',-58);pairs('r','acego',-16)
+    pairs('a','vwy',-12);pairs('bcdeop','vwy',-14)
+    pairs('vwy','acego',-15);pairs('f','.,',-30)
+    pairs('‘“','A',-53);pairs('.,','’”',-35)
+    # Left and right class inheritance across all composed Latin letters.
+    inherited={name(ch):name(base) for ch,base,mark in compositions}
+    inherited.update({name('Ø'):'O',name('ø'):'o',name('Ł'):'L',name('ł'):'l'})
+    for a in f.keys():
+        for b in f.keys():
+            key=(inherited.get(a,a),inherited.get(b,b))
+            if key in kern: f.kerning[(a,b)]=kern[key]
+    # ccmp removes dots before above marks; precomposed glyphs use the same source.
+    above=' '.join(name(c) for c in mark_drawings() if ord(c) not in (0x326,0x327,0x328))
+    f.features.text=f'languagesystem DFLT dflt;\nlanguagesystem latn dflt;\n@Above = [{above}];\nfeature ccmp {{ sub i\' @Above by dotlessi; sub j\' @Above by uni0237; }} ccmp;\n'
+    f.glyphOrder=['.notdef']+sorted(n for n in f.keys() if n!='.notdef')
+    return f, compositions
+
+
+def build(out):
+    out.mkdir(parents=True,exist_ok=True)
+    f, compositions=make_ufo()
+    (out/'LICENSE.txt').write_text((ROOT/'LICENSE').read_text())
+    f.save(out/'ExcitingLilt-Bold.ufo',overwrite=True)
+    paths=[]
+    for ext,compiler in [('ttf',compileTTF),('otf',compileOTF)]:
+        compiled_source=copy.deepcopy(f)
+        for glyph in compiled_source:
+            if glyph.components:
+                # Union each component as a complete shape so an attached mark
+                # cannot be mistaken for an overlapping counter by winding repair.
+                parts=[]
+                plain=pathops.Path()
+                for contour in glyph:
+                    contour.draw(plain.getPen())
+                parts.append(plain)
+                for component in glyph.components:
+                    path=pathops.Path()
+                    f[component.baseGlyph].draw(path.getPen(f))
+                    parts.append(path.transform(*component.transformation))
+                glyph.clearComponents();glyph.clearContours()
+                union(*parts).draw(glyph.getPen())
+        del compiled_source['caron.side']
+        compiled_source.glyphOrder=[n for n in f.glyphOrder if n!='caron.side']
+        font=compiler(compiled_source,removeOverlaps=True,overlapsBackend='pathops',useProductionNames=False)
+        font['head'].created=font['head'].modified=EPOCH
+        font.recalcTimestamp=False
+        font['name'].setName('Version 0.005',5,3,1,0x409)
+        path=out/f'ExcitingLilt-Bold.{ext}'
+        font.save(path);paths.append(path)
+    web=TTFont(paths[0],recalcTimestamp=False);web.flavor='woff2'
+    web.save(out/'ExcitingLilt-Bold.woff2');paths.append(out/'ExcitingLilt-Bold.woff2')
+    report={'family':'Exciting Lilt','style':'Bold','version':'0.005',
+            'glyphs':len(TTFont(paths[0]).getGlyphOrder()),'source_glyphs':len(f),
+            'mapped_characters':sum(len(g.unicodes) for g in f),
+            'kerning_pairs':len(f.kerning),'compositions':compositions,
+            'provenance':'Original coordinates in scripts/fonts/exciting_lilt/build.py; no font inputs.',
+            'sha256':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}}
+    (out/'build-report.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
+    print(json.dumps({k:v for k,v in report.items() if k!='compositions'},indent=2))
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out',type=Path,default=DEFAULT_OUT)
+    build(parser.parse_args().out)

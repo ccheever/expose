@@ -13,10 +13,11 @@ It supplies supporting text and a comparison, never source outlines for Lilt.
 [**Open the interactive specimen**](specimen.html) · [**View the specimen image**](specimen.png) ·
 [**Download TTF**](ExcitingLilt-Bold.ttf) · [OTF](ExcitingLilt-Bold.otf) · [WOFF2](ExcitingLilt-Bold.woff2)
 
-**Current drawing: v5 / 0.005.** [V4 / v5 comparison](drawing-review-v5.png) ·
-[Native 17–48px proof](coherence-at-size-v5.png) · [700px details](terminal-detail-v5.png) ·
-[17px pixels, enlarged](reading-floor-v5.png) · [Measurements](drawing-review-v5.json) ·
-[Preserved v4](versions/v4/README.md) · [v3](versions/v3/README.md) · [v2](versions/v2/README.md) · [v1](versions/v1/README.md).
+**Current drawing: v6 / 0.006.** [V5 / v6 comparison](drawing-review-v6.png) ·
+[Native 17–48px proof](coherence-at-size-v6.png) · [Enlarged details](terminal-detail-v6.png) ·
+[17px pixels, enlarged](reading-floor-v6.png) · [Spacing study](spacing-study-v6.png) ·
+[Measurements](drawing-review-v6.json) · [Preserved v5](versions/v5/README.md) ·
+[v4](versions/v4/README.md) · [v3](versions/v3/README.md) · [v2](versions/v2/README.md) · [v1](versions/v1/README.md).
 
 ## The concept
 
@@ -39,7 +40,54 @@ and visual direction under the owner's 2026-09-14 from-scratch brief.
 The [brief and rationale](../../llp/0159-exciting-display-typeface.rfc.md#alternate-concept-exciting-lilt)
 record that scope separately from the current Exciting runbook.
 
+## Drawing review: v6
+
+The owner asked for another candidate after a review of Lilt alongside
+Exposure Sans Original 04. V6 is a small optical pass within Lilt's warm,
+flared direction. It addresses the repeated crossbars in “Getting started”,
+“little”, “Battery”, “off” and “Tiffany”, and the congested joins in `@` and `§`.
+
+| Drawing concern | V5 | V6 |
+|---|---|---|
+| Facing `ff` / `tt` bars | 47 / 53 units apart | 59 / 65, through +12-unit pair spacing |
+| Facing `ft` / `tf` bars | 48 / 52 units apart | 58 / 62, through +10-unit pair spacing |
+| `f/t` crossbar end thickness | 100 left / 102 right | 94 / 94; the reach, soft crown and corners remain |
+| `@` | Overlapping bowl, return and loop; three closed counters | A drawn, continuous return and open spiral; one counter in the inner `a` |
+| `§` | Sharp waist turns and a pointed central counter | Rounded turns and a roomier, softly cornered counter |
+
+The [spacing study](spacing-study-v6.png) compares v5, spacing alone, and the
+final drawing. Spacing helps separate consecutive bars; reducing the local
+swell quiets their repeated horizontal emphasis. The ordinary glyph advances
+and bearings stay fixed. The `f/t` outline differences are confined to their
+crossbars: the rising `t`, curved exits, `f` head and flared feet are exact v5
+drawings. All 2,772 existing kerning pairs stay intact; the four new pairs and
+their accented `t` derivatives add 25, for **2,797 pairs**.
+
+The new `@` resolves the pointed overlap at the lower exit and draws the inner
+bowl into its return. Its inner counter grows by **18.9%**. `§` keeps its soft
+free ends, eases the two waist turns, and opens its central counter by **14.2%**.
+Both retain their advances and bounding boxes. Beyond `f/t/@/§` and their
+derived forms (`ţ/ť/ț/ſ`), every mapped outline is byte-identical to v5,
+including the established `a/e/g/Q/R`, figures and round punctuation.
+
+The [revision checks](../../scripts/fonts/exciting_lilt/review_v6.py) verify
+those boundaries, inherited kerning, all 3,844 ASCII letter/figure pairs, and
+the complete frozen v5 archive. Format, normalization, marks, clocks, contours,
+16-phase counter floors, and deterministic builds also pass. These are
+subtle changes in a display candidate: **17px remains the inherited minimum**,
+not approval for an everyday text role. Owner comparison and physical-device
+review remain open.
+
+V5's binaries, editable UFO, original drawing source, license, reports and
+specimens are preserved with an exact hash manifest in
+[versions/v5](versions/v5/README.md). Its documented rebuild reproduces all
+three binary formats and the UFO byte for byte; all six historical review
+artifacts also reproduce exactly.
+
 ## Drawing review: v5
+
+*Historical: the complete v5 source, binaries and evidence are preserved in
+[versions/v5](versions/v5/README.md).*
 
 A design review of v4, letter by letter, in running text and in interface
 layouts, found the flared voice unfinished in a few places rather than wrong.
@@ -149,7 +197,7 @@ voice remains an owner design judgment.
   punctuation, and arrows. No claim of complete Unicode or global script coverage.
 - All ten digits have a 651-unit advance; a centred 290-unit colon makes every
   `HH:MM` clock 2,894 units wide. Digits and colons receive no pair kerning.
-- 2,772 kerning pairs, including accented inheritance; mark and mark-to-mark GPOS;
+- 2,797 kerning pairs, including accented inheritance; mark and mark-to-mark GPOS;
   dot removal before above marks on `i/j`; native side carons, ogoneks, and
   Latvian comma forms. NFC/NFD equivalents shape identically.
 - Installable TTF and OTF, browser WOFF2, and an editable
@@ -164,7 +212,7 @@ From the repository root, using the existing font environment:
 ```sh
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/build.py
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/validate.py
-.venv/fonts/bin/python scripts/fonts/exciting_lilt/review_v5.py
+.venv/fonts/bin/python scripts/fonts/exciting_lilt/review_v6.py
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/proof.py
 ```
 
@@ -173,9 +221,11 @@ If needed, create that environment using `scripts/fonts/bootstrap_font_toolchain
 the repository's existing fontTools, ufoLib2, ufo2ft and skia-pathops stack.
 There is no font download step. The scripts read no third-party font data when
 building the face. Proofing reads the two existing comparison fonts and the
-preserved v1–v4 Lilt binaries. `review_v2.py`, `review_v3.py` and `review_v4.py`
-target their archived files and reproduce those historical reviews independently.
-All six v4 review artifacts were reproduced byte-identically during the v5 pass.
+preserved v1–v5 Lilt binaries. `review_v2.py`, `review_v3.py`, `review_v4.py` and
+`review_v5.py` target their archived files and reproduce those historical reviews
+independently. All six v5 review artifacts were reproduced byte-identically
+during the v6 pass. The [v5 archive](versions/v5/README.md) also provides a
+tested rebuild command using its exact source snapshot.
 
 ## Evidence
 
@@ -201,7 +251,7 @@ positions, the minimum enclosed backgrounds in **both** polarities are:
 The `4` is open at the top, so the existing enclosed-triangle test does not
 apply. Its shape is included in the visual and confusion-set proofs.
 The ladder covers 17, 20, 24, 32, 48, 64, and 96px in both polarities.
-The v3/v4 coherence sheet adds 64 native renderer jobs at 17/24/32/48px;
+The v5/v6 coherence sheet adds 64 native renderer jobs at 17/24/32/48px;
 the separate 17px enlargement shows the same pixels at 5× nearest-neighbour.
 The 700px detail sheet exposes terminal cuts, corners, and curve transitions.
 The colour specimen uses HarfBuzz shaping and FreeType rasterization; it is a
@@ -211,15 +261,16 @@ Neither is a screenshot of the running OS.
 [FontBakery output](fontbakery.txt) and its [summary](fontbakery-summary.json)
 record 65 passing checks. The only FAIL is the repository-pinned FontBakery
 version being older than upstream; the remaining warnings concern decomposed
-side carons, the deliberately drawn soft hyphen, and atypical contour counts
-(the connected `@` construction). There are no font-content FAILs or tool errors.
+side carons and the deliberately drawn soft hyphen (also reported by the
+contour-count check). The new `@` no longer appears in the contour warning.
+There are no font-content FAILs or tool ERROR/FATAL results.
 These warnings are recorded rather than presented as a clean certification.
 
 Engineering checks establish a usable concept; they do not establish an
 aesthetic winner or a shipping decision. Owner comparison, physical-device
 review, native-language review of extended Latin, and dedicated hinting remain
-future production work. The interactive HTML was statically checked; no
-connected browser was available for an automated browser interaction pass.
+future production work. The interactive HTML's font and proof links were
+statically checked; the render sheets do not stand in for a physical screen.
 
 ## Design context
 
@@ -240,5 +291,5 @@ outlines and product font selection stay separate.
   not promote this concept or mark the existing designer checkpoints complete.
 - Open questions: owner preference, non-Latin fallback, physical-size review,
   and locale-specific polish. Document updates: the alternate-concept and
-  Lilt v4 terminal-and-colour review section in LLP 0159. Hand-off: none required to
+  Lilt v6 crossbar-rhythm and symbol-join section in LLP 0159. Hand-off: none required to
   complete this concept.

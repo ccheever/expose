@@ -21,8 +21,8 @@ from review_v2 import kerning_xml, sections, widths, render_harness
 from review_v3 import glyph, text, credit
 from validate import shape
 
-OUT = proof.OUT
-FONTS = {'v4': proof.V4, 'v5': proof.LILT}
+OUT = proof.OUT / 'versions/v5'
+FONTS = {'v4': proof.V4, 'v5': proof.V5}
 # Curved free cuts as authored in build.py (inner point first), before the
 # capital spacing shift that make_ufo applies afterwards.
 CURVED = {
@@ -157,10 +157,10 @@ def measure():
 def comparison():
     im = Image.new('RGB', (2000, 1890), proof.PAPER)
     d = ImageDraw.Draw(im)
-    text(im, 55, 64, 'Exciting Lilt / drawing review 05', 34, 'lilt')
+    text(im, 55, 64, 'Exciting Lilt / drawing review 05', 34, 'v5')
     text(im, 55, 110, 'Curved ends join the terminal language. Rounder punctuation. Capitals get their own room.', 23)
     d.line((1000, 148, 1000, 1650), fill='#cbd1c1', width=1)
-    for x, face, label in [(55, 'v4', 'V4 / PRESERVED'), (1055, 'lilt', 'V5 / CURVES, PUNCTUATION, CAPITALS')]:
+    for x, face, label in [(55, 'v4', 'V4 / PRESERVED'), (1055, 'v5', 'V5 / CURVES, PUNCTUATION, CAPITALS')]:
         text(im, x, 176, label, 16, weight=600)
         for y, size, s in [(308, 112, 'c e s a r'), (432, 106, 'C G S J Q'), (558, 100, '2 3 5 6 9 ?'),
                            (698, 112, 'Hello, you.'), (818, 89, 'Let’s go; “yes.”'),
@@ -179,7 +179,7 @@ def comparison():
 
 def details():
     im = Image.new('RGB', (2500, 2190), proof.PAPER)
-    for x, face, label in [(55, 'v4', 'V4 / PRESERVED'), (1305, 'lilt', 'V5 / CURVED ENDS, ROUND COMMA, Q')]:
+    for x, face, label in [(55, 'v4', 'V4 / PRESERVED'), (1305, 'v5', 'V5 / CURVED ENDS, ROUND COMMA, Q')]:
         text(im, x, 54, label, 18, weight=600)
         text(im, x, 635, 'ce', 700, face)
         text(im, x, 1265, 'Q,', 700, face)

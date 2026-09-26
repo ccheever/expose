@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="brokenbar" format="2">
+  <advance width="300"/>
+  <unicode hex="00A6"/>
+  <anchor x="150.0" y="862.0" name="top"/>
+  <anchor x="150.0" y="0" name="bottom"/>
+  <anchor x="210.0" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="101.0" y="-190.0" type="line"/>
+      <point x="199.0" y="-190.0" type="line"/>
+      <point x="199.0" y="225.0" type="line"/>
+      <point x="101.0" y="225.0" type="line"/>
+    </contour>
+    <contour>
+      <point x="101.0" y="391.0" type="line"/>
+      <point x="199.0" y="391.0" type="line"/>
+      <point x="199.0" y="805.0" type="line"/>
+      <point x="101.0" y="805.0" type="line"/>
+    </contour>
+  </outline>
+</glyph>

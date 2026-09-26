@@ -19,9 +19,9 @@
   "kerning": "PASS (real GPOS, accent inheritance)",
   "contours": {
     "status": "PASS",
-    "summary": "glyphs=345 contours=671 points=20380 x_range_font_units=[-176,1210] y_range_font_units=[-240,982] sanity_bounds_font_units=[-1000,2000] violations=0",
+    "summary": "glyphs=345 contours=669 points=20381 x_range_font_units=[-176,1210] y_range_font_units=[-240,982] sanity_bounds_font_units=[-1000,2000] violations=0",
     "measurements": {
-      "contour_count": 671,
+      "contour_count": 669,
       "coordinate_ranges_font_units": {
         "x_font_units": [
           -176.0,
@@ -33,7 +33,7 @@
         ]
       },
       "glyph_count": 345,
-      "point_count": 20380,
+      "point_count": 20381,
       "sanity_bounds_font_units": [
         -1000.0,
         2000.0
@@ -11012,7 +11012,7 @@
   },
   "four": "Open-top drawing; enclosed-counter gate does not apply.",
   "reproducibility": "PASS (byte-identical TTF, OTF, WOFF2 and UFO)",
-  "font_sha256": "f146f44a0f9e4e3d4106b00f101b7e9219cf9ba548508fba13d58870ea919e47",
+  "font_sha256": "b4179aa60907755bf074369bf073cfa0f727a5d5218d388793e28ffbf2aa2c7b",
   "harness_sha256": "84b3fbc9d7db230ad096b77941fc7f6ed43cbde89774362d4922fe6e322472b3",
   "limits": "Concept proof; no owner acceptance, physical-device trial, hinting program or full fontbakery certification."
 }

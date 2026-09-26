@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="asterisk" format="2">
+  <advance width="500"/>
+  <unicode hex="002A"/>
+  <anchor x="250.0" y="773.0" name="top"/>
+  <anchor x="250.0" y="0" name="bottom"/>
+  <anchor x="350.0" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="216.0" y="716.0" type="line"/>
+      <point x="222.0" y="579.0" type="line"/>
+      <point x="103.0" y="652.0" type="line"/>
+      <point x="66.0" y="588.0" type="line"/>
+      <point x="192.0" y="526.0" type="line"/>
+      <point x="66.0" y="463.0" type="line"/>
+      <point x="103.0" y="399.0" type="line"/>
+      <point x="222.0" y="473.0" type="line"/>
+      <point x="216.0" y="335.0" type="line"/>
+      <point x="289.0" y="335.0" type="line"/>
+      <point x="282.0" y="473.0" type="line"/>
+      <point x="403.0" y="399.0" type="line"/>
+      <point x="440.0" y="463.0" type="line"/>
+      <point x="312.0" y="526.0" type="line"/>
+      <point x="440.0" y="588.0" type="line"/>
+      <point x="403.0" y="652.0" type="line"/>
+      <point x="282.0" y="579.0" type="line"/>
+      <point x="289.0" y="716.0" type="line"/>
+    </contour>
+  </outline>
+</glyph>
