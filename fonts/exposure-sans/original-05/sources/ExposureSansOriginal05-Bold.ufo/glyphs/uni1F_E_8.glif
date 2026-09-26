@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni1FE8" format="2">
+  <advance width="704"/>
+  <unicode hex="1FE8"/>
+  <anchor x="352" y="0" name="bottom"/>
+  <anchor x="476" y="0" name="ogonek"/>
+  <anchor x="-45" y="622" name="greek"/>
+  <anchor x="352" y="923" name="top"/>
+  <anchor x="535" y="849" name="top_right"/>
+  <anchor x="185" y="849" name="top_left"/>
+  <outline>
+    <component base="Upsilon"/>
+    <component base="uni0306" xOffset="352" yOffset="765"/>
+  </outline>
+</glyph>

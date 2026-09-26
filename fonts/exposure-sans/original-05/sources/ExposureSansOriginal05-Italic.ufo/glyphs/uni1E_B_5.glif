@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni1EB5" format="2">
+  <advance width="568"/>
+  <unicode hex="1EB5"/>
+  <anchor x="240" y="0" name="bottom"/>
+  <anchor x="433" y="0" name="ogonek"/>
+  <anchor x="544" y="685" name="top_right"/>
+  <anchor x="194" y="685" name="top_left"/>
+  <anchor x="413" y="979" name="top"/>
+  <outline>
+    <component base="abreve"/>
+    <component base="tildecomb" xOffset="418" yOffset="759"/>
+  </outline>
+</glyph>

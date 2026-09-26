@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="Lcaron" format="2">
+  <advance width="563"/>
+  <unicode hex="013D"/>
+  <anchor x="364" y="765" name="top"/>
+  <anchor x="229" y="0" name="bottom"/>
+  <anchor x="333" y="0" name="ogonek"/>
+  <outline>
+    <component base="L"/>
+    <component base="Lcaron.accent"/>
+  </outline>
+</glyph>

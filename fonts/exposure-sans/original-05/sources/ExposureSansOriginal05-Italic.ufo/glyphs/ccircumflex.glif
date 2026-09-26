@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="ccircumflex" format="2">
+  <advance width="540"/>
+  <unicode hex="0109"/>
+  <anchor x="226" y="0" name="bottom"/>
+  <anchor x="329" y="0" name="ogonek"/>
+  <anchor x="360" y="758" name="top"/>
+  <anchor x="530" y="684" name="top_right"/>
+  <anchor x="180" y="684" name="top_left"/>
+  <outline>
+    <component base="c"/>
+    <component base="uni0302" xOffset="376" yOffset="600"/>
+  </outline>
+</glyph>

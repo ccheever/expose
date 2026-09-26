@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="Nu" format="2">
+  <advance width="713"/>
+  <unicode hex="039D"/>
+  <anchor x="448" y="765" name="top"/>
+  <anchor x="313" y="0" name="bottom"/>
+  <anchor x="448" y="0" name="ogonek"/>
+  <outline>
+    <component base="N"/>
+  </outline>
+</glyph>

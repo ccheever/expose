@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="lcaron.accent" format="2">
+  <outline>
+    <contour>
+      <point x="272" y="588" type="curve"/>
+      <point x="284" y="588"/>
+      <point x="295" y="588"/>
+      <point x="307" y="588" type="curve"/>
+      <point x="329" y="637"/>
+      <point x="353" y="686"/>
+      <point x="377" y="735" type="curve"/>
+      <point x="358" y="735"/>
+      <point x="340" y="735"/>
+      <point x="321" y="735" type="curve"/>
+      <point x="304" y="686"/>
+      <point x="288" y="637"/>
+    </contour>
+  </outline>
+</glyph>

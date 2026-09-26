@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni1FBE" format="2">
+  <advance width="284"/>
+  <unicode hex="1FBE"/>
+  <anchor x="202" y="590" name="top"/>
+  <anchor x="98" y="0" name="bottom"/>
+  <outline>
+    <component base="iota"/>
+  </outline>
+</glyph>

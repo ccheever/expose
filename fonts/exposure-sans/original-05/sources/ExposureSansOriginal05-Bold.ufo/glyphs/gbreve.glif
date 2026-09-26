@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="gbreve" format="2">
+  <advance width="611"/>
+  <unicode hex="011F"/>
+  <anchor x="306" y="0" name="bottom"/>
+  <anchor x="422" y="0" name="ogonek"/>
+  <anchor x="306" y="759" name="top"/>
+  <anchor x="489" y="685" name="top_right"/>
+  <anchor x="139" y="685" name="top_left"/>
+  <outline>
+    <component base="g"/>
+    <component base="uni0306" xOffset="306" yOffset="601"/>
+  </outline>
+</glyph>

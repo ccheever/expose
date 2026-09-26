@@ -5,7 +5,7 @@
 **Systems:** Typography, System UI, Compositor
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Revised:** 2026-09-24
+**Revised:** 2026-09-25
 **Related:** LLP 0006, LLP 0058, LLP 0093, LLP 0094, LLP 0096, LLP 0157, LLP 0158, LLP 0159, LLP 0160
 
 ## Attribution
@@ -772,8 +772,8 @@ reviewable through the specimen, language proofs and editable source package.
 **2026-09-24 — owner-requested review.** The owner asked for a fresh look at
 the face as a set, glyph by glyph and in common usage, and a new version
 based on what should be different, keeping Original 03.
-[Original 04](../fonts/exposure-sans/original-04/README.md) is now the current
-original-drawing candidate; Original 03 is preserved unchanged beside it. V2
+[Original 04](../fonts/exposure-sans/original-04/README.md) was the current
+original-drawing candidate until Original 05 below; 03 and 04 are preserved. V2
 remains embedded. The drawing, proportions, coverage, styles and line metrics
 are 03's. Three measured problems are corrected.
 
@@ -818,6 +818,70 @@ pinned-tool-version check. The [measurements](../fonts/exposure-sans/original-04
 and [native-renderer sheet](../fonts/exposure-sans/original-04/native-03-04.png)
 record the before/after. Not claimed: reading speed, device photographs,
 native-reader review or promotion.
+
+### Original 05 curves, carons and lowercase l
+
+**2026-09-25 — owner-authorized next drawing.** Following a joint review of
+Exposure Sans Original 04 and Exciting Lilt v5, the owner requested another
+version of each while keeping the old versions.
+[Original 05](../fonts/exposure-sans/original-05/README.md) is a separate,
+MIT-licensed aesthetic candidate, with 04's sources and binaries preserved.
+The original brief remains quiet familiarity with a little individuality.
+This drawing pass does not accept this Draft RFC or change the embedded V2.
+
+**Smoother heavy s/S and section sign.** Bold's inner curves contained
+near-rectangular shelves and small direction reversals, visible in “Settings,”
+“Messages,” and “System status.” Rounded cubic transitions replace those
+pockets in Bold and Bold Italic; Regular's curves stay fixed. Medium and
+Semibold interpolate the change. Accented forms and Cyrillic Ѕ/ѕ inherit it;
+the separately drawn Ş/ş bodies receive the same correction. The `§` pockets
+and central counter are also smoothed. Outer bounds, advances and anchors
+stay fixed. Ink area changes by approximately 1.2–1.9% across the five heavy
+bodies, without changing the family's nominal weights.
+
+**Capital Ľ.** Its unchanged side-caron moves left into the space beside the
+stem above the L arm: 347 units in Regular/Italic, 322 in Bold/Bold Italic.
+The old excess advance of 97/118 units is removed, so Ľ shares L's advance.
+Its top attachment follows L, including subsequent combining marks; normalized
+spellings shape equivalently. Lowercase side-carons retain their spacing.
+
+**Default upright l.** A short curved return extends 64 units beyond the
+stem. At 17px that is about 1.1 pixels of extra horizontal form, giving the
+default more than the old 24-unit height distinction from I. The return is
+shorter than the existing `l.ss01` alternate. The new body reaches
+ĺ/ļ/ľ/ł/ŀ/ḷ/ḹ with optical spacing. Default l advances become 282/330
+(Regular/Bold), from 250/294, so some strings set slightly wider. The existing
+`ss01` still selects barred I and the longer footed l; its alternate drawings
+and mappings are unchanged. Italic keeps its already-footed default l.
+
+Four integer-coordinate UFO masters and two designspaces remain authoritative.
+The [one-time derivation](../scripts/fonts/exposure_original_v5/derive_from_04.py)
+records the explicit drawing coordinates, mark movement, affected descendants
+and preserved baseline hashes. Only 9/14/2/7 source glyph records change in
+Regular/Bold/Italic/Bold Italic; composed descendants bring the affected sets
+to 9/34/2/27. Other source geometry, kerning, groups and feature code remain
+fixed. The family name and version are Exposure Sans Original 05 / 0.005.
+
+All 28 TTF/OTF/WOFF2 binaries pass the coverage, normalization, marks, localized
+forms, clock, contour and line-clearance checks. The 26 variable outline
+instances include the new l return. The counter suite grows to **13,312
+renders** by adding the revised section-sign counter; all counters meet the
+same survival floor. All 28 files rebuild byte for byte in the portable
+package test. FontBakery reports the same pass/warning counts as 04; the
+only failures are its pinned-tool-version freshness check, with no font-data
+failure or error. [Full results](../fonts/exposure-sans/original-05/validation.json)
+and [FontBakery results](../fonts/exposure-sans/original-05/fontbakery-summary.json)
+remain inspectable.
+
+The [focused proofs](../fonts/exposure-sans/original-05/curves-04-05.png),
+[distinctions](../fonts/exposure-sans/original-05/distinctions-04-05.png),
+[ordinary reading](../fonts/exposure-sans/original-05/reading-04-05.png) and
+[192 native renders](../fonts/exposure-sans/original-05/comparison-04-05.json)
+support a qualitative preference for smoother heavy text and clearer default
+identifiers. They are not a measured reading study, native-reader approval,
+physical-device photograph pass or promotion decision. The charter, 1,093
+mapped characters, 535-unit x-height, 710-unit caps, 1.190em line box and
+2,640-unit tabular clocks remain unchanged.
 
 ## Relationship to other system fonts
 

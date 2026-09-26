@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="quotesinglbase" format="2">
+  <advance width="224"/>
+  <unicode hex="201A"/>
+  <anchor x="112" y="590" name="top"/>
+  <anchor x="112" y="0" name="bottom"/>
+  <anchor x="155" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="72" y="0" type="curve"/>
+      <point x="84" y="0"/>
+      <point x="95" y="0"/>
+      <point x="107" y="0" type="curve"/>
+      <point x="106" y="-40"/>
+      <point x="88" y="-68"/>
+      <point x="54" y="-92" type="curve"/>
+      <point x="62" y="-103"/>
+      <point x="71" y="-114"/>
+      <point x="79" y="-125" type="curve"/>
+      <point x="126" y="-97"/>
+      <point x="161" y="-57"/>
+      <point x="164" y="5" type="curve" smooth="yes"/>
+      <point x="164" y="8"/>
+      <point x="164" y="10"/>
+      <point x="164" y="13" type="curve" smooth="yes"/>
+      <point x="164" y="39"/>
+      <point x="164" y="66"/>
+      <point x="164" y="92" type="curve"/>
+      <point x="133" y="92"/>
+      <point x="103" y="92"/>
+      <point x="72" y="92" type="curve"/>
+      <point x="72" y="61"/>
+      <point x="72" y="31"/>
+    </contour>
+  </outline>
+</glyph>

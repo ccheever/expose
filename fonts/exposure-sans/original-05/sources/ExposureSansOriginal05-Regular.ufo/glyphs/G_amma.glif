@@ -1,0 +1,29 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="Gamma" format="2">
+  <advance width="560"/>
+  <unicode hex="0393"/>
+  <anchor x="280" y="765" name="top"/>
+  <anchor x="280" y="0" name="bottom"/>
+  <outline>
+    <contour>
+      <point x="78" y="0" type="curve"/>
+      <point x="107" y="0"/>
+      <point x="135" y="0"/>
+      <point x="164" y="0" type="curve"/>
+      <point x="164" y="212"/>
+      <point x="164" y="425"/>
+      <point x="164" y="637" type="curve"/>
+      <point x="282" y="637"/>
+      <point x="400" y="637"/>
+      <point x="518" y="637" type="curve"/>
+      <point x="518" y="661"/>
+      <point x="518" y="686"/>
+      <point x="518" y="710" type="curve"/>
+      <point x="371" y="710"/>
+      <point x="225" y="710"/>
+      <point x="78" y="710" type="curve"/>
+      <point x="78" y="473"/>
+      <point x="78" y="237"/>
+    </contour>
+  </outline>
+</glyph>
