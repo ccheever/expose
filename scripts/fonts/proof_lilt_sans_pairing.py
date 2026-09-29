@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare Lilt v8/Sans 08 with Lilt v9/Sans 09 at identical sizes and roles.
+"""Compare Lilt v9/Sans 09 with Lilt v10/Sans 10 at identical sizes and roles.
 
 Run with the font-toolchain Python. These are HarfBuzz/FreeType compositions,
 not device screenshots; each family's own proof contains shipping-renderer
@@ -25,8 +25,8 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'fonts/pairing'
 FACES = {}
 for generation, number, lilt in [
-    ('before', '08', 'fonts/exciting-lilt/versions/v8/ExcitingLilt-Bold.ttf'),
-    ('after', '09', 'fonts/exciting-lilt/ExcitingLilt-Bold.ttf'),
+    ('before', '09', 'fonts/exciting-lilt/versions/v9/ExcitingLilt-Bold.ttf'),
+    ('after', '10', 'fonts/exciting-lilt/ExcitingLilt-Bold.ttf'),
 ]:
     FACES[f'{generation}-lilt'] = ROOT / lilt
     for style in ['Regular', 'Medium', 'Semibold', 'Bold']:
@@ -118,8 +118,8 @@ def proof(reverse):
     label(40, 25, 'One pair, one more drawing', 27, ink)
     label(40, 66, 'Matched text, sizes and roles. HarfBuzz + unhinted FreeType; zero added tracking.', 15)
     for index, (generation, description) in enumerate([
-        ('before', 'BEFORE  /  Lilt v8 + Exposure Sans Original 08'),
-        ('after', 'NEW CANDIDATE  /  Lilt v9 + Exposure Sans Original 09'),
+        ('before', 'BEFORE  /  Lilt v9 + Exposure Sans Original 09'),
+        ('after', 'NEW CANDIDATE  /  Lilt v10 + Exposure Sans Original 10'),
     ]):
         x = 40 + index * 710
         label(x, 110, description, 15, ink)
@@ -191,7 +191,7 @@ def main():
     manifest = {}
     for key, path in FACES.items():
         with TTFont(path) as font:
-            expected = 0.008 if key.startswith('before') else 0.009
+            expected = 0.009 if key.startswith('before') else 0.010
             revision = font['head'].fontRevision
             assert abs(revision - expected) < 0.00002, (key, revision, expected)
             manifest[key] = {

@@ -1,0 +1,40 @@
+{
+  "panel": {
+    "model": "Nothing Phone (4a) Pro",
+    "pixels": [
+      1260,
+      2800
+    ],
+    "device_pixels_per_logical": 3
+  },
+  "fonts": {
+    "fonts/exciting-lilt/ExcitingLilt-Bold.ttf": "f6b80fe7d981fc9f2ea5f0366397d1eeb97662147f6653b0b87d42eb8e524749",
+    "fonts/exposure-sans/original-10/ExposureSansOriginal10-Bold.ttf": "7a1ba1b2006f8d41a9bed3ea54ace4232edd89ef587ce0c0d3f0520d42ff3afb",
+    "fonts/exposure-sans/original-10/ExposureSansOriginal10-Medium.ttf": "d6923646edd1995fb9e0d7867c769fdcce4ae7bd355203194a3f4659449b562d",
+    "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf": "358b5759081320fc5864fd3b839e7bb16ed3d8c21e7e7c972ea55897f6d7b584",
+    "fonts/exposure-sans/original-10/ExposureSansOriginal10-Semibold.ttf": "1fdd1af5067f2db22ee075119df975601ceb17b87797788282fed3206766db3a"
+  },
+  "display_choices": [
+    {
+      "title": "Storage almost full",
+      "title_face": "lilt",
+      "action": "Manage storage",
+      "action_face": "lilt"
+    },
+    {
+      "title": "Chào mừng trở lại",
+      "title_face": "sans",
+      "action": "Tiếp tục",
+      "action_face": "sans"
+    },
+    {
+      "title": "Update failed",
+      "title_face": "lilt",
+      "action": "Try again",
+      "action_face": "lilt"
+    }
+  ],
+  "jobs": 66,
+  "harness_sha256": "845c450239e0953b8bafc884d264c71d64119ae8fd47642cfc44c25bd7d4ded6",
+  "limits": "Rasterized by Expose at device resolution; not a photograph of a phone and not a reading study."
+}
