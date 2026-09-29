@@ -1445,6 +1445,82 @@ def expand_glyph(
     )
 
 
+def _pad_skeleton(base: Mapping[str, object], pad: object, label: str) -> dict:
+    """Widen a base body by ``pad`` = [left, right] without moving its drawing.
+
+    Barred and stroked letters (Đ ł ħ) carry ink past their base's body.
+    Every base x coordinate shifts right by the left pad, and each ``W``
+    becomes the base's own width inside the padded body, so the base drawing
+    is unchanged at any width knob. Spacing edges default to the base body,
+    so the derived letter keeps the base's advance and its extra ink hangs
+    into the sidebearings unless the derived skeleton says otherwise.
+    """
+
+    if not isinstance(pad, list) or len(pad) != 2:
+        raise ExpansionError(f"{label}: expected [left, right]")
+    left, right = (str(value) for value in pad)
+    base_width = str(base.get("width"))
+    padded_width = f"({base_width}) + ({left}) + ({right})"
+    ratio = ast.parse(f"W * ({base_width}) / ({padded_width})", mode="eval").body
+    shift = f"W * ({left}) / ({padded_width})"
+
+    def rewrite(value: object, x_position: bool = False) -> str:
+        tree = ast.parse(str(value), mode="eval")
+
+        class ReplaceW(ast.NodeTransformer):
+            def visit_Name(self, node: ast.Name) -> ast.AST:
+                return ratio if node.id == "W" else node
+
+        expression = ast.unparse(ast.fix_missing_locations(ReplaceW().visit(tree)))
+        return f"({expression}) + ({shift})" if x_position else expression
+
+    def point(value: object) -> list:
+        if not isinstance(value, list) or len(value) != 2:
+            raise ExpansionError(f"{label}: base point must be a two-item array")
+        return [rewrite(value[0], True), rewrite(value[1])]
+
+    padded = dict(base)
+    padded["width"] = padded_width
+    strokes = []
+    for stroke in base.get("strokes", []):
+        stroke = dict(stroke)
+        stroke["path"] = [point(value) for value in stroke["path"]]
+        if "width_scale" in stroke:
+            stroke["width_scale"] = rewrite(stroke["width_scale"])
+        strokes.append(stroke)
+    rings = []
+    for ring in base.get("rings", []):
+        ring = dict(ring)
+        ring["center"] = point(ring["center"])
+        for field in ("rx", "ry", "counter_rx", "counter_ry", "counter_scale"):
+            if field in ring:
+                ring[field] = rewrite(ring[field])
+        rings.append(ring)
+    cuts = []
+    for cut in base.get("cuts", []):
+        cut = dict(cut)
+        if "polygon" in cut:
+            cut["polygon"] = [point(value) for value in cut["polygon"]]
+        if "superellipse" in cut:
+            shape = dict(cut["superellipse"])
+            shape["center"] = point(shape["center"])
+            shape["rx"] = rewrite(shape["rx"])
+            shape["ry"] = rewrite(shape["ry"])
+            cut["superellipse"] = shape
+        cuts.append(cut)
+    for field, value in (("strokes", strokes), ("rings", rings), ("cuts", cuts)):
+        if field in base:
+            padded[field] = value
+    spacing = dict(base.get("spacing", {}))
+    for field in ("left_adjust", "right_adjust"):
+        if field in spacing:
+            spacing[field] = rewrite(spacing[field])
+    spacing["left_edge"] = rewrite(spacing.get("left_edge", 0), True)
+    spacing["right_edge"] = rewrite(spacing.get("right_edge", "W"), True)
+    padded["spacing"] = spacing
+    return padded
+
+
 # @ref fonts/exciting/SPEC.md#3-glyph-file — a derived letter reuses its base drawing, so base edits propagate
 def resolve_extends(skeleton: Mapping[str, object], by_name: Mapping[str, Mapping[str, object]],
                     _seen: Tuple[str, ...] = ()) -> dict:
@@ -1465,9 +1541,13 @@ def resolve_extends(skeleton: Mapping[str, object], by_name: Mapping[str, Mappin
     if base_name in _seen or base_name == name:
         raise ExpansionError(f"glyph {name}: extends cycle through {base_name!r}")
     base = resolve_extends(by_name[base_name], by_name, _seen + (str(name),))
+    if "pad" in skeleton:
+        if "width" in skeleton:
+            raise ExpansionError(f"glyph {name}: pad and width cannot both be set on a derived glyph")
+        base = _pad_skeleton(base, skeleton["pad"], f"glyph {name}.pad")
     merged = {key: value for key, value in base.items() if key not in {"glyph", "codepoint"}}
     for key, value in skeleton.items():
-        if key == "extends":
+        if key in {"extends", "pad"}:
             continue
         if key == "spacing":
             merged["spacing"] = {**base.get("spacing", {}), **value}
