@@ -76,6 +76,9 @@ def check(path: Path) -> None:
             shaped = shape(base + chr(codepoint))
             assert all(name != ".notdef" for name, *_ in shaped), (base, codepoint, shaped)
             assert sum(p[1] for p in shaped) == sum(p[1] for p in shape(base)) or base in "dltL", (base, codepoint, shaped)
+            if accents.MARKS[codepoint] not in accents.ATTACHED_BELOW | accents.DETACHED_BELOW:
+                positioned = ink(base + chr(codepoint))
+                assert all(box[3] <= font["hhea"].ascent for _, box in positioned), (base, codepoint, positioned)
 
     for text, expected_base in (("j\u0301", "j.nodot"), ("j\u0326\u0301", "j.nodot"),
                                 ("į\u0301", "iogonek.nodot")):

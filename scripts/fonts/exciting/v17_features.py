@@ -43,9 +43,10 @@ def _mark_name(codepoint: int, profile: str = "text") -> str:
     return f"uni{codepoint:04X}" + (f".{profile}" if profile != "text" else "")
 
 
-def _draw_mark(font, name, mark, scale, attachment, limit=None):
+def _draw_mark(font, name, mark, scale, attachment, limit=None, height_limit=None):
     x0, y0, x1, y1 = accents.bounds(mark.contours)
     sx = min(1.0, limit / (x1 - x0)) if limit is not None else 1.0
+    sy = min(1.0, height_limit / (y1 - y0)) if height_limit is not None else 1.0
     origin_x = accents.OGONEK_ROOT_X if attachment == "ogonek" else (x0 + x1) / 2
     origin_y = y0 if attachment == "top" else y1 if attachment in {"bottom", "side"} else 0
     if attachment == "side":
@@ -57,7 +58,7 @@ def _draw_mark(font, name, mark, scale, attachment, limit=None):
     for contour in mark.contours:
         def point(p):
             return (expand._round_upm((p[0] - origin_x) * sx, scale),
-                    expand._round_upm(p[1] - origin_y, scale))
+                    expand._round_upm((p[1] - origin_y) * sy, scale))
         transformed = expand.Contour(point(contour.start), tuple(
             expand.Segment(segment.kind, tuple(point(p) for p in segment.points))
             for segment in contour.segments
@@ -83,12 +84,27 @@ def apply(ufo_path: Path, expanded_glyphs, knobs: dict, config: dict, accent_dir
     gap_em = expand.evaluate_expression(config.get("accent_top_gap", 0.05),
                                         expand.variable_table(knobs), "accent_top_gap")
     gap = unit(gap_em)
+    # A small subset still exports combining marks, so retain the canonical
+    # single-mark frame even when that subset contains no accented capitals.
+    canonical_ascent = math.ceil(unit(knobs["cap_height"] + gap_em + accents.TALLEST_MARK) / 10) * 10
+    font.info.openTypeHheaAscender = max(font.info.openTypeHheaAscender, canonical_ascent)
     original = {glyph.name: glyph for glyph in expanded_glyphs}
     recipes = accents.recipes(config)
     order = list(font.glyphOrder)
     initial_names = set(font.keys())
     classes = {key: [] for key in ("top", "bottom", "cedilla", "ogonek", "side")}
     profile_marks = {key: {} for key in PROFILES}
+    # Canonical composites already fit their marks individually. Arbitrary
+    # combinations need a shared cap/tall frame, including round overshoots
+    # and f's hook: shortening the generated mark avoids inflating every line.
+    frame_heights = {}
+    for profile in ("cap", "tall", "narrow.tall"):
+        heights = [font[name].bounds[3] for name in initial_names
+                   if len(name) == 1 and name.isascii() and name.isalpha()
+                   and accents.v17_profile(name) == profile and font[name].bounds]
+        if heights:
+            top_gap = round(gap * 0.7) if "tall" in profile else gap
+            frame_heights[profile] = (font.info.openTypeHheaAscender - max(heights) - top_gap - 2) / (1000 * scale)
 
     # No arbitrary Unicode names or imported glyphs enter the repertoire.
     for codepoint, mark_name in sorted(accents.MARKS.items()):
@@ -100,7 +116,7 @@ def apply(ufo_path: Path, expanded_glyphs, knobs: dict, config: dict, accent_dir
             name = _mark_name(codepoint, profile)
             narrow_limit = min((font[n].width / (1000 * scale) for n in ("i", "j") if n in font),
                                default=knobs["stroke_width"] + 0.06) if "narrow" in profile else None
-            glyph = _draw_mark(font, name, mark, scale, attachment, narrow_limit)
+            glyph = _draw_mark(font, name, mark, scale, attachment, narrow_limit, frame_heights.get(profile))
             if profile == "text":
                 glyph.unicodes = [codepoint]
             classes[attachment].append(name)
