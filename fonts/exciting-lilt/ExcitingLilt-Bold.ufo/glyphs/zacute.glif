@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <glyph name="zacute" format="2">
-  <advance width="546"/>
+  <advance width="558"/>
   <unicode hex="017A"/>
   <outline>
     <component base="z"/>
-    <component base="acutecomb" xOffset="273.0" yOffset="605.0"/>
+    <component base="acutecomb" xOffset="279.0" yOffset="613.0343627929688"/>
   </outline>
 </glyph>

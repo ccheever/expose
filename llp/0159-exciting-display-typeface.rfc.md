@@ -332,7 +332,9 @@ fills out `e` and completes Latin Extended-A. V8 fixes `A`'s punctuation
 kerning, gives `%` the figures' colour and finishes the guillemets and
 asterisk. V9 gives text a baseline colon beside the clock's centred one,
 puts the fences on one height, spaces `j` like `i`, sets the operators on one
-axis and completes one-sided kerning classes (see the versioned reviews below).
+axis and completes one-sided kerning classes. V10 makes the one Bold heavier,
+to about Exposure Sans Bold's colour, in a single weight pass over the finished
+drawing (see the versioned reviews below).
 A two-storey `a`, distinct `I/l/1`, and open-top `4` retain ordinary reading cues.
 
 The original coordinate source is
@@ -343,7 +345,7 @@ build. This independent construction is the scope of the fresh study, not a
 retroactive change to LLP 0164's skeleton pipeline. It uses the repository MIT
 license. The editable UFO and TTF/OTF/WOFF2 files are reproducible outputs.
 
-The prototype has one Bold weight, 364 mapped characters, 366 glyphs, and 3,467
+The prototype has one Bold weight, 364 mapped characters, 366 glyphs, and 3,501
 kerning pairs, including accent inheritance. Cap height is **716/1000**, aligned
 with the current V2 counterpart rather than the older 727.5/1000 target above;
 x-height is **548/1000**. Line metrics are +1000/−260, with Windows clearance
@@ -351,9 +353,9 @@ x-height is **548/1000**. Line metrics are +1000/−260, with Windows clearance
 above still governs. Start with native kerning and **zero tracking**; the older
 Exciting's display tracking was fitted to a different spacing design.
 
-Every digit advances 651 units; between two figures a contextual alternate sets
-the colon centred on them, 290 units wide, and all 1,440 `HH:MM` times shape to
-2,894 units. Text keeps a baseline colon of the same advance. Canonical Latin
+Every digit advances 663 units; between two figures a contextual alternate sets
+the colon centred on them, 302 units wide, and all 1,440 `HH:MM` times shape to
+2,954 units. Text keeps a baseline colon of the same advance. Canonical Latin
 compositions, combining marks, and dot removal are supported; Romanian comma
 accents, Latvian forms, and Czech/Slovak side carons receive explicit drawings.
 Coverage remains selected Latin, not a claim of full localization or non-Latin
@@ -925,6 +927,10 @@ production hinting remain open.
 
 ## Lilt v9 colon, fences, j and mathematics
 
+**Historical revision:** the complete source, UFO, binaries and evidence are
+preserved under [`versions/v9/`](../fonts/exciting-lilt/versions/v9/README.md);
+[Lilt v10](#lilt-v10-a-heavier-bold) settles the weight question left open here.
+
 **Owner-requested candidate, 2026-09-29.** A whole-font review of Lilt v8
 and Exposure Sans Original 08 — as a pair, against their briefs and glyph by
 glyph — found Lilt's letters sound and its punctuation outside the clock
@@ -1017,3 +1023,96 @@ a running-device screenshot. **17px remains a display floor**, not a text-role
 approval. This candidate does not select the product font or accept this
 Draft RFC. Owner comparison, physical-device and native-language review, and
 production hinting remain open.
+
+## Lilt v10 a heavier Bold
+
+**Owner-requested candidate, 2026-09-29.** The owner suggested making
+Lilt's Bold bolder. V9's lowercase measured like
+Exposure Sans Original Semibold — outline ink density 0.505 against
+Semibold's 0.513 and Bold's 0.562 — while the brief asks for presence through
+mass. V10 / **0.010** keeps v9 complete under
+[`versions/v9/`](../fonts/exciting-lilt/versions/v9/README.md), makes the whole
+drawing heavier and redraws only what the heavier strokes would otherwise have
+closed at 17px: coverage, line metrics, zones, the glyphic shapes, the soft
+ends, the tabular clock and every v9 fix stay. The
+[README review](../fonts/exciting-lilt/README.md#drawing-review-v10) tables
+each measurement against v9 and Exposure Sans Original 10.
+
+**One weight pass over the finished drawing.** After construction every
+drawing grows by an ellipse with 11- and 6-unit half-axes
+([`weight.py`](../scripts/fonts/exciting_lilt/weight.py)): a Minkowski offset
+fitted as one smooth cubic per piece of at most 60° turn, with exact miters
+at corners and Skia's stroker only as a fallback for an outline that would
+cross itself. A piecewise-linear vertical map then returns the baseline,
+x-height, cap height, ascender and descender to v9's lines, so strokes
+thicken inward: stems gain 22 (the `n` waist 120 → 142, 0.259 of the x-height)
+and horizontals about 10 (`o` 78 → 88). Flares scale by the stems' 1.18, so
+the ends keep v9's 1.29 end-to-waist ratio, and contrast rises only slightly
+(`o` side to top 1.68 → 1.74). Each sidebearing gives back 5 units; open
+diagonal sides keep v9's, where the heavier tips would touch. Derived glyphs
+are composed from v9's drawings, so each outline grows once; the operators
+return to the 314 axis and the clock colon to 358 after the zone map.
+
+**Where it lands.** The lowercase measures 0.572 (target 0.56–0.58), the
+capitals 0.442 and the figures 0.452, against Sans 10 Bold's 0.562, 0.425 and
+0.458. Through the shipping rasterizer a 28–36px Lilt title carries 0.489 of
+coverage per x-height box, level with Sans 10 Bold's 0.487 (Semibold 0.44,
+v9 0.43), over Sans 10 Regular 17px text at 0.352; a 17px Lilt primary action
+measures 0.488 beside a Sans 10 Bold secondary one at 0.487 (Semibold 0.445).
+
+**Counters make room; the floors stay.** Grown in place, the heavier strokes
+closed or pinched counters at 17px, so the drawings change instead of any
+floor. `e` widens 16 with its bar 14 lower (a 10 px² eye, floor 8); `A`'s
+crossbar drops 16 (6, floor 4); the `%` rings step apart and start lighter, so
+`%` and `‰` keep exactly two and three counters of at least 6 px² (v8's
+floors 5 and 6); `©`, `®`, `™`, the superiors, ordinals and fraction figures
+scale the finished letters rather than growing after scaling (`©`'s C stays
+open, `®`'s bowl keeps 7 px²); `&`'s upper loop opens to keep 4; `g`'s tail and
+`ß`'s lower terminal end sooner; marks over the x-height sit 8 higher and the
+tilde itself 8 higher; `ą`'s ogonek hangs 16 further right; the guillemets'
+chevrons sit 18 further apart; `@`'s head sits 20 lower, so its channel stays
+open and the outline keeps two contours; and the parentheses are drawn 4
+inside so their grown points still stop at −190…770. The shared gate's minima
+are `o` 20, `e` 10, `A` 6, `B` 12/14 and `8` 10/15 px² in both polarities
+(floors 8, 8, 4, 6, 6). A census of all 342 inked characters at 17px, in 16
+phases and both polarities, finds three count changes from v9 — `@`, `ª` and
+`Ţ`, each explained in the measurements — while `Õ ã î ĵ ŝ ũ ŷ` lose v9's
+pockets.
+
+**Spacing, clock and kerning.** Advances grow 12 — 22 with two open diagonal
+sides, 17 with one — and `e`, `æ`, `œ`, `%`, `‰`, `« »` and `ď ľ ť` by the
+amounts `build.py` names. Figures stay tabular at 663 with the figure colon at
+302, so every `HH:MM` is **2,954** units (v9 2,894), and `calt` still sets the
+centred colon between two figures. Every clearance pair was re-measured at the
+new weight and mark heights: 118 values change and 34 pairs are added, all in
+named groups, for **3,501**; no v9 pair goes away, and `j` after `( [ { ¡ ¿`
+keeps v9's ink gaps exactly.
+
+[`review_v10.py`](../scripts/fonts/exciting_lilt/review_v10.py) verifies the
+frozen v9 archive; that every inked glyph is regrown and each advance change
+is named; the zones, strokes, spacing, clock, operators and fences; the
+kerning groups; all 5,476 letter/figure pairs; the 1,116 letter/figure ×
+punctuation pairs, where a `j` under an opening fence is still the only pair
+closer than 40 units; wide-mark pairs at 9 or more and every letter beside a
+fence at 10 or more; and the 17px census. It writes the
+[measurements](../fonts/exciting-lilt/drawing-review-v10.json),
+[before/after proof](../fonts/exciting-lilt/drawing-review-v10.png),
+[enlarged glyphs](../fonts/exciting-lilt/terminal-detail-v10.png),
+[94 native 17–48px renders with the pairing](../fonts/exciting-lilt/coherence-at-size-v10.png)
+and [5× views of the 17px pixels](../fonts/exciting-lilt/reading-floor-v10.png).
+Validation, the contour gate, the 16-phase floors and byte-identical TTF, OTF,
+WOFF2 and UFO rebuilds pass; FontBakery is unchanged at 65 PASS, three WARN
+and the pinned-tool-version FAIL. The
+[v9 archive](../fonts/exciting-lilt/versions/v9/README.md) holds the exact
+source snapshot, a hash manifest and a tested rebuild; `review_v9.py` targets
+it.
+
+Left deliberately: `×` stays 7% larger than `+`; the brackets' arm ends stay
+square; the census's `@`, `ª` and `Ţ` changes; the fractions' small `4`, whose
+17px counter measures 2 px² (v9 4); and the choice between v9's and v10's
+weight, which is the owner's. These comparisons use HarfBuzz/FreeType
+and the shipping rasterizer; none is a running-device screenshot. **17px
+remains a display floor**, not a text-role approval. This candidate does not
+select the product font or accept this Draft RFC. Owner comparison,
+physical-device and native-language review, and production hinting remain
+open.

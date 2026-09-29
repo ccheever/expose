@@ -16,7 +16,7 @@ from fontTools.ttLib import TTFont
 from fontTools.pens.boundsPen import BoundsPen
 from ufo2ft import compileTTF
 import uharfbuzz as hb
-from build import make_ufo
+from build import FIGURE, make_ufo
 
 ROOT=Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(ROOT/'scripts/fonts/exciting'))
@@ -62,17 +62,19 @@ def validate(directory, rebuild=True):
         run=shape(data,s);assert all(row[0] for row in run)
         assert sum(r[1] for r in run)==sum(r[1] for r in shape(data,s[0]))
     report['canonical_normalization']={'status':'PASS','pairs':len(normalized),'mark_stacks':'PASS'}
-    assert {font['hmtx'][cmap[ord(c)]][0] for c in '0123456789'}=={651}
+    # @ref LLP 0159#lilt-v10-a-heavier-bold — tabular figures at the heavier weight's common advance
+    assert {font['hmtx'][cmap[ord(c)]][0] for c in '0123456789'}=={FIGURE}
+    clock_width=4*FIGURE+font['hmtx']['colon.fig'][0]
     widths=set()
     for hour in range(24):
         for minute in range(60):
             widths.add(sum(r[1] for r in shape(data,f'{hour:02d}:{minute:02d}')))
-    assert widths=={2894},widths
+    assert widths=={clock_width},widths
     for a in '0123456789:':
         for b in '0123456789:':
             text=a+b
             assert sum(r[1] for r in shape(data,text))==sum(font['hmtx'][cmap[ord(c)]][0] for c in text),text
-    report['clocks']={'status':'PASS','times':1440,'pair_combinations':121,'advance_units':2894}
+    report['clocks']={'status':'PASS','times':1440,'pair_combinations':121,'figure_advance':FIGURE,'advance_units':clock_width}
     # @ref LLP 0159#lilt-v9-colon-fences-j-and-mathematics — times take the centred colon, text the baseline one
     clock,text_colon=font.getGlyphID('colon.fig'),font.getGlyphID(cmap[ord(':')])
     for hour in range(24):

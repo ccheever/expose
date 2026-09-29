@@ -9,14 +9,16 @@ Inter**, created by Rasmus Andersson and The Inter Project Authors, copyright
 (c) 2016 The Inter Project Authors, under the SIL Open Font License 1.1.
 Its [license](../exposure-sans/versions/OFL.txt) stays with its existing binary.
 It supplies supporting text and a comparison, never source outlines for Lilt.
+The v10 pairing proofs also set **Exposure Sans Original 10**, an original
+drawing for Expose under the MIT license.
 
 [**Open the interactive specimen**](specimen.html) · [**View the specimen image**](specimen.png) ·
 [**Download TTF**](ExcitingLilt-Bold.ttf) · [OTF](ExcitingLilt-Bold.otf) · [WOFF2](ExcitingLilt-Bold.woff2)
 
-**Current drawing: v9 / 0.009.** [V8 / v9 comparison](drawing-review-v9.png) ·
-[Native 17–48px proof](coherence-at-size-v9.png) · [Enlarged details](terminal-detail-v9.png) ·
-[17px pixels, enlarged](reading-floor-v9.png) · [Measurements](drawing-review-v9.json) ·
-[Preserved v8](versions/v8/README.md) · [v7](versions/v7/README.md) · [v6](versions/v6/README.md) · [v5](versions/v5/README.md) ·
+**Current drawing: v10 / 0.010.** [V9 / v10 comparison](drawing-review-v10.png) ·
+[Native 17–48px proof](coherence-at-size-v10.png) · [Enlarged details](terminal-detail-v10.png) ·
+[17px pixels, enlarged](reading-floor-v10.png) · [Measurements](drawing-review-v10.json) ·
+[Preserved v9](versions/v9/README.md) · [v8](versions/v8/README.md) · [v7](versions/v7/README.md) · [v6](versions/v6/README.md) · [v5](versions/v5/README.md) ·
 [v4](versions/v4/README.md) · [v3](versions/v3/README.md) · [v2](versions/v2/README.md) · [v1](versions/v1/README.md).
 
 ## The concept
@@ -40,7 +42,106 @@ and visual direction under the owner's 2026-09-14 from-scratch brief.
 The [brief and rationale](../../llp/0159-exciting-display-typeface.rfc.md#alternate-concept-exciting-lilt)
 record that scope separately from the current Exciting runbook.
 
+## Drawing review: v10
+
+The owner suggested making Lilt's Bold bolder. V9's lowercase measured
+like Exposure Sans Original *Semibold*, not Bold, while Lilt's brief asks for
+presence through mass. V10 puts every finished drawing through one weight pass,
+then rebalances what the heavier strokes closed at 17px. Coverage, line
+metrics, zones, the tabular clock and every v9 fix stay; v9 is preserved in
+[versions/v9](versions/v9/README.md).
+
+| Measured | V9 | V10 | Exposure Sans Original 10 |
+|---|---:|---:|---|
+| Lowercase ink density (Σ area / Σ advance × x-height, a–z) | 0.505 | **0.572** | Semibold 0.513 · Bold 0.562 |
+| Capitals · figures (cap height) | 0.392 · 0.401 | 0.442 · 0.452 | Bold 0.425 · 0.458 |
+| Rendered colour, 28–36px title (native; coverage per x-height box) | 0.43 | 0.489 | Semibold 0.44 · Bold 0.487 |
+| 17px primary action “Turn off” · “Cancel” | 0.43 · 0.461 | 0.488 · 0.523 | Bold 0.487 · 0.515 |
+| `n` waist (stem / x-height) | 120 (0.219) | 142 (0.259) | |
+| `n` foot · end-to-waist ratio | 154.6 · 1.288 | 182.7 · 1.287 | |
+| `o` sides / top and bottom (side-to-top) | 131 / 78 (1.68) | 153 / 88 (1.74) | |
+| `H` stems / bar · `e` bar | 120 / 92 · 58 | 142 / 102 · 68 | |
+| x-height · cap · ascender · descender · `o` overshoot | 548 · 716 · 740 · −205 · −12/562 | identical | |
+| Sidebearings at the stems: `n` · `H` · `o` | 55/57 · 77 · 32 | 50/52 · 72 · 27 | |
+| Area-model white: `nn` · `oo` · `HH` · `OO` | 117.8 · 114.3 · 150.3 · 138.0 | 106.7 · 104.7 · 139.2 · 128.4 | |
+| Figures · clock colon · `HH:MM` | 651 · 290 · 2,894 | 663 · 302 · **2,954** | |
+| 17px minimum counters `o e A B 8` (floors 8 8 4 6 6) | 24 · 10 · 7 · 13/15 · 11/17 | 20 · 10 · 6 · 12/14 · 10/15 | |
+| 17px `%` · `‰` (exactly 2 and 3 counters) · `©` · `®` · `&` | 5 · 6 · 72 · 7 · 4 | 6 · 6 · 70 · 7 · 4 | |
+| Kerning pairs | 3,467 | 3,501 | |
+
+Every outline grows by an ellipse with half-axes of 11 and 6 units
+([weight.py](../../scripts/fonts/exciting_lilt/weight.py)): a Minkowski
+offset fitted as one smooth cubic per piece of at most 60° turn, with exact
+miters, and Skia's stroker only as a fallback for an outline that would cross
+itself. A piecewise-linear vertical map then returns the baseline,
+x-height, cap height, ascender and descender to v9's lines, so strokes
+thicken inward: stems gain 22 and horizontals about 10. Flares grow by the
+stems' 1.18, so the soft ends keep v9's end-to-waist ratio. Each sidebearing
+gives back 5 units; open diagonal sides keep v9's, because the heavier tips of
+`vv`, `xx` and `yy` would touch. The lowercase lands at 0.572, inside the
+0.56–0.58 target: 1.8% darker than Sans Bold by outline and level with it at
+size, where v9 sat below Semibold. Contrast rises slightly, since the
+horizontals grow less than the stems.
+
+Grown in place, the heavier strokes closed or pinched counters at 17px. No
+floor is lowered; the drawings make room instead. `e` is 16 units wider with
+its bar 14 lower, back to v9's 10 px² eye. `A`'s crossbar sits 16 lower (6 px²,
+floor 4). The `%` rings step apart — the lower ring 54 right, the diagonal
+26 — and start lighter, so `%` and `‰` keep exactly two and three 6 px²
+counters. `©`, `®`, `™`, the superiors, ordinals and fraction figures are
+scaled from the finished letters instead of being grown after scaling, which
+had closed `©`'s C and shrunk `®`'s bowl from 7 to 4 px². `&`'s upper loop opens 6 each side;
+`g`'s tail and `ß`'s lower terminal end sooner; marks over the x-height sit 8
+higher, and the tilde itself 8 higher; `ą`'s ogonek hangs 16 further right;
+the guillemet chevrons sit 18 units further apart; `@`'s head is 20 lower, keeping its channel
+open, as FontBakery's contour count expects. The parentheses are drawn 4
+inside so their grown points still stop at −190…770.
+
+A census of all 342 inked characters at 17px, in 16 phases and both
+polarities, finds only three count changes from v9: `@` (its 3.5-unit slot
+and heavier head leave at least three enclosed spaces, v9 at least two), `ª` (its bowl no
+longer breaks open, but its aperture pinches to 2 px²) and `Ţ` (the cedilla's
+own 1 px² curl, already present in v9's `¸ Ç ç Ş ş ţ`). `Õ ã î ĵ ŝ ũ ŷ` lose
+v9's pockets.
+
+Figures stay tabular at 663, the figure colon is 302 and centred on them at
+358, so every `HH:MM` is 2,954 units (v9 2,894); `calt` still sets it between
+two figures. Every clearance pair was re-measured at the new weight and mark
+heights: 118 values change and 34 pairs are added, all in named groups
+(wide marks on `ī ĩ ĭ î ï`, marks beside fences, `j` after fences and `¡ ¿`,
+`j` beside `q Q` and the ogonek letters, `j` beside `j`, `r?`, `Y` inside
+brackets). No v9 pair goes away, and `j` after `( [ { ¡ ¿` keeps v9's ink gaps
+exactly.
+
+[review_v10.py](../../scripts/fonts/exciting_lilt/review_v10.py) verifies the
+frozen v9 archive and every number above; that each advance change is the
+weight pass's +12 or a change named in `build.py`; the kerning groups; all
+5,476 letter/figure pairs; the 1,116 letter/figure × punctuation pairs, with
+the `j` descender under an opening fence still the only pairs closer than 40
+units; wide-mark pairs at 9 or more (target 10); every letter beside a fence
+at 10 or more; and the 17px census. It renders the pairing: a 28–36px Lilt
+title over Sans 10 Regular 17px text, and a 17px Lilt primary action beside
+Sans 10 Semibold and Bold secondary actions. Validation, the contour gate,
+the 16-phase floors and byte-identical rebuilds pass, and FontBakery reports
+the same results as v9. **17px remains the inherited minimum**, not approval
+for an everyday text role. Owner comparison and physical-device review remain
+open.
+
+Deliberately left: `×` stays 7% larger than `+`; the brackets' arm ends stay
+square; the three census changes above; the fractions' small `4`, whose 17px
+counter measures 2 px² (v9 4) without a change in count; and the choice
+between v9's and v10's weight, which is the owner's.
+
+V9's binaries, editable UFO, original drawing source, license, reports and
+specimens are preserved with an exact hash manifest in
+[versions/v9](versions/v9/README.md). Its documented rebuild reproduces all
+three binary formats and the UFO byte for byte. `review_v9.py` now targets
+the archive and takes `--out`.
+
 ## Drawing review: v9
+
+*Historical: the complete v9 source, binaries and evidence are preserved in
+[versions/v9](versions/v9/README.md).*
 
 A whole-font review of Lilt v8 and Exposure Sans Original 08 — as a pair,
 against their briefs and glyph by glyph — found Lilt's letters sound and its
@@ -403,11 +504,11 @@ voice remains an owner design judgment.
   Latin Extended-A, Romanian comma accents, combining marks, currency, the
   minus sign, punctuation, and arrows. No claim of complete Unicode or global
   script coverage.
-- All ten digits have a 651-unit advance; between two figures `calt` sets a
-  colon centred on them, so every `HH:MM` clock is 2,894 units wide. Text keeps
-  a baseline colon of the same 290-unit advance. Digits and colons receive no
+- All ten digits have a 663-unit advance; between two figures `calt` sets a
+  colon centred on them, so every `HH:MM` clock is 2,954 units wide. Text keeps
+  a baseline colon of the same 302-unit advance. Digits and colons receive no
   pair kerning.
-- 3,467 kerning pairs, including accented and barred-letter inheritance; mark and mark-to-mark GPOS;
+- 3,501 kerning pairs, including accented and barred-letter inheritance; mark and mark-to-mark GPOS;
   dot removal before above marks on `i/j`; native side carons, ogoneks, and
   Latvian comma forms. NFC/NFD equivalents shape identically.
 - Installable TTF and OTF, browser WOFF2, and an editable
@@ -422,7 +523,7 @@ From the repository root, using the existing font environment:
 ```sh
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/build.py
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/validate.py
-.venv/fonts/bin/python scripts/fonts/exciting_lilt/review_v9.py
+.venv/fonts/bin/python scripts/fonts/exciting_lilt/review_v10.py
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/proof.py
 .venv/fonts/bin/python scripts/fonts/exciting_lilt/fontbakery_check.py
 ```
@@ -432,11 +533,13 @@ If needed, create that environment using `scripts/fonts/bootstrap_font_toolchain
 the repository's existing fontTools, ufoLib2, ufo2ft and skia-pathops stack.
 There is no font download step. The scripts read no third-party font data when
 building the face. Proofing reads the two existing comparison fonts and the
-preserved v1–v8 Lilt binaries. `review_v2.py` through `review_v8.py` target
+preserved v1–v9 Lilt binaries; `review_v10.py` also reads Exposure Sans
+Original 10 for the pairing proofs. `review_v2.py` through `review_v9.py` target
 their archived files and reproduce those historical reviews independently;
-`review_v8.py --out` checks its six artifacts in a separate directory. The
-[v8 archive](versions/v8/README.md) also provides a tested rebuild command
-using its exact source snapshot.
+`review_v8.py --out` and `review_v9.py --out` check their six artifacts in a
+separate directory. The [v9](versions/v9/README.md) and
+[v8](versions/v8/README.md) archives also provide tested rebuild commands
+using their exact source snapshots.
 
 ## Evidence
 
@@ -454,18 +557,20 @@ positions, the minimum enclosed backgrounds in **both** polarities are:
 
 | Glyph | Minimum area, px² | Existing admission floor |
 |---|---:|---:|
-| `o` | 24 | 8 |
+| `o` | 20 | 8 |
 | `e` | 10 | 8 |
-| `A` | 7 | 4 |
-| `B`, upper / lower | 13 / 15 | 6 each |
-| `8`, upper / lower | 11 / 17 | 6 each |
+| `A` | 6 | 4 |
+| `B`, upper / lower | 12 / 14 | 6 each |
+| `8`, upper / lower | 10 / 15 | 6 each |
 
 The `4` is open at the top, so the existing enclosed-triangle test does not
 apply. Its shape is included in the visual and confusion-set proofs.
-`review_v8.py` measures the `%` and `‰` rings the same way: 5 / 6 and
-6 / 6 / 6 px², with exactly two and three enclosed counters in every phase.
+`review_v10.py` measures the `%` and `‰` rings the same way: 6 / 6 and
+6 / 6 / 6 px², with exactly two and three enclosed counters in every phase,
+and counts the enclosed backgrounds of all 342 inked characters against v9.
 The ladder covers 17, 20, 24, 32, 48, 64, and 96px in both polarities.
-The v8/v9 coherence sheet adds 64 native renderer jobs at 17/24/32/48px;
+The v9/v10 coherence sheet adds 94 native renderer jobs at 17/24/32/48px,
+including the pairing with Exposure Sans Original 10;
 the separate 17px enlargement shows the same pixels at 5× nearest-neighbour.
 The 700px detail sheet exposes terminal cuts, corners, and curve transitions.
 The colour specimen uses HarfBuzz shaping and FreeType rasterization; it is a
@@ -504,10 +609,10 @@ outlines and product font selection stay separate.
 - Rationale: [LLP 0092#where-the-character-goes-instead](../../llp/0092-exposure-sans-system-font.rfc.md#where-the-character-goes-instead).
   The owner's fresh-concept request permits a separate visual direction; it does
   not promote this concept or mark the existing designer checkpoints complete.
-- Open questions: owner preference, Lilt's weight beside Exposure Sans Bold,
+- Open questions: owner preference (including v9's or v10's weight),
   physical-size review, and locale-specific polish. Strings Lilt cannot cover
   fall back whole to Exposure Sans
   ([LLP 0159#coverage-and-whole-string-fallback](../../llp/0159-exciting-display-typeface.rfc.md#coverage-and-whole-string-fallback)).
-  Document updates: the alternate-concept and Lilt v9 colon, fences, j and
-  mathematics section in LLP 0159. Hand-off: none required to complete this
+  Document updates: the alternate-concept, Lilt v9 colon, fences, j and
+  mathematics, and Lilt v10 heavier Bold sections in LLP 0159. Hand-off: none required to complete this
   concept.

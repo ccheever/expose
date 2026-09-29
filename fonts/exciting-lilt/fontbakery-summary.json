@@ -16,6 +16,6 @@
     "com.google.fonts/check/fontbakery_version": "FAIL",
     "com.google.fonts/check/soft_hyphen": "WARN"
   },
-  "font_sha256": "0e17e6479f2108cd724a874350b0d71b3e30221f0dda31eecdfd1b52b6198a83",
+  "font_sha256": "f6b80fe7d981fc9f2ea5f0366397d1eeb97662147f6653b0b87d42eb8e524749",
   "observations": "The only FAIL is the pinned tool-version check; WARNs are the decomposed side carons, the deliberately drawn soft hyphen and the contour-count heuristic."
 }

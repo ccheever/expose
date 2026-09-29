@@ -5,17 +5,17 @@
   <anchor x="0" y="-245" name="bottom"/>
   <outline>
     <contour>
-      <point x="-46.0" y="-48.0" type="line"/>
-      <point x="47.0" y="-48.0" type="line"/>
-      <point x="44.0" y="-101.0" type="line" smooth="yes"/>
-      <point x="41.0" y="-160.0"/>
-      <point x="13.0" y="-200.0"/>
-      <point x="-35.0" y="-230.0" type="curve"/>
-      <point x="-65.0" y="-199.0" type="line"/>
-      <point x="-30.0" y="-174.0"/>
-      <point x="-14.0" y="-150.0"/>
-      <point x="-12.0" y="-130.0" type="curve"/>
-      <point x="-46.0" y="-130.0" type="line"/>
+      <point x="-57.0" y="-48.0" type="line"/>
+      <point x="-57.0" y="-142.0" type="line"/>
+      <point x="-23.616352081298828" y="-142.0" type="line"/>
+      <point x="-24.838361740112305" y="-154.2200927734375"/>
+      <point x="-39.785400390625" y="-177.10348510742188"/>
+      <point x="-78.0114974975586" y="-204.4078369140625" type="curve"/>
+      <point x="-37.24807357788086" y="-246.53004455566406" type="line"/>
+      <point x="23.315284729003906" y="-208.67794799804688"/>
+      <point x="51.943294525146484" y="-167.1984100341797"/>
+      <point x="54.99526596069336" y="-107.17575073242188" type="curve" smooth="yes"/>
+      <point x="58.34486389160156" y="-48.0" type="line"/>
     </contour>
   </outline>
 </glyph>

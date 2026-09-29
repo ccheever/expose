@@ -1,0 +1,45 @@
+{
+  "harness_sha256": "845c450239e0953b8bafc884d264c71d64119ae8fd47642cfc44c25bd7d4ded6",
+  "font_sha256": {
+    "v9": "0e17e6479f2108cd724a874350b0d71b3e30221f0dda31eecdfd1b52b6198a83",
+    "v10": "f6b80fe7d981fc9f2ea5f0366397d1eeb97662147f6653b0b87d42eb8e524749"
+  },
+  "pairing_font_sha256": {
+    "Regular": "358b5759081320fc5864fd3b839e7bb16ed3d8c21e7e7c972ea55897f6d7b584",
+    "Semibold": "1fdd1af5067f2db22ee075119df975601ceb17b87797788282fed3206766db3a",
+    "Bold": "7a1ba1b2006f8d41a9bed3ea54ace4232edd89ef587ce0c0d3f0520d42ff3afb"
+  },
+  "sizes_px": [
+    17,
+    24,
+    32,
+    48
+  ],
+  "polarities": [
+    "dark",
+    "light"
+  ],
+  "strings": [
+    "Turn off your phone?",
+    "Battery at 4% · 5‰ · 10:08",
+    "Crème brûlée · São Paulo",
+    "Enjoy Fiji · YOUR VOLUME",
+    "ß & g · © ® · « Tīkls »"
+  ],
+  "pairing": {
+    "title_px": [
+      36,
+      28
+    ],
+    "title": "Turn off your phone?",
+    "body": "Calls and alarms pause until you turn it on again.",
+    "actions_17px": [
+      "Turn off",
+      "Cancel"
+    ]
+  },
+  "tracking": 0,
+  "native_jobs": 94,
+  "enlargement": "5x nearest-neighbour of the native 17px pixels",
+  "limits": "A display-floor proof, not text-role approval or physical-device review."
+}

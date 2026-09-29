@@ -2,10 +2,10 @@
 <glyph name="caron.side" format="2">
   <outline>
     <contour>
-      <point x="0.0" y="0.0" type="line"/>
-      <point x="24.0" y="152.0" type="line"/>
-      <point x="94.0" y="152.0" type="line"/>
-      <point x="52.0" y="0.0" type="line"/>
+      <point x="-11.988088607788086" y="0.0" type="line"/>
+      <point x="61.466339111328125" y="0.0" type="line"/>
+      <point x="106.7821273803711" y="164.0" type="line"/>
+      <point x="13.906647682189941" y="164.0" type="line"/>
     </contour>
   </outline>
 </glyph>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure and proof Lilt v9 against the complete, frozen v8 drawing."""
+"""Measure and proof the preserved Lilt v9 against the complete, frozen v8 drawing."""
 # @ref LLP 0159#lilt-v9-colon-fences-j-and-mathematics — text colon, fence height, j spacing, one math axis, kerning mirrors
 from __future__ import annotations
 
@@ -22,8 +22,11 @@ from review_v3 import credit, glyph, text
 from review_v8 import InkRows, vsections
 from validate import shape
 
-OUT = proof.OUT
-FONTS = {'v8': proof.V8, 'v9': proof.LILT}
+OUT = proof.OUT / 'versions/v9'
+# The frozen validation record is read from the archive even when --out
+# writes a reproduction check somewhere else.
+VALIDATION = proof.V9.parent / 'validation.json'
+FONTS = {'v8': proof.V8, 'v9': proof.V9}
 REDRAWN = set(':()[]{}jĵȷĳ±×÷<>')
 RESPACED = {'j': (278, 232), 'ĵ': (278, 232), 'ȷ': (278, 232), 'ĳ': (510, 464)}
 FENCES = '()[]{}'
@@ -93,7 +96,7 @@ def measure():
     before, after = faces['v8'], faces['v9']
     data = {label: path.read_bytes() for label, path in FONTS.items()}
     report = {'font_sha256': {label: sha(p) for label, p in FONTS.items()},
-              'source_sha256': {name: sha(Path(__file__).with_name(name)) for name in ('build.py', 'terminals.py')},
+              'source_sha256': {name: sha(proof.V9.parent / 'source' / name) for name in ('build.py', 'terminals.py')},
               'v8_archive': frozen_v8()}
     old_cmap, new_cmap = before.getBestCmap(), after.getBestCmap()
     assert set(new_cmap) - set(old_cmap) == {0x2212} and set(old_cmap) <= set(new_cmap), 'coverage changed'
@@ -322,7 +325,7 @@ def measure():
         'below_minimum': {label: [f'{p} {g}' for g, p in rows_] for label, rows_ in tight.items()},
         'tightest_v9': [f'{p} {g}' for g, p in sorted((g, p) for p, g in measured['v9'].items() if g is not None)[:12]]}
 
-    validation = json.loads((OUT / 'validation.json').read_text())
+    validation = json.loads(VALIDATION.read_text())
     assert validation['font_sha256'] == report['font_sha256']['v9'], 'Run validate.py first.'
     report['clocks'] = validation['clocks']
     report['colons']['validation'] = validation['colons']
@@ -343,10 +346,10 @@ def gates_path(face, glyph_name):
 def comparison():
     im = Image.new('RGB', (2000, 1790), proof.PAPER)
     d = ImageDraw.Draw(im)
-    text(im, 55, 60, 'Exciting Lilt / drawing review 09', 32, 'lilt')
+    text(im, 55, 60, 'Exciting Lilt / drawing review 09', 32, 'v9')
     text(im, 55, 105, 'A text colon beside the clock’s. One fence height. j on i’s rhythm. One math axis. Mirrored kerning.', 23)
     d.line((1000, 145, 1000, 1580), fill='#cbd1c1')
-    for x, face, label in [(55, 'v8', 'V8 / PRESERVED'), (1055, 'lilt', 'V9 / CANDIDATE')]:
+    for x, face, label in [(55, 'v8', 'V8 / PRESERVED'), (1055, 'v9', 'V9 / CANDIDATE')]:
         text(im, x, 173, label, 17, weight=600)
         for y, size, run in [
             (292, 84, 'Error: 10:08;'), (403, 84, '(Hj) [x] {y}'), (514, 84, 'Enjoy Fiji'),
@@ -367,7 +370,7 @@ def comparison():
 
 def details():
     im = Image.new('RGB', (2500, 2310), proof.PAPER)
-    for x, face, label in [(55, 'v8', 'V8 / PRESERVED'), (1305, 'lilt', 'V9 / CANDIDATE')]:
+    for x, face, label in [(55, 'v8', 'V8 / PRESERVED'), (1305, 'v9', 'V9 / CANDIDATE')]:
         text(im, x, 54, label, 19, weight=600)
         text(im, x, 620, 'E:(j', 500, face)
         text(im, x, 1290, '×+−±', 440, face)
@@ -437,6 +440,11 @@ def shipping():
 
 
 if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out', type=Path, default=OUT, help='write the review artifacts here (default: the v9 archive)')
+    OUT = parser.parse_args().out
+    OUT.mkdir(parents=True, exist_ok=True)
     measure()
     comparison()
     details()

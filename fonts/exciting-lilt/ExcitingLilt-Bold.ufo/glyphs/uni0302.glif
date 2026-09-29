@@ -5,13 +5,13 @@
   <anchor x="0" y="190" name="top"/>
   <outline>
     <contour>
-      <point x="-165.0" y="0.0" type="line"/>
-      <point x="-63.0" y="142.0" type="line"/>
-      <point x="63.0" y="142.0" type="line"/>
-      <point x="165.0" y="0.0" type="line"/>
-      <point x="61.0" y="0.0" type="line"/>
-      <point x="0.0" y="72.0" type="line"/>
-      <point x="-61.0" y="0.0" type="line"/>
+      <point x="-181.12403869628906" y="0.0" type="line"/>
+      <point x="-53.9655647277832" y="0.0" type="line"/>
+      <point x="0.0" y="63.69706344604492" type="line"/>
+      <point x="53.9655647277832" y="0.0" type="line"/>
+      <point x="181.12403869628906" y="0.0" type="line"/>
+      <point x="70.50432586669922" y="154.0" type="line"/>
+      <point x="-70.50432586669922" y="154.0" type="line"/>
     </contour>
   </outline>
 </glyph>

@@ -5,16 +5,16 @@
   <anchor x="0" y="190" name="top"/>
   <outline>
     <contour>
-      <point x="30.76000213623047" y="0.0" type="line"/>
-      <point x="100.68000030517578" y="0.0" type="line"/>
-      <point x="189.60000610351562" y="142.0" type="line"/>
-      <point x="90.80000305175781" y="142.0" type="line"/>
+      <point x="16.934350967407227" y="0.0" type="line"/>
+      <point x="108.5467758178711" y="0.0" type="line"/>
+      <point x="204.9811553955078" y="154.0" type="line"/>
+      <point x="82.04815673828125" y="154.0" type="line"/>
     </contour>
     <contour>
-      <point x="-152.239990234375" y="0.0" type="line"/>
-      <point x="-82.31999969482422" y="0.0" type="line"/>
-      <point x="6.599998474121094" y="142.0" type="line"/>
-      <point x="-92.19999694824219" y="142.0" type="line"/>
+      <point x="-166.06564331054688" y="0.0" type="line"/>
+      <point x="-74.4532241821289" y="0.0" type="line"/>
+      <point x="21.98114013671875" y="154.0" type="line"/>
+      <point x="-100.95184326171875" y="154.0" type="line"/>
     </contour>
   </outline>
 </glyph>

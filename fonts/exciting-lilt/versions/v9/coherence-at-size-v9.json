@@ -1,0 +1,27 @@
+{
+  "harness_sha256": "6f660225437f9a660a4e0c19aacd2b7c6d7494aab793d22b561a046467ffc2ca",
+  "font_sha256": {
+    "v8": "efec8e746ab476f26e217d0231fff84b536499538cd4d0b0a5fd93093f586568",
+    "v9": "0e17e6479f2108cd724a874350b0d71b3e30221f0dda31eecdfd1b52b6198a83"
+  },
+  "sizes_px": [
+    17,
+    24,
+    32,
+    48
+  ],
+  "polarities": [
+    "dark",
+    "light"
+  ],
+  "strings": [
+    "Error: storage full; 10:08",
+    "Too hot (45°C) [code 12] {x}",
+    "Enjoy Fiji · YOUR VOLUME · DAY",
+    "2×3+4=10 · −4 · Tīkls · next"
+  ],
+  "tracking": 0,
+  "native_jobs": 64,
+  "enlargement": "5x nearest-neighbour of the native 17px pixels",
+  "limits": "A display-floor proof, not text-role approval or physical-device review."
+}
