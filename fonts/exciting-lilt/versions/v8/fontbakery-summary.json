@@ -1,0 +1,21 @@
+{
+  "tool": "FontBakery 0.12.10 (repository-pinned)",
+  "command": "fontbakery check-universal --no-progress --loglevel WARN fonts/exciting-lilt/ExcitingLilt-Bold.ttf",
+  "exit_code": 1,
+  "counts": {
+    "(not finished)": 0,
+    "FAIL": 1,
+    "INFO": 2,
+    "PASS": 65,
+    "SKIP": 36,
+    "WARN": 3
+  },
+  "nonpassing_checks": {
+    "com.google.fonts/check/alt_caron": "WARN",
+    "com.google.fonts/check/contour_count": "WARN",
+    "com.google.fonts/check/fontbakery_version": "FAIL",
+    "com.google.fonts/check/soft_hyphen": "WARN"
+  },
+  "font_sha256": "efec8e746ab476f26e217d0231fff84b536499538cd4d0b0a5fd93093f586568",
+  "observations": "The only FAIL is the pinned tool-version check; WARNs are the decomposed side carons, the deliberately drawn soft hyphen and the contour-count heuristic."
+}

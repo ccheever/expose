@@ -37,7 +37,7 @@ def validate(directory, rebuild=True):
     font=TTFont(path,checkChecksums=2)
     data=path.read_bytes();cmap=font.getBestCmap()
     report={}
-    required=set(range(32,127))|set(range(160,256))|set(map(ord,'ŒœŁł←→↑↓↔€‘’“”–—…'))
+    required=set(range(32,127))|set(range(160,256))|set(map(ord,'ŒœŁł←→↑↓↔€‘’“”–—…−'))
     missing=sorted(required-cmap.keys())
     assert not missing,missing
     report['coverage']={'mapped':len(cmap),'ASCII_and_Latin1':'PASS','required_symbols':'PASS'}
@@ -73,6 +73,15 @@ def validate(directory, rebuild=True):
             text=a+b
             assert sum(r[1] for r in shape(data,text))==sum(font['hmtx'][cmap[ord(c)]][0] for c in text),text
     report['clocks']={'status':'PASS','times':1440,'pair_combinations':121,'advance_units':2894}
+    # @ref LLP 0159#lilt-v9-colon-fences-j-and-mathematics — times take the centred colon, text the baseline one
+    clock,text_colon=font.getGlyphID('colon.fig'),font.getGlyphID(cmap[ord(':')])
+    for hour in range(24):
+        for minute in range(60):
+            assert shape(data,f'{hour:02d}:{minute:02d}')[2][0]==clock,(hour,minute)
+    for s in ['Error:','a:b','Step 1: go',':5','5:','A:1']:
+        colons=[r[0] for r,c in zip(shape(data,s),s) if c==':']
+        assert colons==[text_colon],s
+    report['colons']={'status':'PASS','clock':'colon.fig between two figures (all 1,440 times)','text':'colon elsewhere'}
     for s in ['AV','To','WA','L’','Tó','Tö']:
         assert sum(r[1] for r in shape(data,s))<sum(r[1] for r in shape(data,s,{'kern':False})),s
     report['kerning']='PASS (real GPOS, accent inheritance)'

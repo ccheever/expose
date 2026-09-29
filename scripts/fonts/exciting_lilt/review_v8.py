@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure and proof Lilt v8 against the complete, frozen v7 drawing."""
+"""Measure and proof the preserved Lilt v8 against the complete, frozen v7 drawing."""
 # @ref LLP 0159#lilt-v8-punctuation-percent-and-guillemets — A's punctuation fit, percent colour, soft guillemets
 from __future__ import annotations
 
@@ -25,8 +25,11 @@ from review_v2 import gates, render_harness, sections
 from review_v3 import credit, glyph, text
 from validate import shape
 
-OUT = proof.OUT
-FONTS = {'v7': proof.V7, 'v8': proof.LILT}
+OUT = proof.OUT / 'versions/v8'
+# The frozen validation record is read from the archive even when --out
+# writes a reproduction check somewhere else.
+VALIDATION = proof.V8.parent / 'validation.json'
+FONTS = {'v7': proof.V7, 'v8': proof.V8}
 REDRAWN = '%‰«»‹›*'
 A_FAMILY = 'AÀÁÂÃÄÅĀĂĄ'
 NEW_LETTERS = 'ĐđĦħŦŧĿŀŊŋĸŉ'
@@ -150,7 +153,7 @@ def measure():
     before, after = faces['v7'], faces['v8']
     data = {label: path.read_bytes() for label, path in FONTS.items()}
     report = {'font_sha256': {label: sha(p) for label, p in FONTS.items()},
-              'source_sha256': {name: sha(Path(__file__).with_name(name)) for name in ('build.py', 'terminals.py')},
+              'source_sha256': {name: sha(proof.V8.parent / 'source' / name) for name in ('build.py', 'terminals.py')},
               'v7_archive': frozen_v7()}
     old_cmap, new_cmap = before.getBestCmap(), after.getBestCmap()
     assert old_cmap == new_cmap, 'coverage changed'
@@ -279,7 +282,7 @@ def measure():
         'below_minimum': {label: [f'{p} {g}' for g, p in rows_] for label, rows_ in tight.items()},
         'tightest_v8': [f'{p} {g}' for g, p in sorted((g, p) for p, g in measured['v8'].items() if g is not None)[:12]]}
 
-    validation = json.loads((OUT / 'validation.json').read_text())
+    validation = json.loads(VALIDATION.read_text())
     assert validation['font_sha256'] == report['font_sha256']['v8'], 'Run validate.py first.'
     report['clocks'] = validation['clocks']
     report['phase_counter_minima'] = {char: {polarity: row[polarity]['minimum_sampled_counter_area_px2'] for polarity in ('dark', 'light')}
@@ -294,10 +297,10 @@ def measure():
 def comparison():
     im = Image.new('RGB', (2000, 1790), proof.PAPER)
     d = ImageDraw.Draw(im)
-    text(im, 55, 60, 'Exciting Lilt / drawing review 08', 32, 'lilt')
+    text(im, 55, 60, 'Exciting Lilt / drawing review 08', 32, 'v8')
     text(im, 55, 105, 'A’s punctuation fits. The percent sign carries the figures’ colour. Guillemets and the asterisk end softly.', 23)
     d.line((1000, 145, 1000, 1580), fill='#cbd1c1')
-    for x, face, label in [(55, 'v7', 'V7 / PRESERVED'), (1055, 'lilt', 'V8 / CANDIDATE')]:
+    for x, face, label in [(55, 'v7', 'V7 / PRESERVED'), (1055, 'v8', 'V8 / CANDIDATE')]:
         text(im, x, 173, label, 17, weight=600)
         for y, size, run in [
             (292, 84, 'USA. A, “A”'), (403, 84, 'A’s  "A"  ‘A’'), (514, 84, 'Battery 4%'),
@@ -318,7 +321,7 @@ def comparison():
 
 def details():
     im = Image.new('RGB', (2500, 2310), proof.PAPER)
-    for x, face, label in [(55, 'v7', 'V7 / PRESERVED'), (1305, 'lilt', 'V8 / CANDIDATE')]:
+    for x, face, label in [(55, 'v7', 'V7 / PRESERVED'), (1305, 'v8', 'V8 / CANDIDATE')]:
         text(im, x, 54, label, 19, weight=600)
         text(im, x, 620, 'A.%', 560, face)
         text(im, x, 1290, '«*»', 560, face)
@@ -388,6 +391,11 @@ def shipping():
 
 
 if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out', type=Path, default=OUT, help='write the review artifacts here (default: the v8 archive)')
+    OUT = parser.parse_args().out
+    OUT.mkdir(parents=True, exist_ok=True)
     measure()
     comparison()
     details()

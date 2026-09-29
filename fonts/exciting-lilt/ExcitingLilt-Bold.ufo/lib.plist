@@ -161,6 +161,7 @@
       <string>cedilla</string>
       <string>cent</string>
       <string>colon</string>
+      <string>colon.fig</string>
       <string>comma</string>
       <string>copyright</string>
       <string>currency</string>
@@ -234,6 +235,7 @@
       <string>lslash</string>
       <string>m</string>
       <string>macron</string>
+      <string>minus</string>
       <string>mu</string>
       <string>multiply</string>
       <string>n</string>

@@ -1,6 +1,6 @@
 {
   "coverage": {
-    "mapped": 363,
+    "mapped": 364,
     "ASCII_and_Latin1": "PASS",
     "required_symbols": "PASS"
   },
@@ -16,12 +16,17 @@
     "pair_combinations": 121,
     "advance_units": 2894
   },
+  "colons": {
+    "status": "PASS",
+    "clock": "colon.fig between two figures (all 1,440 times)",
+    "text": "colon elsewhere"
+  },
   "kerning": "PASS (real GPOS, accent inheritance)",
   "contours": {
     "status": "PASS",
-    "summary": "glyphs=357 contours=687 points=21530 x_range_font_units=[-176,1217] y_range_font_units=[-240,982] sanity_bounds_font_units=[-1000,2000] violations=0",
+    "summary": "glyphs=359 contours=690 points=21568 x_range_font_units=[-176,1217] y_range_font_units=[-240,982] sanity_bounds_font_units=[-1000,2000] violations=0",
     "measurements": {
-      "contour_count": 687,
+      "contour_count": 690,
       "coordinate_ranges_font_units": {
         "x_font_units": [
           -176.0,
@@ -32,8 +37,8 @@
           982.0
         ]
       },
-      "glyph_count": 357,
-      "point_count": 21530,
+      "glyph_count": 359,
+      "point_count": 21568,
       "sanity_bounds_font_units": [
         -1000.0,
         2000.0
@@ -44,7 +49,7 @@
   "composite_contour_support": "PASS (Aacute components resolved by shared gate)",
   "phase_counters": {
     "status": "PASS",
-    "summary": "phases=16; o:dark-min=24px² light-advisory-min=24px² floor=8px²; e:dark-min=10px² light-advisory-min=10px² floor=8px²; A:dark-min=7px² light-advisory-min=7px² floor=4px²; B:dark-min=13/15px² light-advisory-min=13/15px² floor=6px²; 8:dark-min=11/17px² light-advisory-min=11/17px² floor=6px²",
+    "summary": "phases=16; fit=off; o:dark-min=24px² light-advisory-min=24px² floor=8px²; e:dark-min=10px² light-advisory-min=10px² floor=8px²; A:dark-min=7px² light-advisory-min=7px² floor=4px²; B:dark-min=13/15px² light-advisory-min=13/15px² floor=6px²; 8:dark-min=11/17px² light-advisory-min=11/17px² floor=6px²",
     "measurements": {
       "failed_glyphs": [],
       "glyphs": {
@@ -11087,12 +11092,13 @@
       "phase_sampling": "Cartesian x/y origin offsets in device pixels before scan conversion",
       "admission_polarity": "dark",
       "light_polarity_rule": "advisory; reported with the same threshold and phase grid",
-      "size_px": 17.0
+      "size_px": 17.0,
+      "fit": "off"
     }
   },
   "four": "Open-top drawing; enclosed-counter gate does not apply.",
   "reproducibility": "PASS (byte-identical TTF, OTF, WOFF2 and UFO)",
-  "font_sha256": "efec8e746ab476f26e217d0231fff84b536499538cd4d0b0a5fd93093f586568",
-  "harness_sha256": "84b3fbc9d7db230ad096b77941fc7f6ed43cbde89774362d4922fe6e322472b3",
+  "font_sha256": "0e17e6479f2108cd724a874350b0d71b3e30221f0dda31eecdfd1b52b6198a83",
+  "harness_sha256": "6f660225437f9a660a4e0c19aacd2b7c6d7494aab793d22b561a046467ffc2ca",
   "limits": "Concept proof; no owner acceptance, physical-device trial, hinting program or full fontbakery certification."
 }

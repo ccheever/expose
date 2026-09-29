@@ -1066,6 +1066,162 @@
       <key>Ydieresis</key>
       <integer>-22</integer>
     </dict>
+    <key>D</key>
+    <dict>
+      <key>A</key>
+      <integer>-22</integer>
+      <key>Aacute</key>
+      <integer>-22</integer>
+      <key>Abreve</key>
+      <integer>-22</integer>
+      <key>Acircumflex</key>
+      <integer>-22</integer>
+      <key>Adieresis</key>
+      <integer>-22</integer>
+      <key>Agrave</key>
+      <integer>-22</integer>
+      <key>Amacron</key>
+      <integer>-22</integer>
+      <key>Aogonek</key>
+      <integer>-22</integer>
+      <key>Aring</key>
+      <integer>-22</integer>
+      <key>Atilde</key>
+      <integer>-22</integer>
+      <key>V</key>
+      <integer>-22</integer>
+      <key>W</key>
+      <integer>-22</integer>
+      <key>Wcircumflex</key>
+      <integer>-22</integer>
+      <key>X</key>
+      <integer>-22</integer>
+      <key>Y</key>
+      <integer>-22</integer>
+      <key>Yacute</key>
+      <integer>-22</integer>
+      <key>Ycircumflex</key>
+      <integer>-22</integer>
+      <key>Ydieresis</key>
+      <integer>-22</integer>
+    </dict>
+    <key>Dcaron</key>
+    <dict>
+      <key>A</key>
+      <integer>-22</integer>
+      <key>Aacute</key>
+      <integer>-22</integer>
+      <key>Abreve</key>
+      <integer>-22</integer>
+      <key>Acircumflex</key>
+      <integer>-22</integer>
+      <key>Adieresis</key>
+      <integer>-22</integer>
+      <key>Agrave</key>
+      <integer>-22</integer>
+      <key>Amacron</key>
+      <integer>-22</integer>
+      <key>Aogonek</key>
+      <integer>-22</integer>
+      <key>Aring</key>
+      <integer>-22</integer>
+      <key>Atilde</key>
+      <integer>-22</integer>
+      <key>V</key>
+      <integer>-22</integer>
+      <key>W</key>
+      <integer>-22</integer>
+      <key>Wcircumflex</key>
+      <integer>-22</integer>
+      <key>X</key>
+      <integer>-22</integer>
+      <key>Y</key>
+      <integer>-22</integer>
+      <key>Yacute</key>
+      <integer>-22</integer>
+      <key>Ycircumflex</key>
+      <integer>-22</integer>
+      <key>Ydieresis</key>
+      <integer>-22</integer>
+    </dict>
+    <key>Dcroat</key>
+    <dict>
+      <key>A</key>
+      <integer>-22</integer>
+      <key>Aacute</key>
+      <integer>-22</integer>
+      <key>Abreve</key>
+      <integer>-22</integer>
+      <key>Acircumflex</key>
+      <integer>-22</integer>
+      <key>Adieresis</key>
+      <integer>-22</integer>
+      <key>Agrave</key>
+      <integer>-22</integer>
+      <key>Amacron</key>
+      <integer>-22</integer>
+      <key>Aogonek</key>
+      <integer>-22</integer>
+      <key>Aring</key>
+      <integer>-22</integer>
+      <key>Atilde</key>
+      <integer>-22</integer>
+      <key>V</key>
+      <integer>-22</integer>
+      <key>W</key>
+      <integer>-22</integer>
+      <key>Wcircumflex</key>
+      <integer>-22</integer>
+      <key>X</key>
+      <integer>-22</integer>
+      <key>Y</key>
+      <integer>-22</integer>
+      <key>Yacute</key>
+      <integer>-22</integer>
+      <key>Ycircumflex</key>
+      <integer>-22</integer>
+      <key>Ydieresis</key>
+      <integer>-22</integer>
+    </dict>
+    <key>Eth</key>
+    <dict>
+      <key>A</key>
+      <integer>-22</integer>
+      <key>Aacute</key>
+      <integer>-22</integer>
+      <key>Abreve</key>
+      <integer>-22</integer>
+      <key>Acircumflex</key>
+      <integer>-22</integer>
+      <key>Adieresis</key>
+      <integer>-22</integer>
+      <key>Agrave</key>
+      <integer>-22</integer>
+      <key>Amacron</key>
+      <integer>-22</integer>
+      <key>Aogonek</key>
+      <integer>-22</integer>
+      <key>Aring</key>
+      <integer>-22</integer>
+      <key>Atilde</key>
+      <integer>-22</integer>
+      <key>V</key>
+      <integer>-22</integer>
+      <key>W</key>
+      <integer>-22</integer>
+      <key>Wcircumflex</key>
+      <integer>-22</integer>
+      <key>X</key>
+      <integer>-22</integer>
+      <key>Y</key>
+      <integer>-22</integer>
+      <key>Yacute</key>
+      <integer>-22</integer>
+      <key>Ycircumflex</key>
+      <integer>-22</integer>
+      <key>Ydieresis</key>
+      <integer>-22</integer>
+    </dict>
     <key>F</key>
     <dict>
       <key>a</key>
@@ -1130,6 +1286,16 @@
       <integer>-30</integer>
       <key>gdotaccent</key>
       <integer>-30</integer>
+      <key>ibreve</key>
+      <integer>24</integer>
+      <key>icircumflex</key>
+      <integer>23</integer>
+      <key>idieresis</key>
+      <integer>18</integer>
+      <key>imacron</key>
+      <integer>18</integer>
+      <key>itilde</key>
+      <integer>35</integer>
       <key>o</key>
       <integer>-30</integer>
       <key>oacute</key>
@@ -1310,6 +1476,15 @@
       <integer>-10</integer>
       <key>Ydieresis</key>
       <integer>-10</integer>
+    </dict>
+    <key>Iogonek</key>
+    <dict>
+      <key>j</key>
+      <integer>34</integer>
+      <key>jcircumflex</key>
+      <integer>34</integer>
+      <key>uni0237</key>
+      <integer>34</integer>
     </dict>
     <key>K</key>
     <dict>
@@ -2330,6 +2505,12 @@
       <integer>-22</integer>
       <key>Ydieresis</key>
       <integer>-22</integer>
+      <key>j</key>
+      <integer>22</integer>
+      <key>jcircumflex</key>
+      <integer>22</integer>
+      <key>uni0237</key>
+      <integer>22</integer>
     </dict>
     <key>R</key>
     <dict>
@@ -2498,6 +2679,16 @@
       <integer>-40</integer>
       <key>gdotaccent</key>
       <integer>-40</integer>
+      <key>ibreve</key>
+      <integer>34</integer>
+      <key>icircumflex</key>
+      <integer>33</integer>
+      <key>idieresis</key>
+      <integer>28</integer>
+      <key>imacron</key>
+      <integer>28</integer>
+      <key>itilde</key>
+      <integer>46</integer>
       <key>m</key>
       <integer>-29</integer>
       <key>n</key>
@@ -2683,6 +2874,16 @@
       <integer>-40</integer>
       <key>gdotaccent</key>
       <integer>-40</integer>
+      <key>ibreve</key>
+      <integer>34</integer>
+      <key>icircumflex</key>
+      <integer>33</integer>
+      <key>idieresis</key>
+      <integer>28</integer>
+      <key>imacron</key>
+      <integer>28</integer>
+      <key>itilde</key>
+      <integer>46</integer>
       <key>m</key>
       <integer>-29</integer>
       <key>n</key>
@@ -2868,6 +3069,16 @@
       <integer>-40</integer>
       <key>gdotaccent</key>
       <integer>-40</integer>
+      <key>ibreve</key>
+      <integer>34</integer>
+      <key>icircumflex</key>
+      <integer>33</integer>
+      <key>idieresis</key>
+      <integer>28</integer>
+      <key>imacron</key>
+      <integer>28</integer>
+      <key>itilde</key>
+      <integer>46</integer>
       <key>m</key>
       <integer>-29</integer>
       <key>n</key>
@@ -2989,6 +3200,48 @@
       <integer>-48</integer>
       <key>Atilde</key>
       <integer>-48</integer>
+      <key>C</key>
+      <integer>-22</integer>
+      <key>Cacute</key>
+      <integer>-22</integer>
+      <key>Ccaron</key>
+      <integer>-22</integer>
+      <key>Ccedilla</key>
+      <integer>-22</integer>
+      <key>Ccircumflex</key>
+      <integer>-22</integer>
+      <key>Cdotaccent</key>
+      <integer>-22</integer>
+      <key>G</key>
+      <integer>-22</integer>
+      <key>Gbreve</key>
+      <integer>-22</integer>
+      <key>Gcircumflex</key>
+      <integer>-22</integer>
+      <key>Gdotaccent</key>
+      <integer>-22</integer>
+      <key>O</key>
+      <integer>-22</integer>
+      <key>Oacute</key>
+      <integer>-22</integer>
+      <key>Obreve</key>
+      <integer>-22</integer>
+      <key>Ocircumflex</key>
+      <integer>-22</integer>
+      <key>Odieresis</key>
+      <integer>-22</integer>
+      <key>Ograve</key>
+      <integer>-22</integer>
+      <key>Ohungarumlaut</key>
+      <integer>-22</integer>
+      <key>Omacron</key>
+      <integer>-22</integer>
+      <key>Oslash</key>
+      <integer>-22</integer>
+      <key>Otilde</key>
+      <integer>-22</integer>
+      <key>Q</key>
+      <integer>-22</integer>
       <key>a</key>
       <integer>-40</integer>
       <key>aacute</key>
@@ -3051,6 +3304,16 @@
       <integer>-40</integer>
       <key>gdotaccent</key>
       <integer>-40</integer>
+      <key>ibreve</key>
+      <integer>50</integer>
+      <key>icircumflex</key>
+      <integer>3</integer>
+      <key>idieresis</key>
+      <integer>30</integer>
+      <key>imacron</key>
+      <integer>41</integer>
+      <key>itilde</key>
+      <integer>30</integer>
       <key>o</key>
       <integer>-40</integer>
       <key>oacute</key>
@@ -3087,6 +3350,8 @@
       <integer>-40</integer>
       <key>scircumflex</key>
       <integer>-40</integer>
+      <key>uni0122</key>
+      <integer>-22</integer>
       <key>uni0123</key>
       <integer>-40</integer>
       <key>uni0219</key>
@@ -3114,6 +3379,48 @@
       <integer>-48</integer>
       <key>Atilde</key>
       <integer>-48</integer>
+      <key>C</key>
+      <integer>-22</integer>
+      <key>Cacute</key>
+      <integer>-22</integer>
+      <key>Ccaron</key>
+      <integer>-22</integer>
+      <key>Ccedilla</key>
+      <integer>-22</integer>
+      <key>Ccircumflex</key>
+      <integer>-22</integer>
+      <key>Cdotaccent</key>
+      <integer>-22</integer>
+      <key>G</key>
+      <integer>-22</integer>
+      <key>Gbreve</key>
+      <integer>-22</integer>
+      <key>Gcircumflex</key>
+      <integer>-22</integer>
+      <key>Gdotaccent</key>
+      <integer>-22</integer>
+      <key>O</key>
+      <integer>-22</integer>
+      <key>Oacute</key>
+      <integer>-22</integer>
+      <key>Obreve</key>
+      <integer>-22</integer>
+      <key>Ocircumflex</key>
+      <integer>-22</integer>
+      <key>Odieresis</key>
+      <integer>-22</integer>
+      <key>Ograve</key>
+      <integer>-22</integer>
+      <key>Ohungarumlaut</key>
+      <integer>-22</integer>
+      <key>Omacron</key>
+      <integer>-22</integer>
+      <key>Oslash</key>
+      <integer>-22</integer>
+      <key>Otilde</key>
+      <integer>-22</integer>
+      <key>Q</key>
+      <integer>-22</integer>
       <key>a</key>
       <integer>-40</integer>
       <key>aacute</key>
@@ -3176,6 +3483,16 @@
       <integer>-40</integer>
       <key>gdotaccent</key>
       <integer>-40</integer>
+      <key>ibreve</key>
+      <integer>47</integer>
+      <key>icircumflex</key>
+      <integer>6</integer>
+      <key>idieresis</key>
+      <integer>28</integer>
+      <key>imacron</key>
+      <integer>38</integer>
+      <key>itilde</key>
+      <integer>28</integer>
       <key>o</key>
       <integer>-40</integer>
       <key>oacute</key>
@@ -3212,6 +3529,8 @@
       <integer>-40</integer>
       <key>scircumflex</key>
       <integer>-40</integer>
+      <key>uni0122</key>
+      <integer>-22</integer>
       <key>uni0123</key>
       <integer>-40</integer>
       <key>uni0219</key>
@@ -3239,6 +3558,48 @@
       <integer>-48</integer>
       <key>Atilde</key>
       <integer>-48</integer>
+      <key>C</key>
+      <integer>-22</integer>
+      <key>Cacute</key>
+      <integer>-22</integer>
+      <key>Ccaron</key>
+      <integer>-22</integer>
+      <key>Ccedilla</key>
+      <integer>-22</integer>
+      <key>Ccircumflex</key>
+      <integer>-22</integer>
+      <key>Cdotaccent</key>
+      <integer>-22</integer>
+      <key>G</key>
+      <integer>-22</integer>
+      <key>Gbreve</key>
+      <integer>-22</integer>
+      <key>Gcircumflex</key>
+      <integer>-22</integer>
+      <key>Gdotaccent</key>
+      <integer>-22</integer>
+      <key>O</key>
+      <integer>-22</integer>
+      <key>Oacute</key>
+      <integer>-22</integer>
+      <key>Obreve</key>
+      <integer>-22</integer>
+      <key>Ocircumflex</key>
+      <integer>-22</integer>
+      <key>Odieresis</key>
+      <integer>-22</integer>
+      <key>Ograve</key>
+      <integer>-22</integer>
+      <key>Ohungarumlaut</key>
+      <integer>-22</integer>
+      <key>Omacron</key>
+      <integer>-22</integer>
+      <key>Oslash</key>
+      <integer>-22</integer>
+      <key>Otilde</key>
+      <integer>-22</integer>
+      <key>Q</key>
+      <integer>-22</integer>
       <key>a</key>
       <integer>-40</integer>
       <key>aacute</key>
@@ -3301,6 +3662,16 @@
       <integer>-40</integer>
       <key>gdotaccent</key>
       <integer>-40</integer>
+      <key>ibreve</key>
+      <integer>47</integer>
+      <key>icircumflex</key>
+      <integer>6</integer>
+      <key>idieresis</key>
+      <integer>28</integer>
+      <key>imacron</key>
+      <integer>38</integer>
+      <key>itilde</key>
+      <integer>28</integer>
       <key>o</key>
       <integer>-40</integer>
       <key>oacute</key>
@@ -3337,10 +3708,67 @@
       <integer>-40</integer>
       <key>scircumflex</key>
       <integer>-40</integer>
+      <key>uni0122</key>
+      <integer>-22</integer>
       <key>uni0123</key>
       <integer>-40</integer>
       <key>uni0219</key>
       <integer>-40</integer>
+    </dict>
+    <key>X</key>
+    <dict>
+      <key>C</key>
+      <integer>-22</integer>
+      <key>Cacute</key>
+      <integer>-22</integer>
+      <key>Ccaron</key>
+      <integer>-22</integer>
+      <key>Ccedilla</key>
+      <integer>-22</integer>
+      <key>Ccircumflex</key>
+      <integer>-22</integer>
+      <key>Cdotaccent</key>
+      <integer>-22</integer>
+      <key>G</key>
+      <integer>-22</integer>
+      <key>Gbreve</key>
+      <integer>-22</integer>
+      <key>Gcircumflex</key>
+      <integer>-22</integer>
+      <key>Gdotaccent</key>
+      <integer>-22</integer>
+      <key>O</key>
+      <integer>-22</integer>
+      <key>Oacute</key>
+      <integer>-22</integer>
+      <key>Obreve</key>
+      <integer>-22</integer>
+      <key>Ocircumflex</key>
+      <integer>-22</integer>
+      <key>Odieresis</key>
+      <integer>-22</integer>
+      <key>Ograve</key>
+      <integer>-22</integer>
+      <key>Ohungarumlaut</key>
+      <integer>-22</integer>
+      <key>Omacron</key>
+      <integer>-22</integer>
+      <key>Oslash</key>
+      <integer>-22</integer>
+      <key>Otilde</key>
+      <integer>-22</integer>
+      <key>Q</key>
+      <integer>-22</integer>
+      <key>ibreve</key>
+      <integer>40</integer>
+      <key>idieresis</key>
+      <integer>14</integer>
+      <key>imacron</key>
+      <integer>28</integer>
+      <key>itilde</key>
+      <integer>15</integer>
+      <key>uni0122</key>
+      <integer>-22</integer>
     </dict>
     <key>Y</key>
     <dict>
@@ -3364,6 +3792,48 @@
       <integer>-48</integer>
       <key>Atilde</key>
       <integer>-48</integer>
+      <key>C</key>
+      <integer>-22</integer>
+      <key>Cacute</key>
+      <integer>-22</integer>
+      <key>Ccaron</key>
+      <integer>-22</integer>
+      <key>Ccedilla</key>
+      <integer>-22</integer>
+      <key>Ccircumflex</key>
+      <integer>-22</integer>
+      <key>Cdotaccent</key>
+      <integer>-22</integer>
+      <key>G</key>
+      <integer>-22</integer>
+      <key>Gbreve</key>
+      <integer>-22</integer>
+      <key>Gcircumflex</key>
+      <integer>-22</integer>
+      <key>Gdotaccent</key>
+      <integer>-22</integer>
+      <key>O</key>
+      <integer>-22</integer>
+      <key>Oacute</key>
+      <integer>-22</integer>
+      <key>Obreve</key>
+      <integer>-22</integer>
+      <key>Ocircumflex</key>
+      <integer>-22</integer>
+      <key>Odieresis</key>
+      <integer>-22</integer>
+      <key>Ograve</key>
+      <integer>-22</integer>
+      <key>Ohungarumlaut</key>
+      <integer>-22</integer>
+      <key>Omacron</key>
+      <integer>-22</integer>
+      <key>Oslash</key>
+      <integer>-22</integer>
+      <key>Otilde</key>
+      <integer>-22</integer>
+      <key>Q</key>
+      <integer>-22</integer>
       <key>a</key>
       <integer>-40</integer>
       <key>aacute</key>
@@ -3426,6 +3896,14 @@
       <integer>-40</integer>
       <key>gdotaccent</key>
       <integer>-40</integer>
+      <key>ibreve</key>
+      <integer>51</integer>
+      <key>idieresis</key>
+      <integer>26</integer>
+      <key>imacron</key>
+      <integer>40</integer>
+      <key>itilde</key>
+      <integer>26</integer>
       <key>o</key>
       <integer>-40</integer>
       <key>oacute</key>
@@ -3462,6 +3940,8 @@
       <integer>-40</integer>
       <key>scircumflex</key>
       <integer>-40</integer>
+      <key>uni0122</key>
+      <integer>-22</integer>
       <key>uni0123</key>
       <integer>-40</integer>
       <key>uni0219</key>
@@ -3489,6 +3969,48 @@
       <integer>-48</integer>
       <key>Atilde</key>
       <integer>-48</integer>
+      <key>C</key>
+      <integer>-22</integer>
+      <key>Cacute</key>
+      <integer>-22</integer>
+      <key>Ccaron</key>
+      <integer>-22</integer>
+      <key>Ccedilla</key>
+      <integer>-22</integer>
+      <key>Ccircumflex</key>
+      <integer>-22</integer>
+      <key>Cdotaccent</key>
+      <integer>-22</integer>
+      <key>G</key>
+      <integer>-22</integer>
+      <key>Gbreve</key>
+      <integer>-22</integer>
+      <key>Gcircumflex</key>
+      <integer>-22</integer>
+      <key>Gdotaccent</key>
+      <integer>-22</integer>
+      <key>O</key>
+      <integer>-22</integer>
+      <key>Oacute</key>
+      <integer>-22</integer>
+      <key>Obreve</key>
+      <integer>-22</integer>
+      <key>Ocircumflex</key>
+      <integer>-22</integer>
+      <key>Odieresis</key>
+      <integer>-22</integer>
+      <key>Ograve</key>
+      <integer>-22</integer>
+      <key>Ohungarumlaut</key>
+      <integer>-22</integer>
+      <key>Omacron</key>
+      <integer>-22</integer>
+      <key>Oslash</key>
+      <integer>-22</integer>
+      <key>Otilde</key>
+      <integer>-22</integer>
+      <key>Q</key>
+      <integer>-22</integer>
       <key>a</key>
       <integer>-40</integer>
       <key>aacute</key>
@@ -3551,6 +4073,14 @@
       <integer>-40</integer>
       <key>gdotaccent</key>
       <integer>-40</integer>
+      <key>ibreve</key>
+      <integer>51</integer>
+      <key>idieresis</key>
+      <integer>26</integer>
+      <key>imacron</key>
+      <integer>40</integer>
+      <key>itilde</key>
+      <integer>26</integer>
       <key>o</key>
       <integer>-40</integer>
       <key>oacute</key>
@@ -3587,6 +4117,8 @@
       <integer>-40</integer>
       <key>scircumflex</key>
       <integer>-40</integer>
+      <key>uni0122</key>
+      <integer>-22</integer>
       <key>uni0123</key>
       <integer>-40</integer>
       <key>uni0219</key>
@@ -3614,6 +4146,48 @@
       <integer>-48</integer>
       <key>Atilde</key>
       <integer>-48</integer>
+      <key>C</key>
+      <integer>-22</integer>
+      <key>Cacute</key>
+      <integer>-22</integer>
+      <key>Ccaron</key>
+      <integer>-22</integer>
+      <key>Ccedilla</key>
+      <integer>-22</integer>
+      <key>Ccircumflex</key>
+      <integer>-22</integer>
+      <key>Cdotaccent</key>
+      <integer>-22</integer>
+      <key>G</key>
+      <integer>-22</integer>
+      <key>Gbreve</key>
+      <integer>-22</integer>
+      <key>Gcircumflex</key>
+      <integer>-22</integer>
+      <key>Gdotaccent</key>
+      <integer>-22</integer>
+      <key>O</key>
+      <integer>-22</integer>
+      <key>Oacute</key>
+      <integer>-22</integer>
+      <key>Obreve</key>
+      <integer>-22</integer>
+      <key>Ocircumflex</key>
+      <integer>-22</integer>
+      <key>Odieresis</key>
+      <integer>-22</integer>
+      <key>Ograve</key>
+      <integer>-22</integer>
+      <key>Ohungarumlaut</key>
+      <integer>-22</integer>
+      <key>Omacron</key>
+      <integer>-22</integer>
+      <key>Oslash</key>
+      <integer>-22</integer>
+      <key>Otilde</key>
+      <integer>-22</integer>
+      <key>Q</key>
+      <integer>-22</integer>
       <key>a</key>
       <integer>-40</integer>
       <key>aacute</key>
@@ -3676,6 +4250,14 @@
       <integer>-40</integer>
       <key>gdotaccent</key>
       <integer>-40</integer>
+      <key>ibreve</key>
+      <integer>51</integer>
+      <key>idieresis</key>
+      <integer>26</integer>
+      <key>imacron</key>
+      <integer>40</integer>
+      <key>itilde</key>
+      <integer>26</integer>
       <key>o</key>
       <integer>-40</integer>
       <key>oacute</key>
@@ -3712,6 +4294,8 @@
       <integer>-40</integer>
       <key>scircumflex</key>
       <integer>-40</integer>
+      <key>uni0122</key>
+      <integer>-22</integer>
       <key>uni0123</key>
       <integer>-40</integer>
       <key>uni0219</key>
@@ -3739,6 +4323,48 @@
       <integer>-48</integer>
       <key>Atilde</key>
       <integer>-48</integer>
+      <key>C</key>
+      <integer>-22</integer>
+      <key>Cacute</key>
+      <integer>-22</integer>
+      <key>Ccaron</key>
+      <integer>-22</integer>
+      <key>Ccedilla</key>
+      <integer>-22</integer>
+      <key>Ccircumflex</key>
+      <integer>-22</integer>
+      <key>Cdotaccent</key>
+      <integer>-22</integer>
+      <key>G</key>
+      <integer>-22</integer>
+      <key>Gbreve</key>
+      <integer>-22</integer>
+      <key>Gcircumflex</key>
+      <integer>-22</integer>
+      <key>Gdotaccent</key>
+      <integer>-22</integer>
+      <key>O</key>
+      <integer>-22</integer>
+      <key>Oacute</key>
+      <integer>-22</integer>
+      <key>Obreve</key>
+      <integer>-22</integer>
+      <key>Ocircumflex</key>
+      <integer>-22</integer>
+      <key>Odieresis</key>
+      <integer>-22</integer>
+      <key>Ograve</key>
+      <integer>-22</integer>
+      <key>Ohungarumlaut</key>
+      <integer>-22</integer>
+      <key>Omacron</key>
+      <integer>-22</integer>
+      <key>Oslash</key>
+      <integer>-22</integer>
+      <key>Otilde</key>
+      <integer>-22</integer>
+      <key>Q</key>
+      <integer>-22</integer>
       <key>a</key>
       <integer>-40</integer>
       <key>aacute</key>
@@ -3801,6 +4427,14 @@
       <integer>-40</integer>
       <key>gdotaccent</key>
       <integer>-40</integer>
+      <key>ibreve</key>
+      <integer>51</integer>
+      <key>idieresis</key>
+      <integer>26</integer>
+      <key>imacron</key>
+      <integer>40</integer>
+      <key>itilde</key>
+      <integer>26</integer>
       <key>o</key>
       <integer>-40</integer>
       <key>oacute</key>
@@ -3837,6 +4471,8 @@
       <integer>-40</integer>
       <key>scircumflex</key>
       <integer>-40</integer>
+      <key>uni0122</key>
+      <integer>-22</integer>
       <key>uni0123</key>
       <integer>-40</integer>
       <key>uni0219</key>
@@ -4020,6 +4656,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4029,6 +4667,40 @@
       <key>ydieresis</key>
       <integer>-14</integer>
     </dict>
+    <key>braceleft</key>
+    <dict>
+      <key>ibreve</key>
+      <integer>19</integer>
+      <key>idieresis</key>
+      <integer>4</integer>
+      <key>imacron</key>
+      <integer>7</integer>
+      <key>itilde</key>
+      <integer>4</integer>
+      <key>j</key>
+      <integer>46</integer>
+      <key>jcircumflex</key>
+      <integer>46</integer>
+      <key>uni0237</key>
+      <integer>46</integer>
+    </dict>
+    <key>bracketleft</key>
+    <dict>
+      <key>ibreve</key>
+      <integer>26</integer>
+      <key>idieresis</key>
+      <integer>10</integer>
+      <key>imacron</key>
+      <integer>14</integer>
+      <key>itilde</key>
+      <integer>10</integer>
+      <key>j</key>
+      <integer>46</integer>
+      <key>jcircumflex</key>
+      <integer>46</integer>
+      <key>uni0237</key>
+      <integer>46</integer>
+    </dict>
     <key>c</key>
     <dict>
       <key>v</key>
@@ -4036,6 +4708,8 @@
       <key>w</key>
       <integer>-14</integer>
       <key>wcircumflex</key>
+      <integer>-14</integer>
+      <key>x</key>
       <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
@@ -4054,6 +4728,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4070,6 +4746,8 @@
       <key>w</key>
       <integer>-14</integer>
       <key>wcircumflex</key>
+      <integer>-14</integer>
+      <key>x</key>
       <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
@@ -4088,6 +4766,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4105,6 +4785,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4121,6 +4803,8 @@
       <key>w</key>
       <integer>-14</integer>
       <key>wcircumflex</key>
+      <integer>-14</integer>
+      <key>x</key>
       <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
@@ -4160,6 +4844,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4176,6 +4862,8 @@
       <key>w</key>
       <integer>-14</integer>
       <key>wcircumflex</key>
+      <integer>-14</integer>
+      <key>x</key>
       <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
@@ -4194,6 +4882,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4210,6 +4900,8 @@
       <key>w</key>
       <integer>-14</integer>
       <key>wcircumflex</key>
+      <integer>-14</integer>
+      <key>x</key>
       <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
@@ -4228,6 +4920,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4244,6 +4938,8 @@
       <key>w</key>
       <integer>-14</integer>
       <key>wcircumflex</key>
+      <integer>-14</integer>
+      <key>x</key>
       <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
@@ -4262,6 +4958,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4278,6 +4976,8 @@
       <key>w</key>
       <integer>-14</integer>
       <key>wcircumflex</key>
+      <integer>-14</integer>
+      <key>x</key>
       <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
@@ -4296,6 +4996,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4312,6 +5014,8 @@
       <key>w</key>
       <integer>-14</integer>
       <key>wcircumflex</key>
+      <integer>-14</integer>
+      <key>x</key>
       <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
@@ -4330,6 +5034,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4346,6 +5052,8 @@
       <key>w</key>
       <integer>-14</integer>
       <key>wcircumflex</key>
+      <integer>-14</integer>
+      <key>x</key>
       <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
@@ -4364,6 +5072,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4373,12 +5083,29 @@
       <key>ydieresis</key>
       <integer>-14</integer>
     </dict>
+    <key>exclamdown</key>
+    <dict>
+      <key>j</key>
+      <integer>46</integer>
+      <key>jcircumflex</key>
+      <integer>46</integer>
+      <key>uni0237</key>
+      <integer>46</integer>
+    </dict>
     <key>f</key>
     <dict>
       <key>comma</key>
       <integer>-30</integer>
       <key>f</key>
       <integer>12</integer>
+      <key>ibreve</key>
+      <integer>50</integer>
+      <key>idieresis</key>
+      <integer>24</integer>
+      <key>imacron</key>
+      <integer>32</integer>
+      <key>itilde</key>
+      <integer>27</integer>
       <key>period</key>
       <integer>-30</integer>
       <key>t</key>
@@ -4392,6 +5119,47 @@
       <key>uni021B</key>
       <integer>10</integer>
     </dict>
+    <key>ibreve</key>
+    <dict>
+      <key>braceright</key>
+      <integer>19</integer>
+      <key>bracketright</key>
+      <integer>26</integer>
+      <key>parenright</key>
+      <integer>24</integer>
+    </dict>
+    <key>idieresis</key>
+    <dict>
+      <key>braceright</key>
+      <integer>4</integer>
+      <key>bracketright</key>
+      <integer>10</integer>
+    </dict>
+    <key>imacron</key>
+    <dict>
+      <key>braceright</key>
+      <integer>7</integer>
+      <key>bracketright</key>
+      <integer>14</integer>
+    </dict>
+    <key>iogonek</key>
+    <dict>
+      <key>j</key>
+      <integer>60</integer>
+      <key>jcircumflex</key>
+      <integer>60</integer>
+      <key>uni0237</key>
+      <integer>60</integer>
+    </dict>
+    <key>itilde</key>
+    <dict>
+      <key>braceright</key>
+      <integer>28</integer>
+      <key>bracketright</key>
+      <integer>35</integer>
+      <key>parenright</key>
+      <integer>27</integer>
+    </dict>
     <key>o</key>
     <dict>
       <key>v</key>
@@ -4399,6 +5167,8 @@
       <key>w</key>
       <integer>-14</integer>
       <key>wcircumflex</key>
+      <integer>-14</integer>
+      <key>x</key>
       <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
@@ -4417,6 +5187,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4433,6 +5205,8 @@
       <key>w</key>
       <integer>-14</integer>
       <key>wcircumflex</key>
+      <integer>-14</integer>
+      <key>x</key>
       <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
@@ -4451,6 +5225,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4467,6 +5243,8 @@
       <key>w</key>
       <integer>-14</integer>
       <key>wcircumflex</key>
+      <integer>-14</integer>
+      <key>x</key>
       <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
@@ -4485,6 +5263,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4501,6 +5281,8 @@
       <key>w</key>
       <integer>-14</integer>
       <key>wcircumflex</key>
+      <integer>-14</integer>
+      <key>x</key>
       <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
@@ -4519,6 +5301,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4535,6 +5319,8 @@
       <key>w</key>
       <integer>-14</integer>
       <key>wcircumflex</key>
+      <integer>-14</integer>
+      <key>x</key>
       <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
@@ -4553,6 +5339,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4570,6 +5358,8 @@
       <integer>-14</integer>
       <key>wcircumflex</key>
       <integer>-14</integer>
+      <key>x</key>
+      <integer>-14</integer>
       <key>y</key>
       <integer>-14</integer>
       <key>yacute</key>
@@ -4578,6 +5368,17 @@
       <integer>-14</integer>
       <key>ydieresis</key>
       <integer>-14</integer>
+    </dict>
+    <key>parenleft</key>
+    <dict>
+      <key>ibreve</key>
+      <integer>24</integer>
+      <key>j</key>
+      <integer>46</integer>
+      <key>jcircumflex</key>
+      <integer>46</integer>
+      <key>uni0237</key>
+      <integer>46</integer>
     </dict>
     <key>period</key>
     <dict>
@@ -4599,6 +5400,24 @@
       <integer>-28</integer>
       <key>ydieresis</key>
       <integer>-28</integer>
+    </dict>
+    <key>q</key>
+    <dict>
+      <key>j</key>
+      <integer>43</integer>
+      <key>jcircumflex</key>
+      <integer>43</integer>
+      <key>uni0237</key>
+      <integer>43</integer>
+    </dict>
+    <key>questiondown</key>
+    <dict>
+      <key>j</key>
+      <integer>46</integer>
+      <key>jcircumflex</key>
+      <integer>46</integer>
+      <key>uni0237</key>
+      <integer>46</integer>
     </dict>
     <key>quotedbl</key>
     <dict>
@@ -5495,6 +6314,16 @@
       <integer>-40</integer>
       <key>gdotaccent</key>
       <integer>-40</integer>
+      <key>ibreve</key>
+      <integer>34</integer>
+      <key>icircumflex</key>
+      <integer>33</integer>
+      <key>idieresis</key>
+      <integer>28</integer>
+      <key>imacron</key>
+      <integer>28</integer>
+      <key>itilde</key>
+      <integer>46</integer>
       <key>m</key>
       <integer>-29</integer>
       <key>n</key>
@@ -5695,6 +6524,16 @@
       <integer>-40</integer>
       <key>gdotaccent</key>
       <integer>-40</integer>
+      <key>ibreve</key>
+      <integer>34</integer>
+      <key>icircumflex</key>
+      <integer>33</integer>
+      <key>idieresis</key>
+      <integer>28</integer>
+      <key>imacron</key>
+      <integer>28</integer>
+      <key>itilde</key>
+      <integer>46</integer>
       <key>m</key>
       <integer>-29</integer>
       <key>n</key>
@@ -5808,6 +6647,15 @@
       <integer>12</integer>
       <key>uni021B</key>
       <integer>12</integer>
+    </dict>
+    <key>uogonek</key>
+    <dict>
+      <key>j</key>
+      <integer>29</integer>
+      <key>jcircumflex</key>
+      <integer>29</integer>
+      <key>uni0237</key>
+      <integer>29</integer>
     </dict>
     <key>v</key>
     <dict>
@@ -6073,6 +6921,91 @@
       <integer>-15</integer>
       <key>period</key>
       <integer>-48</integer>
+      <key>uni0123</key>
+      <integer>-15</integer>
+    </dict>
+    <key>x</key>
+    <dict>
+      <key>a</key>
+      <integer>-15</integer>
+      <key>aacute</key>
+      <integer>-15</integer>
+      <key>abreve</key>
+      <integer>-15</integer>
+      <key>acircumflex</key>
+      <integer>-15</integer>
+      <key>adieresis</key>
+      <integer>-15</integer>
+      <key>agrave</key>
+      <integer>-15</integer>
+      <key>amacron</key>
+      <integer>-15</integer>
+      <key>aogonek</key>
+      <integer>-15</integer>
+      <key>aring</key>
+      <integer>-15</integer>
+      <key>atilde</key>
+      <integer>-15</integer>
+      <key>c</key>
+      <integer>-15</integer>
+      <key>cacute</key>
+      <integer>-15</integer>
+      <key>ccaron</key>
+      <integer>-15</integer>
+      <key>ccedilla</key>
+      <integer>-15</integer>
+      <key>ccircumflex</key>
+      <integer>-15</integer>
+      <key>cdotaccent</key>
+      <integer>-15</integer>
+      <key>e</key>
+      <integer>-15</integer>
+      <key>eacute</key>
+      <integer>-15</integer>
+      <key>ebreve</key>
+      <integer>-15</integer>
+      <key>ecaron</key>
+      <integer>-15</integer>
+      <key>ecircumflex</key>
+      <integer>-15</integer>
+      <key>edieresis</key>
+      <integer>-15</integer>
+      <key>edotaccent</key>
+      <integer>-15</integer>
+      <key>egrave</key>
+      <integer>-15</integer>
+      <key>emacron</key>
+      <integer>-15</integer>
+      <key>eogonek</key>
+      <integer>-15</integer>
+      <key>g</key>
+      <integer>-15</integer>
+      <key>gbreve</key>
+      <integer>-15</integer>
+      <key>gcircumflex</key>
+      <integer>-15</integer>
+      <key>gdotaccent</key>
+      <integer>-15</integer>
+      <key>o</key>
+      <integer>-15</integer>
+      <key>oacute</key>
+      <integer>-15</integer>
+      <key>obreve</key>
+      <integer>-15</integer>
+      <key>ocircumflex</key>
+      <integer>-15</integer>
+      <key>odieresis</key>
+      <integer>-15</integer>
+      <key>ograve</key>
+      <integer>-15</integer>
+      <key>ohungarumlaut</key>
+      <integer>-15</integer>
+      <key>omacron</key>
+      <integer>-15</integer>
+      <key>oslash</key>
+      <integer>-15</integer>
+      <key>otilde</key>
+      <integer>-15</integer>
       <key>uni0123</key>
       <integer>-15</integer>
     </dict>

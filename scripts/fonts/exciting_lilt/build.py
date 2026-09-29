@@ -121,6 +121,45 @@ def name(ch):
     return agl.UV2AGL.get(ord(ch), f"uni{ord(ch):04X}")
 
 
+# @ref LLP 0159#lilt-v9-colon-fences-j-and-mathematics — one fence height for ( [ {
+# v8 drew the parentheses 1,050 units tall (−207…843) and the brackets and
+# braces 1,004–1,006 (−183…821), 81–103 units above the ascender. All three now
+# span the same −190…770: 30 units above the 740 ascender, 15 above the 205
+# descender. Each keeps its own construction, advance and stroke weights.
+FENCE_TOP, FENCE_BOTTOM = 770, -190
+
+
+def paren(top, bottom):
+    """A crescent with v8's 119-unit waist and 81 × 44 end cuts at any height."""
+    c, k = (top+bottom)/2, (top-bottom)/1050
+    return shape(f'M320 {top-44} C201 {top-44-145*k} 150 {c+191*k} 150 {c} '
+                 f'C150 {c-191*k} 201 {bottom+44+145*k} 320 {bottom+44} '
+                 f'L239 {bottom} C88 {bottom+160*k} 31 {c-202*k} 31 {c} '
+                 f'C31 {c+202*k} 88 {top-160*k} 239 {top} Z')
+
+
+def bracket(top, bottom):
+    """A 105-unit stem with 80-unit arms reaching 241 units."""
+    return polygon((79,bottom),(79,top),(320,top),(320,top-80),(184,top-80),
+                   (184,bottom+80),(320,bottom+80),(320,bottom))
+
+
+def brace(top, bottom):
+    """v8's brace curves and point; only the straight runs change length."""
+    c = (top+bottom)/2
+    return shape(f'M365 {top} L365 {top-82} L322 {top-82} C272 {top-82} 248 {top-108} 248 {top-164} '
+                 f'L248 {c+158} C248 {c+73} 216 {c+23} 155 {c} C216 {c-23} 248 {c-73} 248 {c-158} '
+                 f'L248 {bottom+164} C248 {bottom+108} 272 {bottom+82} 322 {bottom+82} L365 {bottom+82} '
+                 f'L365 {bottom} L305 {bottom} C198 {bottom} 140 {bottom+57} 140 {bottom+165} '
+                 f'L140 {c-158} C140 {c-79} 111 {c-43} 43 {c-41} L43 {c+41} C111 {c+43} 140 {c+79} 140 {c+158} '
+                 f'L140 {top-165} C140 {top-57} 198 {top} 305 {top} Z')
+
+
+def clock_colon():
+    """v8's colon, centred on the figures (358); calt sets it between digits."""
+    return union(oval(78,130,134,130), oval(78,456,134,130))
+
+
 def draw_alphabet():
     drawings = {}
     def put(ch, width, *parts):
@@ -330,13 +369,26 @@ def draw_alphabet():
     for char,cuts in curved.items():
         width,path=drawings[char]
         drawings[char]=(width,union(flare(path,cuts)))
+    # @ref LLP 0159#lilt-v9-colon-fences-j-and-mathematics — j's stem on i's sidebearing
+    # v7 gave j n's right side but left its stem 101 units from the origin
+    # where i and n measure 55, so "Enjoy", "Fiji" and "Project" opened a gap
+    # before every j. The finished drawing moves 46 units left with its
+    # advance; the hook tucks under the previous letter, and the few
+    # descenders and fences it would meet are kerned in make_ufo.
+    width,path=drawings['j']
+    drawings['j']=(width-46,moved(path,dx=-46))
 
     # Original punctuation, mathematics, currency and utility marks.
     put('.', 276, oval(67,-7,142,139))
     # @ref LLP 0159#lilt-v5-curved-ends-punctuation-and-capital-rhythm — comma and quotes share the round dot
     comma=union(oval(67,-7,142,139),shape('M209 62 C209 -30 175 -105 96 -150 L64 -112 C112 -76 133 -40 136 0 Z'))
     put(',', 276, flare(comma,[((96,-150),(64,-112),4,2)],radius=6,crown=2))
-    put(':', 290, oval(78,130,134,130), oval(78,456,134,130))
+    # @ref LLP 0159#lilt-v9-colon-fences-j-and-mathematics — a text colon beside the clock's
+    # v8's only colon was centred on the figures, so "Error:" floated 137 units
+    # above the period and semicolon beside it. The text colon takes the
+    # period's dot on the baseline and the semicolon's upper dot, on the
+    # semicolon's 290 advance; clock_colon() keeps v8's outline for times.
+    put(':', 290, oval(74,-7,142,139), oval(78,406,134,130))
     put(';', 290, moved(drawings[','][1],7,0), oval(78,406,134,130))
     put('!', 298, oval(78,-7,142,139), polygon((74,716),(224,716),(204,228),(95,228)))
     put('?', 558, flare(shape('M28 569 C73 674 161 729 287 729 C438 729 533 650 533 526 C533 430 477 377 401 328 C338 288 316 264 316 214 L316 199 L203 199 L203 225 C203 311 237 348 310 397 C369 437 404 468 404 522 C404 590 359 632 285 632 C214 632 165 598 135 530 Z'),[((135,530),(28,569),5,9)]), oval(190,-7,140,139))
@@ -344,20 +396,27 @@ def draw_alphabet():
     put('–', 650, rect(39,263,572,83))
     put('—', 1000, rect(39,263,922,83))
     put('_', 550, rect(0,-127,550,84))
+    # @ref LLP 0159#lilt-v9-colon-fences-j-and-mathematics — one mathematical axis at 314
+    # v8's operators sat on four centres: + = 314, < > 322, ÷ 343.5 and × 347.
+    # SF, Inter and Helvetica Neue put every operator on one axis at or below
+    # the hyphen (0.36–0.43 of the figure height); Lilt's hyphen centre is 308
+    # and + = already sit at 314 (0.44), so the other operators come down to
+    # them. The new minus is the plus bar. ± fits the plus's 58…570 box.
     put('+', 652, rect(70,269,512,90), rect(280,58,93,512))
-    put('±', 652, moved(drawings['+'][1],0,119),rect(70,0,512,87))
+    put('−', 652, rect(70,269,512,90))
+    put('±', 652, rect(70,354,512,90), rect(280,228,93,342), rect(70,58,512,87))
     put('=', 652, rect(70,170,512,86), rect(70,372,512,86))
-    put('×', 652, polygon((113,73),(51,139),(258,348),(51,555),(117,621),(326,414),(534,621),(600,555),(392,348),(600,139),(534,73),(326,281)))
-    put('÷', 652, rect(70,300,512,87), oval(264,500,125,120), oval(264,67,125,120))
+    put('×', 652, moved(polygon((113,73),(51,139),(258,348),(51,555),(117,621),(326,414),(534,621),(600,555),(392,348),(600,139),(534,73),(326,281)),dy=-33))
+    put('÷', 652, rect(70,270,512,87), oval(264,470,125,120), oval(264,37,125,120))
     put('/', 434, polygon((1,-108),(106,-108),(433,763),(328,763)))
     copy('\\','/',dx=434,sx=-1)
-    put('(', 357, shape('M320 799 C201 654 150 509 150 318 C150 127 201 -18 320 -163 L239 -207 C88 -47 31 116 31 318 C31 520 88 683 239 843 Z'))
+    put('(', 357, paren(FENCE_TOP,FENCE_BOTTOM))
     copy(')','(',dx=357,sx=-1)
-    put('[', 357, polygon((79,-183),(79,821),(320,821),(320,741),(184,741),(184,-103),(320,-103),(320,-183)))
+    put('[', 357, bracket(FENCE_TOP,FENCE_BOTTOM))
     copy(']','[',dx=357,sx=-1)
-    put('{', 409, shape('M365 821 L365 739 L322 739 C272 739 248 713 248 657 L248 476 C248 391 216 341 155 318 C216 295 248 245 248 160 L248 -21 C248 -77 272 -103 322 -103 L365 -103 L365 -185 L305 -185 C198 -185 140 -128 140 -20 L140 160 C140 239 111 275 43 277 L43 359 C111 361 140 397 140 476 L140 656 C140 764 198 821 305 821 Z'))
+    put('{', 409, brace(FENCE_TOP,FENCE_BOTTOM))
     copy('}','{',dx=409,sx=-1)
-    put('<', 652, polygon((580,619),(580,510),(193,322),(580,133),(580,24),(71,278),(71,366)))
+    put('<', 652, moved(polygon((580,619),(580,510),(193,322),(580,133),(580,24),(71,278),(71,366)),dy=-8))
     copy('>','<',dx=652,sx=-1)
     put('|', 300, rect(101,-190,98,995))
     put('¦', 300, rect(101,-190,98,415),rect(101,391,98,414))
@@ -464,9 +523,9 @@ def draw_alphabet():
     put('Ł',585,drawings['L'][1],polygon((0,253),(335,478),(335,382),(0,157)))
     put('ł',317,drawings['l'][1],polygon((-16,269),(284,471),(284,376),(-16,174)))
     put('ı',232,stem(52,0,548,126))
-    put('ȷ',278,minus(drawings['j'][1],rect(-100,600,600,300)))
+    put('ȷ',232,minus(drawings['j'][1],rect(-100,600,600,300)))
     put('Ĳ',916,drawings['I'][1],moved(drawings['J'][1],361))
-    put('ĳ',510,drawings['i'][1],moved(drawings['j'][1],232))
+    put('ĳ',464,drawings['i'][1],moved(drawings['j'][1],232))
     # Clear the whole flared crossbar when deriving long s, including its crown.
     put('ſ',390,minus(drawings['f'][1],rect(212,440,220,130)))
     for ch, src in [('¹','1'),('²','2'),('³','3'),('ª','a'),('º','o')]:
@@ -553,7 +612,7 @@ def make_ufo():
     info.familyName, info.styleName = 'Exciting Lilt', 'Bold'
     info.unitsPerEm, info.ascender, info.descender = 1000, 1000, -260
     info.capHeight, info.xHeight = 716, 548
-    info.versionMajor, info.versionMinor = 0, 8
+    info.versionMajor, info.versionMinor = 0, 9
     info.copyright = 'Copyright (c) 2026 Charlie Cheever. Original drawing for Expose.'
     info.openTypeNameLicense = (ROOT/'LICENSE').read_text().strip()
     info.openTypeNameDesigner = 'Expose / Codex'
@@ -592,6 +651,9 @@ def make_ufo():
         g.anchors = [Anchor(115 if ch=='l' else width/2,top,'top'),Anchor(width/2,6 if ch=='T' else 0,'bottom'),Anchor(ogonek_x,ogonek_y,'ogonek')]
     for ch, width in [(' ',280),('\u00a0',280),('\u2002',500),('\u2003',1000),('\u2009',180),('\u202f',180),('\u2007',651)]:
         g=f.newGlyph(name(ch));g.unicodes=[ord(ch)];g.width=width
+    # The clock colon is unencoded; calt chooses it between two figures.
+    g=f.newGlyph('colon.fig');g.width=290
+    clock_colon().draw(g.getPen())
     g=f.newGlyph('.notdef');g.width=651
     minus(rect(60,0,531,716),rect(139,79,373,558)).draw(g.getPen())
     for ch, p in mark_drawings().items():
@@ -675,18 +737,64 @@ def make_ufo():
     # air in off, little, Getting, Battery and left than a generic sidebearing.
     pairs('f','f',12);pairs('f','t',10)
     pairs('t','f',10);pairs('t','t',12)
+    # @ref LLP 0159#lilt-v9-colon-fences-j-and-mathematics — the kerning classes' missing mirrors
+    # O Q C G were kerned before V W X Y but not after them, so YOYO and
+    # YOUR VOLUME alternated tight and loose; the mirror takes the same -22.
+    # D's bowl leaves the same space as O's against A V W X Y (unkerned, 116
+    # area units for both in review_v9), so D, Ð, Đ and Ď join O's right side.
+    # Unkerned, x beside o c e measures within 1.2% of v's space, so it takes
+    # v's pairs.
+    pairs('VWXY','CGOQ',-22);pairs('D','AVWXY',-22)
+    pairs('bcdeop','x',-14);pairs('x','acego',-15)
+    # j's hook now reaches 70 units left of its origin. After an opening fence
+    # or ¡ ¿ it keeps v8's place (+46 undoes the move). Beside q's stem and Q's
+    # tail, and below an ogonek, it clears the ink by 10 units; the ogonek
+    # pairs also mend v8's Lithuanian "įjungti" (overlapped by 4) and
+    # "naujųjų". g already clears it by 38 and a second j by 6.
+    pairs('([{¡¿','jĵȷ',46);pairs('q','jĵȷ',43);pairs('Q','jĵȷ',22)
+    # Class inheritance folds accented letters into their bases, so pairs that
+    # belong to one accented form are kept exactly. Their left side still
+    # inherits: Ţ Ť Ț Ŧ Ý Ŷ Ÿ Ŵ follow T Y W.
+    exact={}
+    def exact_pairs(left,right,value):
+        for l in left:
+            for r in right:
+                if name(l) in f and name(r) in f: exact[(name(l),name(r))]=value
+    exact_pairs('į','jĵȷ',60);exact_pairs('Į','jĵȷ',34);exact_pairs('ų','jĵȷ',29)
+    # The marks of ī ĩ î ï ĭ are wider than i and met the arms of T V W X Y
+    # and the hooks of F f (Latvian "Tīkls" overlapped by 18 units). Each pair
+    # opens just enough for a 10-unit ink gap in unhinted FreeType at 1 px per
+    # unit; pairs that already clear it are left alone.
+    for left, values in {'T':(28,46,34,33,28),'V':(41,30,50,3,30),'W':(38,28,47,6,28),
+                         'X':(28,15,40,0,14),'Y':(40,26,51,0,26),'F':(18,35,24,23,18),
+                         'f':(32,27,50,0,24)}.items():
+        for right, value in zip('īĩĭîï', values):
+            if value: exact_pairs(left, right, value)
+    # The shorter fences' arms and ends now reach the height of those marks
+    # (v8's arms sat above them), so [ī ī] and ĩ) touched or overlapped. Beside
+    # each fence the narrow accented i opens to the same 10-unit gap.
+    for mark, values in {'ĩ':(27,35,28,0,10,4),'ĭ':(24,26,19,24,26,19),
+                         'ī':(0,14,7,0,14,7),'ï':(0,10,4,0,10,4)}.items():
+        for fence, value in zip(')]}([{', values):
+            if value: exact_pairs(mark, fence, value) if fence in ')]}' else exact_pairs(fence, mark, value)
     # Left and right class inheritance across all composed Latin letters.
     inherited={name(ch):name(base) for ch,base,mark in compositions}
-    inherited.update({name('Ø'):'O',name('ø'):'o',name('Ł'):'L',name('ł'):'l',name('Đ'):'D',name('đ'):'d',
+    inherited.update({name('Ø'):'O',name('ø'):'o',name('Ð'):'D',name('Ł'):'L',name('ł'):'l',name('Đ'):'D',name('đ'):'d',
                       name('Ħ'):'H',name('ħ'):'h',name('Ŧ'):'T',name('ŧ'):'t',name('Ŀ'):'L',name('ŀ'):'l',
                       name('Ŋ'):'N',name('ŋ'):'n',name('ĸ'):'k',name('ŉ'):'n'})
     for a in f.keys():
         for b in f.keys():
             key=(inherited.get(a,a),inherited.get(b,b))
-            if key in kern: f.kerning[(a,b)]=kern[key]
+            if (a,b) in exact: f.kerning[(a,b)]=exact[(a,b)]
+            elif (key[0],b) in exact: f.kerning[(a,b)]=exact[(key[0],b)]
+            elif key in kern: f.kerning[(a,b)]=kern[key]
     # ccmp removes dots before above marks; precomposed glyphs use the same source.
     above=' '.join(name(c) for c in mark_drawings() if ord(c) not in (0x326,0x327,0x328))
-    f.features.text=f'languagesystem DFLT dflt;\nlanguagesystem latn dflt;\n@Above = [{above}];\nfeature ccmp {{ sub i\' @Above by dotlessi; sub j\' @Above by uni0237; }} ccmp;\n'
+    figures=' '.join(name(c) for c in '0123456789')
+    # @ref LLP 0159#lilt-v9-colon-fences-j-and-mathematics — times take the centred colon
+    f.features.text=(f'languagesystem DFLT dflt;\nlanguagesystem latn dflt;\n@Above = [{above}];\n@Figures = [{figures}];\n'
+                     f'feature ccmp {{ sub i\' @Above by dotlessi; sub j\' @Above by uni0237; }} ccmp;\n'
+                     f'feature calt {{ sub @Figures colon\' @Figures by colon.fig; }} calt;\n')
     f.glyphOrder=['.notdef']+sorted(n for n in f.keys() if n!='.notdef')
     return f, compositions
 
@@ -719,12 +827,12 @@ def build(out):
         font=compiler(compiled_source,removeOverlaps=True,overlapsBackend='pathops',useProductionNames=False)
         font['head'].created=font['head'].modified=EPOCH
         font.recalcTimestamp=False
-        font['name'].setName('Version 0.008',5,3,1,0x409)
+        font['name'].setName('Version 0.009',5,3,1,0x409)
         path=out/f'ExcitingLilt-Bold.{ext}'
         font.save(path);paths.append(path)
     web=TTFont(paths[0],recalcTimestamp=False);web.flavor='woff2'
     web.save(out/'ExcitingLilt-Bold.woff2');paths.append(out/'ExcitingLilt-Bold.woff2')
-    report={'family':'Exciting Lilt','style':'Bold','version':'0.008',
+    report={'family':'Exciting Lilt','style':'Bold','version':'0.009',
             'glyphs':len(TTFont(paths[0]).getGlyphOrder()),'source_glyphs':len(f),
             'mapped_characters':sum(len(g.unicodes) for g in f),
             'kerning_pairs':len(f.kerning),'compositions':compositions,

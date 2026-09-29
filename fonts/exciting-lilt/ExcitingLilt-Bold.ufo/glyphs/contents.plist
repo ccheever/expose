@@ -316,6 +316,8 @@
     <string>cent.glif</string>
     <key>colon</key>
     <string>colon.glif</string>
+    <key>colon.fig</key>
+    <string>colon.fig.glif</string>
     <key>comma</key>
     <string>comma.glif</string>
     <key>copyright</key>
@@ -462,6 +464,8 @@
     <string>m.glif</string>
     <key>macron</key>
     <string>macron.glif</string>
+    <key>minus</key>
+    <string>minus.glif</string>
     <key>mu</key>
     <string>mu.glif</string>
     <key>multiply</key>

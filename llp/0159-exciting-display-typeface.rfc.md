@@ -5,7 +5,7 @@
 **Systems:** Typography, System UI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-05
-**Revised:** 2026-09-26
+**Revised:** 2026-09-29
 **Related:** LLP 0006, LLP 0016, LLP 0092, LLP 0093, LLP 0094, LLP 0158, LLP 0160, LLP 0164
 
 > **2026-08-12:** Construction method decided — **hybrid: parametric
@@ -95,13 +95,18 @@ better than distributing a little of it into every label in the system.
   round-flat pairs. The air is sized for the 17px floor; display sizes claw
   it back with a size-dependent tracking rule in the renderer (0 through
   24px, −0.03 em from 64px up; v13, LLP 0164) rather than by re-spacing the
-  font.
+  font. The rule is keyed to the logical text size, like Exposure Sans's
+  optical size, so a label tracks the same at 1x and 3x (v16).
 - **A two-story `a`.** Chicago's most characterful lowercase letter, and at
   this weight the only way `an` and `on` stay distinct at the floor size. The
   v2 single-story `a` was `o` with a straight wall (2 of 66 pixels apart at
   17px); v13 draws a real low-bowl `a` with a lighter hood.
 - **A usable size floor.** Chicago's counters close up when scaled down.
-  Exciting is specified from 17px and is not to be used below it.
+  Exciting is specified from 17px and is not to be used below it. The floor
+  is 17 **logical** pixels, about 51 device pixels on the target phones. Its
+  counter gate renders 17 device pixels, the 1x worst case, with the
+  product's vertical fitting on (v16); weight that only served unfitted 1x
+  rendering is not worth its cost at the sizes the phone shows.
 
 ### What to reject
 
@@ -115,26 +120,34 @@ better than distributing a little of it into every label in the system.
 
 Display faces want the opposite vertical strategy from text faces. Where
 Exposure Sans lowers its x-height to 0.527 for calm (LLP 0092), Exciting runs a
-**high x-height (~0.56–0.58)** with **short ascenders**, because it sets short
-strings at large sizes where filling the box is the point and word-shape
-legibility across paragraphs is irrelevant.
+**high x-height** (0.59 of the design em, frozen by the tournament) with **short
+ascenders** (0.80 since v16), because it sets short strings at large sizes
+where filling the box is the point and word-shape legibility across paragraphs
+is irrelevant.
 
-**Cap height matches Exposure Sans at 0.7275**, so the two faces can sit in the
-same layout — a title in Exciting above a body in Exposure Sans — without
-optical misalignment.
+**Cap height matches its partner Exposure Sans**, so the two faces can sit in
+the same layout — a title in Exciting above a body in Exposure Sans — without
+optical misalignment. The partner is **Exposure Sans Original 08**, with caps
+at 710/1000. Exciting was drawn to Inter's 0.7275, which no product face still
+has (V2 is 716), so since v16 the whole frozen design is scaled by 0.71/0.7275
+at the unit boundary: the caps land on 710 and every tournament proportion is
+unchanged.
 
 ### Scope
 
 Deliberately small, and this is the main lever on whether it ever ships:
 
 - **Latin only** at launch. Uppercase, lowercase, digits, common punctuation,
-  currency, arrows. Roughly 200 glyphs.
+  currency, arrows. Roughly 200 glyphs at first; v16 completes Latin-1 and
+  Latin Extended-A ({{CHARS}} characters), because a localized critical alert
+  that falls back to another font mid-word looks broken.
 - **One weight** to start. A second, heavier weight if the first proves useful.
 - **No italic.** A display face used in short strings does not need one.
 - **No variable axes** initially.
 - **Digits are first-class.** The lock-screen clock is the most likely home for
   this face, so tabular figures and a vertically centered colon are launch
-  requirements, not refinements.
+  requirements, not refinements. Since v16 the centred colon is chosen by
+  context between figures, and running text keeps a baseline colon.
 
 ### Where it is used
 
@@ -243,6 +256,37 @@ typographic personality in the system, which is what allows Exposure Sans
 LLP 0160.
 
 
+## Exciting v16
+
+**Owner-requested revision, 2026-09-29.** A whole-font review (as a set, in
+common words and sentences, glyph by glyph, beside Exposure Sans, and against
+this brief) found the Chicago-inspired drawing sound and its remaining faults
+mostly outside the drawing. The owner named Exposure Sans Original 08 as the
+partner, approved a 0.80 ascender and asked for the review's changes. V16
+(`Version 0.160`, now named **Exciting Black**) keeps every frozen knob:
+
+- **Spacing:** `f`, `j`, `k`, `K`, `J` and `A` hid 24–80 units of body slack;
+  `j` is spaced by its stem with its foot hanging left, and missing kerning
+  families (`k`/`K` with rounds, `f`, `A` before `v w y`, `FA`, `Ly`, `R`
+  before diagonals) are added.
+- **Punctuation:** one dot size; a baseline text colon with the clock colon
+  chosen by context between figures; `¡ ¿` hang below the baseline; one dash
+  system with capital-height forms between capitals and figures; one maths
+  axis, weight and width; fences on one height; `· ‹ › ‚ „ ±` and the thin,
+  narrow, figure and hair spaces.
+- **Colour:** `%` at figure weight; heavier `© ® ° #`; `e`, `a`, `B` and `8`
+  drawn nearer the weight of `o` and `n` under the logical 17px floor above.
+- **Construction:** `M` stands on the baseline, `Q` has a straight tail, `Æ`
+  has a counter, `&` overshoots, `3` tops at the round height, `Z` loses its
+  spurs, `4` and `7` fill the clock cell, and `J j t` turn with an inside radius.
+- **Coverage:** Latin Extended-A and Romanian comma-below letters.
+
+The rationale, measurements and verification are in `fonts/exciting/decisions.md`
+and [LLP 0164](./0164-exciting-build-runbook.plan.md#v16-spacing-punctuation-colour-and-coverage);
+the binary is `fonts/exciting/handoff/Exciting-Black-v16.ttf`, beside the
+preserved v15. The designer checkpoint, the bitmap strike, capital-height
+accent variants and hinting remain open.
+
 ## Alternate concept: Exciting Lilt
 
 **Owner-directed study, 2026-09-14.** The owner asked for a new font from scratch
@@ -266,7 +310,9 @@ little space and quieter swelling to repeated `f/t` crossbars and redraws
 the congested joins of `@/§`. V7 puts the stem letters on `n`'s rhythm,
 fills out `e` and completes Latin Extended-A. V8 fixes `A`'s punctuation
 kerning, gives `%` the figures' colour and finishes the guillemets and
-asterisk (see the versioned reviews below).
+asterisk. V9 gives text a baseline colon beside the clock's centred one,
+puts the fences on one height, spaces `j` like `i`, sets the operators on one
+axis and completes one-sided kerning classes (see the versioned reviews below).
 A two-storey `a`, distinct `I/l/1`, and open-top `4` retain ordinary reading cues.
 
 The original coordinate source is
@@ -277,7 +323,7 @@ build. This independent construction is the scope of the fresh study, not a
 retroactive change to LLP 0164's skeleton pipeline. It uses the repository MIT
 license. The editable UFO and TTF/OTF/WOFF2 files are reproducible outputs.
 
-The prototype has one Bold weight, 363 mapped characters, 364 glyphs, and 3,029
+The prototype has one Bold weight, 364 mapped characters, 366 glyphs, and 3,467
 kerning pairs, including accent inheritance. Cap height is **716/1000**, aligned
 with the current V2 counterpart rather than the older 727.5/1000 target above;
 x-height is **548/1000**. Line metrics are +1000/−260, with Windows clearance
@@ -285,11 +331,25 @@ x-height is **548/1000**. Line metrics are +1000/−260, with Windows clearance
 above still governs. Start with native kerning and **zero tracking**; the older
 Exciting's display tracking was fitted to a different spacing design.
 
-Every digit advances 651 units, the centred colon advances 290, and all 1,440
-`HH:MM` times shape to 2,894 units. Canonical Latin compositions, combining marks,
-and dot removal are supported; Romanian comma accents, Latvian forms, and
-Czech/Slovak side carons receive explicit drawings. Coverage remains selected
-Latin, not a claim of full localization or non-Latin support.
+Every digit advances 651 units; between two figures a contextual alternate sets
+the colon centred on them, 290 units wide, and all 1,440 `HH:MM` times shape to
+2,894 units. Text keeps a baseline colon of the same advance. Canonical Latin
+compositions, combining marks, and dot removal are supported; Romanian comma
+accents, Latvian forms, and Czech/Slovak side carons receive explicit drawings.
+Coverage remains selected Latin, not a claim of full localization or non-Latin
+support.
+
+### Coverage and whole-string fallback
+
+**Policy, 2026-09-29.** Lilt's use sites — alerts and failure states, boot and
+recovery, onboarding, the lock-screen clock and a dialog's single primary
+action — set a string in Lilt only when Lilt covers every character in it.
+Otherwise the whole string is set in Exposure Sans at a heavier weight, as
+LLP 0006 already specifies for the display role while Exciting does not exist.
+Per-glyph fallback would switch faces mid-word: Vietnamese “Chào mừng” has `à`
+in Lilt but not `ừ`, and a Greek or Cyrillic alert would set its letters in one
+face and its figures and punctuation in another. The decision is per string,
+not per glyph, and belongs to the text stack that chooses the display face.
 
 Validation covers format loading, coverage, line clearance, normalization,
 kerning, clocks, contour integrity, and byte-identical rebuilding. The shared
@@ -309,7 +369,7 @@ hinting remain production questions. The existing Exciting v15 is preserved.
 ## Lilt v2 drawing review
 
 This section records the preserved **0.002** drawing. Later revisions are
-documented below; the current candidate is **0.006**.
+documented below; the current candidate is **0.009**.
 
 **Owner-directed revision, 2026-09-14.** The owner's review of Lilt v1 found
 the clock figures, spacing, and several individual letters successful, but
@@ -700,6 +760,9 @@ production hinting remain open.
 
 ## Lilt v7 stem spacing, e, f and coverage
 
+**Historical revision:** the complete source, UFO, binaries and evidence are
+preserved under [`versions/v7/`](../fonts/exciting-lilt/versions/v7/README.md).
+
 **Owner-requested candidate, 2026-09-26.** After reviewing Lilt v6 and
 Exposure Sans Original 05 together — as sets, glyph by glyph and in common
 usage — the owner asked for another drawing of each while preserving the
@@ -775,6 +838,9 @@ production hinting remain open.
 
 ## Lilt v8 punctuation, percent and guillemets
 
+**Historical revision:** the complete source, UFO, binaries and evidence are
+preserved under [`versions/v8/`](../fonts/exciting-lilt/versions/v8/README.md).
+
 **Owner-requested candidate, 2026-09-26.** The owner asked for another
 review of Lilt v7 and Exposure Sans Original 06 — as sets, glyph by glyph
 and in common usage — and a new version of each, keeping the current ones.
@@ -830,6 +896,101 @@ is unchanged at 65 PASS, three WARN and the pinned-tool-version FAIL. The
 source snapshot, hash manifest and a tested rebuild; `review_v7.py` targets
 it and reproduces its six artifacts byte for byte, now that its symbol table
 replays the recorded order instead of a hash-seeded set order.
+
+These comparisons use HarfBuzz/FreeType and the shipping rasterizer; none is
+a running-device screenshot. **17px remains a display floor**, not a text-role
+approval. This candidate does not select the product font or accept this
+Draft RFC. Owner comparison, physical-device and native-language review, and
+production hinting remain open.
+
+## Lilt v9 colon, fences, j and mathematics
+
+**Owner-requested candidate, 2026-09-29.** A whole-font review of Lilt v8
+and Exposure Sans Original 08 — as a pair, against their briefs and glyph by
+glyph — found Lilt's letters sound and its punctuation outside the clock
+unfinished, and the owner asked for a new version of each, keeping the
+current ones. V9 / **0.009** corrects what the review measured. Apart from
+`j`'s place, the letters' outlines, figures, weight and line metrics are v8's;
+the display role, one Bold weight, 17px floor, proportions and charter remain.
+
+**A text colon beside the clock's.** The brief's launch requirement is a
+colon centred on the figures, and v8 drew only that colon, so in “Error:”,
+“Recovery:” and “Storage full:” its lower dot sat 137 units above the period
+and semicolon beside it. The text colon now takes the period's dot on the
+baseline and the semicolon's upper dot, on the semicolon's 290 advance. A
+contextual alternate (`calt`) substitutes v8's centred colon, unchanged as
+`colon.fig`, whenever a colon stands between two figures; all 1,440 `HH:MM`
+times keep it and their 2,894-unit width, and both colons advance 290 so a
+clock keeps its width even without contextual alternates.
+
+**One fence height.** The parentheses stood 1,050 units tall (−207…843) and
+the brackets and braces 1,004–1,006 (−183…821), 81–103 units above the
+740 ascender, so “(45°C)” in a heat alert set its fences a size above the
+capitals. All six now span −190…770: 30 units above the ascender, 15 above
+the descender. They are drawn from their own parameters rather than scaled:
+the parentheses keep the 119-unit waist and 81 × 44 end cuts, the brackets
+their 105-unit stem and 80-unit arms, the braces every curve and point with
+only their straight runs 23 units shorter. Advances are unchanged.
+
+**j on i's rhythm.** V7 gave `j` `n`'s right side but left its stem 101 units
+from its origin, where `i` and `n` measure 55, so “Enjoy”, “Fiji” and
+“Project” opened a gap before every `j`. The finished drawing moves 46 units
+left with its advance (278 → 232); `ĵ` and `ȷ` follow, `ĳ` narrows 510 → 464,
+and `ĵ`'s circumflex now centres on the stem (it sat 22 units left of it).
+The hook tucks under the previous letter. After `( [ { ¡ ¿` it keeps v8's
+place (+46); beside `q`, `Q` and the ogonek letters it clears the ink by 10
+units, which also mends Lithuanian “įjungti”, overlapped by 4 in v8.
+
+**One mathematical axis.** The operators sat on four centres: `+ =` 314,
+`< >` 321.5, `÷` 343.5, `×` 347. SF, Inter and Helvetica Neue put every
+operator on one axis at or below the hyphen, 0.36–0.43 of the figure height;
+Lilt's hyphen measures 0.43 and its `+` 0.44. So `× ÷ < >` come down to
+`+ =` rather than all rising to the figures' middle, `±` is redrawn inside
+the plus's 58…570 box, and the missing minus sign (U+2212) is added as the
+plus's bar. The moved operators keep v8's sizes and advances.
+
+**The kerning classes' missing mirrors.** `O Q C G` were kerned −22 before
+`V W X Y` but not after them, so “YOUR VOLUME” and “YOYO” alternated tight
+and loose; the mirror takes the same −22, and `VO` now matches `OV`'s
+144-unit ink gap. `D`'s bowl measures as `O`'s does against `A V W X Y` —
+the same unkerned space — yet took no pairs; `D Ð Đ Ď` now join `O`'s right
+side. Unkerned, `x` beside `o c e` measures within 1.2% of `v`'s space, so it
+takes `v`'s round pairs (−14 / −15). The marks of `ī ĩ ĭ î ï` are wider than
+`i` and met the arms of `T V W X Y` and the hooks of `F f` — Latvian “Tīkls”
+overlapped by 18 units and “Vīns” by 31 — and, once the fences were lower,
+the fences' arms; each such pair now opens just enough for a 10-unit ink
+gap. Every v8 value is kept; 438 pairs are added, for **3,467**.
+
+[`review_v9.py`](../scripts/fonts/exciting_lilt/review_v9.py) verifies the
+frozen v8 archive; that only `: ( ) [ ] { } j ĵ ȷ ĳ ± × ÷ < >` change
+outline, only `j ĵ ȷ ĳ` change advance, and only `−` and `colon.fig` are
+new; that `colon.fig` is v8's colon byte for byte; each measurement above;
+that every added kerning pair belongs to one of seven named groups and no
+v8 pair changes; all 5,476 letter/figure pairs; the 1,116 letter/figure ×
+punctuation pairs, where a `j` under an opening fence is still the only pair
+closer than 40 units; and every mapped letter beside a fence, none closer
+than 10. It writes the [measurements](../fonts/exciting-lilt/drawing-review-v9.json),
+[before/after proof](../fonts/exciting-lilt/drawing-review-v9.png),
+[enlarged glyphs](../fonts/exciting-lilt/terminal-detail-v9.png),
+[64 native 17–48px renders](../fonts/exciting-lilt/coherence-at-size-v9.png)
+and [5× views of the 17px pixels](../fonts/exciting-lilt/reading-floor-v9.png).
+All 364 mapped characters, normalization, mark stacks, format loading, line
+clearance, contour and 16-phase counter checks pass; validation now also
+asserts the substituted colon in every clock time and the text colon
+elsewhere; TTF, OTF, WOFF2 and UFO rebuild byte-identically; FontBakery is
+unchanged at 65 PASS, three WARN and the pinned-tool-version FAIL. The
+[v8 archive](../fonts/exciting-lilt/versions/v8/README.md) holds the exact
+source snapshot, hash manifest and a tested rebuild; `review_v8.py` targets
+it and, run into a separate directory, reproduces its six artifacts byte for
+byte except the harness hash line, as the harness gained opt-in small-text
+fitting after v8.
+
+Left deliberately: `×` stays 7% larger than `+`, only moving to the axis;
+the brackets' arm ends stay square; and Lilt's weight, whose lowercase
+measures like Exposure Sans Original Semibold rather than Bold, is an owner
+decision rather than a drawing fix. The fallback policy for strings Lilt
+cannot set is recorded under
+[Coverage and whole-string fallback](#coverage-and-whole-string-fallback).
 
 These comparisons use HarfBuzz/FreeType and the shipping rasterizer; none is
 a running-device screenshot. **17px remains a display floor**, not a text-role
