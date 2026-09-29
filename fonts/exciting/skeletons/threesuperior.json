@@ -1,0 +1,19 @@
+{
+  "glyph": "threesuperior",
+  "codepoint": "U+00B3",
+  "width": "0.6 * 0.58",
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "components": [
+    {
+      "glyph": "three",
+      "scale": 0.58,
+      "offset": [
+        0,
+        "CAP * 0.42"
+      ]
+    }
+  ]
+}

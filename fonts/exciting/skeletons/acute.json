@@ -1,0 +1,26 @@
+{
+  "glyph": "acute",
+  "codepoint": "U+00B4",
+  "width": 0.36,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          0.115,
+          "CAP-.14+(0)"
+        ],
+        [
+          0.245,
+          "CAP-.14+(0.14)"
+        ]
+      ],
+      "width_scale": 0.48,
+      "joint_relief": false
+    }
+  ]
+}

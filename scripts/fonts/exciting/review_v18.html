@@ -1,0 +1,225 @@
+<title>Exciting Black v18</title>
+<style>
+/* Layout: one reading column; every change is a v17 / v18 pair on the same baseline, then the pairing, the proofs and the full inventory. */
+@font-face{font-family:ExcitingOld;src:url(data:font/woff2;base64,__OLD__) format("woff2");font-weight:900;font-display:block}
+@font-face{font-family:ExcitingNew;src:url(data:font/woff2;base64,__NEW__) format("woff2");font-weight:900;font-display:block}
+@font-face{font-family:ExposureSans;src:url(data:font/woff2;base64,__SANS__) format("woff2");font-weight:400;font-display:block}
+:root{--paper:#f4f3ee;--ink:#191b17;--muted:#63695f;--line:#d6d7cc;--card:#fffefa;--accent:#3c6340;--display:ExcitingNew,"Arial Black",sans-serif;--old:ExcitingOld,"Arial Black",sans-serif;--text:ExposureSans,system-ui,-apple-system,"Segoe UI",sans-serif;--size:40px;--track:-.018em;--case:0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#151814;--ink:#f1f0e9;--muted:#a3ab9f;--line:#394138;--card:#1f241e;--accent:#abd09a;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#151814;--ink:#f1f0e9;--muted:#a3ab9f;--line:#394138;--card:#1f241e;--accent:#abd09a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--text)}
+main{max-width:1320px;margin:0 auto;padding-inline:clamp(16px,4vw,40px);padding-block:40px 72px;display:grid;gap:52px}
+a{color:var(--accent);text-underline-offset:4px}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{text-wrap:balance}
+h2{font:400 24px/1.25 var(--text);margin:0}
+p{margin:0}
+.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+header{display:grid;gap:18px;padding-bottom:30px;border-bottom:1px solid var(--line)}
+.hero{font:900 clamp(40px,9vw,112px)/.98 var(--display);letter-spacing:-.03em;margin:0;overflow-wrap:anywhere}
+.hero-line{font:900 clamp(22px,3.4vw,40px)/1.2 var(--display);letter-spacing:-.02em;overflow-wrap:anywhere}
+.intro{max-width:66ch;color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;font-size:14px}
+.badge{border:1px solid var(--line);border-radius:99px;padding:6px 14px;white-space:nowrap;font-size:13px}
+nav{display:flex;flex-wrap:wrap;gap:10px 22px;font-size:14px}
+section{display:grid;gap:18px;scroll-margin-top:20px}
+.caption{font-size:13px;color:var(--muted);max-width:72ch}
+.controls{display:flex;align-items:center;flex-wrap:wrap;gap:14px 22px;background:var(--card);padding:16px 20px;border:1px solid var(--line);border-radius:10px}
+.controls label{display:flex;gap:10px;align-items:center;font-size:14px}
+input,button,textarea,select{font:inherit;accent-color:var(--accent)}
+button,select{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer}
+button:hover,select:hover{border-color:var(--accent)}
+textarea{width:100%;resize:vertical;min-height:86px;padding:14px 16px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.specimen{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;overflow-x:auto}
+.tag{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:14px}
+.tag.v18{color:var(--accent)}
+.old,.new{font-weight:900;font-synthesis:none;font-kerning:normal;font-feature-settings:"case" var(--case)}
+.old{font-family:var(--old)}.new{font-family:var(--display)}
+.live{font-size:var(--size);letter-spacing:var(--track);line-height:1.6;white-space:pre-wrap;min-height:110px;overflow-wrap:anywhere}
+.fallback{font-family:var(--text);font-weight:400;letter-spacing:normal}
+.status{font-size:12px;color:var(--muted);min-height:18px}
+.change{display:grid;gap:10px}
+.change h3{font:400 17px/1.3 var(--text);margin:0}
+.change .caption{margin-top:-4px}
+.sample{font-size:clamp(24px,3.2vw,42px);letter-spacing:-.014em;line-height:1.6;white-space:nowrap}
+.layout{display:grid;gap:12px;padding:24px;min-height:210px}
+.layout h3{font-size:32px;line-height:1.15;margin:0;letter-spacing:-.0075em}
+.layout p{font:17px/1.45 var(--text);max-width:36ch}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px 36px}
+.primary{font-size:20px}.secondary{font:17px var(--text)}
+.clock{font-size:86px;line-height:1.1;letter-spacing:-.03em}
+.boot{font-size:26px;line-height:1.3;letter-spacing:-.01em}
+.proofs{display:grid;gap:18px}
+.proof{margin:0;display:grid;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto}
+.proof img{display:block;max-width:100%;height:auto;border-radius:4px}
+.proof figcaption{font-size:13px;color:var(--muted)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 28px;font-size:14px}
+.facts div{border-top:1px solid var(--line);padding-top:10px}
+.facts strong{display:block;font-weight:400;color:var(--ink)}
+.facts span{color:var(--muted);font-variant-numeric:tabular-nums}
+.inventory{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
+.glyph{border:1px solid var(--line);background:var(--card);padding:10px 12px;border-radius:6px;min-width:0}
+.glyph.added{border-color:var(--accent)}
+.glyph .letters{display:flex;justify-content:space-around;align-items:center;font-size:42px;line-height:1.8;min-height:78px}
+.glyph small{font-size:11px;color:var(--muted);display:block;overflow-wrap:anywhere}
+.empty{font:12px var(--text);color:var(--muted)}
+.search{padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:min(100%,420px)}
+.downloads{display:flex;flex-wrap:wrap;gap:10px 18px;font-size:14px}
+footer{border-top:1px solid var(--line);padding-top:20px;font-size:13px;color:var(--muted);display:grid;gap:10px}
+@media (max-width:760px){.pair{grid-template-columns:minmax(0,1fr)}.sample{font-size:28px}.clock{font-size:70px}.specimen{padding:16px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+<main>
+<header>
+  <div class="eyebrow">Original Exciting · Black 900 · September 29, 2026</div>
+  <h1 class="hero">Exciting v18</h1>
+  <div class="hero-line new">FASTBOOT MODE · 18:08 · Battery at 4% →</div>
+  <p class="intro">V18 finishes the review of v17. Symbols now carry letter weight, the constructed letters are redrawn, capitals get their own room and punctuation, and Latin-1 is complete, so fewer strings fall back to Exposure Sans. The frozen proportions, Black weight, 710 caps and tabular clock are unchanged. v17 is preserved beside it.</p>
+  <div class="meta"><span class="badge">Version 0.180</span><span>__STATS__</span></div>
+  __DOWNLOADS__
+  <nav aria-label="Sections"><a href="#try">Try your text</a><a href="#changes">What changed</a><a href="#pairing">With Exposure Sans</a><a href="#proofs">Native proofs</a><a href="#glyphs">Every character</a></nav>
+</header>
+
+<section id="try">
+  <h2>Compare in your own words.</h2>
+  <p class="caption">Both columns use identical settings. Display tracking follows the renderer: none through 24px, −0.03em from 64px. The 17px floor is in logical pixels.</p>
+  <div class="controls">
+    <label for="size">Size <input id="size" type="range" min="17" max="120" value="44"><output id="sizeValue">44px</output></label>
+    <label for="tracking"><input id="tracking" type="checkbox" checked> Display tracking</label>
+    <label for="case"><input id="case" type="checkbox"> Explicit case feature</label>
+    <button id="theme" type="button">Dark background</button>
+    <select id="preset" aria-label="Sample text">
+      <option value="">Choose a sample</option>
+      <option>FASTBOOT MODE · WARNING: LOW</option>
+      <option>Battery at 4% · 100% → Settings</option>
+      <option>HAVANA AVATAR · ONLY · L’appareil</option>
+      <option>P.S. T. V. Y. Try Again.</option>
+      <option>Rafhlaða · İptal · Wi‑Fi · ¡HOLA!</option>
+      <option>½ cup · 10³ · 4‰ · x² · ¬ ¦ ¤</option>
+      <option>9:41 10:08 11:11 18:08</option>
+      <option>@ ð ª º £ ~ § &amp;</option>
+      <option>Chào mừng</option>
+    </select>
+  </div>
+  <label for="text" class="caption">Your text</label>
+  <textarea id="text" spellcheck="false">FASTBOOT MODE · WARNING: LOW&#10;Battery at 4% → Wi‑Fi · L’appareil</textarea>
+  <div class="pair">
+    <div class="specimen"><div class="tag">v17 <span>Preserved</span></div><div id="oldText" class="old live"></div><div id="oldStatus" class="status"></div></div>
+    <div class="specimen"><div class="tag v18">v18 <span>Current</span></div><div id="newText" class="new live"></div><div id="newStatus" class="status"></div></div>
+  </div>
+  <p class="caption">A string with any character the font lacks is set entirely in Exposure Sans, as the product does. Browser rendering differs from the native proofs below.</p>
+</section>
+
+<section id="changes">
+  <h2>What changed, one pair at a time.</h2>
+  <div id="changeRows" class="change-list" style="display:grid;gap:30px"></div>
+</section>
+
+<section id="pairing">
+  <h2>With Exposure Sans.</h2>
+  <p class="caption">Exciting sets the alert, the recovery and boot titles, the clock and one primary action; Exposure Sans Original 10 sets everything else. Both share 710 caps.</p>
+  <div id="layouts" style="display:grid;gap:18px"></div>
+</section>
+
+<section id="proofs">
+  <h2>Native proofs.</h2>
+  <p class="caption">Rendered by Expose’s shipping rasterizer with vertical fitting, at the sizes shown. These are proofs, not device screenshots.</p>
+  <div class="proofs">
+    <figure class="proof"><img src="review-comparison-v18.png" alt="Six rows comparing v17 and v18 at 64px: arrows and percent, A and 8, constructions, capitals, kerning and new characters." loading="lazy"><figcaption>v17 left, v18 right, 64px with −0.03em tracking.</figcaption></figure>
+    <figure class="proof"><img src="review-context-v18.png" alt="Alert, recovery, clock, boot and onboarding layouts at 1x, v17 and v18 beside Exposure Sans Original 10." loading="lazy"><figcaption>Phone-sized layouts at 1×.</figcaption></figure>
+  </div>
+  <div class="facts">
+    <div><strong>Counters at 17px</strong><span>o 18 · e 11 · A 6 · B 10/10 · 4 8 · 8 9/12 px² (v17 8: 9/8)</span></div>
+    <div><strong>Spacing</strong><span>__PAIRS__ advancing pairs, ≥ __CLEARANCE__ units after −0.03em tracking</span></div>
+    <div><strong>Clock</strong><span>All 1,440 times keep one width; colon centred between figures</span></div>
+    <div><strong>Gates</strong><span>Provenance, contours, coverage, stems, counters, tabular figures and FontBakery pass</span></div>
+  </div>
+</section>
+
+<section id="glyphs">
+  <h2>Every encoded character.</h2>
+  <p class="caption">v17 left, v18 right. Outlined cells are new in v18. Combining marks sit on an X.</p>
+  <input id="filter" class="search" placeholder="Search a character, U+ code or glyph name" aria-label="Filter characters">
+  <span id="count" class="caption"></span>
+  <div id="inventory" class="inventory"></div>
+</section>
+
+<footer>
+  <span>Exciting is an original MIT-licensed drawing inspired by, and not derived from, Susan Kare’s Chicago. Exposure Sans Original 10 is original MIT-licensed drawing. This page loads no remote fonts or scripts.</span>
+  <details><summary>License</summary><pre style="white-space:pre-wrap">__LICENSE__</pre></details>
+</footer>
+</main>
+<script>
+const inventory=__INVENTORY__,oldCoverage=new Set(__OLD_COVERAGE__),newCoverage=new Set(__NEW_COVERAGE__);
+const $=id=>document.getElementById(id),text=$('text'),size=$('size');
+function el(tag,cls,value){const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=value;return e;}
+function update(){
+  const px=Number(size.value),tracking=$('tracking').checked?-.03*Math.max(0,Math.min(1,(px-24)/40)):0;
+  const root=document.documentElement.style;
+  root.setProperty('--size',px+'px');root.setProperty('--track',tracking+'em');root.setProperty('--case',$('case').checked?1:0);
+  $('sizeValue').textContent=px+'px';
+  for(const [prefix,coverage] of [['old',oldCoverage],['new',newCoverage]]){
+    const normalized=text.value.normalize('NFC');
+    const covered=[...normalized].every(c=>c==='\n'||c===' '||coverage.has(c.codePointAt(0)));
+    $(prefix+'Text').textContent=normalized;
+    $(prefix+'Text').classList.toggle('fallback',!covered);
+    $(prefix+'Status').textContent=covered?'':'Set in Exposure Sans · whole-string fallback';
+  }
+}
+for(const id of ['text','size','tracking','case'])$(id).addEventListener('input',update);
+$('preset').addEventListener('change',e=>{if(e.target.value){text.value=e.target.value;update();}});
+function applyTheme(){const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);$('theme').textContent=dark?'Light background':'Dark background';}
+$('theme').addEventListener('click',()=>{const dark=$('theme').textContent==='Dark background';document.documentElement.dataset.theme=dark?'dark':'light';applyTheme();});
+applyTheme();
+const changes=[
+  ['Arrows and percent at letter weight','→ ← ↑ ↓ ↔  Battery at 4%  88‰','Arrow shafts 93 → 127 units and percent rings 101 → 117, against 166-unit stems. ↔ and ‰ are new.'],
+  ['A, Æ and the clock 8','AVATAR · Æble · 18:08','A’s flat apex narrows 256 → 220 units and its crossbar is full weight (119 → 145). Æ’s crossbar and middle arm are one line. The 8’s lower bowl is no longer a slot.'],
+  ['Redrawn constructions','@ ð Rafhlaða · ª º · £ ~','The @ is one spiral with a single exit. ð grows from its bowl. ª is the two-story a. £ loses its kink and ~ is one wave.'],
+  ['Dots and terminals','i j ï İptal · rt rr','The i and j tittles are rounded like every other dot. The r arm stays level to its cut.'],
+  ['Capitals','FASTBOOT MODE · WARNING: LOW','Straight capitals gain 14 units a side, rounds 7. Between capital words the space widens, and the colon and middle dot rise to the caps, all without a feature request.'],
+  ['Kerning and punctuation','AV WA LY Yo · T. P. Y. · L’appareil','Diagonal pairs close from 239 to 160 units. Periods tuck under T P F V W Y, and French L’ holds together.'],
+  ['Characters that no longer fall back','¹²³ ½ ¼ ¾ ¬ ¦ ¤ ´ ¨ ¯ ¸ ȷ ‒ · Wi‑Fi','Latin-1 is complete. “Wi‑Fi” written with U+2011 now stays in Exciting. The soft hyphen stays unmapped because shapers hide it.']
+];
+for(const [label,sample,note] of changes){
+  const block=el('div','change');block.append(el('h3',null,label),el('p','caption',note));
+  const pair=el('div','pair');
+  for(const version of ['old','new']){
+    const card=el('div','specimen');const tag=el('div','tag'+(version==='new'?' v18':''),version==='old'?'v17':'v18');
+    card.append(tag);
+    const covered=[...sample].every(c=>c===' '||(version==='old'?oldCoverage:newCoverage).has(c.codePointAt(0)));
+    const s=el('div',version+' sample'+(covered?'':' fallback'),sample);card.append(s);
+    if(!covered)card.append(el('div','status','Missing characters · whole-string fallback'));
+    pair.append(card);
+  }
+  block.append(pair);$('changeRows').append(block);
+}
+const layouts=[
+  ['alert',v=>[el('h3',v,'Battery at 4%'),el('p',null,'Connect to power to keep going without interruption.'),actions(v,'Battery Settings →','Not now')]],
+  ['recovery',v=>[el('h3',v,'Recovery'),el('p',null,'Your phone couldn’t start normally. Restart to try again.'),actions(v,'Restart','More options')]],
+  ['clock',v=>[el('div','caption','Tuesday, September 29'),el('div',v+' clock','18:08'),el('div','caption','Alarm set for 6:30 AM')]],
+  ['boot',v=>[el('div',v+' boot','FASTBOOT MODE'),el('div',v+' boot','WARNING: BATTERY LOW'),el('div','caption','Product: expose_n4a · Secure boot: on'),el('div',v+' primary','START · RESTART · POWER OFF')]],
+];
+function actions(v,primary,secondary){const a=el('div','actions');a.append(el('div',v+' primary',primary),el('div','secondary',secondary));return a;}
+for(const [name,build] of layouts){
+  const pair=el('div','pair');
+  for(const version of ['old','new']){
+    const card=el('div','specimen layout');card.append(el('div','tag'+(version==='new'?' v18':''),(version==='old'?'v17':'v18')+' + Exposure Sans'));
+    card.append(...build(version));pair.append(card);
+  }
+  $('layouts').append(pair);
+}
+function drawInventory(){
+  const query=$('filter').value.toLowerCase();$('inventory').replaceChildren();let shown=0;
+  for(const item of inventory){
+    if(query&&!(item.char+' '+item.code+' '+item.name).toLowerCase().includes(query))continue;
+    shown++;const cell=el('div','glyph'+(item.old?'':' added')),letters=el('div','letters');
+    const shownChar=item.mark?'X'+item.char:(item.space?'[ '+item.char+' ]':item.char);
+    letters.append(item.old?el('div','old',shownChar):el('div','empty','new'),el('div','new',shownChar));
+    cell.append(letters,el('small',null,item.code+' · '+item.name));$('inventory').append(cell);
+  }
+  $('count').textContent=' '+shown+' characters';
+}
+$('filter').addEventListener('input',drawInventory);update();drawInventory();
+</script>

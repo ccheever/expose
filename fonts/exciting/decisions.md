@@ -797,3 +797,92 @@ shaped coverage and the 17 logical pixel floor.
 V16's font and complete sources are preserved with SHA-256 manifests.
 The frozen tournament decisions remain; designer handoff, owner preference,
 physical-device review and native-language review are not claimed by this pass.
+
+
+## v18: weight, construction, capital spacing and context, Latin-1 — 2026-09-29
+
+The owner asked for every change from a third whole-font review of v17 (as a
+set, in common words and sentences, glyph by glyph, beside Exposure Sans and
+against LLP 0159), with v17 preserved. The frozen tournament knobs, the Black
+weight, 710/576 cap and x-heights, the tabular clock and the accent system are
+unchanged. `Version 0.180`.
+
+**Weight.** Arrow shafts were 93 units against 166-unit stems, lighter than
+Exposure Sans Bold's own arrows (98). They are now 0.82·BAR (127, the dash
+weight) with heads at 0.8·DIAG; `↑ ↓` widen to 0.58 em to hold the heavier
+heads and their tips keep an 18-unit overshoot. `%` walls were 101 against the
+figures' 160: v18 solves ring size, counter and diagonal slope together for
+~117-unit walls and a 120-unit diagonal with 31 units between each ring and the
+diagonal (v17 had 26). Its counters are squatter and the sign is 49 units wider.
+`↔` and `‰` are new from the same geometry.
+
+**A and Æ.** The flat apex was 256 units against `V`'s 164-unit vertex, and the
+v15 counter cut shaved the crossbar to 119 against `H`'s 154. The apex offset
+drops from 0.30 to 0.18·DIAG with the body widened 0.616 → 0.64 em, so the flat
+narrows to 220 and the counter keeps its v17 shape; the crossbar moves to
+0.345 CAP and shows about 145 units under the unchanged cut. Raising the cut to
+follow the bar left stepped notches at the counter's base and cost the 17px
+minimum (6 → 4px²), so the cut stays on v17's line. `Æ`'s A crossbar (0.38 CAP)
+and E middle arm (0.52 CAP) now share 0.49 CAP: at 0.52 the triangle is a
+sliver, at 0.45 the E's lower counter is.
+
+**Constructions.** `ð` was an `o` with a straight stroke grafted onto its
+shoulder; its ascender is now one cubic that rises from the bowl's right wall
+and leans left, crossed at 0.67 em. `@` was a ring with a cut, which left a stub
+of ring below the `a` join; it is now one spiral centerline (0.75 handles for
+the family's squareness) from the `a` stem through a U turn into the ring, with
+a single exit at the bottom. The `8`'s lower counter was 286×129 under a
+214×167 upper; v18's upper bowl widens to 0.45·W and the counters are
+0.162/0.1595 em tall with a 0.150 waist (the weight of `o`'s horizontals). An
+equal-height first attempt dropped the upper 17px counter to its 6px² floor;
+the final split measures 9/12 (v17 9/8). `i j ij` tittles become filled
+superellipses in the same box, like every other dot. `r`'s shoulder centerline
+no longer dips at its end (the underside dropped ~30 units into the cut). `ª` is
+the two-story `a` at half size (components). `£`'s lower stem goes straight into
+its base, which now reaches past the stem (two sweep variants kept the kink).
+`~` is one wave on the maths axis with vertical cuts.
+
+Tried and left: three `ß` tongue variants were not better than v17's; `§` keeps
+v17's new drawing; larger arrowheads overpowered the shafts; the `s S` aperture
+tangent breaks and the `v V` vertex chamfers need a designer's hand.
+
+**Capital spacing.** Straight capitals carried lowercase sidebearings (`H` 67
+= `n` 67) around a counter 47% wider: `HH` measured 136 against `OO` 156 while
+`nn` 149 matched `oo` 147. `capital_room` adds 0.014 / 0.007 / 0.004 / 0.005 em
+(flat / round / diagonal / open) to uppercase letters. Between capital words a
+text space was about one `H` counter after display tracking; `space.case`
+(+0.08 em) is chosen by `calt` there, and after a capital colon or around a
+capital middle dot.
+
+**Kerning.** Measured facing gaps were solved to targets rather than guessed.
+The wider `A` and capital room had opened `AV` to 239: `AV VA AW WA AY YA` now
+sit at 159–160 (`HH` 162), `AT TA` 150, `LT LV LW LY` 150, `Yo Ye Ya` 129–137,
+`Vo Wo Yu` ~130. Periods and commas tuck under `T P F V W Y` (v17 left them
+53–80 units past the arm or bowl), `r. y. v. w. f.` tighten to −0.08 em, and
+`L’ L” L' L"` set the quote about 150 units from the stem instead of 340
+(French "L’appareil"). Spacing safety restores clearance where `Ľ Ł` inherit
+that pair.
+
+**Coverage and context.** U+2011 was missing, so "Wi‑Fi" written with it fell
+back to Sans as a whole string: U+2010/U+2011 now map to the hyphen and U+2015
+to the em dash (`extra_codepoints`), with a figure dash (U+2012) at figure
+width on the capital axis. Latin-1 is complete except the soft hyphen, which
+stays unmapped deliberately. `¹ ² ³ ¼ ½ ¾` come from the figures through
+`components`, `¨ ´ ¯ ¸` match the spacing grave, and `¬ ¦ ¤ ‰ ↔ ȷ` are new.
+The runtime shapes with default features, so `case` forms never appeared:
+`calt` now raises the colon after two capitals or figures, `¡ ¿` before an
+all-caps word ("¡Hola!" keeps its hanging mark), and the middle dot between
+capitals. Fences and guillemets stay explicit-only, since a one-sided context
+could raise one parenthesis of a pair.
+
+Verification: `v18_selftest.py` asserts each change by measurement on the
+compiled font, v17's preserved hash, all 130,838 advancing pairs (≥ 49.7 units
+native, 19.7 after −0.03em), all 1,440 clocks at 3230 units, 165 NFC/NFD
+compositions, marks, and fitted counters at or above v17's (o 18, e 11, A 6,
+B 10/10, 4 8, 8 9/12). All hard gates pass; FontBakery matches v17. Proofs pair
+with Exposure Sans Original 10, whose 710 caps and 535 x-height equal
+Original 08's.
+
+[Comparison](handoff/review-v18.html) · [native drawing proof](handoff/review-comparison-v18.png) ·
+[gates](handoff/gates-full-v18.json) · [validation](handoff/validation-v18.json) ·
+[rebuild instructions](handoff/REBUILD-v18.md).

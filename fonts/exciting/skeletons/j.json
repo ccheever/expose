@@ -35,19 +35,18 @@
       ],
       "curve": "superellipse",
       "apex": "end"
-    },
+    }
+  ],
+  "rings": [
     {
-      "kind": "stem",
-      "path": [
-        [
-          "W - SW/2",
-          "ASC - SW * 0.90"
-        ],
-        [
-          "W - SW/2",
-          "ASC"
-        ]
-      ]
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "W - SW/2",
+        "ASC - SW * 0.45"
+      ],
+      "rx": "SW/2",
+      "ry": "SW * 0.45"
     }
   ]
 }

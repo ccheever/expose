@@ -19,26 +19,27 @@ where all of it lives.
 - **Evaluation machinery:** [LLP 0160](../../llp/0160-parametric-type-design-and-tournament-evaluation.plan.md)
 - **Skeleton format / expansion semantics:** [SPEC.md](./SPEC.md)
 
-Current build: **v17** (2026-09-29), **Exciting Black**, `Version 0.170`.
-The original Exciting has continuous lowercase shoulders, refined apertures
-and joins, clearer accents and local forms, and an oblique, flowing section
-sign. A shorter j hook and a measured clearance pass protect difficult pairs
-through the full display tracking allowance. OpenType `case`, `mark`, `mkmk`,
-GDEF and dot removal make the Latin accents portable beyond precomposed text.
-The frozen proportions, Black weight, 710 cap alignment with Exposure Sans
-Original 08, and tabular clocks remain intact.
+Current build: **v18** (2026-09-29), **Exciting Black**, `Version 0.180`.
+Symbols carry letter weight (arrows, `%`, new `↔ ‰`), `A Æ ð @ 8 ª £ ~` are
+redrawn, `i j` dots are round like every other dot and `r` ends level.
+Capitals get their own sidebearings, a wider word space between capital words
+and capital-height colon, middle dot and inverted marks, all chosen by default
+`calt`. Kerning is solved to measured targets, and Latin-1 is complete apart
+from the default-ignorable soft hyphen, with U+2010/U+2011 so "Wi‑Fi" stays in
+Exciting. The frozen proportions, Black weight, 710 caps and tabular clocks
+remain.
 
-[**Compare v16 and v17**](./handoff/review-v17.html) ·
-[v17 TTF](./handoff/Exciting-Black-v17.ttf) ·
-[WOFF2](./handoff/Exciting-Black-v17.woff2) ·
-[editable sources](./handoff/Exciting-v17-sources.zip) ·
-[rebuild and usage](./handoff/REBUILD-v17.md) ·
-[native context](./handoff/review-context-v17.png).
+[**Compare v17 and v18**](./handoff/review-v18.html) ·
+[v18 TTF](./handoff/Exciting-Black-v18.ttf) ·
+[WOFF2](./handoff/Exciting-Black-v18.woff2) ·
+[editable sources](./handoff/Exciting-v18-sources.zip) ·
+[rebuild and usage](./handoff/REBUILD-v18.md) ·
+[native context](./handoff/review-context-v18.png).
 
-**Preserved:** [v16 binary](./handoff/Exciting-Black-v16.ttf),
-[complete v16 source snapshot](./handoff/Exciting-v16-sources.zip),
-[hash manifest](./handoff/preserved-v16.json), and
-[v16 comparison](./handoff/review-v16.html). Earlier versioned fonts remain.
+**Preserved:** [v17 binary](./handoff/Exciting-Black-v17.ttf),
+[complete v17 source package](./handoff/Exciting-v17-sources.zip),
+[hash manifest](./handoff/preserved-v17.json) and
+[v17 comparison](./handoff/review-v17.html); v16 and earlier as before.
 
 ## Alternate concept
 
@@ -64,10 +65,12 @@ handoff/          Stage 2 designer package, assembled when Stage 1 is done
 Current regression checks (from the repo root):
 
 ```sh
-.venv/fonts/bin/python -B scripts/fonts/exciting/v17_selftest.py --font fonts/exciting/handoff/Exciting-Black-v17.ttf
-.venv/fonts/bin/python -B scripts/fonts/exciting/v17_marks_selftest.py --font fonts/exciting/handoff/Exciting-Black-v17.ttf
+.venv/fonts/bin/python -B scripts/fonts/exciting/v18_selftest.py --font fonts/exciting/handoff/Exciting-Black-v18.ttf
+.venv/fonts/bin/python -B scripts/fonts/exciting/v17_marks_selftest.py --font fonts/exciting/handoff/Exciting-Black-v18.ttf
+.venv/fonts/bin/python -B scripts/fonts/exciting/v18_package_selftest.py --rebuild
 .venv/fonts/bin/python -B scripts/fonts/exciting/v17_package_selftest.py --rebuild
-.venv/fonts/bin/python -B scripts/fonts/exciting/gates.py --font fonts/exciting/handoff/Exciting-Black-v17.ttf --stages stage_control,stage_core,stage_caps,stage_digits,stage_punct,stage_accents,stage_extended,stage_v16_punct,stage_v16_forms,stage_latin_ext --counter-fit vertical
+.venv/fonts/bin/python -B scripts/fonts/exciting/gates.py --font fonts/exciting/handoff/Exciting-Black-v18.ttf --stages stage_control,stage_core,stage_caps,stage_digits,stage_punct,stage_accents,stage_extended,stage_v16_punct,stage_v16_forms,stage_latin_ext,stage_v18 --counter-fit vertical
+.venv/fonts/bin/python -B scripts/fonts/exciting/v17_selftest.py --font fonts/exciting/handoff/Exciting-Black-v17.ttf
 .venv/fonts/bin/python -B scripts/fonts/exciting/counter_refinement_selftest.py --font fonts/exciting/handoff/Exciting-Regular-v15.ttf
 .venv/fonts/bin/python -B scripts/fonts/exciting/stacked_counter_selftest.py --font fonts/exciting/handoff/Exciting-Regular-v15.ttf
 ```

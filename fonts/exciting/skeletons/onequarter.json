@@ -1,0 +1,46 @@
+{
+  "glyph": "onequarter",
+  "codepoint": "U+00BC",
+  "width": 0.82,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "components": [
+    {
+      "glyph": "one",
+      "scale": 0.52,
+      "weight": 1,
+      "offset": [
+        0,
+        "CAP * 0.48"
+      ]
+    },
+    {
+      "glyph": "four",
+      "scale": 0.52,
+      "weight": 1,
+      "offset": [
+        "W - 0.6 * 0.52",
+        0
+      ]
+    }
+  ],
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "width_scale": 0.6,
+      "joint_relief": false,
+      "path": [
+        [
+          "W/2 - 0.16",
+          0
+        ],
+        [
+          "W/2 + 0.14",
+          "CAP"
+        ]
+      ]
+    }
+  ]
+}

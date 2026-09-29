@@ -24,19 +24,6 @@
       "kind": "stem",
       "path": [
         [
-          "SW/2",
-          "ASC - SW * 0.90"
-        ],
-        [
-          "SW/2",
-          "ASC"
-        ]
-      ]
-    },
-    {
-      "kind": "stem",
-      "path": [
-        [
           "SW + 0.138 + SW/2",
           "0.02"
         ],
@@ -60,19 +47,28 @@
           "DESC - OS + BAR/2"
         ]
       ]
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "SW/2",
+        "ASC - SW * 0.45"
+      ],
+      "rx": "SW/2",
+      "ry": "SW * 0.45"
     },
     {
-      "kind": "stem",
-      "path": [
-        [
-          "SW + 0.138 + SW/2",
-          "ASC - SW * 0.90"
-        ],
-        [
-          "SW + 0.138 + SW/2",
-          "ASC"
-        ]
-      ]
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "SW + 0.138 + SW/2",
+        "ASC - SW * 0.45"
+      ],
+      "rx": "SW/2",
+      "ry": "SW * 0.45"
     }
   ]
 }

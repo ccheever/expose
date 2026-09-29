@@ -102,6 +102,9 @@ def expand_ufo(
     if config.get("features_v17"):
         import v17_features
         v17_features.apply(ufo_path, glyphs, knobs, config, Path(skeleton_dir).parent / "accents")
+    if config.get("features_v18"):
+        import v18_features
+        v18_features.apply(ufo_path, knobs, config)
     spacing_report = v17_spacing.apply(ufo_path, config)
     if spacing_report:
         print(f"Spacing safety: {len(spacing_report['fixes'])} corrections across {spacing_report['pairs_checked']} pairs")

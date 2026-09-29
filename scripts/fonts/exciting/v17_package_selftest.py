@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Check preservation, desktop/web parity and an isolated v17 source rebuild."""
+"""Check v17 preservation, desktop/web parity and an isolated v17 source rebuild.
+
+Since v18 the repository sources and canonical font are v18's; v18_package_selftest.py
+checks those. This test keeps v17's archive, binary and rebuild contract.
+"""
 # @ref LLP 0164#v17-optical-finish-and-portable-latin — delivered sources reproduce delivered fonts
 
 import argparse
@@ -30,8 +34,6 @@ def check(rebuild=False):
             files = manifest['sha256'] if version == 16 else manifest
             for name, expected in files.items():
                 assert sha(z.read(name)) == expected, (version, name)
-    for name, expected in release['sources'].items():
-        assert sha((ROOT/name).read_bytes()) == expected, name
     old_hash = '5cbc7534cf98adabff72b3b4aeb10dd19be75453e810295061d0bfb5b1bb9b57'
     assert sha((OUT/'Exciting-Black-v16.ttf').read_bytes()) == old_hash
     assert release['preserved_v16_sha256'] == old_hash
@@ -45,7 +47,6 @@ def check(rebuild=False):
         assert ttf.getTableData(tag) == web.getTableData(tag), tag
     for name in ttf.getGlyphOrder():
         assert ttf['glyf'][name].getCoordinates(ttf['glyf']) == web['glyf'][name].getCoordinates(web['glyf']), name
-    assert (OUT/'Exciting-Black.ttf').read_bytes() == (OUT/'Exciting-Black-v17.ttf').read_bytes()
     if rebuild:
         with tempfile.TemporaryDirectory(prefix='exciting-v17-rebuild-') as temporary:
             directory = Path(temporary)
@@ -61,7 +62,7 @@ def check(rebuild=False):
             original_files = {p.relative_to(original): p.read_bytes() for p in original.rglob('*') if p.is_file()}
             generated_files = {p.relative_to(generated): p.read_bytes() for p in generated.rglob('*') if p.is_file()}
             assert original_files == generated_files, 'generated UFO differs from archive'
-    print('PASS: v16 preservation; v17 source hashes, desktop/web tables and outlines, canonical font'
+    print('PASS: v16 preservation; v17 archive hashes, desktop/web tables and outlines'
           + ('; isolated source archive rebuild is byte-identical for TTF and UFO' if rebuild else ''))
 
 

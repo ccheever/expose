@@ -1,0 +1,25 @@
+{
+  "glyph": "figuredash",
+  "codepoint": "U+2012",
+  "width": 0.6,
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
+  "strokes": [
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "0.03",
+          "CAP * 0.48"
+        ],
+        [
+          "W - 0.03",
+          "CAP * 0.48"
+        ]
+      ],
+      "width_scale": 0.82
+    }
+  ]
+}

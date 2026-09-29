@@ -29,7 +29,8 @@ FONT_SUFFIXES = {
     ".suit",
 }
 
-TOP_LEVEL_KEYS = {"glyph", "codepoint", "width", "spacing", "strokes", "rings", "cuts", "extends", "pad"}
+TOP_LEVEL_KEYS = {"glyph", "codepoint", "width", "spacing", "strokes", "rings", "cuts", "extends", "pad", "components"}
+COMPONENT_KEYS = {"glyph", "scale", "weight", "offset"}
 SPACING_KEYS = {"left", "right", "left_adjust", "right_adjust", "left_edge", "right_edge"}
 STROKE_KEYS = {"kind", "path", "curve", "junction", "taper", "width_scale", "apex", "joint_relief"}
 RING_KEYS = {"kind", "center", "rx", "ry", "counter_scale", "counter_rx", "counter_ry", "sides", "filled"}
@@ -134,6 +135,16 @@ def skeleton_vocabulary_violations(skeleton_dir: Path) -> List[str]:
                     violations.append(f"{relative}.cuts[{index}]: expected an object")
         else:
             violations.append(f"{relative}.cuts: expected an array")
+        # A component names another skeleton by glyph; it carries no outline data.
+        components = payload.get("components", [])
+        if isinstance(components, list):
+            for index, component in enumerate(components):
+                if isinstance(component, dict):
+                    violations.extend(_unknown_keys(component, COMPONENT_KEYS, f"{relative}.components[{index}]"))
+                else:
+                    violations.append(f"{relative}.components[{index}]: expected an object")
+        else:
+            violations.append(f"{relative}.components: expected an array")
 
         def reject_object_geometry(value: object, label: str) -> None:
             if isinstance(value, dict):
@@ -158,6 +169,10 @@ def skeleton_vocabulary_violations(skeleton_dir: Path) -> List[str]:
                     if isinstance(shape, dict):
                         for field in CUT_SUPERELLIPSE_KEYS:
                             reject_object_geometry(shape.get(field), f"{relative}.cuts[{index}].superellipse.{field}")
+        if isinstance(components, list):
+            for index, component in enumerate(components):
+                if isinstance(component, dict):
+                    reject_object_geometry(component.get("offset"), f"{relative}.components[{index}].offset")
     return violations
 
 

@@ -1,0 +1,61 @@
+{
+  "glyph": "perthousand",
+  "codepoint": "U+2030",
+  "width": 1.165,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "0.78/2 - 0.240",
+          0
+        ],
+        [
+          "0.78/2 + 0.240",
+          "CAP"
+        ]
+      ],
+      "width_scale": 0.76,
+      "joint_relief": false
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        0.1675,
+        "CAP - 0.18"
+      ],
+      "rx": 0.1675,
+      "ry": 0.18,
+      "counter_rx": 0.0475,
+      "counter_ry": 0.065
+    },
+    {
+      "kind": "ring",
+      "center": [
+        "0.78 - 0.1675",
+        0.18
+      ],
+      "rx": 0.1675,
+      "ry": 0.18,
+      "counter_rx": 0.0475,
+      "counter_ry": 0.065
+    },
+    {
+      "kind": "ring",
+      "center": [
+        "W - 0.1675",
+        0.18
+      ],
+      "rx": 0.1675,
+      "ry": 0.18,
+      "counter_rx": 0.0475,
+      "counter_ry": 0.065
+    }
+  ]
+}

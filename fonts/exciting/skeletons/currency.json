@@ -1,0 +1,96 @@
+{
+  "glyph": "currency",
+  "codepoint": "U+00A4",
+  "width": 0.6,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "CAP * 0.45"
+      ],
+      "rx": 0.17,
+      "ry": 0.17,
+      "counter_rx": 0.075,
+      "counter_ry": 0.075
+    }
+  ],
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W/2 - 0.12",
+          "CAP * 0.45 + 0.12"
+        ],
+        [
+          "W/2 - 0.205",
+          "CAP * 0.45 + 0.215"
+        ]
+      ],
+      "width_scale": 0.66,
+      "junction": [
+        "start"
+      ],
+      "joint_relief": false
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W/2 + 0.12",
+          "CAP * 0.45 + 0.12"
+        ],
+        [
+          "W/2 + 0.205",
+          "CAP * 0.45 + 0.215"
+        ]
+      ],
+      "width_scale": 0.66,
+      "junction": [
+        "start"
+      ],
+      "joint_relief": false
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W/2 - 0.12",
+          "CAP * 0.45 - 0.12"
+        ],
+        [
+          "W/2 - 0.205",
+          "CAP * 0.45 - 0.215"
+        ]
+      ],
+      "width_scale": 0.66,
+      "junction": [
+        "start"
+      ],
+      "joint_relief": false
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W/2 + 0.12",
+          "CAP * 0.45 - 0.12"
+        ],
+        [
+          "W/2 + 0.205",
+          "CAP * 0.45 - 0.215"
+        ]
+      ],
+      "width_scale": 0.66,
+      "junction": [
+        "start"
+      ],
+      "joint_relief": false
+    }
+  ]
+}

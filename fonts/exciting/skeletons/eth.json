@@ -19,33 +19,42 @@
   ],
   "strokes": [
     {
-      "kind": "diagonal",
+      "kind": "hook",
+      "curve": "cubic",
+      "width_scale": 0.8,
       "junction": [
         "start"
       ],
-      "width_scale": 0.8,
       "path": [
         [
-          "W * 0.84",
-          "XH * 0.7"
+          "W - SW/2",
+          "XH * 0.44"
         ],
         [
-          "W * 0.38",
+          "W - SW/2",
+          0.57
+        ],
+        [
+          0.4,
+          0.66
+        ],
+        [
+          0.28,
           "ASC"
         ]
       ]
     },
     {
       "kind": "bar",
-      "width_scale": 0.5,
+      "width_scale": 0.6,
       "path": [
         [
-          "W * 0.16",
-          "(XH * 0.88 + OS + ASC) / 2"
+          0.252,
+          0.67
         ],
         [
-          "W * 0.84",
-          "(XH * 0.88 + OS + ASC) / 2"
+          0.512,
+          0.67
         ]
       ]
     }

@@ -1,6 +1,6 @@
 {
   "family": "Exciting",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "knobs": {
     "stroke_width": {
       "default": 0.17,
@@ -132,6 +132,12 @@
     "round": 0.045,
     "diag": 0.025,
     "open": 0.035
+  },
+  "capital_room": {
+    "flat": 0.014,
+    "round": 0.007,
+    "diag": 0.004,
+    "open": 0.005
   },
   "size_ladder_px": [
     17,
@@ -515,6 +521,31 @@
       "paragraph",
       "IJ",
       "ij"
+    ],
+    "stage_v18": [
+      "arrowboth",
+      "perthousand",
+      "onesuperior",
+      "twosuperior",
+      "threesuperior",
+      "onequarter",
+      "onehalf",
+      "threequarters",
+      "logicalnot",
+      "brokenbar",
+      "currency",
+      "figuredash",
+      "acute",
+      "dieresis",
+      "macron",
+      "cedilla",
+      "uni0237",
+      "uni2010",
+      "uni2011",
+      "uni2015",
+      "exclamdown.case",
+      "questiondown.case",
+      "periodcentered.case"
     ]
   },
   "accent_top_gap": "SW * 0.30",
@@ -526,7 +557,7 @@
       "right": [
         "V"
       ],
-      "adjust": -0.045
+      "adjust": -0.126
     },
     {
       "left": [
@@ -535,7 +566,7 @@
       "right": [
         "W"
       ],
-      "adjust": -0.03
+      "adjust": -0.075
     },
     {
       "left": [
@@ -544,7 +575,7 @@
       "right": [
         "Y"
       ],
-      "adjust": -0.05
+      "adjust": -0.112
     },
     {
       "left": [
@@ -553,7 +584,7 @@
       "right": [
         "T"
       ],
-      "adjust": -0.035
+      "adjust": -0.089
     },
     {
       "left": [
@@ -563,7 +594,7 @@
         "A",
         "AE"
       ],
-      "adjust": -0.045
+      "adjust": -0.126
     },
     {
       "left": [
@@ -573,7 +604,7 @@
         "A",
         "AE"
       ],
-      "adjust": -0.03
+      "adjust": -0.075
     },
     {
       "left": [
@@ -583,7 +614,7 @@
         "A",
         "AE"
       ],
-      "adjust": -0.05
+      "adjust": -0.112
     },
     {
       "left": [
@@ -593,7 +624,7 @@
         "A",
         "AE"
       ],
-      "adjust": -0.035
+      "adjust": -0.089
     },
     {
       "left": [
@@ -609,7 +640,7 @@
         "oe",
         "oslash"
       ],
-      "adjust": -0.04
+      "adjust": -0.056
     },
     {
       "left": [
@@ -625,7 +656,7 @@
         "oe",
         "oslash"
       ],
-      "adjust": -0.025
+      "adjust": -0.032
     },
     {
       "left": [
@@ -641,7 +672,7 @@
         "oe",
         "oslash"
       ],
-      "adjust": -0.065
+      "adjust": -0.11
     },
     {
       "left": [
@@ -679,7 +710,7 @@
         "r",
         "s"
       ],
-      "adjust": -0.04
+      "adjust": -0.054
     },
     {
       "left": [
@@ -736,25 +767,76 @@
         "L"
       ],
       "right": [
-        "T",
-        "V",
-        "W",
-        "Y"
+        "T"
       ],
-      "adjust": -0.045
+      "adjust": -0.132
     },
     {
       "left": [
-        "T",
-        "V",
-        "W",
+        "L"
+      ],
+      "right": [
+        "V"
+      ],
+      "adjust": -0.105
+    },
+    {
+      "left": [
+        "L"
+      ],
+      "right": [
+        "W"
+      ],
+      "adjust": -0.055
+    },
+    {
+      "left": [
+        "L"
+      ],
+      "right": [
+        "Y"
+      ],
+      "adjust": -0.15
+    },
+    {
+      "left": [
+        "T"
+      ],
+      "right": [
+        "period",
+        "comma"
+      ],
+      "adjust": -0.161
+    },
+    {
+      "left": [
+        "V"
+      ],
+      "right": [
+        "period",
+        "comma"
+      ],
+      "adjust": -0.163
+    },
+    {
+      "left": [
+        "W"
+      ],
+      "right": [
+        "period",
+        "comma"
+      ],
+      "adjust": -0.12
+    },
+    {
+      "left": [
         "Y"
       ],
       "right": [
         "period",
         "comma"
       ],
-      "adjust": -0.05
+      "adjust": -0.178
     },
     {
       "left": [
@@ -765,7 +847,7 @@
         "period",
         "comma"
       ],
-      "adjust": -0.05
+      "adjust": -0.163
     },
     {
       "left": [
@@ -775,7 +857,7 @@
         "period",
         "comma"
       ],
-      "adjust": -0.03
+      "adjust": -0.08
     },
     {
       "left": [
@@ -937,7 +1019,7 @@
         "period",
         "comma"
       ],
-      "adjust": -0.03
+      "adjust": -0.08
     },
     {
       "left": [
@@ -1064,7 +1146,7 @@
         "quotesingle",
         "quotedbl"
       ],
-      "adjust": -0.05
+      "adjust": -0.245
     },
     {
       "left": [
@@ -1121,7 +1203,7 @@
         "period",
         "comma"
       ],
-      "adjust": -0.03
+      "adjust": -0.08
     },
     {
       "left": [
@@ -1227,6 +1309,19 @@
         "j"
       ],
       "adjust": 0.05
+    },
+    {
+      "left": [
+        "A",
+        "AE"
+      ],
+      "right": [
+        "quoteright",
+        "quotedblright",
+        "quotesingle",
+        "quotedbl"
+      ],
+      "adjust": -0.025
     }
   ],
   "display_tracking_em": {
@@ -1243,7 +1338,7 @@
     ]
   },
   "style": "Black",
-  "font_revision": 0.17,
+  "font_revision": 0.18,
   "em_scale": {
     "cap_height_target": 0.71,
     "note": "v16 anchors Exciting to its partner, Exposure Sans Original 08 (cap height 710/1000), by scaling the whole frozen design uniformly at the unit boundary; every proportion is kept."
@@ -1269,6 +1364,15 @@
       "codepoint": "U+202F",
       "width": 0.16
     }
+  },
+  "extra_codepoints": {
+    "hyphen": [
+      "U+2010",
+      "U+2011"
+    ],
+    "emdash": [
+      "U+2015"
+    ]
   },
   "glyph_classes": {
     "figures": [
@@ -1340,6 +1444,10 @@
     "ij": "i"
   },
   "features_v17": true,
+  "features_v18": {
+    "case_space_em": 0.08,
+    "note": "Capital-height punctuation and a wider word space are chosen by calt between capitals and figures; the explicit case feature gains the same forms."
+  },
   "spacing_safety": {
     "minimum_units": 50,
     "maximum_tracking_em": -0.03,

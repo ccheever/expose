@@ -11,23 +11,23 @@
       "kind": "ring",
       "center": [
         "W/2",
-        "CAP * 0.705"
+        "CAP + OS - 0.2190"
       ],
-      "rx": "W * 0.44",
-      "ry": "CAP * 0.295 + OS",
-      "counter_rx": "(W * 0.44 - SW) * CS + 0.010",
-      "counter_ry": "(CAP * 0.295 + OS - BAR) * CS + 0.013"
+      "rx": "W * 0.45",
+      "ry": "0.2190",
+      "counter_rx": "(W * 0.45 - SW) * CS + 0.010",
+      "counter_ry": "0.0810"
     },
     {
       "kind": "ring",
       "center": [
         "W/2",
-        "CAP * 0.27"
+        "0.2218 - OS"
       ],
       "rx": "W/2",
-      "ry": "CAP * 0.27 + OS",
+      "ry": "0.2218",
       "counter_rx": "(W/2 - SW) * CS + 0.010",
-      "counter_ry": "(CAP * 0.27 + OS - BAR) * CS + 0.013"
+      "counter_ry": "0.0798"
     }
   ]
 }

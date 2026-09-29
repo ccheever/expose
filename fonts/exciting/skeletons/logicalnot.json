@@ -1,0 +1,39 @@
+{
+  "glyph": "logicalnot",
+  "codepoint": "U+00AC",
+  "width": 0.6,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "bar",
+      "path": [
+        [
+          0.035,
+          "CAP * 0.45"
+        ],
+        [
+          "W - 0.035",
+          "CAP * 0.45"
+        ]
+      ],
+      "width_scale": 0.82
+    },
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W - 0.035 - SW * 0.763 / 2",
+          "CAP * 0.45"
+        ],
+        [
+          "W - 0.035 - SW * 0.763 / 2",
+          "CAP * 0.45 - 0.2"
+        ]
+      ],
+      "width_scale": 0.763
+    }
+  ]
+}

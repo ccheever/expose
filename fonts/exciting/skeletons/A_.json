@@ -1,7 +1,7 @@
 {
   "glyph": "A",
   "codepoint": "U+0041",
-  "width": 0.616,
+  "width": 0.64,
   "spacing": {
     "left": "diag",
     "right": "diag"
@@ -11,7 +11,7 @@
       "kind": "diagonal",
       "path": [
         [
-          "W/2 - DIAG * 0.30",
+          "W/2 - DIAG * 0.18",
           "CAP"
         ],
         [
@@ -24,7 +24,7 @@
       "kind": "diagonal",
       "path": [
         [
-          "W/2 + DIAG * 0.30",
+          "W/2 + DIAG * 0.18",
           "CAP"
         ],
         [
@@ -38,11 +38,11 @@
       "path": [
         [
           "W * 0.22",
-          "CAP * 0.38"
+          "CAP * 0.345"
         ],
         [
           "W * 0.78",
-          "CAP * 0.38"
+          "CAP * 0.345"
         ]
       ],
       "junction": [

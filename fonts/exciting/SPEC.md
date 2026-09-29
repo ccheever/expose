@@ -531,3 +531,45 @@ UFO, scripts, frozen config, binary and toolchain pins. V16's complete source
 package and binary hash are preserved independently. See
 [rebuild instructions](handoff/REBUILD-v17.md) and
 [LLP 0164](../../llp/0164-exciting-build-runbook.plan.md#v17-optical-finish-and-portable-latin).
+
+## 16. V18 components, coverage and case
+
+**Components.** A skeleton may list `components`: each names another skeleton
+(`glyph`), a `scale`, an optional `weight` (default 1) and an optional
+`offset` in the host's body coordinates. `expand_all` inlines the named
+skeleton's strokes, rings and cuts: every coordinate is scaled about the
+component's origin and moved by the offset, and each `W` in it becomes the
+component's own width inside the host body, so both follow the width knob.
+Stroke widths and ring walls scale by `scale × weight`; `weight` 1 is a pure
+reduction. A component's cuts subtract from the whole host after the union,
+like the host's own, so a component's clip can nick a neighbouring stroke
+(`¼`'s slash leans to clear the `4`'s cap-height clip). A cut drawn with
+absolute offsets only fits a pure reduction: the `4`'s counter cut assumes its
+own stem weight, so the fractions use `weight` 1. `ª ¹ ² ³ ¼ ½ ¾` are built
+this way; `expand_glyph` rejects an unresolved `components` key.
+
+**Capital room.** `capital_room` maps spacing classes to em values added to
+each side of uppercase skeletons (general category Lu, including barred and
+joined capitals with their own code points). Accented capitals inherit their
+base's advance as before. V18 adds 0.014 (flat), 0.007 (round), 0.004
+(diagonal) and 0.005 (open): capitals had lowercase sidebearings around
+counters half again as wide.
+
+**Extra code points.** `extra_codepoints` maps a glyph to further code points
+that share its drawing, its kerning and its contextual forms: U+2010 and U+2011
+map to `hyphen`, U+2015 to `emdash`. The soft hyphen U+00AD stays unmapped.
+Shapers hide it as default-ignorable, and a mapped glyph would show mid-word in
+renderers that do not.
+
+**`features_v18`.** A post-expansion stage after `features_v17` and before
+spacing safety. It encodes `uni0237` as a copy of the dot-removed `j`, adds
+`exclamdown.case` and `questiondown.case` (raised by cap height minus x-height,
+so the dot tops the capitals and the foot meets the baseline),
+`periodcentered.case` (on the capitals' middle) and `space.case` (the space plus
+`case_space_em`). Default `calt` chooses them from context: a colon after two
+capitals or figures, an inverted mark before two capitals, a middle dot between
+capitals (directly or with spaces), and a space between capital words with at
+least two capitals or figures on one side. Fences and guillemets stay on the
+explicit `case` feature, because a one-sided context could raise one
+parenthesis of a pair and not the other. The `case` feature gains the new
+forms, and each alternate carries its source's kerning.

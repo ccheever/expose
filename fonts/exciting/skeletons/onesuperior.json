@@ -1,0 +1,19 @@
+{
+  "glyph": "onesuperior",
+  "codepoint": "U+00B9",
+  "width": "0.6 * 0.58",
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "components": [
+    {
+      "glyph": "one",
+      "scale": 0.58,
+      "offset": [
+        0,
+        "CAP * 0.42"
+      ]
+    }
+  ]
+}

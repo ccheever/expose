@@ -1220,6 +1220,8 @@ def expand_glyph(
     name = skeleton.get("glyph")
     if not isinstance(name, str) or not name:
         raise ExpansionError("skeleton: glyph must be a non-empty string")
+    if "components" in skeleton:
+        raise ExpansionError(f"glyph {name}: components must be resolved (expand_all) before expansion")
     base_variables = variable_table(knobs)
     base_width = evaluate_expression(skeleton.get("width"), base_variables, f"glyph {name}.width")
     body_width = base_width * knobs["width"]
@@ -1230,12 +1232,19 @@ def expand_glyph(
     spacing_spec = skeleton.get("spacing")
     if not isinstance(spacing_spec, dict):
         raise ExpansionError(f"glyph {name}: missing spacing object")
+    capital_room = spacing.get("_capital_room") or {}
+    codepoint_text = skeleton.get("codepoint")
+    is_capital = bool(capital_room) and isinstance(codepoint_text, str) and \
+        unicodedata.category(chr(int(codepoint_text[2:], 16))) == "Lu"
     sidebearings = []
     for side in ("left", "right"):
         spacing_class = spacing_spec.get(side)
         if spacing_class not in spacing:
             raise ExpansionError(f"glyph {name}: unknown {side} spacing class {spacing_class!r}")
         bearing = _finite_number(spacing[spacing_class], f"spacing.{spacing_class}") * knobs["sidebearing"]
+        # @ref fonts/exciting/SPEC.md#16-v18-components-coverage-and-case — capitals get room for their wider counters
+        if is_capital and spacing_class in capital_room:
+            bearing += _finite_number(capital_room[spacing_class], f"capital_room.{spacing_class}")
         # @ref fonts/exciting/SPEC.md#6-spacing-model — local optical offsets retain the shared spacing classes
         bearing += evaluate_expression(spacing_spec.get(f"{side}_adjust", 0), variables,
                                        f"glyph {name}.spacing.{side}_adjust")
@@ -1558,6 +1567,101 @@ def resolve_extends(skeleton: Mapping[str, object], by_name: Mapping[str, Mappin
     return merged
 
 
+COMPONENT_KEYS = {"glyph", "scale", "weight", "offset"}
+
+
+# @ref fonts/exciting/SPEC.md#16-v18-components-coverage-and-case — superiors, fractions and ordinals reuse a skeleton at a scale and weight
+def resolve_components(skeleton: Mapping[str, object], by_name: Mapping[str, Mapping[str, object]],
+                       _seen: Tuple[str, ...] = ()) -> dict:
+    """Append scaled copies of other skeletons named in ``components``.
+
+    Each component names a skeleton, a ``scale`` and an ``offset`` in the host's
+    body coordinates. Every coordinate is scaled about the component's origin and
+    moved by the offset; each ``W`` in it becomes the component's own width inside
+    the host body, so both follow the width knob. Stroke widths and ring walls
+    scale by ``scale * weight``: ``weight`` 1 is a pure reduction, above 1 keeps a
+    small form from thinning as much as its size. Component cuts subtract from the
+    whole host after the union, like the host's own.
+    """
+
+    components = skeleton.get("components")
+    if components is None:
+        return dict(skeleton)
+    name = skeleton.get("glyph")
+    if not isinstance(components, list) or not components:
+        raise ExpansionError(f"glyph {name}: components must be a non-empty array")
+    if "width" not in skeleton:
+        raise ExpansionError(f"glyph {name}: a glyph with components needs its own width")
+    host_width = str(skeleton["width"])
+    merged = {key: value for key, value in skeleton.items() if key != "components"}
+    strokes = list(skeleton.get("strokes", []))
+    rings = list(skeleton.get("rings", []))
+    cuts = list(skeleton.get("cuts", []))
+    for index, component in enumerate(components):
+        label = f"glyph {name}.components[{index}]"
+        if (not isinstance(component, dict) or set(component) - COMPONENT_KEYS
+                or "glyph" not in component or "scale" not in component):
+            raise ExpansionError(f"{label}: expected glyph, scale and optional weight and offset")
+        base_name = component["glyph"]
+        if not isinstance(base_name, str) or base_name not in by_name:
+            raise ExpansionError(f"{label}: unknown component {base_name!r}")
+        if base_name in _seen or base_name == name:
+            raise ExpansionError(f"{label}: component cycle through {base_name!r}")
+        base = resolve_components(resolve_extends(by_name[base_name], by_name), by_name, _seen + (str(name),))
+        offset = component.get("offset", [0, 0])
+        if not isinstance(offset, list) or len(offset) != 2:
+            raise ExpansionError(f"{label}: offset must be [x, y]")
+        scale, weight = str(component["scale"]), str(component.get("weight", 1))
+        ox, oy = (str(value) for value in offset)
+        ratio = ast.parse(f"W * ({base.get('width')}) / ({host_width})", mode="eval").body
+
+        def rewrite(value: object) -> str:
+            class ReplaceW(ast.NodeTransformer):
+                def visit_Name(self, node: ast.Name) -> ast.AST:
+                    return ratio if node.id == "W" else node
+            tree = ast.parse(str(value), mode="eval")
+            return ast.unparse(ast.fix_missing_locations(ReplaceW().visit(tree)))
+
+        def point(value: object) -> list:
+            if not isinstance(value, list) or len(value) != 2:
+                raise ExpansionError(f"{label}: component point must be a two-item array")
+            return [f"({ox}) + ({rewrite(value[0])}) * ({scale})", f"({oy}) + ({rewrite(value[1])}) * ({scale})"]
+
+        for stroke in base.get("strokes", []):
+            stroke = dict(stroke)
+            stroke["path"] = [point(value) for value in stroke["path"]]
+            stroke["width_scale"] = f"({rewrite(stroke.get('width_scale', 1))}) * ({scale}) * ({weight})"
+            strokes.append(stroke)
+        for ring in base.get("rings", []):
+            ring = dict(ring)
+            rx, ry = rewrite(ring["rx"]), rewrite(ring["ry"])
+            ring["center"] = point(ring["center"])
+            ring["rx"], ring["ry"] = f"({rx}) * ({scale})", f"({ry}) * ({scale})"
+            if not ring.get("filled", False):
+                counter_scale = rewrite(ring.pop("counter_scale", 1))
+                crx = rewrite(ring["counter_rx"]) if ring.get("counter_rx") is not None else f"(({rx}) - SW) * CS * ({counter_scale})"
+                cry = rewrite(ring["counter_ry"]) if ring.get("counter_ry") is not None else f"(({ry}) - BAR) * CS * ({counter_scale})"
+                # Walls thicken by weight about a counter that shrinks by the same amount.
+                ring["counter_rx"] = f"({scale}) * (({rx}) - (({rx}) - ({crx})) * ({weight}))"
+                ring["counter_ry"] = f"({scale}) * (({ry}) - (({ry}) - ({cry})) * ({weight}))"
+            rings.append(ring)
+        for cut in base.get("cuts", []):
+            cut = dict(cut)
+            if "polygon" in cut:
+                cut["polygon"] = [point(value) for value in cut["polygon"]]
+            if "superellipse" in cut:
+                shape = dict(cut["superellipse"])
+                shape["center"] = point(shape["center"])
+                shape["rx"] = f"({rewrite(shape['rx'])}) * ({scale})"
+                shape["ry"] = f"({rewrite(shape['ry'])}) * ({scale})"
+                cut["superellipse"] = shape
+            cuts.append(cut)
+    for field, value in (("strokes", strokes), ("rings", rings), ("cuts", cuts)):
+        if value:
+            merged[field] = value
+    return merged
+
+
 def expand_all(
     config: Union[Path, str, Mapping[str, object]] = DEFAULT_CONFIG,
     candidate: Optional[Union[Path, str, Mapping[str, object]]] = None,
@@ -1570,6 +1674,11 @@ def expand_all(
     spacing = config_payload.get("spacing")
     if not isinstance(spacing, dict):
         raise ExpansionError("config: spacing must be an object")
+    if config_payload.get("capital_room") is not None:
+        room = config_payload["capital_room"]
+        if not isinstance(room, dict) or set(room) - set(spacing):
+            raise ExpansionError("config: capital_room must map spacing classes to em values")
+        spacing = {**spacing, "_capital_room": room}
     paths = sorted(Path(skeleton_dir).glob("*.json"), key=lambda path: path.name)
     if not paths:
         raise ExpansionError(f"no skeleton JSON files found in {skeleton_dir}")
@@ -1577,7 +1686,8 @@ def expand_all(
     names = [payload.get("glyph") for _, payload in skeletons]
     if len(names) != len(set(names)):
         raise ExpansionError("skeleton directory contains duplicate glyph names")
-    skeletons = [(path, resolve_extends(payload, {p.get("glyph"): p for _, p in skeletons}))
+    by_name = {p.get("glyph"): p for _, p in skeletons}
+    skeletons = [(path, resolve_components(resolve_extends(payload, by_name), by_name))
                  for path, payload in skeletons]
     if isinstance(config, (str, Path)):
         # Relative data files named by the config (features) resolve beside it.
@@ -2012,6 +2122,17 @@ def write_ufo(
     font.info.openTypeOS2TypoDescender = line_descender
     font.info.openTypeOS2WinAscent = max(font.info.openTypeOS2WinAscent, line_ascender)
     font.info.openTypeOS2WinDescent = max(font.info.openTypeOS2WinDescent, abs(line_descender))
+
+    # @ref fonts/exciting/SPEC.md#16-v18-components-coverage-and-case — alternate code points share one drawing and its contextual forms
+    mapped = {code for glyph in font for code in glyph.unicodes}
+    for glyph_name, codepoints in sorted(config.get("extra_codepoints", {}).items()):
+        if glyph_name not in font:
+            continue
+        codes = [int(str(value)[2:], 16) for value in codepoints]
+        if mapped & set(codes):
+            raise ExpansionError(f"extra_codepoints {glyph_name}: code point already mapped")
+        font[glyph_name].unicodes = list(font[glyph_name].unicodes) + codes
+        mapped |= set(codes)
 
     space = font.newGlyph("space")
     space.width = _round_upm(0.240, scale)

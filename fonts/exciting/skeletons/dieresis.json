@@ -1,0 +1,31 @@
+{
+  "glyph": "dieresis",
+  "codepoint": "U+00A8",
+  "width": 0.36,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "rings": [
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        0.08,
+        "CAP - 0.07"
+      ],
+      "rx": 0.06,
+      "ry": 0.06
+    },
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        0.28,
+        "CAP - 0.07"
+      ],
+      "rx": 0.06,
+      "ry": 0.06
+    }
+  ]
+}

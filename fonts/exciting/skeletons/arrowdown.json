@@ -1,7 +1,7 @@
 {
   "glyph": "arrowdown",
   "codepoint": "U+2193",
-  "width": 0.56,
+  "width": 0.58,
   "spacing": {
     "left": "open",
     "right": "open"
@@ -19,25 +19,25 @@
           "CAP-(0.66)"
         ]
       ],
-      "width_scale": 0.58
+      "width_scale": 0.76
     },
     {
       "kind": "diagonal",
       "path": [
         [
-          0.08,
+          0.09,
           "CAP-(0.48)"
         ],
         [
           "W/2",
-          "CAP-(0.7)"
+          "CAP-(0.69)"
         ],
         [
-          "W-.08",
+          "W-.09",
           "CAP-(0.48)"
         ]
       ],
-      "width_scale": 0.64,
+      "width_scale": 0.8,
       "joint_relief": false
     }
   ]
