@@ -67,6 +67,12 @@ production names (`zero.json`, `colon.json`).
 - `spacing.left/right`: `"flat" | "round" | "diag" | "open"` — picks the
   sidebearing class (§6).
 - `strokes` and `rings` are both optional (a glyph may be all rings, e.g. `O`).
+- `extends` (optional, v16): the name of another skeleton to start from. The
+  derived glyph keeps its own `glyph` and `codepoint` (never the base's),
+  falls back to the base's `width` and to each of its `spacing` keys, and
+  appends its own `strokes`, `rings` and `cuts` after the base's. Added cuts
+  therefore subtract after the base's, and base edits reach every derived
+  letter at build time. Chains are allowed; cycles fail.
 
 ## 4. Strokes
 
@@ -210,6 +216,17 @@ because their black arrives later; diagonal sides closer still. Optional
 offsets in em after class scaling; the resulting bearing must remain nonnegative.
 The v11 pass uses this for the open side of `r`.
 
+**Reference edges (v16).** `spacing.left_edge` and `spacing.right_edge`
+(expressions in body coordinates, default `0` and `W`) name where each bearing
+is measured from. The origin is placed `left bearing` before `left_edge`, and
+the advance is `left bearing + (right_edge − left_edge) + right bearing`. Ink
+may then extend past the advance on either side: `j` measures from its stem
+(`W - SW`) so its foot hangs under the previous letter, `k`/`K` measure from
+their arm tips, and `Q` measures from its bowl so the tail passes the advance.
+Edges must lie in `[−0.002, W + 0.002]` in order. Before v16, bearings were
+measured from the declared body and nothing required the ink to reach it:
+`j f k J K A` carried 24–80 units of invisible slack.
+
 `config/build-config.json` also declares `kerning` rules: arrays of `left`
 and `right` glyph names plus an `adjust` value in em. Every combination
 receives that pair adjustment, including accented variants of named bases.
@@ -217,6 +234,11 @@ Unknown names and conflicting rules fail. A subset retains only pairs whose
 two glyphs are present. `kerning.py` writes deterministic UFO kerning, which
 fontmake compiles into the OpenType `kern` feature in GPOS. Digits and colon
 receive no pair adjustments, preserving tabular clock layout.
+
+`kerning_inherit` (v16) maps a letter that is not a canonical composition
+(barred, stroked or joined, e.g. `lslash → l`) to the letter whose exposed
+edges it shares; it joins that letter's kerning family exactly as accented
+compositions do.
 
 The v12 extension lists `Æ æ Œ œ Ø ø` explicitly in rules for matching
 exposed edges. Ligatures have different left/right identities: `VÆ` receives
@@ -236,7 +258,8 @@ UPM in the compiled font, with no change to its 1022 UPM advance.
 above) for proofs and documentation; the runtime source of truth is
 `display_tracking_em` in `product/backend-headless/src/font_harness.rs`,
 which the harness applies with `--tracking display` and the app applies at
-Exciting's use sites. The frozen `sidebearing` knob was set by the 17px
+Exciting's use sites. Its argument is the **logical** text size; harness jobs
+pass `device_scale` when they render above 1x. The frozen `sidebearing` knob was set by the 17px
 counter test; tracking claws that air back at display sizes without
 touching the font's advances.
 
@@ -246,12 +269,20 @@ Browsers also apply these pairs when kerning is enabled.
 
 ## 7. Vertical metrics
 
-From knobs: `ASC` (default 0.78), `CAP` 0.7275 frozen, `XH` knob,
+From knobs: `ASC` (default 0.80 since v16), `CAP` 0.7275 frozen, `XH` knob,
 `DESC` (default −0.19). Design heights remain independent of accent clearance.
+
+**Design scale (v16).** Optional `em_scale.cap_height_target` sets one factor,
+`target / CAP`, by which every em value is multiplied at the unit boundary:
+outline coordinates, advances, bearings, metrics, space widths and kerning.
+V16 targets 0.71 (Exposure Sans Original 08's cap height), a factor of 0.976.
+Skeletons, knobs and expressions stay in design em units; only the compiled
+font is smaller on its em. Do not re-anchor by moving `CAP` alone.
 `write_ufo()` expands hhea/OS2 line ascenders and descenders as needed to
 enclose the generated ink, rounded outward to 10 UPM. `build_exciting.py`
 also ensures the final binary's Windows metrics enclose its bounds.
-Cap and x-height alignment with Exposure Sans remains unchanged (LLP 0159).
+Cap alignment with the partner Exposure Sans comes from the design scale above
+(LLP 0159).
 
 ## 8. What the expander must reject (fail loudly)
 
@@ -381,3 +412,20 @@ inside the stem — a ring need not be centered on `W/2`. `1` gains a baseline
 exact 57-outline scope against v12, zero advance changes, the measured a/o
 ink difference at 17px, mark and foot bounds, real GPOS values for the new
 pairs, and unchanged clock pairs.
+
+## 14. Spaces and contextual forms
+
+`spaces` (v16) adds empty, encoded glyphs: each entry names a code point and
+either an em `width` or `same_as` an existing glyph (the figure space takes
+`zero`'s advance). V16 adds U+2007 figure, U+2009 thin, U+200A hair and U+202F
+narrow no-break spaces; CLDR's English time format puts U+202F before AM/PM.
+
+The runtime shapes with default features only, so forms that depend on layout
+are chosen by `calt`, generated in `write_ufo()` from `contextual_alternates`
+(`target`, `by`, `before`, `after`) and `glyph_classes`. A class member
+`@unicode:<category>` selects every encoded glyph of that general category
+(`Lu`, `Nd`), so contexts follow coverage. Rules whose glyphs a subset build
+lacks are skipped, and class members are filtered to present glyphs. V16
+substitutes `colon.clock` between figures and `hyphen/endash/emdash.case`
+between capitals or figures. The default colon is a text colon on the
+baseline; the clock colon is centred on the caps.

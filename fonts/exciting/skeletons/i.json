@@ -22,11 +22,10 @@
     },
     {
       "kind": "stem",
-      "width_scale": 0.84,
       "path": [
         [
           "SW/2",
-          "ASC - SW * 0.84"
+          "ASC - SW * 0.90"
         ],
         [
           "SW/2",

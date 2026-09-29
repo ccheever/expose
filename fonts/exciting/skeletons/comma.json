@@ -2,14 +2,39 @@
   "glyph": "comma",
   "codepoint": "U+002C",
   "width": "SW * 1.1",
-  "spacing": {"left": "flat", "right": "flat"},
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
   "strokes": [
-    {"kind": "diagonal", "path": [["W * 0.58", "SW * 0.5"], ["W * 0.42", "-0.11"]],
-     "junction": ["start"], "width_scale": 0.8}
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W * 0.58",
+          "SW * 0.5"
+        ],
+        [
+          "W * 0.42",
+          "-0.11"
+        ]
+      ],
+      "junction": [
+        "start"
+      ],
+      "width_scale": 0.8
+    }
   ],
   "rings": [
-    {"kind": "ring", "filled": true,
-     "center": ["W/2", "SW * 0.52"],
-     "rx": "SW/2 * 1.05", "ry": "SW/2 * 1.05"}
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "W/2",
+        "SW/2 * 1.04"
+      ],
+      "rx": "SW/2 * 1.04",
+      "ry": "SW/2 * 1.04"
+    }
   ]
 }

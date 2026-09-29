@@ -11,15 +11,15 @@
       "kind": "diagonal",
       "path": [
         [
-          0.13,
+          0.155,
           0
         ],
         [
-          0.6,
+          0.575,
           "CAP"
         ]
       ],
-      "width_scale": 0.58,
+      "width_scale": 0.8,
       "joint_relief": false
     }
   ],
@@ -27,24 +27,24 @@
     {
       "kind": "ring",
       "center": [
-        0.145,
-        "CAP*.77"
+        0.155,
+        "CAP - 0.18"
       ],
-      "rx": 0.125,
-      "ry": 0.15,
-      "counter_rx": 0.062,
-      "counter_ry": 0.084
+      "rx": 0.155,
+      "ry": 0.18,
+      "counter_rx": 0.052,
+      "counter_ry": 0.078
     },
     {
       "kind": "ring",
       "center": [
-        "W-.145",
-        "CAP*.23"
+        "W - 0.155",
+        0.18
       ],
-      "rx": 0.125,
-      "ry": 0.15,
-      "counter_rx": 0.062,
-      "counter_ry": 0.084
+      "rx": 0.155,
+      "ry": 0.18,
+      "counter_rx": 0.052,
+      "counter_ry": 0.078
     }
   ]
 }

@@ -9,7 +9,7 @@
   "strokes": [
     {
       "kind": "bar",
-      "width_scale": 0.7,
+      "width_scale": 0.8,
       "path": [
         [
           "0.04",
@@ -32,7 +32,7 @@
       "rx": "W/2",
       "ry": "XH/2 + OS",
       "counter_rx": "(W/2-SW)*CS+0.016",
-      "counter_ry": "(XH/2+OS-BAR)*CS+0.034"
+      "counter_ry": "(XH/2+OS-BAR)*CS+0.019"
     }
   ],
   "cuts": [
@@ -40,19 +40,19 @@
       "polygon": [
         [
           "W/2",
-          "XH/2 - ((XH/2+OS-BAR)*CS+0.034)"
+          "XH/2 - ((XH/2+OS-BAR)*CS+0.019)"
         ],
         [
           "W + 0.05",
-          "XH/2 - ((XH/2+OS-BAR)*CS+0.034)"
+          "XH/2 - ((XH/2+OS-BAR)*CS+0.019)"
         ],
         [
           "W + 0.05",
-          "XH * 0.35"
+          "XH * 0.43 + BAR * 0.05 - BAR * 0.8 / 2"
         ],
         [
           "W/2",
-          "XH * 0.35"
+          "XH * 0.43 + BAR * 0.05 - BAR * 0.8 / 2"
         ]
       ]
     },
@@ -68,11 +68,11 @@
         ],
         [
           "W + 0.05",
-          "XH * 0.35"
+          "XH * 0.43 + BAR * 0.05 - BAR * 0.8 / 2"
         ],
         [
           "W * 0.91",
-          "XH * 0.35"
+          "XH * 0.43 + BAR * 0.05 - BAR * 0.8 / 2"
         ]
       ]
     }

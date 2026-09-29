@@ -1,7 +1,7 @@
 {
   "glyph": "exclamdown",
   "codepoint": "U+00A1",
-  "width": "SW",
+  "width": "SW * 1.04",
   "spacing": {
     "left": "flat",
     "right": "flat"
@@ -11,12 +11,12 @@
       "kind": "stem",
       "path": [
         [
-          "W-(SW/2)",
-          "CAP-(CAP * 0.30)"
+          "W/2",
+          "XH-(CAP * 0.33)"
         ],
         [
-          "W-(SW/2)",
-          "CAP-(CAP)"
+          "W/2",
+          "XH-(CAP)"
         ]
       ]
     }
@@ -26,11 +26,11 @@
       "kind": "ring",
       "filled": true,
       "center": [
-        "W-(SW/2)",
-        "CAP-(SW * 0.52)"
+        "W/2",
+        "XH-(SW/2 * 1.04)"
       ],
-      "rx": "SW/2 * 1.02",
-      "ry": "SW/2 * 1.02"
+      "rx": "SW/2 * 1.04",
+      "ry": "SW/2 * 1.04"
     }
   ]
 }

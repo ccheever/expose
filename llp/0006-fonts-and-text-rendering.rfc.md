@@ -86,7 +86,10 @@ linear to −0.03 em at 64px, flat above) is Exciting's display rule
 (LLP 0159, LLP 0164 § Legibility and identity): the font's spacing is sized
 for the 17px floor and display sizes claw the air back. `StyledGlyphBlocks`
 carries no tracking today; when Exciting is selected at a use site the
-compositor applies this rule through the same function.
+compositor applies this rule through the same function, passing the
+**logical** text size (the quantity that also selects Exposure Sans's optical
+size), never device pixels: a 17px label must track the same at 1x and 3x.
+Harness jobs take an optional `device_scale` for that reason.
 
 The interim text blend remains the existing sRGB coverage blend in
 `blend_linear_text_pixel` (the historical name is misleading). This pass does

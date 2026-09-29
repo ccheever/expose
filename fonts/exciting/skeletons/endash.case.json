@@ -1,0 +1,24 @@
+{
+  "glyph": "endash.case",
+  "width": 0.65,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "0.01",
+          "CAP * 0.48"
+        ],
+        [
+          "W - 0.01",
+          "CAP * 0.48"
+        ]
+      ],
+      "width_scale": 0.82
+    }
+  ]
+}

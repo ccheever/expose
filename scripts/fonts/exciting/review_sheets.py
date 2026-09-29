@@ -41,6 +41,11 @@ def render_rows(rows: list[dict], binary: pathlib.Path, workdir: pathlib.Path) -
         }
         if row.get("tracking") is not None:
             job["tracking"] = row["tracking"]
+        # Shipping-renderer options: small-size fitting, logical-size tracking
+        # at a device scale, fractional origins and variable-font axes.
+        for key in ("fit", "device_scale", "origin_x_px", "origin_y_px", "weight", "optical_size"):
+            if row.get(key) is not None:
+                job[key] = row[key]
         jobs.append(job)
     batch = workdir / "batch.json"
     batch.write_text(json.dumps({"jobs": jobs}, indent=1), encoding="utf-8")

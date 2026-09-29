@@ -1,10 +1,11 @@
 {
   "glyph": "j",
   "codepoint": "U+006A",
-  "width": 0.4,
+  "width": 0.32,
   "spacing": {
-    "left": "open",
-    "right": "flat"
+    "left": "flat",
+    "right": "flat",
+    "left_edge": "W - SW"
   },
   "strokes": [
     {
@@ -12,7 +13,7 @@
       "path": [
         [
           "W - SW/2",
-          "DESC + 0.15"
+          "0.02"
         ],
         [
           "W - SW/2",
@@ -25,10 +26,10 @@
       "path": [
         [
           "W - SW/2",
-          "DESC + 0.15"
+          "0.02"
         ],
         [
-          "W * 0.2",
+          "0",
           "DESC - OS + BAR/2"
         ]
       ],
@@ -37,11 +38,10 @@
     },
     {
       "kind": "stem",
-      "width_scale": 0.84,
       "path": [
         [
           "W - SW/2",
-          "ASC - SW * 0.84"
+          "ASC - SW * 0.90"
         ],
         [
           "W - SW/2",

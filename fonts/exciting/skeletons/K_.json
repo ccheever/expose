@@ -4,7 +4,8 @@
   "width": 0.6,
   "spacing": {
     "left": "flat",
-    "right": "diag"
+    "right": "diag",
+    "right_edge": "W - 0.027"
   },
   "strokes": [
     {

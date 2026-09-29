@@ -19,7 +19,7 @@
           "CAP"
         ]
       ],
-      "width_scale": 0.6,
+      "width_scale": 0.8,
       "joint_relief": false
     },
     {
@@ -34,7 +34,7 @@
           "CAP"
         ]
       ],
-      "width_scale": 0.6,
+      "width_scale": 0.8,
       "joint_relief": false
     },
     {
@@ -49,7 +49,7 @@
           "CAP*.34"
         ]
       ],
-      "width_scale": 0.65
+      "width_scale": 0.82
     },
     {
       "kind": "bar",
@@ -63,7 +63,7 @@
           "CAP*.66"
         ]
       ],
-      "width_scale": 0.65
+      "width_scale": 0.82
     }
   ]
 }

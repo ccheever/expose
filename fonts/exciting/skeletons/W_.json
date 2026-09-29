@@ -25,28 +25,28 @@
       "path": [
         [
           "W/2 - DIAG * 0.02",
-          "CAP"
+          "CAP * 0.92"
         ],
         [
-          "W * 0.28 - DIAG * 0.02",
+          "W * 0.28 + DIAG * 0.02 + 0.012",
           "0"
         ]
       ],
-      "width_scale": 0.93
+      "width_scale": 0.84
     },
     {
       "kind": "diagonal",
       "path": [
         [
           "W/2 + DIAG * 0.02",
-          "CAP"
+          "CAP * 0.92"
         ],
         [
-          "W * 0.72 + DIAG * 0.02",
+          "W * 0.72 - DIAG * 0.02 - 0.012",
           "0"
         ]
       ],
-      "width_scale": 0.93
+      "width_scale": 0.84
     },
     {
       "kind": "diagonal",

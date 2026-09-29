@@ -450,7 +450,11 @@ def _counter_sample(glyph: str, measurement: dict) -> dict:
     }
 
 
-def counter_area_gate(font_path: Path, font: TTFont, *, glyphs: Sequence[str] | None = None) -> dict:
+# @ref LLP 0164#v16-spacing-punctuation-colour-and-coverage — admission measures the shipping configuration: vertical fitting is on below 24 device ppem
+def counter_area_gate(font_path: Path, font: TTFont, *, glyphs: Sequence[str] | None = None,
+                      fit: str = "off") -> dict:
+    if fit not in {"off", "vertical"}:
+        raise GateInputError(f"counter fit must be off or vertical, got {fit!r}")
     cmap = font.getBestCmap() or {}
     if glyphs is None:
         glyphs = [glyph for glyph in COUNTER_MINIMUM_PIXELS_BY_GLYPH if glyph == "o" or ord(glyph) in cmap]
@@ -494,6 +498,7 @@ def counter_area_gate(font_path: Path, font: TTFont, *, glyphs: Sequence[str] | 
                                 "text": glyph,
                                 "origin_x_px": origin_x,
                                 "origin_y_px": origin_y,
+                                **({"fit": fit} if fit != "off" else {}),
                             }
                         )
         batch_path = temporary_dir / "jobs.json"
@@ -519,6 +524,8 @@ def counter_area_gate(font_path: Path, font: TTFont, *, glyphs: Sequence[str] | 
                 "shipping font-harness lacks fractional origins; rebuild with "
                 "cargo build --offline -p expose-backend-headless --features font-harness --bin font_harness"
             )
+        if fit != "off" and fit not in json.loads(capabilities.stdout).get("fit", []):
+            raise RuntimeError(f"shipping font-harness lacks fit={fit}; rebuild the font_harness binary")
         completed = subprocess.run(
             [str(binary), "--batch", str(batch_path)],
             cwd=str(REPO_ROOT),
@@ -577,7 +584,7 @@ def counter_area_gate(font_path: Path, font: TTFont, *, glyphs: Sequence[str] | 
                             for counter in measurements[glyph][polarity]["counters"].values())
         parts.append(f"{glyph}:dark-min={minima('dark')}px² light-advisory-min={minima('light')}px² floor={floors[glyph]}px²")
     summary = (
-        f"phases={len(COUNTER_ORIGIN_OFFSETS_PX) ** 2}; " + "; ".join(parts)
+        f"phases={len(COUNTER_ORIGIN_OFFSETS_PX) ** 2}; fit={fit}; " + "; ".join(parts)
     )
     if failed:
         summary += "; below floor or invalid topology=" + " ".join(failed)
@@ -595,6 +602,7 @@ def counter_area_gate(font_path: Path, font: TTFont, *, glyphs: Sequence[str] | 
             "admission_polarity": "dark",
             "light_polarity_rule": "advisory; reported with the same threshold and phase grid",
             "size_px": COUNTER_SIZE_PX,
+            "fit": fit,
         },
     )
 
@@ -814,7 +822,12 @@ def fontbakery_gate(font_path: Path) -> dict:
                 "output": _relative(output_path),
             },
         )
-    if completed.returncode != 0:
+    # FontBakery exits non-zero whenever any FAIL is reported, including the
+    # exempted tool-version nag. A run that printed its completed summary with
+    # no ERROR or FATAL finished; only an incomplete run is a crash.
+    finished = "DONE!" in output and re.search(r"^\s*ERROR:\s*0\s*$", output, flags=re.MULTILINE) \
+        and re.search(r"^\s*FATAL:\s*0\s*$", output, flags=re.MULTILINE)
+    if completed.returncode != 0 and not finished:
         error_lines = [line.strip() for line in output.splitlines() if line.strip()]
         error = error_lines[-1] if error_lines else f"exit code {completed.returncode} with no output"
         return _result(
@@ -828,11 +841,14 @@ def fontbakery_gate(font_path: Path) -> dict:
                 "output": _relative(output_path),
             },
         )
+    warn_counts = re.findall(r"^\s*WARN:\s*(\d+)\s*$", output, flags=re.MULTILINE)
     return _result(
         "PASS",
-        f"fail_results=0 exit=0; output={_relative(output_path)}",
+        f"fail_results=0 exempted={','.join(exempted) or 'none'} warn={warn_counts[-1] if warn_counts else '?'} "
+        f"exit={completed.returncode}; output={_relative(output_path)}",
         {
             "command": command,
+            "exempted_checks": exempted,
             "exit_code": completed.returncode,
             "fail_result_count": 0,
             "output": _relative(output_path),
@@ -860,6 +876,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--stages", default="stage_control")
     parser.add_argument("--report", type=Path)
+    parser.add_argument(
+        "--counter-fit",
+        choices=("off", "vertical"),
+        default="off",
+        help="raster fitting for the 17px counter gate; v16 admits with the shipping 'vertical' mode "
+             "and reports the unfitted minima as advisory",
+    )
     return parser.parse_args()
 
 
@@ -889,13 +912,21 @@ def main() -> None:
         "provenance": _guard("provenance", provenance_gate),
         "coverage": _guard("coverage", lambda: coverage_gate(font, config, stages)),
         "contour_integrity": _guard("contour_integrity", lambda: contour_integrity_gate(font)),
-        "counter_area_floor": _guard("counter_area_floor", lambda: counter_area_gate(font_path, font)),
+        "counter_area_floor": _guard(
+            "counter_area_floor", lambda: counter_area_gate(font_path, font, fit=args.counter_fit)
+        ),
         "stem_consistency": _guard("stem_consistency", lambda: stem_consistency_gate(font)),
         "tabular_stability": _guard(
             "tabular_stability", lambda: tabular_stability_gate(font_path, font, config)
         ),
         "fontbakery": _guard("fontbakery", lambda: fontbakery_gate(font_path)),
     }
+    if args.counter_fit != "off":
+        # The unfitted 1x stress case stays visible beside the shipping admission.
+        advisory = _guard("counter_area_unfitted_advisory", lambda: counter_area_gate(font_path, font, fit="off"))
+        if advisory["status"] == "FAIL":
+            advisory = {**advisory, "status": "ADVISORY"}
+        gates["counter_area_unfitted_advisory"] = advisory
     failed = [name for name, result in gates.items() if result["status"] == "FAIL"]
     skipped = [name for name, result in gates.items() if result["status"] == "SKIP"]
     payload = {

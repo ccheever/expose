@@ -1,0 +1,67 @@
+{
+  "glyph": "quotedblbase",
+  "codepoint": "U+201E",
+  "width": 0.38,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "0+(0.095)",
+          "(CAP-.10)-(CAP-0.154)"
+        ],
+        [
+          "0+(0.06)",
+          "(CAP-.235)-(CAP-0.154)"
+        ]
+      ],
+      "width_scale": 0.65,
+      "junction": [
+        "start"
+      ]
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "0.22+(0.095)",
+          "(CAP-.10)-(CAP-0.154)"
+        ],
+        [
+          "0.22+(0.06)",
+          "(CAP-.235)-(CAP-0.154)"
+        ]
+      ],
+      "width_scale": 0.65,
+      "junction": [
+        "start"
+      ]
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "0+(0.08)",
+        "(CAP-.077)-(CAP-0.154)"
+      ],
+      "rx": 0.077,
+      "ry": 0.077
+    },
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "0.22+(0.08)",
+        "(CAP-.077)-(CAP-0.154)"
+      ],
+      "rx": 0.077,
+      "ry": 0.077
+    }
+  ]
+}

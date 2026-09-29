@@ -11,6 +11,7 @@ import math
 import operator
 import shutil
 import sys
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
@@ -1780,10 +1781,24 @@ def contextual_features(font, config: Mapping[str, object]) -> str:
     """
 
     rules = config.get("contextual_alternates", [])
-    classes = config.get("glyph_classes", {})
     if not rules:
         return ""
     present = set(font.keys())
+    classes = {}
+    for class_name, members in config.get("glyph_classes", {}).items():
+        expanded = []
+        for member in members:
+            if member.startswith("@unicode:"):
+                # A general category (Lu, Nd, ...) selects every encoded glyph in it,
+                # so contexts follow coverage without restating letter lists.
+                category = member.split(":", 1)[1]
+                expanded.extend(sorted(
+                    glyph.name for glyph in font
+                    if glyph.unicodes and unicodedata.category(chr(glyph.unicodes[0])) == category
+                ))
+            else:
+                expanded.append(member)
+        classes[class_name] = list(dict.fromkeys(expanded))
     lines = []
     used_classes = set()
     body = []

@@ -1,7 +1,7 @@
 {
   "glyph": "multiply",
   "codepoint": "U+00D7",
-  "width": 0.55,
+  "width": 0.6,
   "spacing": {
     "left": "open",
     "right": "open"
@@ -11,30 +11,30 @@
       "kind": "diagonal",
       "path": [
         [
-          0.08,
-          "CAP*.22"
+          0.1,
+          "CAP * 0.45 - 0.205"
         ],
         [
-          "W-.08",
-          "CAP*.78"
+          "W-.10",
+          "CAP * 0.45 + 0.205"
         ]
       ],
-      "width_scale": 0.68,
+      "width_scale": 0.8,
       "joint_relief": false
     },
     {
       "kind": "diagonal",
       "path": [
         [
-          0.08,
-          "CAP*.78"
+          0.1,
+          "CAP * 0.45 + 0.205"
         ],
         [
-          "W-.08",
-          "CAP*.22"
+          "W-.10",
+          "CAP * 0.45 - 0.205"
         ]
       ],
-      "width_scale": 0.68,
+      "width_scale": 0.8,
       "joint_relief": false
     }
   ]

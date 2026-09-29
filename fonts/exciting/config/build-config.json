@@ -1,6 +1,6 @@
 {
   "family": "Exciting",
-  "version": "0.1.0",
+  "version": "0.16.0",
   "knobs": {
     "stroke_width": {
       "default": 0.17,
@@ -62,14 +62,14 @@
       "note": "Matches Exposure Sans so the two faces share a layout (LLP 0159)"
     },
     "ascender": {
-      "default": 0.78,
+      "default": 0.8,
       "range": [
         0.73,
-        0.78
+        0.8
       ],
       "unit": "em",
       "frozen": false,
-      "note": "Raised 0.75 -> 0.78 in the round-1 glyph review: at frozen x_height 0.59 the old value left dot/ascender clearance below one stroke width (the joint-pass interaction flagged in round-04)."
+      "note": "Raised 0.75 -> 0.78 in the round-1 glyph review (dot clearance at x_height 0.59), then 0.78 -> 0.80 in v16 (owner-approved): the i/j dot gap and l/b/h/k distinction from the x-height and from I both needed more room."
     },
     "descender": {
       "default": -0.19,
@@ -361,6 +361,20 @@
       "trademark",
       "guillemotleft",
       "guillemotright"
+    ],
+    "stage_v16_punct": [
+      "periodcentered",
+      "guilsinglleft",
+      "guilsinglright",
+      "quotesinglbase",
+      "quotedblbase",
+      "plusminus"
+    ],
+    "stage_v16_forms": [
+      "colon.clock",
+      "hyphen.case",
+      "endash.case",
+      "emdash.case"
     ]
   },
   "accent_top_gap": "SW * 0.30",
@@ -631,11 +645,15 @@
         "a",
         "e",
         "o",
+        "c",
+        "d",
+        "q",
+        "g",
         "ae",
         "oe",
         "oslash"
       ],
-      "adjust": -0.01
+      "adjust": -0.025
     },
     {
       "left": [
@@ -907,6 +925,149 @@
         "quotedbl"
       ],
       "adjust": -0.05
+    },
+    {
+      "left": [
+        "k"
+      ],
+      "right": [
+        "o",
+        "e",
+        "c",
+        "d",
+        "q",
+        "g",
+        "oslash",
+        "oe"
+      ],
+      "adjust": -0.015
+    },
+    {
+      "left": [
+        "K"
+      ],
+      "right": [
+        "O",
+        "C",
+        "G",
+        "Q",
+        "Oslash"
+      ],
+      "adjust": -0.02
+    },
+    {
+      "left": [
+        "K"
+      ],
+      "right": [
+        "o",
+        "e",
+        "c",
+        "d",
+        "q",
+        "g",
+        "oslash",
+        "oe",
+        "u",
+        "y"
+      ],
+      "adjust": -0.02
+    },
+    {
+      "left": [
+        "f"
+      ],
+      "right": [
+        "period",
+        "comma"
+      ],
+      "adjust": -0.03
+    },
+    {
+      "left": [
+        "A",
+        "AE"
+      ],
+      "right": [
+        "v",
+        "w",
+        "y"
+      ],
+      "adjust": -0.025
+    },
+    {
+      "left": [
+        "F"
+      ],
+      "right": [
+        "A",
+        "AE"
+      ],
+      "adjust": -0.035
+    },
+    {
+      "left": [
+        "L"
+      ],
+      "right": [
+        "v",
+        "w",
+        "y"
+      ],
+      "adjust": -0.025
+    },
+    {
+      "left": [
+        "R"
+      ],
+      "right": [
+        "V",
+        "W",
+        "Y"
+      ],
+      "adjust": -0.015
+    },
+    {
+      "left": [
+        "g",
+        "j",
+        "q"
+      ],
+      "right": [
+        "j"
+      ],
+      "adjust": 0.05
+    },
+    {
+      "left": [
+        "parenleft",
+        "bracketleft",
+        "braceleft",
+        "bracketright"
+      ],
+      "right": [
+        "j"
+      ],
+      "adjust": 0.07
+    },
+    {
+      "left": [
+        "comma",
+        "semicolon"
+      ],
+      "right": [
+        "j"
+      ],
+      "adjust": 0.03
+    },
+    {
+      "left": [
+        "Q"
+      ],
+      "right": [
+        "j"
+      ],
+      "adjust": 0.11
     }
   ],
   "display_tracking_em": {
@@ -921,5 +1082,78 @@
         -0.03
       ]
     ]
-  }
+  },
+  "style": "Black",
+  "font_revision": 0.16,
+  "em_scale": {
+    "cap_height_target": 0.71,
+    "note": "v16 anchors Exciting to its partner, Exposure Sans Original 08 (cap height 710/1000), by scaling the whole frozen design uniformly at the unit boundary; every proportion is kept."
+  },
+  "underline": {
+    "position": -0.09,
+    "thickness": 0.095
+  },
+  "spaces": {
+    "uni2007": {
+      "codepoint": "U+2007",
+      "same_as": "zero"
+    },
+    "uni2009": {
+      "codepoint": "U+2009",
+      "width": 0.16
+    },
+    "uni200A": {
+      "codepoint": "U+200A",
+      "width": 0.08
+    },
+    "uni202F": {
+      "codepoint": "U+202F",
+      "width": 0.16
+    }
+  },
+  "glyph_classes": {
+    "figures": [
+      "zero",
+      "one",
+      "two",
+      "three",
+      "four",
+      "five",
+      "six",
+      "seven",
+      "eight",
+      "nine"
+    ],
+    "caps_figures": [
+      "@unicode:Lu",
+      "@unicode:Nd"
+    ]
+  },
+  "contextual_alternates": [
+    {
+      "target": "colon",
+      "by": "colon.clock",
+      "before": "figures",
+      "after": "figures",
+      "note": "The clock colon: centred on the figures, only between figures."
+    },
+    {
+      "target": "hyphen",
+      "by": "hyphen.case",
+      "before": "caps_figures",
+      "after": "caps_figures"
+    },
+    {
+      "target": "endash",
+      "by": "endash.case",
+      "before": "caps_figures",
+      "after": "caps_figures"
+    },
+    {
+      "target": "emdash",
+      "by": "emdash.case",
+      "before": "caps_figures",
+      "after": "caps_figures"
+    }
+  ]
 }

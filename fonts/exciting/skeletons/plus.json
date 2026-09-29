@@ -11,29 +11,29 @@
       "kind": "bar",
       "path": [
         [
-          0.025,
-          "CAP*.45"
+          0.035,
+          "CAP * 0.45"
         ],
         [
-          "W-.025",
-          "CAP*.45"
+          "W-.035",
+          "CAP * 0.45"
         ]
       ],
-      "width_scale": 0.7
+      "width_scale": 0.82
     },
     {
       "kind": "stem",
       "path": [
         [
           "W/2",
-          "CAP*.12"
+          "CAP * 0.45 - 0.265"
         ],
         [
           "W/2",
-          "CAP*.78"
+          "CAP * 0.45 + 0.265"
         ]
       ],
-      "width_scale": 0.65
+      "width_scale": 0.763
     }
   ]
 }

@@ -15,8 +15,8 @@
       ],
       "rx": "W/2",
       "ry": "CAP/2+OS",
-      "counter_rx": "W/2-.06",
-      "counter_ry": "CAP/2+OS-.06"
+      "counter_rx": "W/2-.095",
+      "counter_ry": "CAP/2+OS-.095"
     },
     {
       "kind": "ring",

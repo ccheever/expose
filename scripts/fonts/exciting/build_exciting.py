@@ -121,7 +121,7 @@ def font_names(config: Optional[Mapping[str, object]] = None) -> Tuple[dict, flo
         major, minor = expand.font_version(config)
         revision = major + minor / 1000.0
         version, unique = f"Version {revision:.3f}", f"{revision:.3f}"
-    # @ref LLP 0164#v16 — a single Black style is named as a non-RIBBI style of family Exciting
+    # @ref LLP 0164#v16-spacing-punctuation-colour-and-coverage — a single Black style is named as a non-RIBBI style of family Exciting
     legacy_family = "Exciting" if style == "Regular" else f"Exciting {style}"
     full_name = f"Exciting {style}"
     names = {

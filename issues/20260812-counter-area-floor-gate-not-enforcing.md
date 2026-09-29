@@ -154,3 +154,14 @@ mean — and it is worth a look when the gate set is promoted to
 - Enforcement wiring (`status`, `failed_gates`) — correct.
 - The `light` polarity being measured but not enforced — deliberate, and the
   summary line labels it `light-advisory`.
+
+## 2026-09-29 note (Exciting v16)
+
+Defect 1 was fixed in the v14/v15 gate rewrite (`*_luminance_cutoff`,
+`*_area_px2` fields). For Defect 2, v16 settles what the floor measures rather
+than re-deriving its number: the 17px floor is 17 logical pixels, and the
+gate (still rendering 17 device pixels, the 1x worst case) now admits with
+the product's vertical fitting on (`gates.py --counter-fit vertical`) and
+reports the unfitted minima as an advisory. The 8px² e/o floor itself is
+unchanged and remains calibrated only against the round-01 fixtures. See
+[LLP 0164 § v16](../llp/0164-exciting-build-runbook.plan.md#v16-spacing-punctuation-colour-and-coverage).

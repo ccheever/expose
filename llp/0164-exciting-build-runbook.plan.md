@@ -5,7 +5,7 @@
 **Systems:** Typography, Build Tooling
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-12
-**Revised:** 2026-09-14
+**Revised:** 2026-09-29
 **Related:** LLP 0006, LLP 0016, LLP 0092, LLP 0096, LLP 0158, LLP 0159, LLP 0160
 
 ## Provenance
@@ -398,6 +398,72 @@ through the shipping renderer; they are not screenshots of app integration.
 FontBakery's crash, the heavy-round B stress-build failure, and the pending
 designer handoff retain their existing status.
 
+### v16: spacing, punctuation, colour and coverage
+
+The 2026-09-29 review (owner-approved changes; Exposure Sans Original 08 named
+as the partner) found that the remaining faults were mostly not drawing faults.
+V16 fixes them in the source and adds the pipeline vocabulary they needed. All
+of it is opt-in, and the v15 sources still rebuild the v15 binaries byte for
+byte.
+
+- **Design scale.** `em_scale.cap_height_target` multiplies every em value
+  (outline, advance, bearing, metric, kerning) by one factor at the unit
+  boundary. V16 uses 0.71, Original 08's cap height, so the frozen design is
+  drawn at 0.976 of its v15 size with every tournament proportion intact. Do
+  not re-anchor by moving `cap_height` alone: that changes x/cap and the caps'
+  stroke-to-height ratio.
+- **Reference edges.** Bearings were measured from the declared body, and
+  nothing required the ink to reach it; `j f k J K A` hid 24–80 units that way.
+  `spacing.left_edge`/`right_edge` name where a bearing is measured from. `j`
+  measures from its stem so its foot hangs left of the origin; `k`, `K` and `Q`
+  measure from their real extremes (Q from the bowl, so its tail can pass the
+  advance). A negative *class* bearing is still rejected.
+- **Derived letters.** A skeleton may `extend` another: it keeps its own name
+  and code point, falls back to the base's width and spacing keys, and appends
+  its strokes, rings and cuts, so barred and stroked letters follow base edits.
+  `kerning_inherit` gives such letters their base's kerning family.
+- **Contextual forms.** The runtime shapes with default features only, so
+  layout-dependent forms are chosen by `calt`, generated from
+  `contextual_alternates` and `glyph_classes` (`@unicode:Lu` selects every
+  encoded uppercase letter). V16 swaps in `colon.clock` between figures and
+  `hyphen/endash/emdash.case` between capitals or figures. Rules whose glyphs a
+  subset lacks are skipped. `spaces` adds authored empty glyphs (thin, narrow
+  no-break, figure, hair).
+- **Systems, not glyphs.** One punctuation dot radius (SW/2 × 1.04); a baseline
+  text colon; one dash weight (0.82 BAR) on one axis (0.52 XH); maths on one
+  axis (0.45 CAP), weight and advance; fences on −0.15…ASC; inverted marks
+  hanging with their dots at the x-height.
+- **Colour at display sizes.** The `e`, `a`, `B` and `8` were lightened for the
+  1x 17px gate at the cost of their colour at every size the phone actually
+  shows. V16 draws them nearer `o`/`n` weight (`e` crest 117 → 132 design
+  units) and gives `% © ® ° #` figure-like weight.
+
+**Counter admission measures what ships.** The 17px floor is 17 logical pixels.
+The gate still renders 17 *device* pixels, the 1x worst case, but admits with
+the product's vertical fitting on (`gates.py --counter-fit vertical`), because
+that is how the product draws text below 24 ppem (LLP 0006). Floors are
+unchanged; the unfitted minima stay in the report as
+`counter_area_unfitted_advisory`.
+
+| 17px minimum, 16 phases | v15 fitted | v16 fitted | v16 unfitted (advisory) | Floor |
+|---|---:|---:|---:|---:|
+| o | 14 | 18 | 15 | 8 |
+| e | 11 | 11 | 7 | 8 |
+| A | 6 | 6 | 4 | 4 |
+| B upper / lower | 12 / 12 | 10 / 10 | 7 / 8 | 6 each |
+| 4 | 4 | 8 | 5 | 4 |
+| 8 upper / lower | 9 / 12 | 9 / 8 | 6 / 8 | 6 each |
+
+The FontBakery gate now distinguishes a crash from a finished run: FontBakery
+exits non-zero for any FAIL, including the exempted tool-version nag, and the
+gate had been reporting that as a crash since v1.
+
+Verify with `v16_selftest.py`, the full gates with `--counter-fit vertical`,
+the historical selftests against their own versions, reproducible rebuilds,
+and renderer tests. Review v15/v16 with `review_sheets.py` and
+`context_sheets.py` from the `review-*-v16.json` specs (which now pass `fit`,
+`device_scale` and variable-font axes through to the harness).
+
 ### 2.4 The control set — build these four first
 
 `H O n o` fixes almost every global parameter at once: stem width, round shape,
@@ -468,11 +534,11 @@ new:
 | Attribution | **Replaced by the provenance gate** — see below |
 | Coverage | Compare against the declared inventory in `build-config.json`, not against an upstream |
 | Contour integrity | **Load-bearing here.** Self-intersection after boolean union is the characteristic stroke-expansion failure |
-| Counter area floor | **New.** At 17px through the shipping rasterizer, sample 16 fractional x/y origins. Require e/o ≥8px², A/4 ≥4px², and each B/8 bowl ≥6px² with valid topology; dark admission, light advisory. See [triangular and stacked counters](#triangular-and-stacked-counters) |
+| Counter area floor | **New.** At 17px through the shipping rasterizer, sample 16 fractional x/y origins. Require e/o ≥8px², A/4 ≥4px², and each B/8 bowl ≥6px² with valid topology; dark admission, light advisory. See [triangular and stacked counters](#triangular-and-stacked-counters). Since v16, admission uses the shipping vertical fit and reports unfitted minima as an advisory ([v16](#v16-spacing-punctuation-colour-and-coverage)) |
 | Stem consistency | Unchanged, and matters more — a monolinear face with drifting stems has no excuse |
 | Tabular stability | Unchanged |
 | Interpolation | Applies once a second weight exists |
-| fontbakery | Unchanged |
+| fontbakery | Unchanged. A finished run whose only FAIL is the exempted tool-version check passes; only an incomplete run is a crash |
 
 ### The provenance gate
 

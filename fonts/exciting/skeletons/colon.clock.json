@@ -1,0 +1,30 @@
+{
+  "glyph": "colon.clock",
+  "width": "SW * 1.3",
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
+  "rings": [
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "W/2",
+        "CAP * 0.30"
+      ],
+      "rx": "SW/2 * 1.10",
+      "ry": "SW/2 * 1.10"
+    },
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "W/2",
+        "CAP * 0.70"
+      ],
+      "rx": "SW/2 * 1.10",
+      "ry": "SW/2 * 1.10"
+    }
+  ]
+}

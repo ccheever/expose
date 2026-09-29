@@ -1,0 +1,24 @@
+{
+  "glyph": "hyphen.case",
+  "width": 0.34,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "0.02",
+          "CAP * 0.48"
+        ],
+        [
+          "W - 0.02",
+          "CAP * 0.48"
+        ]
+      ],
+      "width_scale": 0.82
+    }
+  ]
+}

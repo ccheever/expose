@@ -1,10 +1,11 @@
 {
   "glyph": "J",
   "codepoint": "U+004A",
-  "width": 0.34,
+  "width": 0.37,
   "spacing": {
     "left": "open",
-    "right": "flat"
+    "right": "flat",
+    "left_adjust": "-0.01"
   },
   "strokes": [
     {
@@ -12,7 +13,7 @@
       "path": [
         [
           "W - SW/2",
-          "0.15"
+          "CAP * 0.30"
         ],
         [
           "W - SW/2",
@@ -25,10 +26,10 @@
       "path": [
         [
           "W - SW/2",
-          "0.15"
+          "CAP * 0.30"
         ],
         [
-          "0.03",
+          "0",
           "BAR/2 - OS"
         ]
       ],

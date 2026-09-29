@@ -304,15 +304,21 @@ impl<'data> RuntimeFont<'data> {
 /// Exciting's size-dependent tracking, in em: zero through 24 px, a linear
 /// ramp to −0.03 em at 64 px, and −0.03 em above that. Non-finite or
 /// non-positive sizes get zero.
+///
+/// The size is the **logical** text size (density-independent pixels), the
+/// same quantity that selects Exposure Sans's optical size. A 17px button
+/// must track identically at 1x and 3x; passing device pixels would tighten
+/// it on phones only.
 // @ref LLP 0159#what-to-fix — spacing for antialiasing was set at the 17px floor; display sizes claw tightness back via tracking
-pub fn display_tracking_em(size_px: f32) -> f32 {
+// @ref LLP 0006#interim-cpu-text-shaping — keyed to logical size, like opsz
+pub fn display_tracking_em(logical_size_px: f32) -> f32 {
     const RAMP_START_PX: f32 = 24.0;
     const RAMP_END_PX: f32 = 64.0;
     const DISPLAY_TRACKING_EM: f32 = -0.03;
-    if !size_px.is_finite() || size_px <= 0.0 {
+    if !logical_size_px.is_finite() || logical_size_px <= 0.0 {
         return 0.0;
     }
-    let position = ((size_px - RAMP_START_PX) / (RAMP_END_PX - RAMP_START_PX)).clamp(0.0, 1.0);
+    let position = ((logical_size_px - RAMP_START_PX) / (RAMP_END_PX - RAMP_START_PX)).clamp(0.0, 1.0);
     position * DISPLAY_TRACKING_EM
 }
 

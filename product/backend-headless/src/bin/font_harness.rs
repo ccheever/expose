@@ -34,7 +34,7 @@ fn main() {
 fn run() -> Result<(), String> {
     let arguments: Vec<_> = env::args_os().collect();
     if arguments.len() == 2 && arguments[1] == OsStr::new("--capabilities") {
-        println!("{{\"origin_offsets_px\":true,\"fit\":[\"off\",\"vertical\"]}}");
+        println!("{{\"origin_offsets_px\":true,\"fit\":[\"off\",\"vertical\"],\"device_scale\":true}}");
         return Ok(());
     }
     if arguments.len() != 3 || arguments[1] != OsStr::new("--batch") {
@@ -161,11 +161,26 @@ fn job_from_json(value: &JsonValue, index: usize) -> Result<Job, String> {
             })
             .transpose()
     };
+    // Optional device scale (device pixels per logical pixel, default 1). The
+    // display ramp is keyed to the logical size, so a 17px button renders
+    // with the same tracking at 1x and at phone density.
+    let device_scale = match object.get("device_scale") {
+        None => 1.0,
+        Some(value) => {
+            let scale = value.number("device_scale")?;
+            if !scale.is_finite() || scale <= 0.0 || scale > 16.0 {
+                return Err(format!("jobs[{index}].device_scale must be in (0, 16]"));
+            }
+            scale
+        }
+    };
     // Optional letter tracking: an em value, or "display" for Exciting's
     // size-dependent ramp. Absent means no tracking.
     let tracking_em = match object.get("tracking") {
         None => 0.0,
-        Some(JsonValue::String(mode)) if mode == "display" => display_tracking_em(size as f32),
+        Some(JsonValue::String(mode)) if mode == "display" => {
+            display_tracking_em((size / device_scale) as f32)
+        }
         Some(JsonValue::String(other)) => {
             return Err(format!(
                 "jobs[{index}].tracking must be a number in em or \"display\", got {other:?}"

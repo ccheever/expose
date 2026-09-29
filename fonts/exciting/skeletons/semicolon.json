@@ -3,8 +3,8 @@
   "codepoint": "U+003B",
   "width": "SW * 1.1",
   "spacing": {
-    "left": "open",
-    "right": "open"
+    "left": "flat",
+    "right": "flat"
   },
   "strokes": [
     {
@@ -31,20 +31,20 @@
       "filled": true,
       "center": [
         "W/2",
-        "SW * 0.52"
+        "SW/2 * 1.04"
       ],
-      "rx": "SW/2 * 1.05",
-      "ry": "SW/2 * 1.05"
+      "rx": "SW/2 * 1.04",
+      "ry": "SW/2 * 1.04"
     },
     {
       "kind": "ring",
+      "filled": true,
       "center": [
         "W/2",
-        "CAP*.64"
+        "XH - (SW/2 * 1.04)"
       ],
-      "rx": "SW*.51",
-      "ry": "SW*.51",
-      "filled": true
+      "rx": "SW/2 * 1.04",
+      "ry": "SW/2 * 1.04"
     }
   ]
 }

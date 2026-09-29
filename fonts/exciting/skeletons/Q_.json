@@ -1,47 +1,39 @@
 {
   "glyph": "Q",
   "codepoint": "U+0051",
-  "width": 0.66,
+  "width": 0.73,
   "spacing": {
     "left": "round",
-    "right": "round"
+    "right": "round",
+    "right_edge": "0.66"
   },
   "strokes": [
     {
-      "kind": "hook",
-      "curve": "cubic",
+      "kind": "diagonal",
       "path": [
         [
-          "W*.56",
-          0.09
+          "0.4092",
+          "0.085"
         ],
         [
-          "W*.66",
-          0.02
-        ],
-        [
-          "W*.75",
-          -0.08
-        ],
-        [
-          "W*.91",
-          -0.1
+          "0.4092 + 0.2123",
+          "-0.145"
         ]
       ],
-      "width_scale": 0.95,
-      "taper": [
-        "end"
-      ]
+      "junction": [
+        "start"
+      ],
+      "width_scale": 0.95
     }
   ],
   "rings": [
     {
       "kind": "ring",
       "center": [
-        "W/2",
+        "0.33",
         "CAP/2"
       ],
-      "rx": "W/2",
+      "rx": "0.33",
       "ry": "CAP/2 + OS"
     }
   ]

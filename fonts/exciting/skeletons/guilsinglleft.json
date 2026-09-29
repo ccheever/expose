@@ -1,0 +1,30 @@
+{
+  "glyph": "guilsinglleft",
+  "codepoint": "U+2039",
+  "width": 0.31,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "0+.23",
+          "XH*.80"
+        ],
+        [
+          "0+.085",
+          "XH*.50"
+        ],
+        [
+          "0+.23",
+          "XH*.20"
+        ]
+      ],
+      "width_scale": 0.68,
+      "joint_relief": false
+    }
+  ]
+}

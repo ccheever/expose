@@ -17,19 +17,19 @@
         ],
         [
           0.09,
-          "CAP-BAR*.5+OS"
+          "CAP-BAR*.48+OS"
         ],
         [
           "W*.28",
-          "CAP-BAR*.5+OS"
+          "CAP-BAR*.48+OS"
         ],
         [
           "W*.49",
-          "CAP-BAR*.5+OS"
+          "CAP-BAR*.48+OS"
         ],
         [
           "W*.77",
-          "CAP-BAR*.5+OS"
+          "CAP-BAR*.48+OS"
         ],
         [
           "W-SW*.52",
@@ -76,23 +76,23 @@
         ],
         [
           "W-SW/2",
-          "BAR*.5-OS"
+          "BAR*.49-OS"
         ],
         [
           "W*.77",
-          "BAR*.5-OS"
+          "BAR*.49-OS"
         ],
         [
           "W*.49",
-          "BAR*.5-OS"
+          "BAR*.49-OS"
         ],
         [
           "W*.27",
-          "BAR*.5-OS"
+          "BAR*.49-OS"
         ],
         [
           0.09,
-          "BAR*.5-OS"
+          "BAR*.49-OS"
         ],
         [
           0.09,

@@ -1,7 +1,7 @@
 {
   "glyph": "less",
   "codepoint": "U+003C",
-  "width": 0.57,
+  "width": 0.6,
   "spacing": {
     "left": "open",
     "right": "open"
@@ -12,18 +12,18 @@
       "path": [
         [
           "W-.06",
-          "CAP*.75"
+          "CAP * 0.45 + 0.23"
         ],
         [
           0.07,
-          "CAP*.43"
+          "CAP * 0.45"
         ],
         [
           "W-.06",
-          "CAP*.11"
+          "CAP * 0.45 - 0.23"
         ]
       ],
-      "width_scale": 0.65,
+      "width_scale": 0.8,
       "joint_relief": false
     }
   ]

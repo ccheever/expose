@@ -1,0 +1,40 @@
+{
+  "glyph": "quotesinglbase",
+  "codepoint": "U+201A",
+  "width": 0.16,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "0+(0.095)",
+          "(CAP-.10)-(CAP-0.154)"
+        ],
+        [
+          "0+(0.06)",
+          "(CAP-.235)-(CAP-0.154)"
+        ]
+      ],
+      "width_scale": 0.65,
+      "junction": [
+        "start"
+      ]
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "0+(0.08)",
+        "(CAP-.077)-(CAP-0.154)"
+      ],
+      "rx": 0.077,
+      "ry": 0.077
+    }
+  ]
+}
