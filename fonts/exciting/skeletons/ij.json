@@ -1,0 +1,78 @@
+{
+  "glyph": "ij",
+  "codepoint": "U+0133",
+  "width": "SW + 0.138 + SW",
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "SW/2",
+          "0"
+        ],
+        [
+          "SW/2",
+          "XH"
+        ]
+      ]
+    },
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "SW/2",
+          "ASC - SW * 0.90"
+        ],
+        [
+          "SW/2",
+          "ASC"
+        ]
+      ]
+    },
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "SW + 0.138 + SW/2",
+          "0.02"
+        ],
+        [
+          "SW + 0.138 + SW/2",
+          "XH"
+        ]
+      ]
+    },
+    {
+      "kind": "hook",
+      "curve": "superellipse",
+      "apex": "end",
+      "path": [
+        [
+          "SW + 0.138 + SW/2",
+          "0.02"
+        ],
+        [
+          "SW + 0.138 + SW/2 - 0.235",
+          "DESC - OS + BAR/2"
+        ]
+      ]
+    },
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "SW + 0.138 + SW/2",
+          "ASC - SW * 0.90"
+        ],
+        [
+          "SW + 0.138 + SW/2",
+          "ASC"
+        ]
+      ]
+    }
+  ]
+}

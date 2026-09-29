@@ -1,0 +1,81 @@
+{
+  "glyph": "IJ",
+  "codepoint": "U+0132",
+  "width": "0.38 + 0.099 + 0.37",
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "0.19",
+          0
+        ],
+        [
+          "0.19",
+          "CAP"
+        ]
+      ],
+      "width_scale": 1
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          0,
+          "BAR*.375"
+        ],
+        [
+          0.38,
+          "BAR*.375"
+        ]
+      ],
+      "width_scale": 0.75
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          0,
+          "CAP-BAR*.375"
+        ],
+        [
+          0.38,
+          "CAP-BAR*.375"
+        ]
+      ],
+      "width_scale": 0.75
+    },
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "0.38 + 0.099 + 0.37 - SW/2",
+          "CAP * 0.30"
+        ],
+        [
+          "0.38 + 0.099 + 0.37 - SW/2",
+          "CAP"
+        ]
+      ]
+    },
+    {
+      "kind": "hook",
+      "path": [
+        [
+          "0.38 + 0.099 + 0.37 - SW/2",
+          "CAP * 0.30"
+        ],
+        [
+          "0.38 + 0.099",
+          "BAR/2 - OS"
+        ]
+      ],
+      "curve": "superellipse",
+      "apex": "end"
+    }
+  ]
+}

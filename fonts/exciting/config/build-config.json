@@ -512,7 +512,9 @@
       "ordmasculine",
       "mu",
       "section",
-      "paragraph"
+      "paragraph",
+      "IJ",
+      "ij"
     ]
   },
   "accent_top_gap": "SW * 0.30",
@@ -1206,6 +1208,25 @@
         "j"
       ],
       "adjust": 0.11
+    },
+    {
+      "left": [
+        "eng",
+        "Eng",
+        "ij",
+        "Aogonek",
+        "Eogonek",
+        "Iogonek",
+        "Uogonek",
+        "aogonek",
+        "eogonek",
+        "iogonek",
+        "uogonek"
+      ],
+      "right": [
+        "j"
+      ],
+      "adjust": 0.05
     }
   ],
   "display_tracking_em": {
@@ -1314,6 +1335,8 @@
     "thorn": "p",
     "Thorn": "D",
     "longs": "f",
-    "napostrophe": "n"
+    "napostrophe": "n",
+    "IJ": "I",
+    "ij": "i"
   }
 }

@@ -19,26 +19,30 @@ where all of it lives.
 - **Evaluation machinery:** [LLP 0160](../../llp/0160-parametric-type-design-and-tournament-evaluation.plan.md)
 - **Skeleton format / expansion semantics:** [SPEC.md](./SPEC.md)
 
-Current build: **v15** (2026-09-14): more open triangular `A/4` counters
-and better balanced `B/8` bowls. At 17px across 16 fractional positions,
-`A/4` minima rise from 2 to 4px²; B's upper/lower counters from 3/7 to
-8/8px²; 8's from 6/4 to 9/8px², in both polarities. Each stacked counter
-is now gated independently. The existing e/o floor stays at 8px².
-Ten interiors change, including six accented As; all exterior geometry,
-bearings, advances, kerning, clock widths, 184-character coverage, line
-metrics and global knobs are preserved.
-[Interactive before/after](./handoff/counter-review-v15.html) ·
-[TTF](./handoff/Exciting-Regular-v15.ttf) ·
-[alert and clock proofs](./handoff/counter-context-v15.png) ·
-[shipping-renderer ladder](./handoff/counter-specimen-v15.png).
-Previous: [v14](./handoff/optical-review-v14.html), preserved alongside.
+Current build: **v16** (2026-09-29), **Exciting Black**, `Version 0.160`.
+From the 2026-09-29 whole-font review, with Exposure Sans Original 08 as the
+partner: the whole design is scaled so its caps land on Original 08's 710;
+`f j k K J A t` lose their hidden body slack and gain missing kerning
+families; one punctuation dot, a baseline text colon with the clock colon
+chosen by context between figures, hanging `¡ ¿`, one dash, maths and fence
+system; `%`, `© ® ° #`, `e a B 8` at display weight; `M Q Æ & 3 Z 4 7 J j t W`
+repaired; Latin Extended-A and `· ‹ › ‚ „ ±` plus four spaces
+(332 characters, 3,922 kerning pairs). The 17px floor is 17
+logical pixels and its counter gate admits on the shipping vertical fit.
+[Interactive review](./handoff/review-v16.html) ·
+[TTF](./handoff/Exciting-Black-v16.ttf) ·
+[alert, clock and recovery with Original 08](./handoff/review-context-v16.png) ·
+[size ladder](./handoff/review-specimen-v16.png) ·
+[decisions](./decisions.md#v16-spacing-punctuation-colour-and-coverage--2026-09-29).
+Previous: [v15](./handoff/counter-review-v15.html) (`Exciting-Regular-v15.ttf`),
+preserved alongside.
 
 ## Alternate concept
 
 [**Exciting Lilt**](../exciting-lilt/README.md) is a separate, original drawing
 from the owner’s 2026-09-14 fresh-concept brief: rounder, gently flared, and
 more open. [Compare the concepts](../exciting-lilt/specimen.html). It does not
-replace v15 or reuse its skeletons.
+replace Exciting or reuse its skeletons.
 
 ## Layout
 
@@ -57,6 +61,8 @@ handoff/          Stage 2 designer package, assembled when Stage 1 is done
 Current regression checks (from the repo root):
 
 ```sh
+.venv/fonts/bin/python -B scripts/fonts/exciting/v16_selftest.py --font fonts/exciting/handoff/Exciting-Black-v16.ttf
+.venv/fonts/bin/python -B scripts/fonts/exciting/gates.py --font fonts/exciting/handoff/Exciting-Black-v16.ttf --stages stage_control,stage_core,stage_caps,stage_digits,stage_punct,stage_accents,stage_extended,stage_v16_punct,stage_v16_forms,stage_latin_ext --counter-fit vertical
 .venv/fonts/bin/python -B scripts/fonts/exciting/counter_refinement_selftest.py --font fonts/exciting/handoff/Exciting-Regular-v15.ttf
 .venv/fonts/bin/python -B scripts/fonts/exciting/stacked_counter_selftest.py --font fonts/exciting/handoff/Exciting-Regular-v15.ttf
 ```

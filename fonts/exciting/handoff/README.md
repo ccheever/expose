@@ -2,6 +2,20 @@
 
 Prepared 2026-08-12 at the end of Stage 1 (parametric construction), per
 [LLP 0164 Part 6](../../../llp/0164-exciting-build-runbook.plan.md).
+Updated 2026-09-29 to **v16**, **Exciting Black** `Version 0.160`: caps on
+Exposure Sans Original 08's 710 by a uniform design scale; spacing, punctuation,
+colour, construction and Latin Extended-A from the 2026-09-29 review
+([decisions](../decisions.md), [LLP 0164 § v16](../../../llp/0164-exciting-build-runbook.plan.md#v16-spacing-punctuation-colour-and-coverage)).
+[Interactive review](./review-v16.html) ·
+[comparison](./review-comparison-v16.png) ·
+[size ladder](./review-specimen-v16.png) ·
+[alert, clock and recovery with Original 08](./review-context-v16.png) ·
+[3x](./review-context-3x-v16.png) ·
+[full specimen](./review-grid-v16.png) ·
+[v16 TTF](./Exciting-Black-v16.ttf) · [v15 TTF](./Exciting-Regular-v15.ttf).
+The v15 notes below are kept as history; the canonical files are now
+`Exciting-Black.ttf` and `Exciting-Black.ufo`, and v15's generated UFO is
+preserved as `Exciting-Regular-v15.ufo`.
 Updated 2026-09-14 to **v15**: larger triangular `A/4` openings and more
 balanced `B/8` counters, with lighter horizontal walls and unchanged outer
 geometry. Six accented As inherit the interior change. The canonical TTF,
@@ -39,10 +53,12 @@ happened.** Two owner items are open:
 
 | File | What |
 |---|---|
-| `Exciting-Regular.ufo` | Current generated v15 output, 184 glyphs including spaces, with 1129 kerning pairs; source of truth AFTER handoff |
-| `Exciting-Regular.ttf` / `Exciting-Regular-v15.ttf` | Current binary at the frozen knob set; 184 mapped characters, 185 glyphs including compiler-generated .notdef; usWeightClass 900 |
+| `Exciting-Black.ufo` | Current generated v16 output with 3,922 kerning pairs and the generated `calt`; source of truth AFTER handoff |
+| `Exciting-Black.ttf` / `Exciting-Black-v16.ttf` | Current binary: Exciting Black, `Version 0.160`, 332 mapped characters, usWeightClass 900, caps 710 |
+| `Exciting-Regular-v15.ttf` / `Exciting-Regular-v15.ufo` | v15, preserved |
 | `specimen-grid.png` | Labeled specimen sheet across the display ladder, both polarities, rendered with the display tracking rule |
-| `gates-full-v15.json` | Provenance, coverage, contour, stem, tabular and per-counter 16-phase gates pass; A/4 minima 4px², B bowls 8/8px², 8 bowls 9/8px²; FontBakery remains SKIP (existing crash) |
+| `gates-full-v16.json` | All gates pass, counters admitted with the shipping vertical fit (e 11, o 18, A 6, B 10/10, 4 8, 8 9/8 px²) and the unfitted minima kept as an advisory; FontBakery passes with 0 WARN |
+| `gates-full-v15.json` | v15's report (FontBakery SKIP was a gate misparse, fixed in v16) |
 | `../skeletons/` + `../accents/` + `../config/build-config.json` | Skeleton source and frozen knob values — diff any designer change against regenerated output |
 | `../tournament/SUMMARY.md` | What was tried, what won, why, with caveats |
 | `../decisions.md` | The frozen-knob log with full rationale |
@@ -51,10 +67,10 @@ happened.** Two owner items are open:
 ## Frozen knobs (tournament, 2026-08-12)
 
 stroke_width 0.17 · squareness 3.2 · counter_size 1.05 · x_height 0.59 ·
-sidebearing 1.15 · cap_height 0.7275 (design-frozen). Defaults not yet
+sidebearing 1.15 · cap_height 0.7275 (design-frozen; since v16 the whole
+design is scaled by `em_scale` so compiled caps land on 710). Defaults not yet
 converged: bar_ratio 0.93, overshoot 0.012, joint_relief 0.012,
-terminal_angle 0, width 1.0, ascender 0.78 (raised during the first glyph
-review), descender −0.19.
+terminal_angle 0, width 1.0, ascender 0.80 (0.78 until v16), descender −0.19.
 
 ## Known-weak glyphs — the honest list
 

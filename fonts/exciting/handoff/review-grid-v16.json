@@ -1,0 +1,165 @@
+{
+  "out": "review-grid-v16.png",
+  "rows": [
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "size": 40,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V16 - 40PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "size": 40,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V16 - 40PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "abcdefghijklmnopqrstuvwxyz",
+      "size": 40,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V16 - 40PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "abcdefghijklmnopqrstuvwxyz",
+      "size": 40,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V16 - 40PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "0123456789 12:34 % $¢£¥€",
+      "size": 40,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V16 - 40PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "0123456789 12:34 % $¢£¥€",
+      "size": 40,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V16 - 40PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": ".,:;!?¡¿…·•‚„“”‘’«»‹› ()[]{} -–—",
+      "size": 40,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V16 - 40PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": ".,:;!?¡¿…·•‚„“”‘’«»‹› ()[]{} -–—",
+      "size": 40,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V16 - 40PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "+−=×÷±<>~^°#&@*/\\|_ ©®™",
+      "size": 40,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V16 - 40PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "+−=×÷±<>~^°#&@*/\\|_ ©®™",
+      "size": 40,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V16 - 40PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØŒÙÚÛÜÝŸ",
+      "size": 40,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V16 - 40PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØŒÙÚÛÜÝŸ",
+      "size": 40,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V16 - 40PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "àáâãäåæçèéêëìíîïñòóôõöøœùúûüýÿß",
+      "size": 40,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V16 - 40PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "àáâãäåæçèéêëìíîïñòóôõöøœùúûüýÿß",
+      "size": 40,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V16 - 40PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "ĀĂĄĆĈĊČĎĐĒĔĖĘĚĜĞĠĢĤĦĨĪĬĮİĲĴĶĹĻĽĿŁŃŅŇŊŌŎŐŔŖŘŚŜŞŠŢŤŦŨŪŬŮŰŲŴŶŹŻŽȘȚ",
+      "size": 40,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V16 - 40PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "ĀĂĄĆĈĊČĎĐĒĔĖĘĚĜĞĠĢĤĦĨĪĬĮİĲĴĶĹĻĽĿŁŃŅŇŊŌŎŐŔŖŘŚŜŞŠŢŤŦŨŪŬŮŰŲŴŶŹŻŽȘȚ",
+      "size": 40,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V16 - 40PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "āăąćĉċčďđēĕėęěĝğġģĥħĩīĭįıĳĵķĸĺļľŀłńņňŉŋōŏőŕŗřśŝşšţťŧũūŭůűųŵŷźżžſșț",
+      "size": 40,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V16 - 40PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "āăąćĉċčďđēĕėęěĝğġģĥħĩīĭįıĳĵķĸĺļľŀłńņňŉŋōŏőŕŗřśŝşšţťŧũūŭůűųŵŷźżžſșț",
+      "size": 40,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V16 - 40PX light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "ÐðÞþªºµ§¶ Łódź Příliš žluťoučký kůň İstanbul Știință Ħamrun",
+      "size": 40,
+      "polarity": "dark",
+      "tracking": "display",
+      "label": "V16 - 40PX dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "ÐðÞþªºµ§¶ Łódź Příliš žluťoučký kůň İstanbul Știință Ħamrun",
+      "size": 40,
+      "polarity": "light",
+      "tracking": "display",
+      "label": "V16 - 40PX light"
+    }
+  ]
+}

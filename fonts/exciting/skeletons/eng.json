@@ -4,26 +4,13 @@
   "extends": "n",
   "strokes": [
     {
-      "kind": "stem",
-      "path": [
-        [
-          "W - SW/2",
-          "0.001"
-        ],
-        [
-          "W - SW/2",
-          "DESC + 0.15"
-        ]
-      ]
-    },
-    {
       "kind": "hook",
       "curve": "superellipse",
       "apex": "end",
       "path": [
         [
           "W - SW/2",
-          "DESC + 0.15"
+          "0"
         ],
         [
           "W - SW/2 - 0.235",

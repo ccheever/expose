@@ -1,0 +1,101 @@
+{
+  "out": "review-comparison-v16.png",
+  "rows": [
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "office fifty · Enjoy Major",
+      "size": 72,
+      "tracking": "display",
+      "polarity": "dark",
+      "label": "v15 - 72px - dark - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "office fifty · Enjoy Major",
+      "size": 72,
+      "tracking": "display",
+      "polarity": "dark",
+      "label": "v16 - 72px - dark - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "Note: 9:41 ¡Hola! A-Z",
+      "size": 72,
+      "tracking": "display",
+      "polarity": "dark",
+      "label": "v15 - 72px - dark - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Note: 9:41 ¡Hola! A-Z",
+      "size": 72,
+      "tracking": "display",
+      "polarity": "dark",
+      "label": "v16 - 72px - dark - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "Battery at 4% · 92%",
+      "size": 72,
+      "tracking": "display",
+      "polarity": "dark",
+      "label": "v15 - 72px - dark - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Battery at 4% · 92%",
+      "size": 72,
+      "tracking": "display",
+      "polarity": "dark",
+      "label": "v16 - 72px - dark - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "QUICK MIMO Æ & 347",
+      "size": 72,
+      "tracking": "display",
+      "polarity": "dark",
+      "label": "v15 - 72px - dark - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "QUICK MIMO Æ & 347",
+      "size": 72,
+      "tracking": "display",
+      "polarity": "dark",
+      "label": "v16 - 72px - dark - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "eee aaa ooo B8 Qj",
+      "size": 72,
+      "tracking": "display",
+      "polarity": "dark",
+      "label": "v15 - 72px - dark - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "eee aaa ooo B8 Qj",
+      "size": 72,
+      "tracking": "display",
+      "polarity": "dark",
+      "label": "v16 - 72px - dark - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Regular-v15.ttf",
+      "text": "Battery at 4% · 9:41",
+      "size": 72,
+      "tracking": "display",
+      "polarity": "light",
+      "label": "v15 - 72px - light - display spacing"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Battery at 4% · 9:41",
+      "size": 72,
+      "tracking": "display",
+      "polarity": "light",
+      "label": "v16 - 72px - light - display spacing"
+    }
+  ]
+}

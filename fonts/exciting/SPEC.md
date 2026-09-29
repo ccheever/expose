@@ -72,7 +72,8 @@ production names (`zero.json`, `colon.json`).
   falls back to the base's `width` and to each of its `spacing` keys, and
   appends its own `strokes`, `rings` and `cuts` after the base's. Added cuts
   therefore subtract after the base's, and base edits reach every derived
-  letter at build time. Chains are allowed; cycles fail.
+  letter at build time. Chains are allowed; cycles fail. `pad` lets a
+  derived letter carry ink past its base's body (bars and strokes); see §13.
 
 ## 4. Strokes
 

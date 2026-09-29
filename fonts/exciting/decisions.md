@@ -674,3 +674,93 @@ the same spacing controls to them.
 [alert and clock proofs](handoff/counter-context-v15.png) ·
 [full specimen](handoff/counter-grid-v15.png) ·
 [gate report](handoff/gates-full-v15.json).
+
+
+## v16: spacing, punctuation, colour and coverage — 2026-09-29
+
+Owner asked for a new version carrying every change from the 2026-09-29
+whole-font review (as a set, in common words and sentences, glyph by glyph,
+beside Exposure Sans, and against LLP 0159), keeping v15. Owner decisions:
+**Exposure Sans Original 08 is the partner**, the ascender may rise to 0.80,
+and the review's own preferences govern the rest. v15 is preserved as
+`handoff/Exciting-Regular-v15.ttf`. The frozen tournament knobs are
+unchanged.
+
+**Partner and naming.** `em_scale.cap_height_target = 0.71` multiplies every
+em value (outlines, advances, bearings, metrics, kerning) by 0.71/0.7275 =
+0.976 at the unit boundary, so caps land on Original 08's 710 with every
+proportion intact (x-height 576, stem 166, ascender 781 in font units). The
+font is now **Exciting Black** (nameID 1 `Exciting Black`, 16/17
+`Exciting`/`Black`, weight 900), `Version 0.160`, with a 93-unit underline.
+Every earlier build said `Version 0.1.0`.
+
+**Spacing.** Bearings were measured from each skeleton's declared body, and
+nothing checked that the ink reached it: `j` hid 80 units, `f`/`k` 46, `J` 30,
+`K` 27, `A` 24 a side. `f` becomes open on both sides with its body trimmed to
+the ink (advance 598 → 483); `j` is spaced by its stem through the new
+`spacing.left_edge`, so it matches `i` (301) and its foot hangs to −79; `k`/`K`
+measure from their arms (right bearings 28); `A` loses 24 a side without a new
+leg angle; `t` becomes open on its crossbar side; `J` is U's right half.
+Kerning adds `k/K` before rounds, `f` before period/comma, `A` before `v w y`,
+`FA`, `L` before `v w y`, `R` before `V W Y`, deeper `r` before rounds, and
+clearance for `j` after `g j q`, fences, comma, semicolon and `Q`
+(1129 → 3,922 pairs). Every ASCII letter/figure/punctuation pair clears
+(minimum ink gap 16 units, `Qj`).
+
+**Punctuation.** One dot (radius SW/2 × 1.04) for `. , : ; … ! ? ¡ ¿ ·`; `i`/`j`
+dots become stem-wide. The default colon now sits on the baseline and the
+x-height; a generated `calt` substitutes `colon.clock` (centred on the caps,
+slightly larger dots) between figures, so `9:41` and `Note:` are both right
+with no runtime feature request. `¡ ¿` hang below the baseline with their dots
+at the x-height (v15's `¡` read as `i`). Hyphen, en and em dash share one
+weight (0.82 BAR) and axis (0.52 XH), with `.case` forms between capitals or
+figures chosen by the same `calt`. The maths signs share an axis (0.45 CAP),
+a weight and one advance; `( [ {` share −0.15…ASC. Added `· ‹ › ‚ „ ±` and the
+thin, narrow no-break, figure and hair spaces (CLDR puts U+202F before AM/PM).
+
+**Colour.** `%` rings carry figure weight (walls 64 → 101) and separate from
+a heavier diagonal (v15 merged nothing; a first v16 draft touched, caught by
+FontBakery's contour count); `© ®` rings 60 → 93, `°` and `#` heavier. `e`
+crest 117 → 129 and bar 111 → 123, `a` hood and bowl walls to ~133, `B` walls
+136/137/136, `8` 138/160/139 (all in the scaled em).
+
+**Construction.** `M`'s vertex stands on the baseline without ears; `Q` has a
+straight full-weight tail at `R`'s leg angle, spaced from the bowl so it
+hangs past the advance; `Æ` finally has a counter (v12–v15 were solid: the
+diagonal and E stem never parted above the crossbar); `&` overshoots the
+baseline; `3` tops at the round height and `3/5` bottoms overshoot fully; `Z`
+loses its spurs; `4` and `7` fill the tabular cell like `0` (“9:41” is even);
+`J j t` turn with an inside radius; `W`'s inner strokes are lighter with a
+0.92 CAP apex; `a`'s hood turns into its terminal without the inner step.
+
+**Coverage.** A parallel lane added all of Latin Extended-A (111 compositions through seven new original marks: macron, breve, dot above, double acute, caron, ogonek, comma below), with a side caron for d, l, t and L, Latvian comma-below forms, a turned comma for g, and 27 drawn letters (barred, stroked and joined forms, eng, dotless i, kra, long s, IJ/ij, eth, thorn, ordinals, micro, section, paragraph), plus Romanian S/T with comma below: 332 mapped characters and 337 glyphs (v15: 184 and 185). Derived letters extend their bases, so the v16 base redraws reach them; `pad` lets a derived letter carry ink past its base's body.
+
+**The 17px floor.** The review asked what "17px" means. Decided with the owner's
+"bias toward the changes you like": it is 17 **logical** pixels (~51 device
+pixels on the phones). The counter gate keeps rendering 17 device pixels, the
+1x worst case, but admits on the shipping configuration: vertical fitting on
+below 24 ppem (`gates.py --counter-fit vertical`, LLP 0006). Floors are
+unchanged. Fitted, v16 measures e 11, o 18, A 6, B 10/10, 4 8, 8 9/8 px²; the
+unfitted advisory stays in the report (e 7, one under the old floor).
+Display tracking is keyed to the logical size (`display_tracking_em
+(logical_size_px)`, harness `device_scale`), like Sans's optical size.
+
+**Tooling.** The pipeline gained `em_scale`, reference edges, `extends`,
+`kerning_inherit`, generated contextual alternates and authored spaces (all
+opt-in; v15's sources still rebuild v15 byte for byte). FontBakery never
+crashed: it finished with only the exempted version FAIL, and the gate read
+its non-zero exit as a crash. It now passes with 0 WARN on v16 (the contour
+warnings were `%` and the counterless `Æ`; the math-width warning is fixed).
+
+Verification: `v16_selftest.py` (metadata and metrics, spacing, dot system,
+colons, inverted marks, dash/maths/fence systems, repairs, calt forms, all
+1,440 clocks one width, kerning families, no ASCII collisions, NFC/NFD
+compositions, fitted counters), the full gates, and reproducible rebuilds.
+
+[Interactive review](handoff/review-v16.html) ·
+[comparison](handoff/review-comparison-v16.png) ·
+[size ladder](handoff/review-specimen-v16.png) ·
+[alert, clock and recovery with Original 08](handoff/review-context-v16.png) ·
+[3x](handoff/review-context-3x-v16.png) ·
+[full specimen](handoff/review-grid-v16.png) ·
+[gate report](handoff/gates-full-v16.json).

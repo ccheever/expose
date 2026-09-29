@@ -139,7 +139,7 @@ Deliberately small, and this is the main lever on whether it ever ships:
 
 - **Latin only** at launch. Uppercase, lowercase, digits, common punctuation,
   currency, arrows. Roughly 200 glyphs at first; v16 completes Latin-1 and
-  Latin Extended-A ({{CHARS}} characters), because a localized critical alert
+  Latin Extended-A (332 characters), because a localized critical alert
   that falls back to another font mid-word looks broken.
 - **One weight** to start. A second, heavier weight if the first proves useful.
 - **No italic.** A display face used in short strings does not need one.

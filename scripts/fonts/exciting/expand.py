@@ -1978,8 +1978,15 @@ def write_ufo(
             for contour in expanded.contours
         ]
         rounded_contours = _cleanup_rounded_contours(rounded_contours, expanded.name)
-        rounded_contours = [_snap_axis_flanks(contour) for contour in rounded_contours]
-        rounded_contours = [_merge_collinear_lines(contour) for contour in rounded_contours]
+        polished = []
+        for contour in rounded_contours:
+            # Flank snapping and collinear merging are cosmetic; a contour they
+            # would fold keeps its cleaned, unsnapped form instead.
+            candidate = _merge_collinear_lines(_snap_axis_flanks(contour))
+            if contour_self_intersects(flatten_contour(candidate, tolerance=0.1)):
+                candidate = contour
+            polished.append(candidate)
+        rounded_contours = polished
         for contour_index, rounded in enumerate(rounded_contours):
             flattened = flatten_contour(rounded, tolerance=0.1)
             if contour_self_intersects(flattened):
