@@ -662,13 +662,74 @@ v16, v17 and Exposure Sans Original 08. Native proofs show both polarities,
 glyph, including generated alternates. Both versions use the same partner
 face and settings; recovery uses one primary action in Exciting.
 
-`Exciting-Black-v17.ttf` and `.woff2` are versioned deliverables. The canonical
-TTF/UFO match v17. `Exciting-v16-sources.zip` preserves the exact pre-edit
+`Exciting-Black-v17.ttf` and `.woff2` are versioned deliverables. Since v18
+the canonical TTF/UFO match v18; v17's are preserved in its source package.
+`Exciting-v16-sources.zip` preserves the exact pre-edit
 source tree and original binary with hashes; `Exciting-v17-sources.zip`
 contains the new editable sources, UFO, binaries and pinned toolchain.
 [Rebuild and usage](../fonts/exciting/handoff/REBUILD-v17.md) explain the
 family names, floor, fallback and extra height for stacked marks. Human
 preference, native-language and physical-device review remain open.
+
+## V18 weight, construction, spacing and capital context
+
+**Owner-requested revision, 2026-09-29.** The owner asked for every change
+from a third whole-font review of v17, preserving v17. This is original
+Exciting v18 / **0.180**. Frozen knobs, 710/576 cap/x heights, the Black weight,
+tabular clock figures and the accent system are unchanged. The full rationale
+and the variants tried are in `fonts/exciting/decisions.md`.
+
+### Drawing
+
+Arrows move to hyphen weight (shafts 0.82·BAR, heads 0.8·DIAG) and `↑ ↓` widen
+to hold them. `%` is re-solved for ring size, counter and diagonal slope
+together, so ~117-unit walls keep 31 units of clearance; `‰` and `↔` reuse the
+geometry. `A` narrows its flat apex (offset 0.18·DIAG, body 0.64) with its
+crossbar at 0.345 CAP under v17's unchanged counter cut, and `Æ`'s bars share
+0.49 CAP. `ð` and `@` are rebuilt as continuous strokes (a cubic ascender from
+the bowl wall; one spiral from the `a` stem to a single exit). The `8`'s counters
+are rebalanced (lower no shorter than upper, 0.150 waist) at the same small-size
+area. `i j ij` dots become filled superellipses; `r`'s shoulder no longer dips
+into its cut; `ª` is the two-story `a` at half size; `£` has a straight stem
+on a base that reaches past it; `~` is one wave on the maths axis.
+
+### Pipeline
+
+Four opt-in additions, specified in `fonts/exciting/SPEC.md` §16, keep older
+sources rebuilding as before. **Components** inline another skeleton at a scale,
+weight and offset (`ª ¹ ² ³ ¼ ½ ¾`). **Capital room** adds per-class bearings
+to uppercase skeletons. **Extra code points** map U+2010/U+2011 to the hyphen
+and U+2015 to the em dash. **`features_v18`** runs after the v17 stage. It adds
+`uni0237`, `exclamdown/questiondown/periodcentered.case` and `space.case`, and
+default `calt` lookups that choose them beside capitals and figures. It also
+adds them to `case`. The provenance vocabulary admits `components`, which names
+skeletons and carries no outline data.
+
+### Spacing
+
+Capital room is 0.014 / 0.007 / 0.004 / 0.005 em per side (flat / round /
+diagonal / open). Kerning values are solved from measured facing gaps on the
+built font. Diagonal capital pairs sit at the `HH` gap (160), the `L` family at
+150, `Y V W` before rounds near 130. Periods tuck under overhanging arms and
+bowls, and `L’` sets its quote about 150 units from the stem. Spacing safety
+still runs last and restored clearance only where accented letters inherit a
+tucked pair (`Ľ Ł` before quotes).
+
+### Release evidence and preservation
+
+`v18_selftest.py` asserts each change on the compiled font by measurement.
+It also checks the preserved v16/v17 hashes and coverage (20 new code points,
+U+00AD absent by policy). It covers every advancing pair after maximum
+tracking, all 1,440 clock times, NFC/NFD, marks and contextual forms. It
+requires fitted 17px counters at or above v17's; v18 measures o 18, e 11, A 6,
+B 10/10, 4 8 and 8 9/12. The full gates pass, and FontBakery matches v17.
+`v18_package_selftest.py --rebuild` reproduces the TTF and UFO from
+`Exciting-v18-sources.zip`. `v17_package_selftest.py --rebuild` still reproduces
+v17 from its archive, and [preserved-v17.json](../fonts/exciting/handoff/preserved-v17.json)
+records the v17 release. The [comparison](../fonts/exciting/handoff/review-v18.html),
+native proofs and glyph atlas pair both versions with Exposure Sans Original 10,
+which has Original 08's metrics. Human preference, designer handoff,
+native-language and physical-device review remain open.
 
 ## Part 6 — Stage 2: designer handoff
 

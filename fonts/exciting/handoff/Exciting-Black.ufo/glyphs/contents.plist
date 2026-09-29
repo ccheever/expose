@@ -238,6 +238,8 @@
     <string>abreve.glif</string>
     <key>acircumflex</key>
     <string>acircumflex.glif</string>
+    <key>acute</key>
+    <string>acute.glif</string>
     <key>adieresis</key>
     <string>adieresis.glif</string>
     <key>ae</key>
@@ -252,6 +254,8 @@
     <string>aogonek.glif</string>
     <key>aring</key>
     <string>aring.glif</string>
+    <key>arrowboth</key>
+    <string>arrowboth.glif</string>
     <key>arrowdown</key>
     <string>arrowdown.glif</string>
     <key>arrowleft</key>
@@ -292,6 +296,8 @@
     <string>bracketright.glif</string>
     <key>bracketright.case</key>
     <string>bracketright.case.glif</string>
+    <key>brokenbar</key>
+    <string>brokenbar.glif</string>
     <key>bullet</key>
     <string>bullet.glif</string>
     <key>c</key>
@@ -306,6 +312,8 @@
     <string>ccircumflex.glif</string>
     <key>cdotaccent</key>
     <string>cdotaccent.glif</string>
+    <key>cedilla</key>
+    <string>cedilla.glif</string>
     <key>cent</key>
     <string>cent.glif</string>
     <key>colon</key>
@@ -318,6 +326,8 @@
     <string>comma.glif</string>
     <key>copyright</key>
     <string>copyright.glif</string>
+    <key>currency</key>
+    <string>currency.glif</string>
     <key>d</key>
     <string>d.glif</string>
     <key>dcaron</key>
@@ -326,6 +336,8 @@
     <string>dcroat.glif</string>
     <key>degree</key>
     <string>degree.glif</string>
+    <key>dieresis</key>
+    <string>dieresis.glif</string>
     <key>divide</key>
     <string>divide.glif</string>
     <key>dollar</key>
@@ -374,8 +386,12 @@
     <string>exclam.glif</string>
     <key>exclamdown</key>
     <string>exclamdown.glif</string>
+    <key>exclamdown.case</key>
+    <string>exclamdown.case.glif</string>
     <key>f</key>
     <string>f.glif</string>
+    <key>figuredash</key>
+    <string>figuredash.glif</string>
     <key>five</key>
     <string>five.glif</string>
     <key>four</key>
@@ -464,12 +480,16 @@
     <string>ldot.glif</string>
     <key>less</key>
     <string>less.glif</string>
+    <key>logicalnot</key>
+    <string>logicalnot.glif</string>
     <key>longs</key>
     <string>longs.glif</string>
     <key>lslash</key>
     <string>lslash.glif</string>
     <key>m</key>
     <string>m.glif</string>
+    <key>macron</key>
+    <string>macron.glif</string>
     <key>minus</key>
     <string>minus.glif</string>
     <key>mu</key>
@@ -510,6 +530,12 @@
     <string>omacron.glif</string>
     <key>one</key>
     <string>one.glif</string>
+    <key>onehalf</key>
+    <string>onehalf.glif</string>
+    <key>onequarter</key>
+    <string>onequarter.glif</string>
+    <key>onesuperior</key>
+    <string>onesuperior.glif</string>
     <key>ordfeminine</key>
     <string>ordfeminine.glif</string>
     <key>ordmasculine</key>
@@ -536,6 +562,10 @@
     <string>period.glif</string>
     <key>periodcentered</key>
     <string>periodcentered.glif</string>
+    <key>periodcentered.case</key>
+    <string>periodcentered.case.glif</string>
+    <key>perthousand</key>
+    <string>perthousand.glif</string>
     <key>plus</key>
     <string>plus.glif</string>
     <key>plusminus</key>
@@ -546,6 +576,8 @@
     <string>question.glif</string>
     <key>questiondown</key>
     <string>questiondown.glif</string>
+    <key>questiondown.case</key>
+    <string>questiondown.case.glif</string>
     <key>quotedbl</key>
     <string>quotedbl.glif</string>
     <key>quotedblbase</key>
@@ -592,6 +624,8 @@
     <string>slash.glif</string>
     <key>space</key>
     <string>space.glif</string>
+    <key>space.case</key>
+    <string>space.case.glif</string>
     <key>sterling</key>
     <string>sterling.glif</string>
     <key>t</key>
@@ -604,10 +638,16 @@
     <string>thorn.glif</string>
     <key>three</key>
     <string>three.glif</string>
+    <key>threequarters</key>
+    <string>threequarters.glif</string>
+    <key>threesuperior</key>
+    <string>threesuperior.glif</string>
     <key>trademark</key>
     <string>trademark.glif</string>
     <key>two</key>
     <string>two.glif</string>
+    <key>twosuperior</key>
+    <string>twosuperior.glif</string>
     <key>u</key>
     <string>u.glif</string>
     <key>uacute</key>
@@ -660,6 +700,8 @@
     <string>uni021A_.glif</string>
     <key>uni021B</key>
     <string>uni021B_.glif</string>
+    <key>uni0237</key>
+    <string>uni0237.glif</string>
     <key>uni0300</key>
     <string>uni0300.glif</string>
     <key>uni0300.cap</key>

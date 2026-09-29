@@ -1,0 +1,113 @@
+{
+  "out": "review-comparison-v18.png",
+  "rows": [
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "→ ← ↑ ↓ ↔  4%  88‰",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v17 - 64px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+      "text": "→ ← ↑ ↓ ↔  4%  88‰",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v18 - 64px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "A Æ AVATAR · 8 18:08",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v17 - 64px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+      "text": "A Æ AVATAR · 8 18:08",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v18 - 64px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "@ ð ª · i j ï · r rt · £ ~",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v17 - 64px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+      "text": "@ ð ª · i j ï · r rt · £ ~",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v18 - 64px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "FASTBOOT MODE · WARNING: LOW",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v17 - 64px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+      "text": "FASTBOOT MODE · WARNING: LOW",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v18 - 64px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "AV WA LY Yo · T. P. Y. · L’appareil",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v17 - 64px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+      "text": "AV WA LY Yo · T. P. Y. · L’appareil",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v18 - 64px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "¹²³ ½ ¼ ¾ ¬ ¦ ¤ ´ ¨ ¯ ¸ ȷ ‒ · Wi‑Fi",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v17 - 64px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+      "text": "¹²³ ½ ¼ ¾ ¬ ¦ ¤ ´ ¨ ¯ ¸ ȷ ‒ · Wi‑Fi",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v18 - 64px - dark"
+    }
+  ]
+}

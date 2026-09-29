@@ -1,0 +1,849 @@
+{
+  "out": "review-context-3x-v18.png",
+  "panel_width": 1200,
+  "panel_height": 672,
+  "columns": 2,
+  "note": "Review layouts, not app screenshots. Both versions pair with original MIT Exposure Sans Original 10.",
+  "panels": [
+    {
+      "label": "V17 alert",
+      "polarity": "dark",
+      "items": [
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "V17 + EXPOSURE SANS ORIGINAL 10",
+          "size": 33,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 11px - dark",
+          "x": 72,
+          "y": 42,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+          "text": "Battery at 4%",
+          "size": 90,
+          "polarity": "dark",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v17 - 30px - dark",
+          "x": 72,
+          "y": 138,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Connect to power to keep going",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 72,
+          "y": 297,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "without interruption.",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 72,
+          "y": 369,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+          "text": "Battery Settings →",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v17 - 17px - dark",
+          "x": 72,
+          "y": 510,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Not now",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 780,
+          "y": 510,
+          "device_scale": 3
+        }
+      ]
+    },
+    {
+      "label": "V18 alert",
+      "polarity": "dark",
+      "items": [
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "V18 + EXPOSURE SANS ORIGINAL 10",
+          "size": 33,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 11px - dark",
+          "x": 72,
+          "y": 42,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+          "text": "Battery at 4%",
+          "size": 90,
+          "polarity": "dark",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v18 - 30px - dark",
+          "x": 72,
+          "y": 138,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Connect to power to keep going",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 72,
+          "y": 297,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "without interruption.",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 72,
+          "y": 369,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+          "text": "Battery Settings →",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 72,
+          "y": 510,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Not now",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 780,
+          "y": 510,
+          "device_scale": 3
+        }
+      ]
+    },
+    {
+      "label": "V17 alert",
+      "polarity": "light",
+      "items": [
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "V17 + EXPOSURE SANS ORIGINAL 10",
+          "size": 33,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 11px - light",
+          "x": 72,
+          "y": 42,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+          "text": "Battery at 4%",
+          "size": 90,
+          "polarity": "light",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v17 - 30px - light",
+          "x": 72,
+          "y": 138,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Connect to power to keep going",
+          "size": 51,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - light",
+          "x": 72,
+          "y": 297,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "without interruption.",
+          "size": 51,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - light",
+          "x": 72,
+          "y": 369,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+          "text": "Battery Settings →",
+          "size": 51,
+          "polarity": "light",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v17 - 17px - light",
+          "x": 72,
+          "y": 510,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Not now",
+          "size": 51,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - light",
+          "x": 780,
+          "y": 510,
+          "device_scale": 3
+        }
+      ]
+    },
+    {
+      "label": "V18 alert",
+      "polarity": "light",
+      "items": [
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "V18 + EXPOSURE SANS ORIGINAL 10",
+          "size": 33,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 11px - light",
+          "x": 72,
+          "y": 42,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+          "text": "Battery at 4%",
+          "size": 90,
+          "polarity": "light",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v18 - 30px - light",
+          "x": 72,
+          "y": 138,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Connect to power to keep going",
+          "size": 51,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - light",
+          "x": 72,
+          "y": 297,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "without interruption.",
+          "size": 51,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - light",
+          "x": 72,
+          "y": 369,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+          "text": "Battery Settings →",
+          "size": 51,
+          "polarity": "light",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v18 - 17px - light",
+          "x": 72,
+          "y": 510,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Not now",
+          "size": 51,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - light",
+          "x": 780,
+          "y": 510,
+          "device_scale": 3
+        }
+      ]
+    },
+    {
+      "label": "V17 recovery",
+      "polarity": "dark",
+      "items": [
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "V17 + EXPOSURE SANS ORIGINAL 10",
+          "size": 33,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 11px - dark",
+          "x": 72,
+          "y": 42,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+          "text": "Recovery",
+          "size": 102,
+          "polarity": "dark",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v17 - 34px - dark",
+          "x": 72,
+          "y": 138,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Your phone couldn’t start normally.",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 72,
+          "y": 297,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Restart to try again.",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 72,
+          "y": 369,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+          "text": "Restart",
+          "size": 60,
+          "polarity": "dark",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v17 - 20px - dark",
+          "x": 72,
+          "y": 510,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "More options",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 540,
+          "y": 510,
+          "device_scale": 3
+        }
+      ]
+    },
+    {
+      "label": "V18 recovery",
+      "polarity": "dark",
+      "items": [
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "V18 + EXPOSURE SANS ORIGINAL 10",
+          "size": 33,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 11px - dark",
+          "x": 72,
+          "y": 42,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+          "text": "Recovery",
+          "size": 102,
+          "polarity": "dark",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v18 - 34px - dark",
+          "x": 72,
+          "y": 138,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Your phone couldn’t start normally.",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 72,
+          "y": 297,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Restart to try again.",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 72,
+          "y": 369,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+          "text": "Restart",
+          "size": 60,
+          "polarity": "dark",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v18 - 20px - dark",
+          "x": 72,
+          "y": 510,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "More options",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 540,
+          "y": 510,
+          "device_scale": 3
+        }
+      ]
+    },
+    {
+      "label": "V17 clock",
+      "polarity": "light",
+      "items": [
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "V17 + EXPOSURE SANS ORIGINAL 10",
+          "size": 33,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 11px - light",
+          "x": 72,
+          "y": 42,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Tuesday, September 29",
+          "size": 51,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - light",
+          "x": 72,
+          "y": 138,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+          "text": "18:08",
+          "size": 288,
+          "polarity": "light",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v17 - 96px - light",
+          "x": 60,
+          "y": 204,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Alarm set for 6:30 AM",
+          "size": 45,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 15px - light",
+          "x": 72,
+          "y": 540,
+          "device_scale": 3
+        }
+      ]
+    },
+    {
+      "label": "V18 clock",
+      "polarity": "light",
+      "items": [
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "V18 + EXPOSURE SANS ORIGINAL 10",
+          "size": 33,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 11px - light",
+          "x": 72,
+          "y": 42,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Tuesday, September 29",
+          "size": 51,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - light",
+          "x": 72,
+          "y": 138,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+          "text": "18:08",
+          "size": 288,
+          "polarity": "light",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v18 - 96px - light",
+          "x": 60,
+          "y": 204,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Alarm set for 6:30 AM",
+          "size": 45,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 15px - light",
+          "x": 72,
+          "y": 540,
+          "device_scale": 3
+        }
+      ]
+    },
+    {
+      "label": "V17 boot",
+      "polarity": "light",
+      "items": [
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "V17 + EXPOSURE SANS ORIGINAL 10",
+          "size": 33,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 11px - light",
+          "x": 72,
+          "y": 42,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+          "text": "FASTBOOT MODE",
+          "size": 84,
+          "polarity": "light",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v17 - 28px - light",
+          "x": 72,
+          "y": 138,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+          "text": "WARNING: BATTERY LOW",
+          "size": 51,
+          "polarity": "light",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v17 - 17px - light",
+          "x": 72,
+          "y": 276,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Semibold.ttf",
+          "text": "Product: expose_n4a · Secure boot: on",
+          "size": 45,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 15px - light",
+          "x": 72,
+          "y": 384,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+          "text": "START · RESTART · POWER OFF",
+          "size": 51,
+          "polarity": "light",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v17 - 17px - light",
+          "x": 72,
+          "y": 510,
+          "device_scale": 3
+        }
+      ]
+    },
+    {
+      "label": "V18 boot",
+      "polarity": "light",
+      "items": [
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "V18 + EXPOSURE SANS ORIGINAL 10",
+          "size": 33,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 11px - light",
+          "x": 72,
+          "y": 42,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+          "text": "FASTBOOT MODE",
+          "size": 84,
+          "polarity": "light",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v18 - 28px - light",
+          "x": 72,
+          "y": 138,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+          "text": "WARNING: BATTERY LOW",
+          "size": 51,
+          "polarity": "light",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v18 - 17px - light",
+          "x": 72,
+          "y": 276,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Semibold.ttf",
+          "text": "Product: expose_n4a · Secure boot: on",
+          "size": 45,
+          "polarity": "light",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 15px - light",
+          "x": 72,
+          "y": 384,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+          "text": "START · RESTART · POWER OFF",
+          "size": 51,
+          "polarity": "light",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v18 - 17px - light",
+          "x": 72,
+          "y": 510,
+          "device_scale": 3
+        }
+      ]
+    },
+    {
+      "label": "V17 onboarding",
+      "polarity": "dark",
+      "items": [
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "V17 + EXPOSURE SANS ORIGINAL 10",
+          "size": 33,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 11px - dark",
+          "x": 72,
+          "y": 42,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+          "text": "Welcome to Expose",
+          "size": 90,
+          "polarity": "dark",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v17 - 30px - dark",
+          "x": 72,
+          "y": 138,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Connect to Wi‑Fi to finish setup.",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 72,
+          "y": 297,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+          "text": "Get Started →",
+          "size": 60,
+          "polarity": "dark",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v17 - 20px - dark",
+          "x": 72,
+          "y": 510,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Skip",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 660,
+          "y": 510,
+          "device_scale": 3
+        }
+      ]
+    },
+    {
+      "label": "V18 onboarding",
+      "polarity": "dark",
+      "items": [
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "V18 + EXPOSURE SANS ORIGINAL 10",
+          "size": 33,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 11px - dark",
+          "x": 72,
+          "y": 42,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+          "text": "Welcome to Expose",
+          "size": 90,
+          "polarity": "dark",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v18 - 30px - dark",
+          "x": 72,
+          "y": 138,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Connect to Wi‑Fi to finish setup.",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 72,
+          "y": 297,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+          "text": "Get Started →",
+          "size": 60,
+          "polarity": "dark",
+          "tracking": "display",
+          "fit": "vertical",
+          "label": "v18 - 20px - dark",
+          "x": 72,
+          "y": 510,
+          "device_scale": 3
+        },
+        {
+          "font": "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf",
+          "text": "Skip",
+          "size": 51,
+          "polarity": "dark",
+          "tracking": 0,
+          "fit": "vertical",
+          "label": "v18 - 17px - dark",
+          "x": 660,
+          "y": 510,
+          "device_scale": 3
+        }
+      ]
+    }
+  ]
+}

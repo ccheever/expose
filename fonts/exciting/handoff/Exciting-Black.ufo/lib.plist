@@ -8,42 +8,6 @@
       <array>
         <dict>
           <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>AE</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.0</real>
-          <key>kern</key>
-          <integer>12</integer>
-          <key>left</key>
-          <string>AE</string>
-          <key>right</key>
-          <string>hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.0</real>
-          <key>kern</key>
-          <integer>11</integer>
-          <key>left</key>
-          <string>AE</string>
-          <key>right</key>
-          <string>idieresis</string>
-        </dict>
-        <dict>
-          <key>added</key>
           <integer>7</integer>
           <key>before</key>
           <real>43.0</real>
@@ -52,183 +16,135 @@
           <key>left</key>
           <string>AE</string>
           <key>right</key>
+          <string>hbar</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>6</integer>
+          <key>before</key>
+          <real>44.0</real>
+          <key>kern</key>
+          <integer>6</integer>
+          <key>left</key>
+          <string>AE</string>
+          <key>right</key>
+          <string>idieresis</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>2</integer>
+          <key>before</key>
+          <real>48.0</real>
+          <key>kern</key>
+          <integer>2</integer>
+          <key>left</key>
+          <string>AE</string>
+          <key>right</key>
           <string>imacron</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>39.299</real>
+          <real>44.299</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>AE</string>
           <key>right</key>
           <string>itilde</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>6</integer>
+          <key>before</key>
+          <real>44.0</real>
+          <key>kern</key>
+          <integer>6</integer>
+          <key>left</key>
+          <string>E</string>
+          <key>right</key>
+          <string>hbar</string>
         </dict>
         <dict>
           <key>added</key>
           <integer>5</integer>
           <key>before</key>
-          <real>45.218</real>
+          <real>45.0</real>
           <key>kern</key>
-          <integer>-19</integer>
+          <integer>5</integer>
           <key>left</key>
-          <string>AE</string>
+          <string>E</string>
           <key>right</key>
-          <string>y</string>
+          <string>idieresis</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>1</integer>
+          <key>before</key>
+          <real>49.0</real>
+          <key>kern</key>
+          <integer>1</integer>
+          <key>left</key>
+          <string>E</string>
+          <key>right</key>
+          <string>imacron</string>
         </dict>
         <dict>
           <key>added</key>
           <integer>5</integer>
           <key>before</key>
-          <real>45.218</real>
+          <real>45.299</real>
           <key>kern</key>
-          <integer>-19</integer>
+          <integer>5</integer>
           <key>left</key>
-          <string>AE</string>
+          <string>E</string>
           <key>right</key>
-          <string>yacute</string>
+          <string>itilde</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>6</integer>
+          <key>before</key>
+          <real>44.0</real>
+          <key>kern</key>
+          <integer>6</integer>
+          <key>left</key>
+          <string>Eacute</string>
+          <key>right</key>
+          <string>hbar</string>
         </dict>
         <dict>
           <key>added</key>
           <integer>5</integer>
           <key>before</key>
-          <real>45.218</real>
+          <real>45.0</real>
           <key>kern</key>
-          <integer>-19</integer>
+          <integer>5</integer>
           <key>left</key>
-          <string>AE</string>
+          <string>Eacute</string>
           <key>right</key>
-          <string>ycircumflex</string>
+          <string>idieresis</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>1</integer>
+          <key>before</key>
+          <real>49.0</real>
+          <key>kern</key>
+          <integer>1</integer>
+          <key>left</key>
+          <string>Eacute</string>
+          <key>right</key>
+          <string>imacron</string>
         </dict>
         <dict>
           <key>added</key>
           <integer>5</integer>
           <key>before</key>
-          <real>45.218</real>
+          <real>45.299</real>
           <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>AE</string>
-          <key>right</key>
-          <string>ydieresis</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>E</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.0</real>
-          <key>kern</key>
-          <integer>12</integer>
-          <key>left</key>
-          <string>E</string>
-          <key>right</key>
-          <string>hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.0</real>
-          <key>kern</key>
-          <integer>11</integer>
-          <key>left</key>
-          <string>E</string>
-          <key>right</key>
-          <string>idieresis</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>7</integer>
-          <key>before</key>
-          <real>43.0</real>
-          <key>kern</key>
-          <integer>7</integer>
-          <key>left</key>
-          <string>E</string>
-          <key>right</key>
-          <string>imacron</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.299</real>
-          <key>kern</key>
-          <integer>11</integer>
-          <key>left</key>
-          <string>E</string>
-          <key>right</key>
-          <string>itilde</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Eacute</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.0</real>
-          <key>kern</key>
-          <integer>12</integer>
-          <key>left</key>
-          <string>Eacute</string>
-          <key>right</key>
-          <string>hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.0</real>
-          <key>kern</key>
-          <integer>11</integer>
-          <key>left</key>
-          <string>Eacute</string>
-          <key>right</key>
-          <string>idieresis</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>7</integer>
-          <key>before</key>
-          <real>43.0</real>
-          <key>kern</key>
-          <integer>7</integer>
-          <key>left</key>
-          <string>Eacute</string>
-          <key>right</key>
-          <string>imacron</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.299</real>
-          <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Eacute</string>
           <key>right</key>
@@ -236,23 +152,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>48.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Ebreve</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.0</real>
-          <key>kern</key>
-          <integer>12</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>Ebreve</string>
           <key>right</key>
@@ -260,11 +164,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>45.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Ebreve</string>
           <key>right</key>
@@ -272,11 +176,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>49.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>Ebreve</string>
           <key>right</key>
@@ -284,11 +188,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.299</real>
+          <real>45.299</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Ebreve</string>
           <key>right</key>
@@ -296,23 +200,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>48.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Ecaron</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.0</real>
-          <key>kern</key>
-          <integer>12</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>Ecaron</string>
           <key>right</key>
@@ -320,11 +212,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>45.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Ecaron</string>
           <key>right</key>
@@ -332,11 +224,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>49.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>Ecaron</string>
           <key>right</key>
@@ -344,11 +236,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.299</real>
+          <real>45.299</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Ecaron</string>
           <key>right</key>
@@ -356,23 +248,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>48.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Ecircumflex</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.0</real>
-          <key>kern</key>
-          <integer>12</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>Ecircumflex</string>
           <key>right</key>
@@ -380,11 +260,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>45.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Ecircumflex</string>
           <key>right</key>
@@ -392,11 +272,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>49.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>Ecircumflex</string>
           <key>right</key>
@@ -404,11 +284,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.299</real>
+          <real>45.299</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Ecircumflex</string>
           <key>right</key>
@@ -416,23 +296,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>48.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Edieresis</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.0</real>
-          <key>kern</key>
-          <integer>12</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>Edieresis</string>
           <key>right</key>
@@ -440,11 +308,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>45.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Edieresis</string>
           <key>right</key>
@@ -452,11 +320,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>49.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>Edieresis</string>
           <key>right</key>
@@ -464,11 +332,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.299</real>
+          <real>45.299</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Edieresis</string>
           <key>right</key>
@@ -476,23 +344,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>48.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Edotaccent</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.0</real>
-          <key>kern</key>
-          <integer>12</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>Edotaccent</string>
           <key>right</key>
@@ -500,11 +356,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>45.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Edotaccent</string>
           <key>right</key>
@@ -512,11 +368,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>49.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>Edotaccent</string>
           <key>right</key>
@@ -524,11 +380,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.299</real>
+          <real>45.299</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Edotaccent</string>
           <key>right</key>
@@ -536,23 +392,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>48.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Egrave</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.0</real>
-          <key>kern</key>
-          <integer>12</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>Egrave</string>
           <key>right</key>
@@ -560,11 +404,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>45.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Egrave</string>
           <key>right</key>
@@ -572,11 +416,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>49.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>Egrave</string>
           <key>right</key>
@@ -584,11 +428,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.299</real>
+          <real>45.299</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Egrave</string>
           <key>right</key>
@@ -596,23 +440,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>48.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Emacron</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.0</real>
-          <key>kern</key>
-          <integer>12</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>Emacron</string>
           <key>right</key>
@@ -620,11 +452,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>45.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Emacron</string>
           <key>right</key>
@@ -632,11 +464,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>49.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>Emacron</string>
           <key>right</key>
@@ -644,11 +476,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.299</real>
+          <real>45.299</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Emacron</string>
           <key>right</key>
@@ -656,23 +488,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>48.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Eogonek</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.0</real>
-          <key>kern</key>
-          <integer>12</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>Eogonek</string>
           <key>right</key>
@@ -680,11 +500,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>45.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Eogonek</string>
           <key>right</key>
@@ -692,11 +512,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>49.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>Eogonek</string>
           <key>right</key>
@@ -704,11 +524,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.299</real>
+          <real>45.299</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Eogonek</string>
           <key>right</key>
@@ -716,23 +536,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>48.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>F</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.0</real>
-          <key>kern</key>
-          <integer>12</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>F</string>
           <key>right</key>
@@ -740,11 +548,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>45.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>F</string>
           <key>right</key>
@@ -752,11 +560,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>49.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>F</string>
           <key>right</key>
@@ -764,11 +572,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>39.299</real>
+          <real>45.299</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>F</string>
           <key>right</key>
@@ -776,11 +584,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>32</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>18.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>32</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>Hbar</string>
           <key>right</key>
@@ -788,347 +596,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>48.0</real>
+          <real>49.0</real>
           <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>T</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>Tbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>Tcaron</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>Z</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>Zacute</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>Zcaron</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>Zdotaccent</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>f</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>percent</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>t</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>tbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>tcaron</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>uni0162</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>uni0163</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>uni021A</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>uni021B</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>4</integer>
-          <key>before</key>
-          <real>46.144</real>
-          <key>kern</key>
-          <integer>4</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>v</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>3</integer>
-          <key>before</key>
-          <real>47.134</real>
-          <key>kern</key>
-          <integer>3</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>w</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>3</integer>
-          <key>before</key>
-          <real>47.134</real>
-          <key>kern</key>
-          <integer>3</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>wcircumflex</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.218</real>
-          <key>kern</key>
-          <integer>11</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>y</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.218</real>
-          <key>kern</key>
-          <integer>11</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>yacute</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.218</real>
-          <key>kern</key>
-          <integer>11</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>ycircumflex</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.218</real>
-          <key>kern</key>
-          <integer>11</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>ydieresis</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>z</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>zacute</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>zcaron</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>Hbar</string>
-          <key>right</key>
-          <string>zdotaccent</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.0</real>
-          <key>kern</key>
-          <integer>12</integer>
-          <key>left</key>
-          <string>Jcircumflex</string>
-          <key>right</key>
-          <string>hcircumflex</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>15</integer>
-          <key>before</key>
-          <real>35.0</real>
-          <key>kern</key>
-          <integer>15</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>Jcircumflex</string>
           <key>right</key>
@@ -1136,11 +608,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>27</integer>
+          <integer>13</integer>
           <key>before</key>
-          <real>23.0</real>
+          <real>37.0</real>
           <key>kern</key>
-          <integer>27</integer>
+          <integer>13</integer>
           <key>left</key>
           <string>Jcircumflex</string>
           <key>right</key>
@@ -1148,11 +620,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>21</integer>
+          <integer>18</integer>
           <key>before</key>
-          <real>29.424</real>
+          <real>32.425</real>
           <key>kern</key>
-          <integer>21</integer>
+          <integer>18</integer>
           <key>left</key>
           <string>K</string>
           <key>right</key>
@@ -1160,11 +632,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>19</integer>
+          <integer>16</integer>
           <key>before</key>
-          <real>31.63</real>
+          <real>34.631</real>
           <key>kern</key>
-          <integer>19</integer>
+          <integer>16</integer>
           <key>left</key>
           <string>K</string>
           <key>right</key>
@@ -1172,11 +644,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>16</integer>
+          <integer>13</integer>
           <key>before</key>
-          <real>34.424</real>
+          <real>37.425</real>
           <key>kern</key>
-          <integer>16</integer>
+          <integer>13</integer>
           <key>left</key>
           <string>K</string>
           <key>right</key>
@@ -1184,39 +656,87 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
+          <integer>41</integer>
           <key>before</key>
-          <real>48.0</real>
+          <real>9.09</real>
           <key>kern</key>
-          <integer>2</integer>
+          <integer>-198</integer>
           <key>left</key>
-          <string>OE</string>
+          <string>Lcaron</string>
           <key>right</key>
-          <string>Hbar</string>
+          <string>quotedbl</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>12</integer>
+          <integer>58</integer>
           <key>before</key>
-          <real>38.0</real>
+          <real>-7.693</real>
           <key>kern</key>
-          <integer>12</integer>
+          <integer>-181</integer>
           <key>left</key>
-          <string>OE</string>
+          <string>Lcaron</string>
           <key>right</key>
-          <string>hbar</string>
+          <string>quotedblright</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>58</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>-7.693</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>-181</integer>
           <key>left</key>
-          <string>OE</string>
+          <string>Lcaron</string>
           <key>right</key>
-          <string>idieresis</string>
+          <string>quoteright</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>56</integer>
+          <key>before</key>
+          <real>-5.91</real>
+          <key>kern</key>
+          <integer>-183</integer>
+          <key>left</key>
+          <string>Lcaron</string>
+          <key>right</key>
+          <string>quotesingle</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>6</integer>
+          <key>before</key>
+          <real>44.0</real>
+          <key>kern</key>
+          <integer>-123</integer>
+          <key>left</key>
+          <string>Ldot</string>
+          <key>right</key>
+          <string>Tbar</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>53</integer>
+          <key>before</key>
+          <real>-2.872</real>
+          <key>kern</key>
+          <integer>-186</integer>
+          <key>left</key>
+          <string>Lslash</string>
+          <key>right</key>
+          <string>quotedblright</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>53</integer>
+          <key>before</key>
+          <real>-2.872</real>
+          <key>kern</key>
+          <integer>-186</integer>
+          <key>left</key>
+          <string>Lslash</string>
+          <key>right</key>
+          <string>quoteright</string>
         </dict>
         <dict>
           <key>added</key>
@@ -1228,15 +748,39 @@
           <key>left</key>
           <string>OE</string>
           <key>right</key>
+          <string>hbar</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>6</integer>
+          <key>before</key>
+          <real>44.0</real>
+          <key>kern</key>
+          <integer>6</integer>
+          <key>left</key>
+          <string>OE</string>
+          <key>right</key>
+          <string>idieresis</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>2</integer>
+          <key>before</key>
+          <real>48.0</real>
+          <key>kern</key>
+          <integer>2</integer>
+          <key>left</key>
+          <string>OE</string>
+          <key>right</key>
           <string>imacron</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>39.299</real>
+          <real>44.299</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>OE</string>
           <key>right</key>
@@ -1244,11 +788,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>21</integer>
+          <integer>14</integer>
           <key>before</key>
-          <real>29.46</real>
+          <real>36.462</real>
           <key>kern</key>
-          <integer>21</integer>
+          <integer>14</integer>
           <key>left</key>
           <string>Q</string>
           <key>right</key>
@@ -1256,11 +800,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>15</integer>
+          <integer>8</integer>
           <key>before</key>
-          <real>35.46</real>
+          <real>42.462</real>
           <key>kern</key>
-          <integer>15</integer>
+          <integer>8</integer>
           <key>left</key>
           <string>Q</string>
           <key>right</key>
@@ -1268,11 +812,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>10</integer>
+          <integer>3</integer>
           <key>before</key>
-          <real>40.175</real>
+          <real>47.178</real>
           <key>kern</key>
-          <integer>10</integer>
+          <integer>3</integer>
           <key>left</key>
           <string>Q</string>
           <key>right</key>
@@ -1280,11 +824,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>10</integer>
+          <integer>3</integer>
           <key>before</key>
-          <real>40.175</real>
+          <real>47.178</real>
           <key>kern</key>
-          <integer>10</integer>
+          <integer>3</integer>
           <key>left</key>
           <string>Q</string>
           <key>right</key>
@@ -1292,47 +836,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
+          <integer>9</integer>
           <key>before</key>
-          <real>48.46</real>
+          <real>41.638</real>
           <key>kern</key>
-          <integer>109</integer>
-          <key>left</key>
-          <string>Q</string>
-          <key>right</key>
-          <string>j</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.46</real>
-          <key>kern</key>
-          <integer>109</integer>
-          <key>left</key>
-          <string>Q</string>
-          <key>right</key>
-          <string>j.nodot</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.46</real>
-          <key>kern</key>
-          <integer>109</integer>
-          <key>left</key>
-          <string>Q</string>
-          <key>right</key>
-          <string>jcircumflex</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>16</integer>
-          <key>before</key>
-          <real>34.635</real>
-          <key>kern</key>
-          <integer>16</integer>
+          <integer>9</integer>
           <key>left</key>
           <string>Q</string>
           <key>right</key>
@@ -1340,11 +848,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>12</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>38.327</real>
+          <real>45.41</real>
           <key>kern</key>
-          <integer>12</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Q</string>
           <key>right</key>
@@ -1352,23 +860,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>6</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>44.001</real>
+          <real>48.001</real>
           <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>S</string>
-          <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.001</real>
-          <key>kern</key>
-          <integer>6</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>S</string>
           <key>right</key>
@@ -1376,23 +872,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>6</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>44.001</real>
+          <real>48.001</real>
           <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>Sacute</string>
-          <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.001</real>
-          <key>kern</key>
-          <integer>6</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>Sacute</string>
           <key>right</key>
@@ -1400,23 +884,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>6</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>44.001</real>
+          <real>48.001</real>
           <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>Scaron</string>
-          <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.001</real>
-          <key>kern</key>
-          <integer>6</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>Scaron</string>
           <key>right</key>
@@ -1424,23 +896,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>6</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>44.001</real>
+          <real>48.001</real>
           <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>Scedilla</string>
-          <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.001</real>
-          <key>kern</key>
-          <integer>6</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>Scedilla</string>
           <key>right</key>
@@ -1448,23 +908,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>6</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>44.001</real>
+          <real>48.001</real>
           <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>Scircumflex</string>
-          <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.001</real>
-          <key>kern</key>
-          <integer>6</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>Scircumflex</string>
           <key>right</key>
@@ -1472,42 +920,6 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>T</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.0</real>
-          <key>kern</key>
-          <integer>12</integer>
-          <key>left</key>
-          <string>T</string>
-          <key>right</key>
-          <string>hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.0</real>
-          <key>kern</key>
-          <integer>11</integer>
-          <key>left</key>
-          <string>T</string>
-          <key>right</key>
-          <string>idieresis</string>
-        </dict>
-        <dict>
-          <key>added</key>
           <integer>7</integer>
           <key>before</key>
           <real>43.0</real>
@@ -1516,67 +928,19 @@
           <key>left</key>
           <string>T</string>
           <key>right</key>
-          <string>imacron</string>
+          <string>hbar</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>39.299</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>T</string>
           <key>right</key>
-          <string>itilde</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>T</string>
-          <key>right</key>
-          <string>y</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>T</string>
-          <key>right</key>
-          <string>yacute</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>T</string>
-          <key>right</key>
-          <string>ycircumflex</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>T</string>
-          <key>right</key>
-          <string>ydieresis</string>
+          <string>idieresis</string>
         </dict>
         <dict>
           <key>added</key>
@@ -1586,33 +950,21 @@
           <key>kern</key>
           <integer>2</integer>
           <key>left</key>
-          <string>Tbar</string>
+          <string>T</string>
           <key>right</key>
-          <string>Hbar</string>
+          <string>imacron</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>12</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>38.0</real>
+          <real>44.299</real>
           <key>kern</key>
-          <integer>12</integer>
+          <integer>6</integer>
           <key>left</key>
-          <string>Tbar</string>
+          <string>T</string>
           <key>right</key>
-          <string>hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.0</real>
-          <key>kern</key>
-          <integer>11</integer>
-          <key>left</key>
-          <string>Tbar</string>
-          <key>right</key>
-          <string>idieresis</string>
+          <string>itilde</string>
         </dict>
         <dict>
           <key>added</key>
@@ -1624,67 +976,19 @@
           <key>left</key>
           <string>Tbar</string>
           <key>right</key>
-          <string>imacron</string>
+          <string>hbar</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>39.299</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>Tbar</string>
           <key>right</key>
-          <string>itilde</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>Tbar</string>
-          <key>right</key>
-          <string>y</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>Tbar</string>
-          <key>right</key>
-          <string>yacute</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>Tbar</string>
-          <key>right</key>
-          <string>ycircumflex</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>Tbar</string>
-          <key>right</key>
-          <string>ydieresis</string>
+          <string>idieresis</string>
         </dict>
         <dict>
           <key>added</key>
@@ -1694,33 +998,21 @@
           <key>kern</key>
           <integer>2</integer>
           <key>left</key>
-          <string>Tcaron</string>
+          <string>Tbar</string>
           <key>right</key>
-          <string>Hbar</string>
+          <string>imacron</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>12</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>38.0</real>
+          <real>44.299</real>
           <key>kern</key>
-          <integer>12</integer>
+          <integer>6</integer>
           <key>left</key>
-          <string>Tcaron</string>
+          <string>Tbar</string>
           <key>right</key>
-          <string>hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.0</real>
-          <key>kern</key>
-          <integer>11</integer>
-          <key>left</key>
-          <string>Tcaron</string>
-          <key>right</key>
-          <string>idieresis</string>
+          <string>itilde</string>
         </dict>
         <dict>
           <key>added</key>
@@ -1732,89 +1024,17 @@
           <key>left</key>
           <string>Tcaron</string>
           <key>right</key>
-          <string>imacron</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.299</real>
-          <key>kern</key>
-          <integer>11</integer>
-          <key>left</key>
-          <string>Tcaron</string>
-          <key>right</key>
-          <string>itilde</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>Tcaron</string>
-          <key>right</key>
-          <string>y</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>Tcaron</string>
-          <key>right</key>
-          <string>yacute</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>Tcaron</string>
-          <key>right</key>
-          <string>ycircumflex</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>Tcaron</string>
-          <key>right</key>
-          <string>ydieresis</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>7</integer>
-          <key>before</key>
-          <real>43.144</real>
-          <key>kern</key>
-          <integer>7</integer>
-          <key>left</key>
-          <string>V</string>
-          <key>right</key>
           <string>hbar</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>5</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>45.349</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>5</integer>
+          <integer>6</integer>
           <key>left</key>
-          <string>V</string>
+          <string>Tcaron</string>
           <key>right</key>
           <string>idieresis</string>
         </dict>
@@ -1822,21 +1042,57 @@
           <key>added</key>
           <integer>2</integer>
           <key>before</key>
-          <real>48.144</real>
+          <real>48.0</real>
           <key>kern</key>
           <integer>2</integer>
           <key>left</key>
+          <string>Tcaron</string>
+          <key>right</key>
+          <string>imacron</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>6</integer>
+          <key>before</key>
+          <real>44.299</real>
+          <key>kern</key>
+          <integer>6</integer>
+          <key>left</key>
+          <string>Tcaron</string>
+          <key>right</key>
+          <string>itilde</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>3</integer>
+          <key>before</key>
+          <real>47.144</real>
+          <key>kern</key>
+          <integer>3</integer>
+          <key>left</key>
           <string>V</string>
           <key>right</key>
-          <string>imacron</string>
+          <string>hbar</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>9</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>41.101</real>
+          <real>49.349</real>
           <key>kern</key>
-          <integer>9</integer>
+          <integer>1</integer>
+          <key>left</key>
+          <string>V</string>
+          <key>right</key>
+          <string>idieresis</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>5</integer>
+          <key>before</key>
+          <real>45.101</real>
+          <key>kern</key>
+          <integer>5</integer>
           <key>left</key>
           <string>W</string>
           <key>right</key>
@@ -1844,11 +1100,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>before</key>
-          <real>43.306</real>
+          <real>47.306</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>left</key>
           <string>W</string>
           <key>right</key>
@@ -1856,35 +1112,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>4</integer>
+          <integer>5</integer>
           <key>before</key>
-          <real>46.101</real>
+          <real>45.101</real>
           <key>kern</key>
-          <integer>4</integer>
-          <key>left</key>
-          <string>W</string>
-          <key>right</key>
-          <string>imacron</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>1</integer>
-          <key>before</key>
-          <real>49.449</real>
-          <key>kern</key>
-          <integer>1</integer>
-          <key>left</key>
-          <string>W</string>
-          <key>right</key>
-          <string>itilde</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>9</integer>
-          <key>before</key>
-          <real>41.101</real>
-          <key>kern</key>
-          <integer>9</integer>
+          <integer>5</integer>
           <key>left</key>
           <string>Wcircumflex</string>
           <key>right</key>
@@ -1892,11 +1124,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>before</key>
-          <real>43.306</real>
+          <real>47.306</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>left</key>
           <string>Wcircumflex</string>
           <key>right</key>
@@ -1904,35 +1136,23 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>4</integer>
+          <integer>3</integer>
           <key>before</key>
-          <real>46.101</real>
+          <real>47.58</real>
           <key>kern</key>
-          <integer>4</integer>
+          <integer>-104</integer>
           <key>left</key>
-          <string>Wcircumflex</string>
+          <string>Y</string>
           <key>right</key>
-          <string>imacron</string>
+          <string>atilde</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>1</integer>
+          <integer>17</integer>
           <key>before</key>
-          <real>49.449</real>
+          <real>33.306</real>
           <key>kern</key>
-          <integer>1</integer>
-          <key>left</key>
-          <string>Wcircumflex</string>
-          <key>right</key>
-          <string>itilde</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>21</integer>
-          <key>before</key>
-          <real>29.306</real>
-          <key>kern</key>
-          <integer>21</integer>
+          <integer>17</integer>
           <key>left</key>
           <string>Y</string>
           <key>right</key>
@@ -1940,11 +1160,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>19</integer>
+          <integer>15</integer>
           <key>before</key>
-          <real>31.512</real>
+          <real>35.512</real>
           <key>kern</key>
-          <integer>19</integer>
+          <integer>15</integer>
           <key>left</key>
           <string>Y</string>
           <key>right</key>
@@ -1952,11 +1172,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>16</integer>
+          <integer>12</integer>
           <key>before</key>
-          <real>34.306</real>
+          <real>38.306</real>
           <key>kern</key>
-          <integer>16</integer>
+          <integer>12</integer>
           <key>left</key>
           <string>Y</string>
           <key>right</key>
@@ -1964,11 +1184,35 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>21</integer>
+          <integer>7</integer>
           <key>before</key>
-          <real>29.306</real>
+          <real>43.909</real>
           <key>kern</key>
-          <integer>21</integer>
+          <integer>-100</integer>
+          <key>left</key>
+          <string>Y</string>
+          <key>right</key>
+          <string>otilde</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>3</integer>
+          <key>before</key>
+          <real>47.58</real>
+          <key>kern</key>
+          <integer>-104</integer>
+          <key>left</key>
+          <string>Yacute</string>
+          <key>right</key>
+          <string>atilde</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>17</integer>
+          <key>before</key>
+          <real>33.306</real>
+          <key>kern</key>
+          <integer>17</integer>
           <key>left</key>
           <string>Yacute</string>
           <key>right</key>
@@ -1976,11 +1220,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>19</integer>
+          <integer>15</integer>
           <key>before</key>
-          <real>31.512</real>
+          <real>35.512</real>
           <key>kern</key>
-          <integer>19</integer>
+          <integer>15</integer>
           <key>left</key>
           <string>Yacute</string>
           <key>right</key>
@@ -1988,11 +1232,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>16</integer>
+          <integer>12</integer>
           <key>before</key>
-          <real>34.306</real>
+          <real>38.306</real>
           <key>kern</key>
-          <integer>16</integer>
+          <integer>12</integer>
           <key>left</key>
           <string>Yacute</string>
           <key>right</key>
@@ -2000,11 +1244,35 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>21</integer>
+          <integer>7</integer>
           <key>before</key>
-          <real>29.306</real>
+          <real>43.909</real>
           <key>kern</key>
-          <integer>21</integer>
+          <integer>-100</integer>
+          <key>left</key>
+          <string>Yacute</string>
+          <key>right</key>
+          <string>otilde</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>3</integer>
+          <key>before</key>
+          <real>47.58</real>
+          <key>kern</key>
+          <integer>-104</integer>
+          <key>left</key>
+          <string>Ycircumflex</string>
+          <key>right</key>
+          <string>atilde</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>17</integer>
+          <key>before</key>
+          <real>33.306</real>
+          <key>kern</key>
+          <integer>17</integer>
           <key>left</key>
           <string>Ycircumflex</string>
           <key>right</key>
@@ -2012,11 +1280,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>19</integer>
+          <integer>15</integer>
           <key>before</key>
-          <real>31.512</real>
+          <real>35.512</real>
           <key>kern</key>
-          <integer>19</integer>
+          <integer>15</integer>
           <key>left</key>
           <string>Ycircumflex</string>
           <key>right</key>
@@ -2024,11 +1292,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>16</integer>
+          <integer>12</integer>
           <key>before</key>
-          <real>34.306</real>
+          <real>38.306</real>
           <key>kern</key>
-          <integer>16</integer>
+          <integer>12</integer>
           <key>left</key>
           <string>Ycircumflex</string>
           <key>right</key>
@@ -2036,11 +1304,35 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>21</integer>
+          <integer>7</integer>
           <key>before</key>
-          <real>29.306</real>
+          <real>43.909</real>
           <key>kern</key>
-          <integer>21</integer>
+          <integer>-100</integer>
+          <key>left</key>
+          <string>Ycircumflex</string>
+          <key>right</key>
+          <string>otilde</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>3</integer>
+          <key>before</key>
+          <real>47.58</real>
+          <key>kern</key>
+          <integer>-104</integer>
+          <key>left</key>
+          <string>Ydieresis</string>
+          <key>right</key>
+          <string>atilde</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>17</integer>
+          <key>before</key>
+          <real>33.306</real>
+          <key>kern</key>
+          <integer>17</integer>
           <key>left</key>
           <string>Ydieresis</string>
           <key>right</key>
@@ -2048,11 +1340,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>19</integer>
+          <integer>15</integer>
           <key>before</key>
-          <real>31.512</real>
+          <real>35.512</real>
           <key>kern</key>
-          <integer>19</integer>
+          <integer>15</integer>
           <key>left</key>
           <string>Ydieresis</string>
           <key>right</key>
@@ -2060,11 +1352,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>16</integer>
+          <integer>12</integer>
           <key>before</key>
-          <real>34.306</real>
+          <real>38.306</real>
           <key>kern</key>
-          <integer>16</integer>
+          <integer>12</integer>
           <key>left</key>
           <string>Ydieresis</string>
           <key>right</key>
@@ -2072,39 +1364,27 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>1</integer>
+          <integer>7</integer>
           <key>before</key>
-          <real>49.0</real>
+          <real>43.909</real>
           <key>kern</key>
-          <integer>1</integer>
+          <integer>-100</integer>
           <key>left</key>
-          <string>Z</string>
+          <string>Ydieresis</string>
           <key>right</key>
-          <string>Hbar</string>
+          <string>otilde</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>7</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>43.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>7</integer>
           <key>left</key>
           <string>Z</string>
           <key>right</key>
           <string>hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>10</integer>
-          <key>before</key>
-          <real>40.0</real>
-          <key>kern</key>
-          <integer>10</integer>
-          <key>left</key>
-          <string>Z</string>
-          <key>right</key>
-          <string>idieresis</string>
         </dict>
         <dict>
           <key>added</key>
@@ -2116,15 +1396,27 @@
           <key>left</key>
           <string>Z</string>
           <key>right</key>
+          <string>idieresis</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>2</integer>
+          <key>before</key>
+          <real>48.0</real>
+          <key>kern</key>
+          <integer>2</integer>
+          <key>left</key>
+          <string>Z</string>
+          <key>right</key>
           <string>imacron</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>10</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>40.299</real>
+          <real>44.299</real>
           <key>kern</key>
-          <integer>10</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>Z</string>
           <key>right</key>
@@ -2132,39 +1424,15 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>1</integer>
+          <integer>7</integer>
           <key>before</key>
-          <real>49.0</real>
+          <real>43.0</real>
           <key>kern</key>
-          <integer>1</integer>
-          <key>left</key>
-          <string>Zacute</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.0</real>
-          <key>kern</key>
-          <integer>11</integer>
+          <integer>7</integer>
           <key>left</key>
           <string>Zacute</string>
           <key>right</key>
           <string>hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>10</integer>
-          <key>before</key>
-          <real>40.0</real>
-          <key>kern</key>
-          <integer>10</integer>
-          <key>left</key>
-          <string>Zacute</string>
-          <key>right</key>
-          <string>idieresis</string>
         </dict>
         <dict>
           <key>added</key>
@@ -2176,15 +1444,27 @@
           <key>left</key>
           <string>Zacute</string>
           <key>right</key>
+          <string>idieresis</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>2</integer>
+          <key>before</key>
+          <real>48.0</real>
+          <key>kern</key>
+          <integer>2</integer>
+          <key>left</key>
+          <string>Zacute</string>
+          <key>right</key>
           <string>imacron</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>10</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>40.299</real>
+          <real>44.299</real>
           <key>kern</key>
-          <integer>10</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>Zacute</string>
           <key>right</key>
@@ -2192,39 +1472,15 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>1</integer>
+          <integer>7</integer>
           <key>before</key>
-          <real>49.0</real>
+          <real>43.0</real>
           <key>kern</key>
-          <integer>1</integer>
-          <key>left</key>
-          <string>Zcaron</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.0</real>
-          <key>kern</key>
-          <integer>11</integer>
+          <integer>7</integer>
           <key>left</key>
           <string>Zcaron</string>
           <key>right</key>
           <string>hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>10</integer>
-          <key>before</key>
-          <real>40.0</real>
-          <key>kern</key>
-          <integer>10</integer>
-          <key>left</key>
-          <string>Zcaron</string>
-          <key>right</key>
-          <string>idieresis</string>
         </dict>
         <dict>
           <key>added</key>
@@ -2236,15 +1492,27 @@
           <key>left</key>
           <string>Zcaron</string>
           <key>right</key>
+          <string>idieresis</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>2</integer>
+          <key>before</key>
+          <real>48.0</real>
+          <key>kern</key>
+          <integer>2</integer>
+          <key>left</key>
+          <string>Zcaron</string>
+          <key>right</key>
           <string>imacron</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>10</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>40.299</real>
+          <real>44.299</real>
           <key>kern</key>
-          <integer>10</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>Zcaron</string>
           <key>right</key>
@@ -2252,39 +1520,15 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>1</integer>
+          <integer>7</integer>
           <key>before</key>
-          <real>49.0</real>
+          <real>43.0</real>
           <key>kern</key>
-          <integer>1</integer>
-          <key>left</key>
-          <string>Zdotaccent</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.0</real>
-          <key>kern</key>
-          <integer>11</integer>
+          <integer>7</integer>
           <key>left</key>
           <string>Zdotaccent</string>
           <key>right</key>
           <string>hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>10</integer>
-          <key>before</key>
-          <real>40.0</real>
-          <key>kern</key>
-          <integer>10</integer>
-          <key>left</key>
-          <string>Zdotaccent</string>
-          <key>right</key>
-          <string>idieresis</string>
         </dict>
         <dict>
           <key>added</key>
@@ -2296,15 +1540,27 @@
           <key>left</key>
           <string>Zdotaccent</string>
           <key>right</key>
+          <string>idieresis</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>2</integer>
+          <key>before</key>
+          <real>48.0</real>
+          <key>kern</key>
+          <integer>2</integer>
+          <key>left</key>
+          <string>Zdotaccent</string>
+          <key>right</key>
           <string>imacron</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>10</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>40.299</real>
+          <real>44.299</real>
           <key>kern</key>
-          <integer>10</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>Zdotaccent</string>
           <key>right</key>
@@ -2320,17 +1576,17 @@
           <key>left</key>
           <string>ae</string>
           <key>right</key>
-          <string>Lslash</string>
+          <string>lslash</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>44.477</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>6</integer>
           <key>left</key>
-          <string>ae</string>
+          <string>arrowdown</string>
           <key>right</key>
           <string>lslash</string>
         </dict>
@@ -2338,19 +1594,7 @@
           <key>added</key>
           <integer>7</integer>
           <key>before</key>
-          <real>43.065</real>
-          <key>kern</key>
-          <integer>7</integer>
-          <key>left</key>
-          <string>at</string>
-          <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>7</integer>
-          <key>before</key>
-          <real>43.206</real>
+          <real>43.0</real>
           <key>kern</key>
           <integer>7</integer>
           <key>left</key>
@@ -2396,6 +1640,18 @@
         </dict>
         <dict>
           <key>added</key>
+          <integer>44</integer>
+          <key>before</key>
+          <real>6.177</real>
+          <key>kern</key>
+          <integer>44</integer>
+          <key>left</key>
+          <string>backslash</string>
+          <key>right</key>
+          <string>uni0237</string>
+        </dict>
+        <dict>
+          <key>added</key>
           <integer>42</integer>
           <key>before</key>
           <real>8.0</real>
@@ -2429,6 +1685,18 @@
           <string>bar</string>
           <key>right</key>
           <string>jcircumflex</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>42</integer>
+          <key>before</key>
+          <real>8.0</real>
+          <key>kern</key>
+          <integer>42</integer>
+          <key>left</key>
+          <string>bar</string>
+          <key>right</key>
+          <string>uni0237</string>
         </dict>
         <dict>
           <key>added</key>
@@ -2480,18 +1748,6 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>3</integer>
-          <key>before</key>
-          <real>47.0</real>
-          <key>kern</key>
-          <integer>3</integer>
-          <key>left</key>
-          <string>bracketright</string>
-          <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
           <integer>8</integer>
           <key>before</key>
           <real>42.0</real>
@@ -2552,18 +1808,6 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>3</integer>
-          <key>before</key>
-          <real>47.0</real>
-          <key>kern</key>
-          <integer>3</integer>
-          <key>left</key>
-          <string>bracketright.case</string>
-          <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
           <integer>8</integer>
           <key>before</key>
           <real>42.0</real>
@@ -2621,6 +1865,54 @@
           <string>bracketright.case</string>
           <key>right</key>
           <string>lslash</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>42</integer>
+          <key>before</key>
+          <real>8.0</real>
+          <key>kern</key>
+          <integer>42</integer>
+          <key>left</key>
+          <string>brokenbar</string>
+          <key>right</key>
+          <string>j</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>42</integer>
+          <key>before</key>
+          <real>8.0</real>
+          <key>kern</key>
+          <integer>42</integer>
+          <key>left</key>
+          <string>brokenbar</string>
+          <key>right</key>
+          <string>j.nodot</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>42</integer>
+          <key>before</key>
+          <real>8.0</real>
+          <key>kern</key>
+          <integer>42</integer>
+          <key>left</key>
+          <string>brokenbar</string>
+          <key>right</key>
+          <string>jcircumflex</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>42</integer>
+          <key>before</key>
+          <real>8.0</real>
+          <key>kern</key>
+          <integer>42</integer>
+          <key>left</key>
+          <string>brokenbar</string>
+          <key>right</key>
+          <string>uni0237</string>
         </dict>
         <dict>
           <key>added</key>
@@ -2696,6 +1988,54 @@
         </dict>
         <dict>
           <key>added</key>
+          <integer>11</integer>
+          <key>before</key>
+          <real>39.609</real>
+          <key>kern</key>
+          <integer>11</integer>
+          <key>left</key>
+          <string>cedilla</string>
+          <key>right</key>
+          <string>j</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>11</integer>
+          <key>before</key>
+          <real>39.609</real>
+          <key>kern</key>
+          <integer>11</integer>
+          <key>left</key>
+          <string>cedilla</string>
+          <key>right</key>
+          <string>j.nodot</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>11</integer>
+          <key>before</key>
+          <real>39.609</real>
+          <key>kern</key>
+          <integer>11</integer>
+          <key>left</key>
+          <string>cedilla</string>
+          <key>right</key>
+          <string>jcircumflex</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>11</integer>
+          <key>before</key>
+          <real>39.609</real>
+          <key>kern</key>
+          <integer>11</integer>
+          <key>left</key>
+          <string>cedilla</string>
+          <key>right</key>
+          <string>uni0237</string>
+        </dict>
+        <dict>
+          <key>added</key>
           <integer>2</integer>
           <key>before</key>
           <real>48.075</real>
@@ -2705,18 +2045,6 @@
           <string>cent</string>
           <key>right</key>
           <string>lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>7</integer>
-          <key>before</key>
-          <real>43.301</real>
-          <key>kern</key>
-          <integer>7</integer>
-          <key>left</key>
-          <string>copyright</string>
-          <key>right</key>
-          <string>Lslash</string>
         </dict>
         <dict>
           <key>added</key>
@@ -2732,23 +2060,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>12</integer>
+          <integer>3</integer>
           <key>before</key>
-          <real>38.348</real>
+          <real>47.629</real>
           <key>kern</key>
-          <integer>12</integer>
-          <key>left</key>
-          <string>dcaron</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>7</integer>
-          <key>before</key>
-          <real>43.629</real>
-          <key>kern</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>left</key>
           <string>dcaron</string>
           <key>right</key>
@@ -2756,11 +2072,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>before</key>
-          <real>43.629</real>
+          <real>47.629</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>left</key>
           <string>dcaron</string>
           <key>right</key>
@@ -2768,11 +2084,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>before</key>
-          <real>43.629</real>
+          <real>47.629</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>left</key>
           <string>dcaron</string>
           <key>right</key>
@@ -2780,11 +2096,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>before</key>
-          <real>43.629</real>
+          <real>47.629</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>left</key>
           <string>dcaron</string>
           <key>right</key>
@@ -2948,47 +2264,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>3</integer>
+          <integer>8</integer>
           <key>before</key>
-          <real>47.0</real>
+          <real>42.306</real>
           <key>kern</key>
-          <integer>3</integer>
-          <key>left</key>
-          <string>dcroat</string>
-          <key>right</key>
-          <string>T</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>3</integer>
-          <key>before</key>
-          <real>47.0</real>
-          <key>kern</key>
-          <integer>3</integer>
-          <key>left</key>
-          <string>dcroat</string>
-          <key>right</key>
-          <string>Tbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>3</integer>
-          <key>before</key>
-          <real>47.0</real>
-          <key>kern</key>
-          <integer>3</integer>
-          <key>left</key>
-          <string>dcroat</string>
-          <key>right</key>
-          <string>Tcaron</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.306</real>
-          <key>kern</key>
-          <integer>12</integer>
+          <integer>8</integer>
           <key>left</key>
           <string>dcroat</string>
           <key>right</key>
@@ -2996,11 +2276,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>12</integer>
+          <integer>8</integer>
           <key>before</key>
-          <real>38.306</real>
+          <real>42.306</real>
           <key>kern</key>
-          <integer>12</integer>
+          <integer>8</integer>
           <key>left</key>
           <string>dcroat</string>
           <key>right</key>
@@ -3008,11 +2288,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>12</integer>
+          <integer>8</integer>
           <key>before</key>
-          <real>38.306</real>
+          <real>42.306</real>
           <key>kern</key>
-          <integer>12</integer>
+          <integer>8</integer>
           <key>left</key>
           <string>dcroat</string>
           <key>right</key>
@@ -3020,63 +2300,15 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>12</integer>
+          <integer>8</integer>
           <key>before</key>
-          <real>38.306</real>
+          <real>42.306</real>
           <key>kern</key>
-          <integer>12</integer>
+          <integer>8</integer>
           <key>left</key>
           <string>dcroat</string>
           <key>right</key>
           <string>Ydieresis</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>3</integer>
-          <key>before</key>
-          <real>47.0</real>
-          <key>kern</key>
-          <integer>3</integer>
-          <key>left</key>
-          <string>dcroat</string>
-          <key>right</key>
-          <string>Z</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>3</integer>
-          <key>before</key>
-          <real>47.0</real>
-          <key>kern</key>
-          <integer>3</integer>
-          <key>left</key>
-          <string>dcroat</string>
-          <key>right</key>
-          <string>Zacute</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>3</integer>
-          <key>before</key>
-          <real>47.0</real>
-          <key>kern</key>
-          <integer>3</integer>
-          <key>left</key>
-          <string>dcroat</string>
-          <key>right</key>
-          <string>Zcaron</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>3</integer>
-          <key>before</key>
-          <real>47.0</real>
-          <key>kern</key>
-          <integer>3</integer>
-          <key>left</key>
-          <string>dcroat</string>
-          <key>right</key>
-          <string>Zdotaccent</string>
         </dict>
         <dict>
           <key>added</key>
@@ -3176,30 +2408,6 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>3</integer>
-          <key>before</key>
-          <real>47.0</real>
-          <key>kern</key>
-          <integer>3</integer>
-          <key>left</key>
-          <string>dcroat</string>
-          <key>right</key>
-          <string>uni0162</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>3</integer>
-          <key>before</key>
-          <real>47.0</real>
-          <key>kern</key>
-          <integer>3</integer>
-          <key>left</key>
-          <string>dcroat</string>
-          <key>right</key>
-          <string>uni021A</string>
-        </dict>
-        <dict>
-          <key>added</key>
           <integer>1</integer>
           <key>before</key>
           <real>49.764</real>
@@ -3220,31 +2428,7 @@
           <key>left</key>
           <string>dollar</string>
           <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.001</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>dollar</string>
-          <key>right</key>
           <string>lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.0</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>e</string>
-          <key>right</key>
-          <string>Lslash</string>
         </dict>
         <dict>
           <key>added</key>
@@ -3268,31 +2452,7 @@
           <key>left</key>
           <string>eacute</string>
           <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.0</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>eacute</string>
-          <key>right</key>
           <string>lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.0</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>ebreve</string>
-          <key>right</key>
-          <string>Lslash</string>
         </dict>
         <dict>
           <key>added</key>
@@ -3316,31 +2476,7 @@
           <key>left</key>
           <string>ecaron</string>
           <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.0</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>ecaron</string>
-          <key>right</key>
           <string>lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.0</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>ecircumflex</string>
-          <key>right</key>
-          <string>Lslash</string>
         </dict>
         <dict>
           <key>added</key>
@@ -3364,31 +2500,7 @@
           <key>left</key>
           <string>edieresis</string>
           <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.0</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>edieresis</string>
-          <key>right</key>
           <string>lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.0</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>edotaccent</string>
-          <key>right</key>
-          <string>Lslash</string>
         </dict>
         <dict>
           <key>added</key>
@@ -3412,18 +2524,6 @@
           <key>left</key>
           <string>egrave</string>
           <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.0</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>egrave</string>
-          <key>right</key>
           <string>lslash</string>
         </dict>
         <dict>
@@ -3436,31 +2536,7 @@
           <key>left</key>
           <string>emacron</string>
           <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.0</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>emacron</string>
-          <key>right</key>
           <string>lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.0</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>eogonek</string>
-          <key>right</key>
-          <string>Lslash</string>
         </dict>
         <dict>
           <key>added</key>
@@ -3512,6 +2588,18 @@
         </dict>
         <dict>
           <key>added</key>
+          <integer>25</integer>
+          <key>before</key>
+          <real>25.0</real>
+          <key>kern</key>
+          <integer>25</integer>
+          <key>left</key>
+          <string>exclamdown</string>
+          <key>right</key>
+          <string>uni0237</string>
+        </dict>
+        <dict>
+          <key>added</key>
           <integer>3</integer>
           <key>before</key>
           <real>47.0</real>
@@ -3545,18 +2633,6 @@
           <string>f</string>
           <key>right</key>
           <string>itilde</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.0</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>germandbls</string>
-          <key>right</key>
-          <string>Lslash</string>
         </dict>
         <dict>
           <key>added</key>
@@ -3704,11 +2780,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>idieresis</string>
           <key>right</key>
@@ -3716,11 +2792,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>idieresis</string>
           <key>right</key>
@@ -3728,11 +2804,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>idieresis</string>
           <key>right</key>
@@ -3740,11 +2816,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>5</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>45.35</real>
+          <real>49.349</real>
           <key>kern</key>
-          <integer>5</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>idieresis</string>
           <key>right</key>
@@ -3752,11 +2828,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>before</key>
-          <real>43.307</real>
+          <real>47.307</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>left</key>
           <string>idieresis</string>
           <key>right</key>
@@ -3764,11 +2840,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>before</key>
-          <real>43.307</real>
+          <real>47.307</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>left</key>
           <string>idieresis</string>
           <key>right</key>
@@ -3776,11 +2852,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>19</integer>
+          <integer>15</integer>
           <key>before</key>
-          <real>31.512</real>
+          <real>35.512</real>
           <key>kern</key>
-          <integer>19</integer>
+          <integer>15</integer>
           <key>left</key>
           <string>idieresis</string>
           <key>right</key>
@@ -3788,11 +2864,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>19</integer>
+          <integer>15</integer>
           <key>before</key>
-          <real>31.512</real>
+          <real>35.512</real>
           <key>kern</key>
-          <integer>19</integer>
+          <integer>15</integer>
           <key>left</key>
           <string>idieresis</string>
           <key>right</key>
@@ -3800,11 +2876,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>19</integer>
+          <integer>15</integer>
           <key>before</key>
-          <real>31.512</real>
+          <real>35.512</real>
           <key>kern</key>
-          <integer>19</integer>
+          <integer>15</integer>
           <key>left</key>
           <string>idieresis</string>
           <key>right</key>
@@ -3812,11 +2888,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>19</integer>
+          <integer>15</integer>
           <key>before</key>
-          <real>31.512</real>
+          <real>35.512</real>
           <key>kern</key>
-          <integer>19</integer>
+          <integer>15</integer>
           <key>left</key>
           <string>idieresis</string>
           <key>right</key>
@@ -3824,11 +2900,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>idieresis</string>
           <key>right</key>
@@ -3836,11 +2912,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>idieresis</string>
           <key>right</key>
@@ -3848,11 +2924,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>idieresis</string>
           <key>right</key>
@@ -3860,11 +2936,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>idieresis</string>
           <key>right</key>
@@ -4040,6 +3116,30 @@
         </dict>
         <dict>
           <key>added</key>
+          <integer>4</integer>
+          <key>before</key>
+          <real>46.764</real>
+          <key>kern</key>
+          <integer>4</integer>
+          <key>left</key>
+          <string>idieresis</string>
+          <key>right</key>
+          <string>threequarters</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>2</integer>
+          <key>before</key>
+          <real>48.963</real>
+          <key>kern</key>
+          <integer>2</integer>
+          <key>left</key>
+          <string>idieresis</string>
+          <key>right</key>
+          <string>threesuperior</string>
+        </dict>
+        <dict>
+          <key>added</key>
           <integer>11</integer>
           <key>before</key>
           <real>39.0</real>
@@ -4052,11 +3152,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>idieresis</string>
           <key>right</key>
@@ -4064,11 +3164,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>39.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>idieresis</string>
           <key>right</key>
@@ -4112,11 +3212,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>48.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>imacron</string>
           <key>right</key>
@@ -4124,11 +3224,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>48.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>imacron</string>
           <key>right</key>
@@ -4136,11 +3236,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>48.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>imacron</string>
           <key>right</key>
@@ -4148,47 +3248,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
+          <integer>12</integer>
           <key>before</key>
-          <real>48.144</real>
+          <real>38.306</real>
           <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>imacron</string>
-          <key>right</key>
-          <string>V</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>4</integer>
-          <key>before</key>
-          <real>46.101</real>
-          <key>kern</key>
-          <integer>4</integer>
-          <key>left</key>
-          <string>imacron</string>
-          <key>right</key>
-          <string>W</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>4</integer>
-          <key>before</key>
-          <real>46.101</real>
-          <key>kern</key>
-          <integer>4</integer>
-          <key>left</key>
-          <string>imacron</string>
-          <key>right</key>
-          <string>Wcircumflex</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>16</integer>
-          <key>before</key>
-          <real>34.306</real>
-          <key>kern</key>
-          <integer>16</integer>
+          <integer>12</integer>
           <key>left</key>
           <string>imacron</string>
           <key>right</key>
@@ -4196,11 +3260,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>16</integer>
+          <integer>12</integer>
           <key>before</key>
-          <real>34.306</real>
+          <real>38.306</real>
           <key>kern</key>
-          <integer>16</integer>
+          <integer>12</integer>
           <key>left</key>
           <string>imacron</string>
           <key>right</key>
@@ -4208,11 +3272,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>16</integer>
+          <integer>12</integer>
           <key>before</key>
-          <real>34.306</real>
+          <real>38.306</real>
           <key>kern</key>
-          <integer>16</integer>
+          <integer>12</integer>
           <key>left</key>
           <string>imacron</string>
           <key>right</key>
@@ -4220,11 +3284,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>16</integer>
+          <integer>12</integer>
           <key>before</key>
-          <real>34.306</real>
+          <real>38.306</real>
           <key>kern</key>
-          <integer>16</integer>
+          <integer>12</integer>
           <key>left</key>
           <string>imacron</string>
           <key>right</key>
@@ -4232,11 +3296,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>48.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>imacron</string>
           <key>right</key>
@@ -4244,11 +3308,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>48.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>imacron</string>
           <key>right</key>
@@ -4256,11 +3320,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>48.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>imacron</string>
           <key>right</key>
@@ -4268,11 +3332,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>48.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>imacron</string>
           <key>right</key>
@@ -4414,13 +3478,25 @@
           <key>added</key>
           <integer>1</integer>
           <key>before</key>
-          <real>49.256</real>
+          <real>49.782</real>
           <key>kern</key>
           <integer>1</integer>
           <key>left</key>
           <string>imacron</string>
           <key>right</key>
           <string>percent</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>1</integer>
+          <key>before</key>
+          <real>49.782</real>
+          <key>kern</key>
+          <integer>1</integer>
+          <key>left</key>
+          <string>imacron</string>
+          <key>right</key>
+          <string>perthousand</string>
         </dict>
         <dict>
           <key>added</key>
@@ -4460,6 +3536,30 @@
         </dict>
         <dict>
           <key>added</key>
+          <integer>2</integer>
+          <key>before</key>
+          <real>48.0</real>
+          <key>kern</key>
+          <integer>2</integer>
+          <key>left</key>
+          <string>imacron</string>
+          <key>right</key>
+          <string>threequarters</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>2</integer>
+          <key>before</key>
+          <real>48.0</real>
+          <key>kern</key>
+          <integer>2</integer>
+          <key>left</key>
+          <string>imacron</string>
+          <key>right</key>
+          <string>threesuperior</string>
+        </dict>
+        <dict>
+          <key>added</key>
           <integer>7</integer>
           <key>before</key>
           <real>43.0</real>
@@ -4472,11 +3572,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>48.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>imacron</string>
           <key>right</key>
@@ -4484,11 +3584,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>48.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>imacron</string>
           <key>right</key>
@@ -4508,11 +3608,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>44.361</real>
+          <real>49.361</real>
           <key>kern</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>itilde</string>
           <key>right</key>
@@ -4520,11 +3620,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>44.361</real>
+          <real>49.361</real>
           <key>kern</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>itilde</string>
           <key>right</key>
@@ -4532,11 +3632,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>44.361</real>
+          <real>49.361</real>
           <key>kern</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>itilde</string>
           <key>right</key>
@@ -4544,47 +3644,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>1</integer>
+          <integer>11</integer>
           <key>before</key>
-          <real>49.505</real>
+          <real>39.667</real>
           <key>kern</key>
-          <integer>1</integer>
-          <key>left</key>
-          <string>itilde</string>
-          <key>right</key>
-          <string>V</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>3</integer>
-          <key>before</key>
-          <real>47.462</real>
-          <key>kern</key>
-          <integer>3</integer>
-          <key>left</key>
-          <string>itilde</string>
-          <key>right</key>
-          <string>W</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>3</integer>
-          <key>before</key>
-          <real>47.462</real>
-          <key>kern</key>
-          <integer>3</integer>
-          <key>left</key>
-          <string>itilde</string>
-          <key>right</key>
-          <string>Wcircumflex</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>15</integer>
-          <key>before</key>
-          <real>35.667</real>
-          <key>kern</key>
-          <integer>15</integer>
+          <integer>11</integer>
           <key>left</key>
           <string>itilde</string>
           <key>right</key>
@@ -4592,11 +3656,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>15</integer>
+          <integer>11</integer>
           <key>before</key>
-          <real>35.667</real>
+          <real>39.667</real>
           <key>kern</key>
-          <integer>15</integer>
+          <integer>11</integer>
           <key>left</key>
           <string>itilde</string>
           <key>right</key>
@@ -4604,11 +3668,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>15</integer>
+          <integer>11</integer>
           <key>before</key>
-          <real>35.667</real>
+          <real>39.667</real>
           <key>kern</key>
-          <integer>15</integer>
+          <integer>11</integer>
           <key>left</key>
           <string>itilde</string>
           <key>right</key>
@@ -4616,11 +3680,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>15</integer>
+          <integer>11</integer>
           <key>before</key>
-          <real>35.667</real>
+          <real>39.667</real>
           <key>kern</key>
-          <integer>15</integer>
+          <integer>11</integer>
           <key>left</key>
           <string>itilde</string>
           <key>right</key>
@@ -4628,11 +3692,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>44.361</real>
+          <real>49.361</real>
           <key>kern</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>itilde</string>
           <key>right</key>
@@ -4640,11 +3704,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>44.361</real>
+          <real>49.361</real>
           <key>kern</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>itilde</string>
           <key>right</key>
@@ -4652,11 +3716,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>44.361</real>
+          <real>49.361</real>
           <key>kern</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>itilde</string>
           <key>right</key>
@@ -4664,11 +3728,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>44.361</real>
+          <real>49.361</real>
           <key>kern</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>itilde</string>
           <key>right</key>
@@ -4808,11 +3872,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>44.361</real>
+          <real>49.361</real>
           <key>kern</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>itilde</string>
           <key>right</key>
@@ -4820,11 +3884,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>before</key>
-          <real>44.361</real>
+          <real>49.361</real>
           <key>kern</key>
-          <integer>6</integer>
+          <integer>1</integer>
           <key>left</key>
           <string>itilde</string>
           <key>right</key>
@@ -4904,11 +3968,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>15</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>35.38</real>
+          <real>48.38</real>
           <key>kern</key>
-          <integer>15</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>k</string>
           <key>right</key>
@@ -4916,11 +3980,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>15</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>35.38</real>
+          <real>48.38</real>
           <key>kern</key>
-          <integer>15</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>kgreenlandic</string>
           <key>right</key>
@@ -4928,23 +3992,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>13</integer>
+          <integer>3</integer>
           <key>before</key>
-          <real>37.37</real>
+          <real>47.185</real>
           <key>kern</key>
-          <integer>13</integer>
-          <key>left</key>
-          <string>lcaron</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>7</integer>
-          <key>before</key>
-          <real>43.185</real>
-          <key>kern</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>left</key>
           <string>lcaron</string>
           <key>right</key>
@@ -4952,11 +4004,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>before</key>
-          <real>43.185</real>
+          <real>47.185</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>left</key>
           <string>lcaron</string>
           <key>right</key>
@@ -4964,11 +4016,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>before</key>
-          <real>43.185</real>
+          <real>47.185</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>left</key>
           <string>lcaron</string>
           <key>right</key>
@@ -4976,11 +4028,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>before</key>
-          <real>43.185</real>
+          <real>47.185</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>3</integer>
           <key>left</key>
           <string>lcaron</string>
           <key>right</key>
@@ -5192,11 +4244,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>23</integer>
+          <integer>9</integer>
           <key>before</key>
-          <real>27.0</real>
+          <real>41.0</real>
           <key>kern</key>
-          <integer>23</integer>
+          <integer>9</integer>
           <key>left</key>
           <string>lslash</string>
           <key>right</key>
@@ -5204,11 +4256,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>23</integer>
+          <integer>9</integer>
           <key>before</key>
-          <real>27.0</real>
+          <real>41.0</real>
           <key>kern</key>
-          <integer>23</integer>
+          <integer>9</integer>
           <key>left</key>
           <string>lslash</string>
           <key>right</key>
@@ -5230,7 +4282,7 @@
           <key>added</key>
           <integer>7</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>43.004</real>
           <key>kern</key>
           <integer>7</integer>
           <key>left</key>
@@ -5302,13 +4354,25 @@
           <key>added</key>
           <integer>5</integer>
           <key>before</key>
-          <real>45.14</real>
+          <real>45.32</real>
           <key>kern</key>
           <integer>5</integer>
           <key>left</key>
           <string>lslash</string>
           <key>right</key>
           <string>percent</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>5</integer>
+          <key>before</key>
+          <real>45.32</real>
+          <key>kern</key>
+          <integer>5</integer>
+          <key>left</key>
+          <string>lslash</string>
+          <key>right</key>
+          <string>perthousand</string>
         </dict>
         <dict>
           <key>added</key>
@@ -5357,6 +4421,30 @@
           <string>lslash</string>
           <key>right</key>
           <string>tcaron</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>3</integer>
+          <key>before</key>
+          <real>47.0</real>
+          <key>kern</key>
+          <integer>3</integer>
+          <key>left</key>
+          <string>lslash</string>
+          <key>right</key>
+          <string>threequarters</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>3</integer>
+          <key>before</key>
+          <real>47.0</real>
+          <key>kern</key>
+          <integer>3</integer>
+          <key>left</key>
+          <string>lslash</string>
+          <key>right</key>
+          <string>threesuperior</string>
         </dict>
         <dict>
           <key>added</key>
@@ -5440,17 +4528,17 @@
           <key>left</key>
           <string>oe</string>
           <key>right</key>
-          <string>Lslash</string>
+          <string>lslash</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>44.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>6</integer>
           <key>left</key>
-          <string>oe</string>
+          <string>onehalf</string>
           <key>right</key>
           <string>lslash</string>
         </dict>
@@ -5492,15 +4580,15 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>28</integer>
           <key>before</key>
-          <real>43.0</real>
+          <real>22.0</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>28</integer>
           <key>left</key>
-          <string>percent</string>
+          <string>paragraph</string>
           <key>right</key>
-          <string>Lslash</string>
+          <string>uni0237</string>
         </dict>
         <dict>
           <key>added</key>
@@ -5513,6 +4601,66 @@
           <string>percent</string>
           <key>right</key>
           <string>lslash</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>6</integer>
+          <key>before</key>
+          <real>44.0</real>
+          <key>kern</key>
+          <integer>6</integer>
+          <key>left</key>
+          <string>perthousand</string>
+          <key>right</key>
+          <string>lslash</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>27</integer>
+          <key>before</key>
+          <real>23.085</real>
+          <key>kern</key>
+          <integer>27</integer>
+          <key>left</key>
+          <string>questiondown</string>
+          <key>right</key>
+          <string>j</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>27</integer>
+          <key>before</key>
+          <real>23.085</real>
+          <key>kern</key>
+          <integer>27</integer>
+          <key>left</key>
+          <string>questiondown</string>
+          <key>right</key>
+          <string>j.nodot</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>27</integer>
+          <key>before</key>
+          <real>23.085</real>
+          <key>kern</key>
+          <integer>27</integer>
+          <key>left</key>
+          <string>questiondown</string>
+          <key>right</key>
+          <string>jcircumflex</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>27</integer>
+          <key>before</key>
+          <real>23.085</real>
+          <key>kern</key>
+          <integer>27</integer>
+          <key>left</key>
+          <string>questiondown</string>
+          <key>right</key>
+          <string>uni0237</string>
         </dict>
         <dict>
           <key>added</key>
@@ -5522,45 +4670,9 @@
           <key>kern</key>
           <integer>1</integer>
           <key>left</key>
-          <string>question</string>
+          <string>questiondown.case</string>
           <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>27</integer>
-          <key>before</key>
-          <real>23.085</real>
-          <key>kern</key>
-          <integer>27</integer>
-          <key>left</key>
-          <string>questiondown</string>
-          <key>right</key>
-          <string>j</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>27</integer>
-          <key>before</key>
-          <real>23.085</real>
-          <key>kern</key>
-          <integer>27</integer>
-          <key>left</key>
-          <string>questiondown</string>
-          <key>right</key>
-          <string>j.nodot</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>27</integer>
-          <key>before</key>
-          <real>23.085</real>
-          <key>kern</key>
-          <integer>27</integer>
-          <key>left</key>
-          <string>questiondown</string>
-          <key>right</key>
-          <string>jcircumflex</string>
+          <string>lslash</string>
         </dict>
         <dict>
           <key>added</key>
@@ -5597,6 +4709,18 @@
           <string>quotedblbase</string>
           <key>right</key>
           <string>jcircumflex</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>21</integer>
+          <key>before</key>
+          <real>29.533</real>
+          <key>kern</key>
+          <integer>21</integer>
+          <key>left</key>
+          <string>quotedblbase</string>
+          <key>right</key>
+          <string>uni0237</string>
         </dict>
         <dict>
           <key>added</key>
@@ -5816,15 +4940,15 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>7</integer>
+          <integer>21</integer>
           <key>before</key>
-          <real>43.301</real>
+          <real>29.928</real>
           <key>kern</key>
-          <integer>7</integer>
+          <integer>21</integer>
           <key>left</key>
-          <string>registered</string>
+          <string>quotesinglbase</string>
           <key>right</key>
-          <string>Lslash</string>
+          <string>uni0237</string>
         </dict>
         <dict>
           <key>added</key>
@@ -5842,18 +4966,6 @@
           <key>added</key>
           <integer>6</integer>
           <key>before</key>
-          <real>44.303</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>s</string>
-          <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
           <real>44.001</real>
           <key>kern</key>
           <integer>6</integer>
@@ -5861,18 +4973,6 @@
           <string>s</string>
           <key>right</key>
           <string>lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.303</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>sacute</string>
-          <key>right</key>
-          <string>Lslash</string>
         </dict>
         <dict>
           <key>added</key>
@@ -5890,18 +4990,6 @@
           <key>added</key>
           <integer>6</integer>
           <key>before</key>
-          <real>44.303</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>scaron</string>
-          <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
           <real>44.001</real>
           <key>kern</key>
           <integer>6</integer>
@@ -5909,18 +4997,6 @@
           <string>scaron</string>
           <key>right</key>
           <string>lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.303</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>scedilla</string>
-          <key>right</key>
-          <string>Lslash</string>
         </dict>
         <dict>
           <key>added</key>
@@ -5938,18 +5014,6 @@
           <key>added</key>
           <integer>6</integer>
           <key>before</key>
-          <real>44.303</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>scircumflex</string>
-          <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
           <real>44.001</real>
           <key>kern</key>
           <integer>6</integer>
@@ -5960,15 +5024,27 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
+          <integer>4</integer>
           <key>before</key>
-          <real>48.0</real>
+          <real>46.062</real>
           <key>kern</key>
-          <integer>2</integer>
+          <integer>4</integer>
           <key>left</key>
-          <string>trademark</string>
+          <string>threesuperior</string>
           <key>right</key>
-          <string>Hbar</string>
+          <string>hbar</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>1</integer>
+          <key>before</key>
+          <real>49.484</real>
+          <key>kern</key>
+          <integer>1</integer>
+          <key>left</key>
+          <string>threesuperior</string>
+          <key>right</key>
+          <string>imacron</string>
         </dict>
         <dict>
           <key>added</key>
@@ -6017,6 +5093,30 @@
           <string>trademark</string>
           <key>right</key>
           <string>itilde</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>8</integer>
+          <key>before</key>
+          <real>42.774</real>
+          <key>kern</key>
+          <integer>8</integer>
+          <key>left</key>
+          <string>twosuperior</string>
+          <key>right</key>
+          <string>hbar</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>5</integer>
+          <key>before</key>
+          <real>45.293</real>
+          <key>kern</key>
+          <integer>5</integer>
+          <key>left</key>
+          <string>twosuperior</string>
+          <key>right</key>
+          <string>imacron</string>
         </dict>
         <dict>
           <key>added</key>
@@ -6056,11 +5156,23 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>21</integer>
+          <integer>56</integer>
           <key>before</key>
-          <real>29.424</real>
+          <real>-6.0</real>
           <key>kern</key>
-          <integer>21</integer>
+          <integer>56</integer>
+          <key>left</key>
+          <string>underscore</string>
+          <key>right</key>
+          <string>uni0237</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>18</integer>
+          <key>before</key>
+          <real>32.425</real>
+          <key>kern</key>
+          <integer>18</integer>
           <key>left</key>
           <string>uni0136</string>
           <key>right</key>
@@ -6068,11 +5180,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>19</integer>
+          <integer>16</integer>
           <key>before</key>
-          <real>31.63</real>
+          <real>34.631</real>
           <key>kern</key>
-          <integer>19</integer>
+          <integer>16</integer>
           <key>left</key>
           <string>uni0136</string>
           <key>right</key>
@@ -6080,11 +5192,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>16</integer>
+          <integer>13</integer>
           <key>before</key>
-          <real>34.424</real>
+          <real>37.425</real>
           <key>kern</key>
-          <integer>16</integer>
+          <integer>13</integer>
           <key>left</key>
           <string>uni0136</string>
           <key>right</key>
@@ -6092,11 +5204,11 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>15</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>35.38</real>
+          <real>48.38</real>
           <key>kern</key>
-          <integer>15</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>uni0137</string>
           <key>right</key>
@@ -6104,42 +5216,6 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>uni0162</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.0</real>
-          <key>kern</key>
-          <integer>12</integer>
-          <key>left</key>
-          <string>uni0162</string>
-          <key>right</key>
-          <string>hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.0</real>
-          <key>kern</key>
-          <integer>11</integer>
-          <key>left</key>
-          <string>uni0162</string>
-          <key>right</key>
-          <string>idieresis</string>
-        </dict>
-        <dict>
-          <key>added</key>
           <integer>7</integer>
           <key>before</key>
           <real>43.0</real>
@@ -6148,15 +5224,39 @@
           <key>left</key>
           <string>uni0162</string>
           <key>right</key>
+          <string>hbar</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>6</integer>
+          <key>before</key>
+          <real>44.0</real>
+          <key>kern</key>
+          <integer>6</integer>
+          <key>left</key>
+          <string>uni0162</string>
+          <key>right</key>
+          <string>idieresis</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>2</integer>
+          <key>before</key>
+          <real>48.0</real>
+          <key>kern</key>
+          <integer>2</integer>
+          <key>left</key>
+          <string>uni0162</string>
+          <key>right</key>
           <string>imacron</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>39.299</real>
+          <real>44.299</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>uni0162</string>
           <key>right</key>
@@ -6164,87 +5264,15 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>5</integer>
+          <integer>2</integer>
           <key>before</key>
-          <real>45.218</real>
+          <real>48.001</real>
           <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>uni0162</string>
-          <key>right</key>
-          <string>y</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>uni0162</string>
-          <key>right</key>
-          <string>yacute</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>uni0162</string>
-          <key>right</key>
-          <string>ycircumflex</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>uni0162</string>
-          <key>right</key>
-          <string>ydieresis</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.001</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>uni0218</string>
-          <key>right</key>
-          <string>Lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.001</real>
-          <key>kern</key>
-          <integer>6</integer>
+          <integer>2</integer>
           <key>left</key>
           <string>uni0218</string>
           <key>right</key>
           <string>lslash</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>6</integer>
-          <key>before</key>
-          <real>44.303</real>
-          <key>kern</key>
-          <integer>6</integer>
-          <key>left</key>
-          <string>uni0219</string>
-          <key>right</key>
-          <string>Lslash</string>
         </dict>
         <dict>
           <key>added</key>
@@ -6260,42 +5288,6 @@
         </dict>
         <dict>
           <key>added</key>
-          <integer>2</integer>
-          <key>before</key>
-          <real>48.0</real>
-          <key>kern</key>
-          <integer>2</integer>
-          <key>left</key>
-          <string>uni021A</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>12</integer>
-          <key>before</key>
-          <real>38.0</real>
-          <key>kern</key>
-          <integer>12</integer>
-          <key>left</key>
-          <string>uni021A</string>
-          <key>right</key>
-          <string>hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>11</integer>
-          <key>before</key>
-          <real>39.0</real>
-          <key>kern</key>
-          <integer>11</integer>
-          <key>left</key>
-          <string>uni021A</string>
-          <key>right</key>
-          <string>idieresis</string>
-        </dict>
-        <dict>
-          <key>added</key>
           <integer>7</integer>
           <key>before</key>
           <real>43.0</real>
@@ -6304,103 +5296,43 @@
           <key>left</key>
           <string>uni021A</string>
           <key>right</key>
+          <string>hbar</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>6</integer>
+          <key>before</key>
+          <real>44.0</real>
+          <key>kern</key>
+          <integer>6</integer>
+          <key>left</key>
+          <string>uni021A</string>
+          <key>right</key>
+          <string>idieresis</string>
+        </dict>
+        <dict>
+          <key>added</key>
+          <integer>2</integer>
+          <key>before</key>
+          <real>48.0</real>
+          <key>kern</key>
+          <integer>2</integer>
+          <key>left</key>
+          <string>uni021A</string>
+          <key>right</key>
           <string>imacron</string>
         </dict>
         <dict>
           <key>added</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>before</key>
-          <real>39.299</real>
+          <real>44.299</real>
           <key>kern</key>
-          <integer>11</integer>
+          <integer>6</integer>
           <key>left</key>
           <string>uni021A</string>
           <key>right</key>
           <string>itilde</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>uni021A</string>
-          <key>right</key>
-          <string>y</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>uni021A</string>
-          <key>right</key>
-          <string>yacute</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>uni021A</string>
-          <key>right</key>
-          <string>ycircumflex</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>5</integer>
-          <key>before</key>
-          <real>45.218</real>
-          <key>kern</key>
-          <integer>-19</integer>
-          <key>left</key>
-          <string>uni021A</string>
-          <key>right</key>
-          <string>ydieresis</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>3</integer>
-          <key>before</key>
-          <real>47.143</real>
-          <key>kern</key>
-          <integer>3</integer>
-          <key>left</key>
-          <string>v</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>4</integer>
-          <key>before</key>
-          <real>46.135</real>
-          <key>kern</key>
-          <integer>4</integer>
-          <key>left</key>
-          <string>w</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>4</integer>
-          <key>before</key>
-          <real>46.135</real>
-          <key>kern</key>
-          <integer>4</integer>
-          <key>left</key>
-          <string>wcircumflex</string>
-          <key>right</key>
-          <string>Hbar</string>
         </dict>
         <dict>
           <key>added</key>
@@ -6438,63 +5370,15 @@
           <key>right</key>
           <string>imacron</string>
         </dict>
-        <dict>
-          <key>added</key>
-          <integer>1</integer>
-          <key>before</key>
-          <real>49.0</real>
-          <key>kern</key>
-          <integer>1</integer>
-          <key>left</key>
-          <string>z</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>1</integer>
-          <key>before</key>
-          <real>49.0</real>
-          <key>kern</key>
-          <integer>1</integer>
-          <key>left</key>
-          <string>zacute</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>1</integer>
-          <key>before</key>
-          <real>49.0</real>
-          <key>kern</key>
-          <integer>1</integer>
-          <key>left</key>
-          <string>zcaron</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
-        <dict>
-          <key>added</key>
-          <integer>1</integer>
-          <key>before</key>
-          <real>49.0</real>
-          <key>kern</key>
-          <integer>1</integer>
-          <key>left</key>
-          <string>zdotaccent</string>
-          <key>right</key>
-          <string>Hbar</string>
-        </dict>
       </array>
       <key>glyphs_checked</key>
-      <integer>344</integer>
+      <integer>364</integer>
       <key>maximum_tracking_units</key>
       <real>-30.0</real>
       <key>minimum_units</key>
       <real>50.0</real>
       <key>pairs_checked</key>
-      <integer>117238</integer>
+      <integer>130838</integer>
       <key>remaining_clearance_units</key>
       <real>20.0</real>
       <key>scan_step_units</key>
@@ -6542,8 +5426,10 @@
       <string>Y</string>
       <string>Z</string>
       <string>a</string>
+      <string>acute</string>
       <string>ae</string>
       <string>ampersand</string>
+      <string>arrowboth</string>
       <string>arrowdown</string>
       <string>arrowleft</string>
       <string>arrowright</string>
@@ -6559,16 +5445,20 @@
       <string>braceright</string>
       <string>bracketleft</string>
       <string>bracketright</string>
+      <string>brokenbar</string>
       <string>bullet</string>
       <string>c</string>
+      <string>cedilla</string>
       <string>cent</string>
       <string>colon.clock</string>
       <string>colon</string>
       <string>comma</string>
       <string>copyright</string>
+      <string>currency</string>
       <string>d</string>
       <string>dcroat</string>
       <string>degree</string>
+      <string>dieresis</string>
       <string>divide</string>
       <string>dollar</string>
       <string>dotlessi</string>
@@ -6585,6 +5475,7 @@
       <string>exclam</string>
       <string>exclamdown</string>
       <string>f</string>
+      <string>figuredash</string>
       <string>five</string>
       <string>four</string>
       <string>g</string>
@@ -6607,9 +5498,11 @@
       <string>l</string>
       <string>ldot</string>
       <string>less</string>
+      <string>logicalnot</string>
       <string>longs</string>
       <string>lslash</string>
       <string>m</string>
+      <string>macron</string>
       <string>minus</string>
       <string>mu</string>
       <string>multiply</string>
@@ -6620,6 +5513,9 @@
       <string>o</string>
       <string>oe</string>
       <string>one</string>
+      <string>onehalf</string>
+      <string>onequarter</string>
+      <string>onesuperior</string>
       <string>ordfeminine</string>
       <string>ordmasculine</string>
       <string>oslash</string>
@@ -6630,6 +5526,7 @@
       <string>percent</string>
       <string>period</string>
       <string>periodcentered</string>
+      <string>perthousand</string>
       <string>plus</string>
       <string>plusminus</string>
       <string>q</string>
@@ -6656,8 +5553,11 @@
       <string>tbar</string>
       <string>thorn</string>
       <string>three</string>
+      <string>threequarters</string>
+      <string>threesuperior</string>
       <string>trademark</string>
       <string>two</string>
+      <string>twosuperior</string>
       <string>u</string>
       <string>underscore</string>
       <string>v</string>
@@ -6913,6 +5813,11 @@
       <string>uni0327</string>
       <string>uni0327.turned</string>
       <string>uni0328</string>
+      <string>exclamdown.case</string>
+      <string>periodcentered.case</string>
+      <string>questiondown.case</string>
+      <string>space.case</string>
+      <string>uni0237</string>
     </array>
     <key>public.openTypeCategories</key>
     <dict>
@@ -7152,6 +6057,8 @@
       <string>base</string>
       <key>acircumflex</key>
       <string>base</string>
+      <key>acute</key>
+      <string>base</string>
       <key>adieresis</key>
       <string>base</string>
       <key>ae</key>
@@ -7165,6 +6072,8 @@
       <key>aogonek</key>
       <string>base</string>
       <key>aring</key>
+      <string>base</string>
+      <key>arrowboth</key>
       <string>base</string>
       <key>arrowdown</key>
       <string>base</string>
@@ -7206,6 +6115,8 @@
       <string>base</string>
       <key>bracketright.case</key>
       <string>base</string>
+      <key>brokenbar</key>
+      <string>base</string>
       <key>bullet</key>
       <string>base</string>
       <key>c</key>
@@ -7220,6 +6131,8 @@
       <string>base</string>
       <key>cdotaccent</key>
       <string>base</string>
+      <key>cedilla</key>
+      <string>base</string>
       <key>cent</key>
       <string>base</string>
       <key>colon</key>
@@ -7232,6 +6145,8 @@
       <string>base</string>
       <key>copyright</key>
       <string>base</string>
+      <key>currency</key>
+      <string>base</string>
       <key>d</key>
       <string>base</string>
       <key>dcaron</key>
@@ -7239,6 +6154,8 @@
       <key>dcroat</key>
       <string>base</string>
       <key>degree</key>
+      <string>base</string>
+      <key>dieresis</key>
       <string>base</string>
       <key>divide</key>
       <string>base</string>
@@ -7288,7 +6205,11 @@
       <string>base</string>
       <key>exclamdown</key>
       <string>base</string>
+      <key>exclamdown.case</key>
+      <string>base</string>
       <key>f</key>
+      <string>base</string>
+      <key>figuredash</key>
       <string>base</string>
       <key>five</key>
       <string>base</string>
@@ -7378,11 +6299,15 @@
       <string>base</string>
       <key>less</key>
       <string>base</string>
+      <key>logicalnot</key>
+      <string>base</string>
       <key>longs</key>
       <string>base</string>
       <key>lslash</key>
       <string>base</string>
       <key>m</key>
+      <string>base</string>
+      <key>macron</key>
       <string>base</string>
       <key>minus</key>
       <string>base</string>
@@ -7424,6 +6349,12 @@
       <string>base</string>
       <key>one</key>
       <string>base</string>
+      <key>onehalf</key>
+      <string>base</string>
+      <key>onequarter</key>
+      <string>base</string>
+      <key>onesuperior</key>
+      <string>base</string>
       <key>ordfeminine</key>
       <string>base</string>
       <key>ordmasculine</key>
@@ -7450,6 +6381,10 @@
       <string>base</string>
       <key>periodcentered</key>
       <string>base</string>
+      <key>periodcentered.case</key>
+      <string>base</string>
+      <key>perthousand</key>
+      <string>base</string>
       <key>plus</key>
       <string>base</string>
       <key>plusminus</key>
@@ -7459,6 +6394,8 @@
       <key>question</key>
       <string>base</string>
       <key>questiondown</key>
+      <string>base</string>
+      <key>questiondown.case</key>
       <string>base</string>
       <key>quotedbl</key>
       <string>base</string>
@@ -7506,6 +6443,8 @@
       <string>base</string>
       <key>space</key>
       <string>base</string>
+      <key>space.case</key>
+      <string>base</string>
       <key>sterling</key>
       <string>base</string>
       <key>t</key>
@@ -7518,9 +6457,15 @@
       <string>base</string>
       <key>three</key>
       <string>base</string>
+      <key>threequarters</key>
+      <string>base</string>
+      <key>threesuperior</key>
+      <string>base</string>
       <key>trademark</key>
       <string>base</string>
       <key>two</key>
+      <string>base</string>
+      <key>twosuperior</key>
       <string>base</string>
       <key>u</key>
       <string>base</string>
@@ -7573,6 +6518,8 @@
       <key>uni021A</key>
       <string>base</string>
       <key>uni021B</key>
+      <string>base</string>
+      <key>uni0237</key>
       <string>base</string>
       <key>uni0300</key>
       <string>mark</string>

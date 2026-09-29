@@ -1,20 +1,21 @@
 # Exciting — Versioned Fonts and Designer Handoff Package
 
-Current release: **v17**, Exciting Black `Version 0.170`, 2026-09-29.
-[Compare v16/v17](review-v17.html) · [TTF](Exciting-Black-v17.ttf) ·
-[WOFF2](Exciting-Black-v17.woff2) · [editable sources](Exciting-v17-sources.zip) ·
-[usage and rebuild](REBUILD-v17.md) · [validation](validation-v17.json).
+Current release: **v18**, Exciting Black `Version 0.180`, 2026-09-29.
+[Compare v17/v18](review-v18.html) · [TTF](Exciting-Black-v18.ttf) ·
+[WOFF2](Exciting-Black-v18.woff2) · [editable sources](Exciting-v18-sources.zip) ·
+[usage and rebuild](REBUILD-v18.md) · [validation](validation-v18.json).
 
-V17 refines original Exciting's drawing, accents and tracked spacing, with
-portable capital punctuation and combining-mark attachment. It keeps the
-frozen proportions and tabular figures. Canonical `Exciting-Black.ttf` and
-`Exciting-Black.ufo` now match v17. The complete v16 source tree and binary
-are preserved in [Exciting-v16-sources.zip](Exciting-v16-sources.zip), verified
-by [preserved-v16.json](preserved-v16.json). Earlier versioned artifacts remain.
+V18 carries letter weight into the arrows and `%`, redraws `A Æ ð @ 8 ª £ ~`,
+rounds the `i j` dots, levels `r`, gives capitals their own spacing and
+contextual capital punctuation and word space, solves kerning to measured
+targets, and completes Latin-1 (except the soft hyphen) with the dash code
+points. Canonical `Exciting-Black.ttf` and `Exciting-Black.ufo` now match v18.
+The v17 binary and its complete source package are preserved, verified by
+[preserved-v17.json](preserved-v17.json) and `v17_package_selftest.py --rebuild`.
 
 The dated notes below describe earlier revisions. Their weaknesses and feature
 limits are historical; current behavior is specified by
-[LLP 0164 v17](../../../llp/0164-exciting-build-runbook.plan.md#v17-optical-finish-and-portable-latin).
+[LLP 0164 v18](../../../llp/0164-exciting-build-runbook.plan.md#v18-weight-construction-spacing-and-capital-context).
 The formal designer handoff and owner visual checkpoint remain open.
 
 ## Historical v16 and earlier notes

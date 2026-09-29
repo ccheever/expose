@@ -138,9 +138,12 @@ unchanged.
 Deliberately small, and this is the main lever on whether it ever ships:
 
 - **Latin only** at launch. Uppercase, lowercase, digits, common punctuation,
-  currency, arrows. Roughly 200 glyphs at first; v16 completes Latin-1 and
-  Latin Extended-A (332 characters), because a localized critical alert
-  that falls back to another font mid-word looks broken.
+  currency, arrows. Roughly 200 glyphs at first; v16 added the Latin-1 letters
+  and Latin Extended-A (332 characters), because a localized critical alert
+  that falls back to another font mid-word looks broken. V16 and v17 still
+  lacked 14 Latin-1 symbols and U+2011, which UI strings use in "Wi‑Fi"; v18
+  completes Latin-1 (366 characters) except the soft hyphen, which shapers hide
+  and which stays unmapped.
 - **One weight** to start. A second, heavier weight if the first proves useful.
 - **No italic.** A display face used in short strings does not need one.
 - **No variable axes** initially.
@@ -306,6 +309,48 @@ See [the build record](./0164-exciting-build-runbook.plan.md#v17-optical-finish-
 for exact construction and gates. This owner-directed refinement is not a
 claim that the formal designer handoff or physical/native-language review has
 occurred. The RFC retains its Draft status.
+
+## Exciting v18
+
+**Owner-requested revision, 2026-09-29.** A third whole-font review of v17 —
+as a set, in the use-site vocabulary and eight languages, glyph by glyph at
+300px, beside Exposure Sans and against this brief — found the drawing sound
+and on-brief, with its faults in symbol weight, a few constructed glyphs,
+capital spacing, and coverage and features that silently fell back. The owner
+asked for all of it in a new preserved version. V18 / **0.180** keeps the frozen
+proportions, Black weight, 710 caps, tabular clock and accent system.
+
+- **Weight.** Arrows (93 units against 166-unit stems, lighter than Exposure
+  Sans Bold's) and `%` (101 against the figures' 160) now carry letter weight;
+  `↔ ‰` are new.
+- **Construction.** `A`'s flat apex narrows and its crossbar reaches full
+  weight; `Æ`'s A crossbar and E arm align; `ð` grows from its bowl; `@` is one
+  spiral with one exit; the `8`'s lower bowl is no longer a slot; `i j` dots
+  round like every other dot; `r` ends level; `ª` is the two-story `a`; `£` and
+  `~` lose their kinks.
+- **Capitals.** Capitals had lowercase sidebearings around wider counters, so
+  capital words crowded and word spaces closed up under display tracking.
+  Capitals get their own room; between capital words the space widens; the
+  colon, middle dot and `¡ ¿` rise to the capitals. All of it is chosen by
+  default `calt`, because the runtime requests no features. Fences and
+  guillemets stay on explicit `case`.
+- **Spacing.** Kerning is solved to measured gaps: diagonal capital pairs, the
+  `L` family and `Y` before rounds tighten, periods tuck under `T P F V W Y`,
+  and French `L’` holds together.
+- **Coverage.** U+2010/U+2011 (so "Wi‑Fi" stays in Exciting), U+2012, U+2015,
+  `¹ ² ³ ¼ ½ ¾ ¨ ´ ¯ ¸ ¬ ¦ ¤ ‰ ↔ ȷ`.
+
+The [comparison](../fonts/exciting/handoff/review-v18.html) pairs both versions
+with Exposure Sans Original 10, whose 710 caps and 535 x-height equal Original
+08's. Every fitted 17px counter minimum matches or exceeds v17's. See
+[the build record](./0164-exciting-build-runbook.plan.md#v18-weight-construction-spacing-and-capital-context).
+Three `ß` variants, the `§` and the `s S v V` finishing details were examined
+and left for a designer. The designer checkpoint (risk 1,
+[issue](../issues/20260929-exciting-designer-finish.md)), the bitmap strike
+([issue](../issues/20260929-exciting-bitmap-strike.md)) and the product's
+display role ([issue](../issues/20260929-display-face-whole-string-fallback.md))
+remain open, as do physical-device and native-language review. The RFC retains
+its Draft status.
 
 ## Alternate concept: Exciting Lilt
 

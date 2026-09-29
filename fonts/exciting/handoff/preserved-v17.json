@@ -1,0 +1,15 @@
+{
+  "version": "0.170",
+  "source_commit": "12fbcd23",
+  "archive_sha256": "d94736695af0bd98a847515a5877187088e96a6bc65752a2002641157377d8b3",
+  "archive_manifest_entries": 650,
+  "sha256": {
+    "fonts/exciting/handoff/Exciting-Black-v17.ttf": "6d5681681cea56cf2d5487c6ec9135538f02fb15e3aaa85ad9da630a012e4456",
+    "fonts/exciting/handoff/Exciting-Black-v17.woff2": "5ec5ac67e597535b3d8e9f0970170ca95f2666fbbb250c4762c11d564069de57",
+    "fonts/exciting/handoff/release-v17.json": "1d780daf9cdd2857bba032d8d672fbb691aadcb2cf4008514706e64b063d09fd",
+    "fonts/exciting/handoff/validation-v17.json": "35e14c9e589ff34b8429b846388c0f45ec1926ba9fcac555338e2d38f22c0c9c",
+    "fonts/exciting/handoff/gates-full-v17.json": "9fdaed1dd87baf0a03898c89c0ea44366056cb4e51f3c2f29a9a4ae31ef95fc5",
+    "fonts/exciting/handoff/REBUILD-v17.md": "0f9951b91bbe2d4033b2dabc7449b8b388f3d23af53519d35bbf5fbc09f4ff9d"
+  },
+  "note": "v17 as released on 2026-09-29. Its complete editable sources, UFO and toolchain pins are in Exciting-v17-sources.zip; v17_package_selftest.py --rebuild reproduces the binary from the archive."
+}

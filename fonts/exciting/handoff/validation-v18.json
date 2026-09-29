@@ -1,0 +1,54 @@
+{
+  "font": "fonts/exciting/handoff/Exciting-Black-v18.ttf",
+  "sha256": "d127c07d9c5154e09b866dfc9a9a5aa84de499ba0fc5b607fbbe4835013e81d6",
+  "preserved_v17_sha256": "6d5681681cea56cf2d5487c6ec9135538f02fb15e3aaa85ad9da630a012e4456",
+  "preserved_v16_sha256": "5cbc7534cf98adabff72b3b4aeb10dd19be75453e810295061d0bfb5b1bb9b57",
+  "glyphs": 433,
+  "characters": 366,
+  "new_codepoints": [
+    "U+00A4",
+    "U+00A6",
+    "U+00A8",
+    "U+00AC",
+    "U+00AF",
+    "U+00B2",
+    "U+00B3",
+    "U+00B4",
+    "U+00B8",
+    "U+00B9",
+    "U+00BC",
+    "U+00BD",
+    "U+00BE",
+    "U+0237",
+    "U+2010",
+    "U+2011",
+    "U+2012",
+    "U+2015",
+    "U+2030",
+    "U+2194"
+  ],
+  "features": [
+    "calt",
+    "case",
+    "ccmp",
+    "kern",
+    "mark",
+    "mkmk"
+  ],
+  "normalized_compositions": 165,
+  "clock_width": 3230,
+  "clock_times_checked": 1440,
+  "spacing": {
+    "pairs": 130838,
+    "glyphs": 364,
+    "minimum_native_units": 49.661,
+    "minimum_display_units": 19.661,
+    "minimum_pair": [
+      "quotedblright",
+      "itilde"
+    ],
+    "failures": []
+  },
+  "counters": "phases=16; fit=vertical; o:dark-min=18px\u00b2 light-advisory-min=18px\u00b2 floor=8px\u00b2; e:dark-min=11px\u00b2 light-advisory-min=11px\u00b2 floor=8px\u00b2; A:dark-min=6px\u00b2 light-advisory-min=6px\u00b2 floor=4px\u00b2; B:dark-min=10/10px\u00b2 light-advisory-min=10/10px\u00b2 floor=6px\u00b2; 4:dark-min=8px\u00b2 light-advisory-min=8px\u00b2 floor=4px\u00b2; 8:dark-min=9/12px\u00b2 light-advisory-min=9/12px\u00b2 floor=6px\u00b2",
+  "passed": true
+}
