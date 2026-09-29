@@ -40,7 +40,11 @@
           0.404
         ]
       ],
-      "width_scale": 0.76
+      "width_scale": 0.76,
+      "junction": [
+        "start",
+        "end"
+      ]
     },
     {
       "kind": "hook",
@@ -75,6 +79,10 @@
           0.41,
           0.236
         ]
+      ],
+      "junction": [
+        "start",
+        "end"
       ]
     },
     {
