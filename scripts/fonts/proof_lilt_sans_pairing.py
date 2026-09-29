@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare Lilt v8/Sans 07 with Lilt v8/Sans 08 at identical sizes and roles.
+"""Compare Lilt v8/Sans 08 with Lilt v9/Sans 09 at identical sizes and roles.
 
 Run with the font-toolchain Python. These are HarfBuzz/FreeType compositions,
 not device screenshots; each family's own proof contains shipping-renderer
@@ -25,8 +25,8 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'fonts/pairing'
 FACES = {}
 for generation, number, lilt in [
-    ('before', '07', 'fonts/exciting-lilt/ExcitingLilt-Bold.ttf'),
-    ('after', '08', 'fonts/exciting-lilt/ExcitingLilt-Bold.ttf'),
+    ('before', '08', 'fonts/exciting-lilt/versions/v8/ExcitingLilt-Bold.ttf'),
+    ('after', '09', 'fonts/exciting-lilt/ExcitingLilt-Bold.ttf'),
 ]:
     FACES[f'{generation}-lilt'] = ROOT / lilt
     for style in ['Regular', 'Medium', 'Semibold', 'Bold']:
@@ -118,8 +118,8 @@ def proof(reverse):
     label(40, 25, 'One pair, one more drawing', 27, ink)
     label(40, 66, 'Matched text, sizes and roles. HarfBuzz + unhinted FreeType; zero added tracking.', 15)
     for index, (generation, description) in enumerate([
-        ('before', 'BEFORE  /  Lilt v8 + Exposure Sans Original 07'),
-        ('after', 'NEW CANDIDATE  /  Lilt v8 + Exposure Sans Original 08'),
+        ('before', 'BEFORE  /  Lilt v8 + Exposure Sans Original 08'),
+        ('after', 'NEW CANDIDATE  /  Lilt v9 + Exposure Sans Original 09'),
     ]):
         x = 40 + index * 710
         label(x, 110, description, 15, ink)
@@ -169,14 +169,14 @@ def proof(reverse):
 
         label(x, 1156, 'DISPLAY DETAIL  /  28px, 17px minimum, 24px symbols')
         text(1210, 'Battery at 4%. Plug in soon.', 'lilt', 28)
-        text(1249, 'Made in the USA. “A” is for Alert.', 'lilt', 17)
-        text(1292, '« Bonjour »  ‹ 4% › *  10:08', 'lilt', 24)
+        text(1249, 'Error: storage full (2 GB left).', 'lilt', 17)
+        text(1292, 'Enjoy · 10:08 · YOUR VOLUME', 'lilt', 24)
         divider(1321)
 
         label(x, 1339, 'SANS DETAIL IN WORDS  /  17px regular, 20px bold')
         text(1385, 'Illinois · little · still · all · (and/or) [beta]')
         text(1427, 'Ready? “Hello,” 9:41 a.m. e-mail (and/or)', 'Bold', 20)
-        text(1466, 'Naïve Ïsland · ė ż · Ç G · ¡Sí! 3–5 · Lily', 'Bold', 20)
+        text(1466, 'ΔΙΑΓΡΑΦΗ · σύνδεσης · її · Người · WAVY', 'Bold', 20)
 
     label(40, 1510, 'Original drawings. Lilt is for occasional display moments; Sans carries repeated reading.', 15)
     label(40, 1540, 'These are proof compositions, not running-phone screenshots or device legibility approval.', 15)
@@ -191,9 +191,7 @@ def main():
     manifest = {}
     for key, path in FACES.items():
         with TTFont(path) as font:
-            expected = (0.008 if key.endswith('lilt') else 0.007) if key.startswith('before') else (
-                0.008 if key.endswith('lilt') else 0.008
-            )
+            expected = 0.008 if key.startswith('before') else 0.009
             revision = font['head'].fontRevision
             assert abs(revision - expected) < 0.00002, (key, revision, expected)
             manifest[key] = {

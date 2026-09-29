@@ -1,52 +1,52 @@
 {
   "before-lilt": {
-    "path": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf",
+    "path": "fonts/exciting-lilt/versions/v8/ExcitingLilt-Bold.ttf",
     "sha256": "efec8e746ab476f26e217d0231fff84b536499538cd4d0b0a5fd93093f586568",
     "font_revision": 0.00799560546875
   },
   "before-Regular": {
-    "path": "fonts/exposure-sans/original-07/ExposureSansOriginal07-Regular.ttf",
-    "sha256": "48e647e1044b78a473d74ab2e9a7e81d67adc71b79d1202aba0a40030f1ab738",
-    "font_revision": 0.0070037841796875
-  },
-  "before-Medium": {
-    "path": "fonts/exposure-sans/original-07/ExposureSansOriginal07-Medium.ttf",
-    "sha256": "70d793a23631de0751b461530ca4dc35048e3e9550fbd6b1763b43303b0d47af",
-    "font_revision": 0.0070037841796875
-  },
-  "before-Semibold": {
-    "path": "fonts/exposure-sans/original-07/ExposureSansOriginal07-Semibold.ttf",
-    "sha256": "c3e71e4253da61577c7d2705fdf0de21a362cc4e88eb0d8cb7f3c0b6b924607f",
-    "font_revision": 0.0070037841796875
-  },
-  "before-Bold": {
-    "path": "fonts/exposure-sans/original-07/ExposureSansOriginal07-Bold.ttf",
-    "sha256": "5772ba90289302aa7015fba20c4db52c544074ca424aca2c3dd2a3637c8ea87f",
-    "font_revision": 0.0070037841796875
-  },
-  "after-lilt": {
-    "path": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf",
-    "sha256": "efec8e746ab476f26e217d0231fff84b536499538cd4d0b0a5fd93093f586568",
-    "font_revision": 0.00799560546875
-  },
-  "after-Regular": {
     "path": "fonts/exposure-sans/original-08/ExposureSansOriginal08-Regular.ttf",
     "sha256": "d7ff9f2a0e6d25228543dc44098fe8a9ec49f6eb1a019decb26db4fe6e018385",
     "font_revision": 0.00799560546875
   },
-  "after-Medium": {
+  "before-Medium": {
     "path": "fonts/exposure-sans/original-08/ExposureSansOriginal08-Medium.ttf",
     "sha256": "23c3e20ed4214d711fd6b53ae6698766411553616f94c7cf37629593274be9a7",
     "font_revision": 0.00799560546875
   },
-  "after-Semibold": {
+  "before-Semibold": {
     "path": "fonts/exposure-sans/original-08/ExposureSansOriginal08-Semibold.ttf",
     "sha256": "1807e9a23f245c2441b3acf8538183468a06dbf5d0b896a7ffd84140faf20d76",
     "font_revision": 0.00799560546875
   },
-  "after-Bold": {
+  "before-Bold": {
     "path": "fonts/exposure-sans/original-08/ExposureSansOriginal08-Bold.ttf",
     "sha256": "85cd8bf1c1fc3a76d5025fd46230b01bd83e8fe2437bb7f5b114a562d49297c7",
     "font_revision": 0.00799560546875
+  },
+  "after-lilt": {
+    "path": "fonts/exciting-lilt/ExcitingLilt-Bold.ttf",
+    "sha256": "0e17e6479f2108cd724a874350b0d71b3e30221f0dda31eecdfd1b52b6198a83",
+    "font_revision": 0.009002685546875
+  },
+  "after-Regular": {
+    "path": "fonts/exposure-sans/original-09/ExposureSansOriginal09-Regular.ttf",
+    "sha256": "57d567478e5de069963bd7e87825e05834c967a30a49e3850e27f8ffadfc89f6",
+    "font_revision": 0.009002685546875
+  },
+  "after-Medium": {
+    "path": "fonts/exposure-sans/original-09/ExposureSansOriginal09-Medium.ttf",
+    "sha256": "c3a8e5ea26cc4ebaecee80fcb667aa41541f6c292a01aabdb664c75196970191",
+    "font_revision": 0.009002685546875
+  },
+  "after-Semibold": {
+    "path": "fonts/exposure-sans/original-09/ExposureSansOriginal09-Semibold.ttf",
+    "sha256": "0201bbc1c870091221300729d3364a57e9d349c690d0f77a98cbe4d119f31695",
+    "font_revision": 0.009002685546875
+  },
+  "after-Bold": {
+    "path": "fonts/exposure-sans/original-09/ExposureSansOriginal09-Bold.ttf",
+    "sha256": "bfa1f9ef0494148605ebc84de5351c35360cb329a5102056d7263eb7928d3abc",
+    "font_revision": 0.009002685546875
   }
 }
