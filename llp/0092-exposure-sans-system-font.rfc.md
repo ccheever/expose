@@ -5,7 +5,7 @@
 **Systems:** Typography, System UI, Compositor
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Revised:** 2026-09-26
+**Revised:** 2026-09-29
 **Related:** LLP 0006, LLP 0058, LLP 0093, LLP 0094, LLP 0096, LLP 0157, LLP 0158, LLP 0159, LLP 0160
 
 ## Attribution
@@ -1063,6 +1063,95 @@ all 26 variable instances, and rebuild byte for byte; FontBakery counts equal
 § Where crispness actually comes from), with unfitted and fitted proofs in the
 08 directory. The family name and version are Exposure Sans Original 08 /
 0.008. The product continues to embed V2.
+
+### Original 09 heavy Greek, diagonals and interface forms
+
+**2026-09-29 — owner-authorized next drawing.** The owner asked whether
+Original 08 and Exciting Lilt v8 still needed improvement, taken as whole
+fonts, together, against their briefs and glyph by glyph. The review said
+yes, and the owner approved a new version of each, keeping the current ones.
+[Original 09](../fonts/exposure-sans/original-09/README.md) is the Sans
+answer, a separate MIT-licensed candidate with 08's sources and binaries
+preserved. It does not accept this Draft RFC or change the embedded V2.
+
+The Latin letters measured sound. What failed the brief were the heavy
+masters outside basic Latin and interface behaviour 08 had dropped from V2.
+Earlier passes did not measure those parts of the family.
+
+**Heavy Greek.** Bold `Λ` and `Δ` drew their diagonals thickening toward the
+apex, 154 units across at the foot and 199 near the crotch. `A`'s legs hold
+or taper instead. The Bold `Δ` counter therefore stopped at y = 364, and
+ΔΙΑΓΡΑΦΗ and ΛΑΘΟΣ showed black wedges. The reversed taper was already in the
+Regular drawing. 09 gives both letters `A`'s legs in every master, which puts
+the crotch and counter apex at 580 in Bold and 594 in Regular.
+
+Bold `ζ ξ ς` had barely been emboldened: Bold/Regular ink of 1.19, 1.19 and
+1.28, against the font's median of 1.48 and SF's 1.55. Final `ς` ends a large
+share of Greek words. All three are regrown from the Regular drawing at the
+family's stem and horizontal weights (86 → 144, 73 → 104), with the x-height,
+baseline and descender held in place. They now measure 1.44–1.48. Bold `γ`
+overhung its advance, so `γγ` touched; it takes `v`'s sidebearings.
+
+**Heavy diagonals and marks.** Original 04 fixed the Bold diagonals of
+`N M K Z A` but left `V W X Y v w x y` and Cyrillic `У Ж ж`. In Bold those
+measured 0.61–0.85 of the stem; SF Bold and Helvetica Neue Bold measure
+0.91–0.98, with W's inner strokes 0.75–0.81. They now reach 0.67–0.90 by
+04's method, keeping each letter's thick and thin strokes and its ink
+sidebearings.
+
+Measured by stroke width, some Bold marks still carried Regular weight:
+- the horns merged into `ơ ư Ơ Ư`, identical in both masters;
+- hook above 1.18× Regular;
+- ogonek 1.11×, cedilla 1.18×, comma below 1.18×;
+- the Greek breathings 1.10×;
+
+against 1.20× for the family's acute and 1.23–1.36× for SF's marks. They grow
+along their normals, and the side that meets the letter keeps its clearance.
+The circumflex, caron, breve and ring already progress like the acute.
+
+**Spacing and kerning.**
+- `j`'s stem sat 19 (Regular) and 18 (Bold) units looser than `i`'s; it now
+  sits on `i`'s.
+- Regular `м` drew 99-unit diagonals beside `М`'s 82; it now takes 84.
+- Ukrainian `її`, one of the language's commonest words, overlapped its
+  dieresis dots by 56 units in Regular and 90 in Bold. 09 follows SF's
+  approach: a narrower Cyrillic dieresis, plus a Bold `ї ї` kern, spaces the
+  four dots of "її" evenly, 24–26 units apart, in every style.
+- The kerning was directional: `OV OW OX OY` were −20 to −29 while
+  `VO WO XO YO` were zero ("YOUR VOLUME"). `D Ð Đ` shared none of `O`'s
+  right-side pairs, and `x` none of `v`'s pairs with round letters.
+  09 adds the mirrored, `D` and `x` pairs from each master's own values:
+  2,898 upright and 2,935 italic pairs. No 08 value changes, except where
+  `j` keeps its 08 position after ogonek letters and opening fences.
+
+**Interface forms and coverage.** V2, the embedded baseline, raises the colon
+between figures and has case-sensitive punctuation; so does SF. 08 had
+neither, so the status-bar "9:41" would have regressed if it replaced V2.
+- `calt` now substitutes a colon centred on the figures only between two of
+  them. With `tnum` it keeps the 280-unit width, and every `HH:MM` stays 2,640
+  units.
+- `case` lifts dashes, fences, guillemets and `·` to the capitals' centre and
+  `¡ ¿` to the cap height.
+- Coverage grows from 1,093 to 1,107 characters. The additions are characters
+  the family's own languages need: `‐ ‑ ‒ ―`, `ʼ ʻ`, `′ ″`, `№`, `∆`, `Ω`
+  (ohm, mapped to omega), and `₽ ₴ ₺`, built from `P`, mirrored `S` and
+  mirrored `J` with the family's bars.
+- `₹` and `ẞ` need original drawings and are deferred.
+
+Four integer-coordinate UFO masters and two designspaces remain authoritative.
+The [one-time derivation](../scripts/fonts/exposure_original_v9/derive_from_08.py)
+records every edit. The italic masters follow their uprights by an exact 10°
+shear, checked per glyph; the one exception, Original 04's separately drawn
+Bold Italic `м`, takes the same edit directly. The
+[revision audit](../fonts/exposure-sans/original-09/revision-validation.json)
+proves each changed record belongs to a named correction or is built from one.
+All 28 binaries pass coverage, normalization, marks, localized forms, clocks,
+contour integrity, the new figure-colon, case, `її ЇЇ γγ` and
+symmetric-kerning checks, 26 variable instances and 14,336 counter renders
+(`Δ` added), and they rebuild byte for byte. The family name and version are
+Exposure Sans Original 09 / 0.009. These are rendered proofs, not a measured
+reading study, native-reader approval, physical-device photograph pass or
+promotion decision. The product continues to embed V2.
 
 ## Relationship to other system fonts
 

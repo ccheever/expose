@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="Iotadieresis" format="2">
+  <advance width="280"/>
+  <unicode hex="03AA"/>
+  <anchor x="96" y="0" name="bottom"/>
+  <anchor x="96" y="0" name="ogonek"/>
+  <anchor x="-11" y="622" name="greek"/>
+  <anchor x="259" y="923" name="top"/>
+  <anchor x="429" y="849" name="top_right"/>
+  <anchor x="79" y="849" name="top_left"/>
+  <outline>
+    <component base="Iota"/>
+    <component base="uni0308" xOffset="275" yOffset="765"/>
+  </outline>
+</glyph>

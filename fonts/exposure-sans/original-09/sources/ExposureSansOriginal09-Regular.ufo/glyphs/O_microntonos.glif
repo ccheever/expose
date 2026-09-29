@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="Omicrontonos" format="2">
+  <advance width="865"/>
+  <unicode hex="038C"/>
+  <anchor x="495" y="0" name="bottom"/>
+  <anchor x="624" y="24" name="ogonek"/>
+  <anchor x="54" y="622" name="greek"/>
+  <anchor x="54" y="787" name="top"/>
+  <outline>
+    <component base="Omicron" xOffset="124"/>
+    <component base="tonoscomb" xOffset="54" yOffset="622"/>
+  </outline>
+</glyph>

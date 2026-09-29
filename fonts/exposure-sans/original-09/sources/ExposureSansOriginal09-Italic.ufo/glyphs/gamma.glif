@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="gamma" format="2">
+  <advance width="549"/>
+  <unicode hex="03B3"/>
+  <anchor x="338" y="601" name="top"/>
+  <anchor x="232" y="0" name="bottom"/>
+  <outline>
+    <contour>
+      <point x="145" y="546" type="curve"/>
+      <point x="119" y="539"/>
+      <point x="94" y="531"/>
+      <point x="67" y="524" type="curve"/>
+      <point x="98" y="275"/>
+      <point x="129" y="26"/>
+      <point x="160" y="-223" type="curve"/>
+      <point x="172" y="-219"/>
+      <point x="186" y="-216"/>
+      <point x="199" y="-212" type="curve"/>
+      <point x="209" y="-215"/>
+      <point x="220" y="-218"/>
+      <point x="231" y="-222" type="curve"/>
+      <point x="347" y="27"/>
+      <point x="463" y="276"/>
+      <point x="579" y="525" type="curve"/>
+      <point x="557" y="532"/>
+      <point x="536" y="538"/>
+      <point x="514" y="545" type="curve"/>
+      <point x="417" y="336"/>
+      <point x="321" y="128"/>
+      <point x="223" y="-81" type="curve"/>
+      <point x="198" y="128"/>
+      <point x="172" y="337"/>
+    </contour>
+  </outline>
+</glyph>

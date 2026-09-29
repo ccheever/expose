@@ -5,7 +5,7 @@
 **Systems:** Graphics, UI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-09-26
+**Revised:** 2026-09-29
 **Related:** LLP 0003, LLP 0092, LLP 0093, LLP 0094, LLP 0095, LLP 0157, LLP 0159, LLP 0164
 
 ## Summary
@@ -166,6 +166,7 @@ The system font stack should be configured so that:
 2. Script-specific fonts are loaded on demand, not all at boot (CJK fonts alone are 30-40 MB)
 3. Apps can bundle custom fonts, which take precedence over system fonts when specified
 4. The system enforces consistent rendering settings (hinting mode, AA mode) regardless of which font is active — apps should not be able to opt into Windows-style grid-fitted rendering
+5. The display face falls back per string, not per glyph: a string is set in Exciting only when Exciting covers every character in it, otherwise the whole string is set in Exposure Sans at a heavier weight (LLP 0159 § Coverage and whole-string fallback). Per-glyph fallback would switch faces mid-word in Vietnamese, Greek or Cyrillic alerts.
 
 ### Font API for apps
 
