@@ -1,0 +1,25 @@
+{
+  "glyph": "grave.narrow.v17",
+  "width": 0.36,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          0.225,
+          0
+        ],
+        [
+          0.135,
+          0.165
+        ]
+      ],
+      "width_scale": 0.72,
+      "joint_relief": false
+    }
+  ]
+}

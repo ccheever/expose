@@ -98,6 +98,9 @@ def expand_ufo(
     )
     ufo_path, _ = output_paths(build_root, resolved_id)
     expand.write_ufo(ufo_path, glyphs, knobs, config)
+    if config.get("features_v17"):
+        import v17_features
+        v17_features.apply(ufo_path, glyphs, knobs, config, Path(skeleton_dir).parent / "accents")
     print(f"Expanded {len(glyphs)} skeleton glyphs plus space to {ufo_path}")
     return ufo_path, glyphs, knobs, config
 

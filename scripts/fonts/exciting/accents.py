@@ -47,6 +47,46 @@ SIDE_CARON_GAP = 0.035
 SIDE_CARON_CLEARANCE = 0.0
 
 
+def v17_profile(base_name: str) -> str:
+    """The optical mark size; narrow ascenders need both adjustments."""
+    if base_name in {"l", "t"}:
+        return "narrow.tall"
+    if base_name in {"i", "j", "dotlessi"}:
+        return "narrow"
+    if base_name in {"b", "d", "f", "h", "k"}:
+        return "tall"
+    if len(base_name) == 1 and base_name.isupper():
+        return "cap"
+    return "text"
+
+
+def load_mark(directory: Path, base_name: str, mark_name: str, knobs: Mapping[str, float],
+              spacing: dict, config: Mapping[str, object]) -> expand.ExpandedGlyph:
+    """Load original marks, with the v17 optical drawings explicitly opt-in.
+
+    Historical configs continue to select the original JSONs. Optical profiles
+    are shared by precomposed letters and the encoded combining-mark glyphs.
+    """
+    filename = mark_name
+    profile = v17_profile(base_name)
+    if config.get("features_v17"):
+        canonical = mark_name.removesuffix(".narrow")
+        candidates = [f"{canonical}.v17"]
+        if "narrow" in profile:
+            candidates.insert(0, f"{canonical}.narrow.v17")
+        filename = next((item for item in candidates if (directory / f"{item}.json").exists()), filename)
+    mark = expand.expand_glyph(expand.load_json(directory / f"{filename}.json"), knobs, spacing)
+    if not config.get("features_v17") or mark_name in ATTACHED_BELOW | DETACHED_BELOW | SIDE:
+        return mark
+    # @ref fonts/exciting/SPEC.md#12-accent-composition — caps and ascenders use optical mark heights
+    scale_y = 0.90 if profile == "cap" else 0.74 if "tall" in profile else 1.0
+    if scale_y != 1.0:
+        mark = replace(mark, contours=tuple(expand.Contour((c.start[0], c.start[1] * scale_y), tuple(
+            expand.Segment(s.kind, tuple((x, y * scale_y) for x, y in s.points)) for s in c.segments
+        )) for c in mark.contours))
+    return mark
+
+
 def mark_for(base: str, mark: str) -> str:
     """The mark actually drawn for a canonical base + combining mark pair."""
     if mark == "caron" and base in SIDE_CARON_BASES:
@@ -165,16 +205,20 @@ def compose(name: str, recipe: tuple, base: expand.ExpandedGlyph,
         _, stem_right = _band_extent(base_contours, by1 - 0.06, by1)
         height = my1 - my0
         floor = knobs["x_height"] + gap * 0.8 if base_name.islower() else by0
-        scale_y = min(1.0, (by1 - floor) / height)
+        side_top = max(by1, knobs["ascender"]) if config.get("features_v17") and base_name == "t" else by1
+        scale_y = min(1.0, (side_top - floor) / height)
         shift_x = stem_right + SIDE_CARON_GAP - mx0
-        shift_y = by1 - my1 * scale_y
+        shift_y = side_top - my1 * scale_y
         edge = base.advance_width - base.left_sidebearing
         needed = shift_x + mx1 + SIDE_CARON_CLEARANCE - edge
         if needed > 0:
             advance_width += needed
             right_sidebearing += needed
     else:
-        scale_x = min(1.0, (base.advance_width - 0.04) / (mx1 - mx0))
+        # Narrow optical forms can reach the advance edge; squeezing an already
+        # narrow circumflex again would close the notch at the floor size.
+        reserve = 0.0 if config.get("features_v17") and "narrow" in v17_profile(base_name) else 0.04
+        scale_x = min(1.0, (base.advance_width - reserve) / (mx1 - mx0))
         center = (bx0 + bx1) / 2
         if base_name in DOTTED_BASES:
             # The mark takes the dot's place, not the middle of j's foot.
@@ -182,6 +226,8 @@ def compose(name: str, recipe: tuple, base: expand.ExpandedGlyph,
             dx0, _, dx1, _ = bounds(dots)
             center = (dx0 + dx1) / 2
         elif base_name in STEM_CENTRED_BASES:
+            center = sum(_band_extent(base_contours, by1 - 0.05, by1)) / 2
+        elif config.get("features_v17") and base_name in {"h", "k", "l", "t", "b", "d", "f"}:
             center = sum(_band_extent(base_contours, by1 - 0.05, by1)) / 2
         shift_x = center - (mx0 + mx1) * scale_x / 2
         # Line metrics enclose control points, so measure the mark by them.
@@ -238,8 +284,8 @@ def expand_selected(recipes_by_name: dict, wanted: set, bases: dict, directory: 
         _, base_name, mark_name = recipe
         if base_name not in bases:
             raise expand.ExpansionError(f"accent composite {name}: missing base {base_name}")
-        if mark_name not in marks:
-            mark = expand.load_json(directory / f"{mark_name}.json")
-            marks[mark_name] = expand.expand_glyph(mark, knobs, spacing)
-        result.append(compose(name, recipe, bases[base_name], marks[mark_name], knobs, config))
+        key = (base_name, mark_name) if config.get("features_v17") else mark_name
+        if key not in marks:
+            marks[key] = load_mark(directory, base_name, mark_name, knobs, spacing, config)
+        result.append(compose(name, recipe, bases[base_name], marks[key], knobs, config))
     return result

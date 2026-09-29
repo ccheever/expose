@@ -1,0 +1,29 @@
+{
+  "glyph": "caron.narrow.v17",
+  "width": 0.36,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          0.08819999999999999,
+          0.13
+        ],
+        [
+          0.18,
+          0
+        ],
+        [
+          0.2718,
+          0.13
+        ]
+      ],
+      "width_scale": 0.5,
+      "joint_relief": false
+    }
+  ]
+}
