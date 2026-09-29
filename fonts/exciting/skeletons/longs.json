@@ -1,0 +1,39 @@
+{
+  "glyph": "longs",
+  "codepoint": "U+017F",
+  "width": 0.3,
+  "spacing": {
+    "left": "flat",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "SW/2",
+          "0"
+        ],
+        [
+          "SW/2",
+          "ASC - 0.18"
+        ]
+      ]
+    },
+    {
+      "kind": "hook",
+      "curve": "superellipse",
+      "apex": "end",
+      "path": [
+        [
+          "SW/2",
+          "ASC - 0.18"
+        ],
+        [
+          "W",
+          "ASC + OS - BAR/2"
+        ]
+      ]
+    }
+  ]
+}

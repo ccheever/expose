@@ -1,0 +1,25 @@
+{
+  "glyph": "Hbar",
+  "codepoint": "U+0126",
+  "extends": "H",
+  "pad": [
+    0.06,
+    0.06
+  ],
+  "strokes": [
+    {
+      "kind": "bar",
+      "width_scale": 0.72,
+      "path": [
+        [
+          "0",
+          "CAP * 0.8"
+        ],
+        [
+          "W",
+          "CAP * 0.8"
+        ]
+      ]
+    }
+  ]
+}

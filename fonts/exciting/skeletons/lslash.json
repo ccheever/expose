@@ -1,0 +1,30 @@
+{
+  "glyph": "lslash",
+  "codepoint": "U+0142",
+  "extends": "l",
+  "pad": [
+    0.085,
+    0.085
+  ],
+  "spacing": {
+    "left_adjust": 0.015,
+    "right_adjust": 0.015
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "width_scale": 0.7,
+      "joint_relief": false,
+      "path": [
+        [
+          "0.005",
+          "XH * 0.38"
+        ],
+        [
+          "W - 0.005",
+          "XH * 0.7"
+        ]
+      ]
+    }
+  ]
+}

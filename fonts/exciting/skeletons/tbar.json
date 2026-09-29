@@ -1,0 +1,21 @@
+{
+  "glyph": "tbar",
+  "codepoint": "U+0167",
+  "extends": "t",
+  "strokes": [
+    {
+      "kind": "bar",
+      "width_scale": 0.72,
+      "path": [
+        [
+          "0.19 - SW/2 - 0.09",
+          "XH * 0.47"
+        ],
+        [
+          "0.19 + SW/2 + 0.09",
+          "XH * 0.47"
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "glyph": "eng",
+  "codepoint": "U+014B",
+  "extends": "n",
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W - SW/2",
+          "0.001"
+        ],
+        [
+          "W - SW/2",
+          "DESC + 0.15"
+        ]
+      ]
+    },
+    {
+      "kind": "hook",
+      "curve": "superellipse",
+      "apex": "end",
+      "path": [
+        [
+          "W - SW/2",
+          "DESC + 0.15"
+        ],
+        [
+          "W - SW/2 - 0.235",
+          "DESC - OS + BAR/2"
+        ]
+      ]
+    }
+  ]
+}

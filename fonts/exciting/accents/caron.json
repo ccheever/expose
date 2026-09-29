@@ -1,0 +1,20 @@
+{
+  "glyph": "caron",
+  "width": 0.36,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "width_scale": 0.75,
+      "joint_relief": false,
+      "path": [
+        [0.1, 0.09],
+        [0.18, 0],
+        [0.26, 0.09]
+      ]
+    }
+  ]
+}

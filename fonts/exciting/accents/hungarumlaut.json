@@ -1,0 +1,28 @@
+{
+  "glyph": "hungarumlaut",
+  "width": 0.41,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "width_scale": 0.68,
+      "joint_relief": false,
+      "path": [
+        [0.075, 0],
+        [0.155, 0.155]
+      ]
+    },
+    {
+      "kind": "diagonal",
+      "width_scale": 0.68,
+      "joint_relief": false,
+      "path": [
+        [0.255, 0],
+        [0.335, 0.155]
+      ]
+    }
+  ]
+}

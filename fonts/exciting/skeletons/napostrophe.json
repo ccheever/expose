@@ -1,0 +1,44 @@
+{
+  "glyph": "napostrophe",
+  "codepoint": "U+0149",
+  "extends": "n",
+  "pad": [
+    0.25,
+    0
+  ],
+  "spacing": {
+    "left": "open",
+    "left_edge": 0
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "0.095",
+          "CAP - 0.1"
+        ],
+        [
+          "0.06",
+          "CAP - 0.235"
+        ]
+      ],
+      "width_scale": 0.65,
+      "junction": [
+        "start"
+      ]
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "0.08",
+        "CAP - 0.077"
+      ],
+      "rx": 0.077,
+      "ry": 0.077
+    }
+  ]
+}

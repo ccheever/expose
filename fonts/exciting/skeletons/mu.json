@@ -1,0 +1,20 @@
+{
+  "glyph": "mu",
+  "codepoint": "U+00B5",
+  "extends": "u",
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "SW/2",
+          "DESC"
+        ],
+        [
+          "SW/2",
+          "XH * 0.45"
+        ]
+      ]
+    }
+  ]
+}

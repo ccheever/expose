@@ -1,0 +1,27 @@
+{
+  "glyph": "kgreenlandic",
+  "codepoint": "U+0138",
+  "extends": "k",
+  "cuts": [
+    {
+      "polygon": [
+        [
+          "-0.05",
+          "XH"
+        ],
+        [
+          "SW + 0.012",
+          "XH"
+        ],
+        [
+          "SW + 0.012",
+          "ASC + 0.1"
+        ],
+        [
+          "-0.05",
+          "ASC + 0.1"
+        ]
+      ]
+    }
+  ]
+}

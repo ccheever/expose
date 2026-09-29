@@ -1,0 +1,90 @@
+{
+  "glyph": "section",
+  "codepoint": "U+00A7",
+  "width": 0.5,
+  "spacing": {
+    "left": "round",
+    "right": "round"
+  },
+  "strokes": [
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "width_scale": 0.8,
+      "path": [
+        [
+          "W - SW * 0.4",
+          "CAP - 0.17"
+        ],
+        [
+          "W/2",
+          "CAP + OS - BAR * 0.4"
+        ],
+        [
+          "SW * 0.4",
+          "CAP - 0.17"
+        ]
+      ]
+    },
+    {
+      "kind": "stem",
+      "width_scale": 0.8,
+      "path": [
+        [
+          "SW * 0.4",
+          "CAP - 0.17"
+        ],
+        [
+          "SW * 0.4",
+          "CAP * 0.4"
+        ]
+      ]
+    },
+    {
+      "kind": "stem",
+      "width_scale": 0.8,
+      "path": [
+        [
+          "W - SW * 0.4",
+          "CAP * 0.32"
+        ],
+        [
+          "W - SW * 0.4",
+          "0.04"
+        ]
+      ]
+    },
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "width_scale": 0.8,
+      "path": [
+        [
+          "W - SW * 0.4",
+          "0.04"
+        ],
+        [
+          "W/2",
+          "-0.1 - OS + BAR * 0.4"
+        ],
+        [
+          "SW * 0.4",
+          "0.04"
+        ]
+      ]
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "CAP * 0.36"
+      ],
+      "rx": "W/2",
+      "ry": "CAP * 0.26",
+      "counter_rx": "W/2 - SW * 0.8",
+      "counter_ry": "CAP * 0.26 - BAR * 0.8"
+    }
+  ]
+}

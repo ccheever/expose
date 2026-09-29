@@ -1,0 +1,95 @@
+{
+  "glyph": "hbar",
+  "codepoint": "U+0127",
+  "width": "0.53 + 0.07",
+  "spacing": {
+    "left": "flat",
+    "right": "flat",
+    "left_edge": 0.07
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "0.07 + SW/2",
+          "0"
+        ],
+        [
+          "0.07 + SW/2",
+          "ASC"
+        ]
+      ]
+    },
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "taper": [
+        "start"
+      ],
+      "path": [
+        [
+          "0.07 + SW/2",
+          "XH * 0.55"
+        ],
+        [
+          "0.07 + 0.53/2",
+          "XH - BAR/2 + 0.006"
+        ],
+        [
+          "W - SW/2",
+          "XH * 0.55"
+        ]
+      ]
+    },
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W - SW/2",
+          "0"
+        ],
+        [
+          "W - SW/2",
+          "XH * 0.55"
+        ]
+      ]
+    },
+    {
+      "kind": "bar",
+      "width_scale": 0.58,
+      "path": [
+        [
+          "0",
+          "(XH + ASC) / 2"
+        ],
+        [
+          "0.07 + SW + 0.09",
+          "(XH + ASC) / 2"
+        ]
+      ]
+    }
+  ],
+  "cuts": [
+    {
+      "polygon": [
+        [
+          "0.07 + SW",
+          "XH"
+        ],
+        [
+          "W + 0.05",
+          "XH"
+        ],
+        [
+          "W + 0.05",
+          "XH + 0.03"
+        ],
+        [
+          "0.07 + SW",
+          "XH + 0.03"
+        ]
+      ]
+    }
+  ]
+}

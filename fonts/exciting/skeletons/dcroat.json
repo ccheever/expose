@@ -1,0 +1,25 @@
+{
+  "glyph": "dcroat",
+  "codepoint": "U+0111",
+  "extends": "d",
+  "pad": [
+    0,
+    0.06
+  ],
+  "strokes": [
+    {
+      "kind": "bar",
+      "width_scale": 0.58,
+      "path": [
+        [
+          "W - 0.06 - SW - 0.1",
+          "(XH + OS + ASC) / 2"
+        ],
+        [
+          "W",
+          "(XH + OS + ASC) / 2"
+        ]
+      ]
+    }
+  ]
+}

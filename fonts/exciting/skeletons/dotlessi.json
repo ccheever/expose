@@ -1,0 +1,24 @@
+{
+  "glyph": "dotlessi",
+  "codepoint": "U+0131",
+  "width": "SW",
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "SW/2",
+          "0"
+        ],
+        [
+          "SW/2",
+          "XH"
+        ]
+      ]
+    }
+  ]
+}

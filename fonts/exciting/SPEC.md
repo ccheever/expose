@@ -359,6 +359,43 @@ both NFC and NFD. Exciting does not contain a general combining-mark set;
 additional combinations still require coverage. Mark positioning for fonts
 that provide it is supported by the shared renderer.
 
+**V16 extends the mark set to complete Latin Extended-A.** `stage_latin_ext`
+may mix compositions with authored letters: a name whose canonical
+decomposition is an ASCII base plus one supported mark is composed, and any
+other name must have a skeleton of its own (`stage_accents` stays strict).
+Seven new marks join the original seven, all original skeletons at letter
+weight: macron (a 0.30 em bar at 0.78·BAR), breve (a squarish 0.17 em cup,
+a superellipse shoulder at 0.6), dot above (one 0.12 em dieresis dot),
+double acute (two steep 0.68·DIAG strokes, 0.18 em apart so their gap stays
+open at 17px), caron (the circumflex inverted), ogonek (one cubic hook at
+0.5, like the cedilla) and comma below (the comma at 0.56 scale). Three
+variants are chosen by the composer rather than by Unicode:
+
+| Pair | Drawn as | Why |
+|---|---|---|
+| `d l t L` + caron | `caron.side`: a slanted wedge right of the stem top | Czech and Slovak ď ľ ť Ľ; a caron above an ascender reads as a different letter |
+| `G K k L l N n R r` + cedilla | comma below | Latvian letters decompose with U+0327 but are written with a comma |
+| `g` + cedilla | `commaaccent.turned` above the bowl | ģ's descender leaves no room below |
+| `i` + tilde | `tilde.narrow` | compressing the full wave to i's advance folds its curve |
+
+Attachment classes: above marks keep the v10 rule (centred on the base's
+black bounds, `accent_top_gap` above it, compressed to fit narrow bases);
+a top mark on `i` or `j` replaces the dot and is centred where the dot was
+(j's foot would otherwise pull it left), while `į` keeps it and `İ` adds a
+dot above the capital; `J`'s marks centre on its stem top for the same
+reason. A stack on an ascender (`ĥ ĺ`) may rise no higher
+than Å's ring, the tallest capital stack, so the line ascender does not
+move: its gap tightens to 0.7 of the usual and the mark is shortened
+vertically. Heights are measured by control points, because the line
+metrics enclose them. The cedilla and ogonek are unioned with the base; the
+ogonek leaves the last stem, foot or bowl end at the baseline (under the
+stem for the serifed `I`) and curls right. The comma below hangs free,
+0.7 of the gap under the letter's lowest point, centred except under `r`'s
+stem, and stays inside the existing −210 line descender. The side caron
+stands `0.035 em` right of the stem at the stem top; on `t` it is shortened
+to clear the crossbar, and on `d l` the advance grows just enough to reach
+its right edge.
+
 ## 13. Latin extensions and utility symbols
 
 `stage_extended` adds `Æ æ Œ œ Ø ø ß ° × ÷ © ® ™ « »` as original skeletons.
@@ -366,6 +403,34 @@ Joined letters share a stem instead of placing two complete advances next
 to each other. Slashed bowls and utility symbols use lighter strokes to
 keep small counters open. Copyright, registered, and trademark lettering is
 scaled from Exciting's own authored forms, with no outside font data.
+
+**V16 authored letters.** Latin Extended-A letters that are not canonical
+compositions, and `Ð ð Þ þ ª º µ § ¶`, are skeletons. Where a letter reuses
+its base drawing it says `"extends": "<base>"`, so later edits to the base
+reach it at build time: `Đ Ð` (D), `đ` (d), `Ħ` (H), `Ł ł Ŀ ŀ` (L l),
+`Ŧ ŧ` (T t), `Ŋ ŋ` (N n, with a j-depth hook, a little lighter on `Ŋ` to
+clear the N's foot), `µ` (u), `þ` (p), `ĸ` (k, its ascender clipped flat at
+the x-height) and `ŉ` (n). A derived letter whose added ink passes its
+base's body declares `"pad": [left, right]` in em: the base drawing shifts
+right by the left pad and each `W` in it becomes the base's own width inside
+the widened body, so the base outline is unchanged at any width knob, and
+spacing edges default to the base body, so the letter keeps its base's
+advance with the bar or slash hanging into the sidebearings. `ħ` is the one
+exception: `h`'s arch clip would notch its bar, so `hbar.json` repeats `h`
+with the clip held to the shoulder's own overshoot and must follow `h`
+edits by hand. `ı ſ Þ ð ª º § ¶` are drawn outright (`ð` keeps a slightly
+low bowl so its leaning ascender and crossbar fit under the short
+ascender). Barred letters use lighter additions (0.58–0.72·BAR). Letters
+without a canonical decomposition take their base's pairs through
+`kerning_inherit`; `Þ` inherits `D`, not `P`, because its closed lower bowl
+cannot take `P`'s period kerning.
+
+`latin_ext_selftest.py` checks every `stage_latin_ext` code point, NFC/NFD
+shaping equality for each composition, that each free-standing mark keeps
+its base's outline intact and stands at least 0.02 em clear of it, advance
+rules, inherited kerning in both directions, that no new ink rises above
+Å or below the line descender, and that neighbours such as `ďá ľú ťé ŀl`
+never overlap.
 
 The v12 legibility pass gives capital I restrained top/bottom bars (inherited
 by its four accents), widens m/w slightly, and matches their stroke joins.

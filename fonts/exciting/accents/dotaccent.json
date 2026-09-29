@@ -1,0 +1,17 @@
+{
+  "glyph": "dotaccent",
+  "width": 0.36,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "rings": [
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [0.18, 0.06],
+      "rx": 0.06,
+      "ry": 0.06
+    }
+  ]
+}

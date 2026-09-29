@@ -1,0 +1,28 @@
+{
+  "glyph": "commaaccent.turned",
+  "width": 0.36,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "width_scale": 0.45,
+      "junction": ["start"],
+      "path": [
+        [0.1716, 0.0529],
+        [0.1884, 0.1619]
+      ]
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [0.18, 0.05],
+      "rx": 0.05,
+      "ry": 0.05
+    }
+  ]
+}

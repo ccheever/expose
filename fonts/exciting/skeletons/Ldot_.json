@@ -1,0 +1,17 @@
+{
+  "glyph": "Ldot",
+  "codepoint": "U+013F",
+  "extends": "L",
+  "rings": [
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "W - 0.1",
+        "CAP * 0.46"
+      ],
+      "rx": 0.088,
+      "ry": 0.088
+    }
+  ]
+}

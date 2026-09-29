@@ -1,0 +1,28 @@
+{
+  "glyph": "Dcroat",
+  "codepoint": "U+0110",
+  "extends": "D",
+  "pad": [
+    0.065,
+    0
+  ],
+  "spacing": {
+    "left_adjust": 0.02
+  },
+  "strokes": [
+    {
+      "kind": "bar",
+      "width_scale": 0.72,
+      "path": [
+        [
+          "0",
+          "CAP * 0.5"
+        ],
+        [
+          "0.065 + SW + 0.1",
+          "CAP * 0.5"
+        ]
+      ]
+    }
+  ]
+}

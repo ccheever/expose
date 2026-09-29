@@ -1,0 +1,53 @@
+{
+  "glyph": "eth",
+  "codepoint": "U+00F0",
+  "width": 0.56,
+  "spacing": {
+    "left": "round",
+    "right": "round"
+  },
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "XH * 0.44"
+      ],
+      "rx": "W/2",
+      "ry": "XH * 0.44 + OS"
+    }
+  ],
+  "strokes": [
+    {
+      "kind": "diagonal",
+      "junction": [
+        "start"
+      ],
+      "width_scale": 0.8,
+      "path": [
+        [
+          "W * 0.84",
+          "XH * 0.7"
+        ],
+        [
+          "W * 0.38",
+          "ASC"
+        ]
+      ]
+    },
+    {
+      "kind": "bar",
+      "width_scale": 0.5,
+      "path": [
+        [
+          "W * 0.16",
+          "(XH * 0.88 + OS + ASC) / 2"
+        ],
+        [
+          "W * 0.84",
+          "(XH * 0.88 + OS + ASC) / 2"
+        ]
+      ]
+    }
+  ]
+}

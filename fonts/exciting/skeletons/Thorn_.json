@@ -1,0 +1,72 @@
+{
+  "glyph": "Thorn",
+  "codepoint": "U+00DE",
+  "width": 0.58,
+  "spacing": {
+    "left": "flat",
+    "right": "round"
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "SW/2",
+          "0"
+        ],
+        [
+          "SW/2",
+          "CAP"
+        ]
+      ]
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "SW/2",
+          "CAP * 0.78"
+        ],
+        [
+          "W * 0.55",
+          "CAP * 0.78"
+        ]
+      ]
+    },
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "path": [
+        [
+          "W * 0.55",
+          "CAP * 0.78"
+        ],
+        [
+          "W - SW/2",
+          "CAP * 0.5"
+        ],
+        [
+          "W * 0.55",
+          "CAP * 0.22"
+        ]
+      ],
+      "junction": [
+        "start",
+        "end"
+      ]
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "SW/2",
+          "CAP * 0.22"
+        ],
+        [
+          "W * 0.55",
+          "CAP * 0.22"
+        ]
+      ]
+    }
+  ]
+}

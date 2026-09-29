@@ -1,0 +1,20 @@
+{
+  "glyph": "thorn",
+  "codepoint": "U+00FE",
+  "extends": "p",
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "SW/2",
+          "XH - 0.001"
+        ],
+        [
+          "SW/2",
+          "ASC"
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "glyph": "paragraph",
+  "codepoint": "U+00B6",
+  "width": 0.58,
+  "spacing": {
+    "left": "round",
+    "right": "flat"
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "width_scale": 0.62,
+      "path": [
+        [
+          "0.3",
+          "DESC + 0.02"
+        ],
+        [
+          "0.3",
+          "CAP"
+        ]
+      ]
+    },
+    {
+      "kind": "stem",
+      "width_scale": 0.62,
+      "path": [
+        [
+          "W - SW * 0.31",
+          "DESC + 0.02"
+        ],
+        [
+          "W - SW * 0.31",
+          "CAP"
+        ]
+      ]
+    },
+    {
+      "kind": "bar",
+      "width_scale": 0.62,
+      "path": [
+        [
+          "0.15",
+          "CAP - BAR * 0.31"
+        ],
+        [
+          "W - SW * 0.31",
+          "CAP - BAR * 0.31"
+        ]
+      ]
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "0.165",
+        "CAP - 0.19"
+      ],
+      "rx": 0.165,
+      "ry": 0.19
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "glyph": "ldot",
+  "codepoint": "U+0140",
+  "extends": "l",
+  "width": "SW + 0.07 + 0.176",
+  "spacing": {
+    "right": "round"
+  },
+  "rings": [
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "SW + 0.07 + 0.088",
+        "XH * 0.5"
+      ],
+      "rx": 0.088,
+      "ry": 0.088
+    }
+  ]
+}
