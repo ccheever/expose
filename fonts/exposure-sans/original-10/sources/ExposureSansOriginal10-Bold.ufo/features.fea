@@ -1,0 +1,38 @@
+languagesystem DFLT dflt;
+languagesystem latn dflt;
+languagesystem grek dflt;
+languagesystem cyrl dflt;
+languagesystem cyrl SRB;
+languagesystem cyrl MKD;
+@Above = [acutecomb gravecomb hookabovecomb tildecomb uni0302 uni0304 uni0306 uni0307 uni0308 uni030A uni030B uni030C uni0313 uni0314 uni0342];
+feature ccmp { sub uni1FEE by dieresistonos; sub anoteleia by periodcentered; sub uni037E by semicolon; sub uni1F71 by alphatonos; sub uni1F73 by epsilontonos; sub uni1F75 by etatonos; sub uni1F77 by iotatonos; sub uni1F79 by omicrontonos; sub uni1F7B by upsilontonos; sub uni1F7D by omegatonos; sub uni1FBB by Alphatonos; sub uni1FBE by iota; sub uni1FC9 by Epsilontonos; sub uni1FCB by Etatonos; sub uni1FD3 by iotadieresistonos; sub uni1FDB by Iotatonos; sub uni1FE3 by upsilondieresistonos; sub uni1FEB by Upsilontonos; sub uni1FEF by grave; sub uni1FF9 by Omicrontonos; sub uni1FFB by Omegatonos; sub uni1FFD by acute; sub i' @Above by dotlessi; sub j' @Above by uni0237; sub uni0456' @Above by dotlessi; sub uni0458' @Above by uni0237; } ccmp;
+feature tnum { sub zero by zero.tnum; sub one by one.tnum; sub two by two.tnum; sub three by three.tnum; sub four by four.tnum; sub five by five.tnum; sub six by six.tnum; sub seven by seven.tnum; sub eight by eight.tnum; sub nine by nine.tnum; sub colon by colon.tnum; sub period by period.tnum; sub comma by comma.tnum; } tnum;
+feature ss01 { featureNames { name "Distinct I and l"; }; sub I by I.ss01; sub l by l.ss01; } ss01;
+feature zero { sub zero by zero.slash; } zero;
+
+@FiguresCalt = [zero one two three four five six seven eight nine zero.tnum one.tnum two.tnum three.tnum four.tnum five.tnum six.tnum seven.tnum eight.tnum nine.tnum zero.slash];
+feature calt {
+    # a colon between figures sits on the figures' centre (9:41, 16:9)
+    sub @FiguresCalt colon' @FiguresCalt by colon.fig;
+    sub @FiguresCalt colon.tnum' @FiguresCalt by colon.tnum.fig;
+} calt;
+feature case {
+    sub [hyphen uni2010 uni2011] by hyphen.case;
+    sub endash by endash.case;
+    sub emdash by emdash.case;
+    sub parenleft by parenleft.case;
+    sub parenright by parenright.case;
+    sub bracketleft by bracketleft.case;
+    sub bracketright by bracketright.case;
+    sub braceleft by braceleft.case;
+    sub braceright by braceright.case;
+    sub guillemotleft by guillemotleft.case;
+    sub guillemotright by guillemotright.case;
+    sub guilsinglleft by guilsinglleft.case;
+    sub guilsinglright by guilsinglright.case;
+    sub exclamdown by exclamdown.case;
+    sub questiondown by questiondown.case;
+    sub periodcentered by periodcentered.case;
+    sub colon by colon.fig;
+    sub colon.tnum by colon.tnum.fig;
+} case;

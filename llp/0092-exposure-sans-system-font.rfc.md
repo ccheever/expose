@@ -1136,7 +1136,7 @@ neither, so the status-bar "9:41" would have regressed if it replaced V2.
   the family's own languages need: `‐ ‑ ‒ ―`, `ʼ ʻ`, `′ ″`, `№`, `∆`, `Ω`
   (ohm, mapped to omega), and `₽ ₴ ₺`, built from `P`, mirrored `S` and
   mirrored `J` with the family's bars.
-- `₹` and `ẞ` need original drawings and are deferred.
+- `₹` and `ẞ` needed original drawings and were deferred to Original 10.
 
 Four integer-coordinate UFO masters and two designspaces remain authoritative.
 The [one-time derivation](../scripts/fonts/exposure_original_v9/derive_from_08.py)
@@ -1152,6 +1152,46 @@ symmetric-kerning checks, 26 variable instances and 14,336 counter renders
 Exposure Sans Original 09 / 0.009. These are rendered proofs, not a measured
 reading study, native-reader approval, physical-device photograph pass or
 promotion decision. The product continues to embed V2.
+
+### Original 10 capital sharp s and rupee
+
+**2026-09-29 — owner-authorized follow-up.** Original 09 left two characters
+undrawn: `ẞ`, which German has allowed in capitals since 2017 ("STRAẞE"), and
+the Indian rupee sign `₹`. Each needs a drawing of its own, not an assembly
+of other letters. [Original 10](../fonts/exposure-sans/original-10/README.md)
+adds both and changes nothing else; 09 is preserved.
+
+Both follow the forms their typography has settled on. SF and V2 were read
+for that structure, not traced. The proportions come from this family:
+
+- **`ẞ`**:
+  - `B`'s stem rises into a round shoulder, thickening from the bar's weight
+    to the stem's, and a flat top.
+  - A diagonal of `Z`'s weight, joined at the top like `Z`'s, runs down to a
+    lower bowl.
+  - The bowl joins the diagonal as `ß`'s lower bowl joins its upper one, and
+    ends in `ß`'s terminal.
+  - The terminal stays clear of the stem by at least `ß`'s distance, so the
+    lower counter stays open (96 / 53 units against 88 / 44).
+- **`₹`**:
+  - a top line, and a stemless bowl hanging from it at `P`'s proportions and
+    weights;
+  - a second line crossing the bowl;
+  - a leg at `R`'s weight.
+
+  Both lines carry the `€` / `¥` bar weight (56 / 80). The three stroke ends
+  on the left are evenly spaced.
+
+Bold/Regular ink is 1.48 for `ẞ` (`B` 1.43, `ß` 1.48) and 1.45 for `₹` (the
+currency signs 1.43–1.49). Each glyph is one contour, and the two masters share
+one point structure. The italics are the exact 10° shear.
+
+The [revision audit](../fonts/exposure-sans/original-10/revision-validation.json)
+proves 09's glyphs, kerning, groups and features are unchanged. All 28
+binaries pass 09's checks and the new shaping, opening and clearance checks,
+and they rebuild byte for byte. The family name and version are Exposure Sans
+Original 10 / 0.010, with 1,109 characters. These are rendered proofs, not a
+reading study or device photograph. The product continues to embed V2.
 
 ## Relationship to other system fonts
 

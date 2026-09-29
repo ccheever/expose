@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni04DC" format="2">
+  <advance width="1007"/>
+  <unicode hex="04DC"/>
+  <anchor x="460" y="0" name="bottom"/>
+  <anchor x="623" y="923" name="top"/>
+  <anchor x="793" y="849" name="top_right"/>
+  <anchor x="443" y="849" name="top_left"/>
+  <outline>
+    <component base="uni0416"/>
+    <component base="uni0308" xOffset="639.0" yOffset="765"/>
+  </outline>
+</glyph>

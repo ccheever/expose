@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="hryvnia.bars" format="2">
+  <outline>
+    <contour>
+      <point x="12" y="218" type="line"/>
+      <point x="650" y="218" type="line"/>
+      <point x="666" y="306" type="line"/>
+      <point x="28" y="306" type="line"/>
+    </contour>
+    <contour>
+      <point x="45" y="404" type="line"/>
+      <point x="683" y="404" type="line"/>
+      <point x="699" y="492" type="line"/>
+      <point x="61" y="492" type="line"/>
+    </contour>
+  </outline>
+</glyph>

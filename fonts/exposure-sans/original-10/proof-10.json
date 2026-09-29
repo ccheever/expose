@@ -1,0 +1,24 @@
+{
+  "native": {
+    "sheets": [
+      {
+        "file": "native-10.png",
+        "jobs": 60
+      }
+    ],
+    "harness_sha256": "845c450239e0953b8bafc884d264c71d64119ae8fd47642cfc44c25bd7d4ded6"
+  },
+  "font_sha256": {
+    "ExposureSansOriginal10-Bold.ttf": "7a1ba1b2006f8d41a9bed3ea54ace4232edd89ef587ce0c0d3f0520d42ff3afb",
+    "ExposureSansOriginal10-BoldItalic.ttf": "91f753934e72108921a22a8f34d02d1c3633bba9486164b7495037e3c6dbc3ba",
+    "ExposureSansOriginal10-Italic-Variable.ttf": "c380e8264900834f063caa9a55301149832a3a66b27cb2e434ab417be43799b5",
+    "ExposureSansOriginal10-Italic.ttf": "04c25a82d689f9dc05c332a48d608ddfe79feb64362f0e1e500d672727fbee05",
+    "ExposureSansOriginal10-Medium.ttf": "d6923646edd1995fb9e0d7867c769fdcce4ae7bd355203194a3f4659449b562d",
+    "ExposureSansOriginal10-MediumItalic.ttf": "dd8b80bb5146d382fbd6024aa34acb9eab259bb3c3fe01083d184d02ab79e548",
+    "ExposureSansOriginal10-Regular.ttf": "358b5759081320fc5864fd3b839e7bb16ed3d8c21e7e7c972ea55897f6d7b584",
+    "ExposureSansOriginal10-Semibold.ttf": "1fdd1af5067f2db22ee075119df975601ceb17b87797788282fed3206766db3a",
+    "ExposureSansOriginal10-SemiboldItalic.ttf": "65e86f84b46dff97fce75e905b920764ce7e8893eb3f30f9b1d7af675d744383",
+    "ExposureSansOriginal10-Variable.ttf": "c96388f55138ed4e0d9b322bfaa50334f0551f01a12918f6d77ac2488e387d0e"
+  },
+  "limits": "Rendered proof images, not physical-device photographs or measured human reading evidence."
+}

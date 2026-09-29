@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="uni1FEE" format="2">
+  <advance width="350"/>
+  <unicode hex="1FEE"/>
+  <note>
+Original 03: spacing polytonic accent, from the family’s original combining-mark components.
+</note>
+  <outline>
+    <component base="dieresistonos"/>
+  </outline>
+</glyph>

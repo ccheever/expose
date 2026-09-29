@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="Pi" format="2">
+  <advance width="677"/>
+  <unicode hex="03A0"/>
+  <anchor x="339" y="765" name="top"/>
+  <anchor x="339" y="0" name="bottom"/>
+  <outline>
+    <contour>
+      <point x="78" y="0" type="curve"/>
+      <point x="107" y="0"/>
+      <point x="135" y="0"/>
+      <point x="164" y="0" type="curve"/>
+      <point x="164" y="212"/>
+      <point x="164" y="425"/>
+      <point x="164" y="637" type="curve"/>
+      <point x="280" y="637"/>
+      <point x="397" y="637"/>
+      <point x="513" y="637" type="curve"/>
+      <point x="513" y="425"/>
+      <point x="513" y="212"/>
+      <point x="513" y="0" type="curve"/>
+      <point x="542" y="0"/>
+      <point x="570" y="0"/>
+      <point x="599" y="0" type="curve"/>
+      <point x="599" y="237"/>
+      <point x="599" y="473"/>
+      <point x="599" y="710" type="curve"/>
+      <point x="425" y="710"/>
+      <point x="252" y="710"/>
+      <point x="78" y="710" type="curve"/>
+      <point x="78" y="473"/>
+      <point x="78" y="237"/>
+    </contour>
+  </outline>
+</glyph>

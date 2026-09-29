@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="seven" format="2">
+  <advance width="564"/>
+  <unicode hex="0037"/>
+  <anchor x="282" y="761" name="top"/>
+  <anchor x="282" y="0" name="bottom"/>
+  <anchor x="389" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="22" y="706" type="curve"/>
+      <point x="22" y="671"/>
+      <point x="22" y="637"/>
+      <point x="22" y="602" type="curve"/>
+      <point x="159" y="602"/>
+      <point x="296" y="602"/>
+      <point x="434" y="602" type="curve"/>
+      <point x="328" y="401"/>
+      <point x="223" y="201"/>
+      <point x="117" y="0" type="curve"/>
+      <point x="171" y="0"/>
+      <point x="225" y="0"/>
+      <point x="278" y="0" type="curve"/>
+      <point x="368" y="193"/>
+      <point x="457" y="385"/>
+      <point x="547" y="578" type="curve"/>
+      <point x="547" y="621"/>
+      <point x="547" y="663"/>
+      <point x="547" y="706" type="curve"/>
+      <point x="372" y="706"/>
+      <point x="197" y="706"/>
+    </contour>
+  </outline>
+</glyph>

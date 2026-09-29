@@ -1,0 +1,99 @@
+{
+  "status": "PASS",
+  "baseline_source_files_preserved": 4654,
+  "styles": {
+    "Regular": {
+      "glyph_records_unchanged": 1146,
+      "added_glyphs": [
+        "uni1E9E",
+        "uni20B9"
+      ],
+      "sharp_s": {
+        "advance": 670,
+        "B_advance": 650,
+        "stem": [
+          76.0,
+          162.0
+        ],
+        "aperture": 96,
+        "germandbls_aperture": 88
+      },
+      "rupee": {
+        "advance": 574,
+        "bars": [
+          [
+            470.0,
+            525.9
+          ],
+          [
+            654.0,
+            710.0
+          ]
+        ],
+        "euro_bar": [
+          278.0,
+          334.0
+        ]
+      }
+    },
+    "Bold": {
+      "glyph_records_unchanged": 1146,
+      "added_glyphs": [
+        "uni1E9E",
+        "uni20B9"
+      ],
+      "sharp_s": {
+        "advance": 698,
+        "B_advance": 676,
+        "stem": [
+          65.0,
+          209.0
+        ],
+        "aperture": 53,
+        "germandbls_aperture": 44
+      },
+      "rupee": {
+        "advance": 591,
+        "bars": [
+          [
+            442.0,
+            522.0
+          ],
+          [
+            630.0,
+            710.0
+          ]
+        ],
+        "euro_bar": [
+          278.0,
+          358.0
+        ]
+      }
+    },
+    "Italic": {
+      "glyph_records_unchanged": 1166,
+      "added_glyphs": [
+        "uni1E9E",
+        "uni20B9"
+      ],
+      "exact_10_degree_shear": true
+    },
+    "BoldItalic": {
+      "glyph_records_unchanged": 1166,
+      "added_glyphs": [
+        "uni1E9E",
+        "uni20B9"
+      ],
+      "exact_10_degree_shear": true
+    }
+  },
+  "bold_regular_ink": {
+    "uni1E9E": 1.481,
+    "B": 1.433,
+    "germandbls": 1.478,
+    "uni20B9": 1.448,
+    "Euro": 1.427,
+    "yen": 1.491,
+    "sterling": 1.445
+  }
+}

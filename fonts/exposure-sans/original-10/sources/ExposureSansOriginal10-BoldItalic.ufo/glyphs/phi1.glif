@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="phi1" format="2">
+  <advance width="689"/>
+  <unicode hex="03D5"/>
+  <anchor x="440" y="789" name="top"/>
+  <anchor x="301" y="0" name="bottom"/>
+  <outline>
+    <component base="phi"/>
+  </outline>
+</glyph>

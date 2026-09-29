@@ -1,0 +1,355 @@
+{
+  "Regular": {
+    "status": "PASS",
+    "glyphs": 1148,
+    "detached_accent_composites_checked": 573,
+    "integer_points_anchors_advances_component_positions": true,
+    "compatible_weight_endpoints": true,
+    "inherited_05_checks": {
+      "capital_caron_advance_matches_L": true,
+      "upright_l_foot_beyond_stem": 64,
+      "heavy_s_S_pocket_direction_reversals": null
+    },
+    "inherited_06_checks": {
+      "stem_letters_on_n_H_standard": {
+        "n": [
+          68,
+          68
+        ],
+        "H": [
+          76,
+          76
+        ],
+        "i": [
+          62,
+          62
+        ],
+        "dotlessi": [
+          71,
+          71
+        ],
+        "I": [
+          76,
+          76
+        ],
+        "l": [
+          68,
+          50
+        ],
+        "l.ss01": [
+          68,
+          31
+        ],
+        "j": [
+          -41,
+          62
+        ],
+        "ij": [
+          62,
+          62
+        ],
+        "IJ": [
+          75,
+          70
+        ]
+      },
+      "Ldot_matches_L": true
+    },
+    "punctuation_07_checks": {
+      "period": [
+        112,
+        112
+      ],
+      "i": [
+        104,
+        104
+      ],
+      "uni0307": [
+        104,
+        104
+      ],
+      "uni0308": [
+        98,
+        98
+      ],
+      "dotbelowcomb": [
+        98,
+        98
+      ],
+      "comma_head": 112,
+      "paren_waist_end": [
+        86,
+        70
+      ],
+      "A_closing_quote_kerning": true
+    }
+  },
+  "Bold": {
+    "status": "PASS",
+    "glyphs": 1148,
+    "detached_accent_composites_checked": 573,
+    "integer_points_anchors_advances_component_positions": true,
+    "compatible_weight_endpoints": true,
+    "inherited_05_checks": {
+      "capital_caron_advance_matches_L": true,
+      "upright_l_foot_beyond_stem": 64,
+      "heavy_s_S_pocket_direction_reversals": 0
+    },
+    "inherited_06_checks": {
+      "stem_letters_on_n_H_standard": {
+        "n": [
+          61,
+          61
+        ],
+        "H": [
+          68,
+          68
+        ],
+        "i": [
+          58,
+          58
+        ],
+        "dotlessi": [
+          61,
+          61
+        ],
+        "I": [
+          68,
+          68
+        ],
+        "l": [
+          61,
+          47
+        ],
+        "l.ss01": [
+          61,
+          31
+        ],
+        "j": [
+          -40,
+          58
+        ],
+        "ij": [
+          58,
+          58
+        ],
+        "IJ": [
+          69,
+          62
+        ]
+      },
+      "Ldot_matches_L": true,
+      "heavy_master_centred": true,
+      "polytonic_capitals": {
+        "Alphatonos": 860,
+        "uni1F09": 872,
+        "Upsilontonos": 824,
+        "uni1F59": 836
+      }
+    },
+    "punctuation_07_checks": {
+      "period": [
+        158,
+        158
+      ],
+      "i": [
+        150,
+        150
+      ],
+      "uni0307": [
+        150,
+        150
+      ],
+      "uni0308": [
+        138,
+        138
+      ],
+      "dotbelowcomb": [
+        138,
+        138
+      ],
+      "comma_head": 158,
+      "paren_waist_end": [
+        144,
+        116
+      ],
+      "A_closing_quote_kerning": true
+    }
+  },
+  "Italic": {
+    "status": "PASS",
+    "glyphs": 1168,
+    "detached_accent_composites_checked": 577,
+    "integer_points_anchors_advances_component_positions": true,
+    "compatible_weight_endpoints": true,
+    "inherited_05_checks": {
+      "capital_caron_advance_matches_L": true,
+      "upright_l_foot_beyond_stem": null,
+      "heavy_s_S_pocket_direction_reversals": null
+    },
+    "inherited_06_checks": {
+      "stem_letters_on_n_H_standard": {
+        "n": [
+          24,
+          48
+        ],
+        "H": [
+          32,
+          -5
+        ],
+        "i": [
+          27,
+          -17
+        ],
+        "dotlessi": [
+          27,
+          21
+        ],
+        "I": [
+          32,
+          -5
+        ],
+        "l": [
+          42,
+          47
+        ],
+        "l.ss01": [
+          42,
+          47
+        ],
+        "j": [
+          -122,
+          -17
+        ],
+        "ij": [
+          27,
+          -17
+        ],
+        "IJ": [
+          31,
+          -11
+        ]
+      },
+      "Ldot_matches_L": true
+    },
+    "punctuation_07_checks": {
+      "period": [
+        112,
+        112
+      ],
+      "i": [
+        105,
+        104
+      ],
+      "uni0307": [
+        104,
+        104
+      ],
+      "uni0308": [
+        98,
+        98
+      ],
+      "dotbelowcomb": [
+        98,
+        98
+      ],
+      "comma_head": 113,
+      "paren_waist_end": [
+        86,
+        70
+      ],
+      "A_closing_quote_kerning": true
+    }
+  },
+  "Bold Italic": {
+    "status": "PASS",
+    "glyphs": 1168,
+    "detached_accent_composites_checked": 577,
+    "integer_points_anchors_advances_component_positions": true,
+    "compatible_weight_endpoints": true,
+    "inherited_05_checks": {
+      "capital_caron_advance_matches_L": true,
+      "upright_l_foot_beyond_stem": null,
+      "heavy_s_S_pocket_direction_reversals": 0
+    },
+    "inherited_06_checks": {
+      "stem_letters_on_n_H_standard": {
+        "n": [
+          17,
+          40
+        ],
+        "H": [
+          24,
+          -13
+        ],
+        "i": [
+          17,
+          -22
+        ],
+        "dotlessi": [
+          17,
+          11
+        ],
+        "I": [
+          24,
+          -13
+        ],
+        "l": [
+          35,
+          42
+        ],
+        "l.ss01": [
+          35,
+          42
+        ],
+        "j": [
+          -121,
+          -23
+        ],
+        "ij": [
+          17,
+          -23
+        ],
+        "IJ": [
+          25,
+          -19
+        ]
+      },
+      "Ldot_matches_L": true,
+      "polytonic_capitals": {
+        "Alphatonos": 860,
+        "uni1F09": 872,
+        "Upsilontonos": 824,
+        "uni1F59": 836
+      }
+    },
+    "punctuation_07_checks": {
+      "period": [
+        158,
+        158
+      ],
+      "i": [
+        150,
+        150
+      ],
+      "uni0307": [
+        150,
+        150
+      ],
+      "uni0308": [
+        139,
+        138
+      ],
+      "dotbelowcomb": [
+        138,
+        138
+      ],
+      "comma_head": 158,
+      "paren_waist_end": [
+        144,
+        116
+      ],
+      "A_closing_quote_kerning": true
+    }
+  }
+}
