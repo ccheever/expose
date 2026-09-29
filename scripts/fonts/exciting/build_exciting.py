@@ -22,6 +22,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import expand
 import provenance
+import v17_spacing
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -101,6 +102,9 @@ def expand_ufo(
     if config.get("features_v17"):
         import v17_features
         v17_features.apply(ufo_path, glyphs, knobs, config, Path(skeleton_dir).parent / "accents")
+    spacing_report = v17_spacing.apply(ufo_path, config)
+    if spacing_report:
+        print(f"Spacing safety: {len(spacing_report['fixes'])} corrections across {spacing_report['pairs_checked']} pairs")
     print(f"Expanded {len(glyphs)} skeleton glyphs plus space to {ufo_path}")
     return ufo_path, glyphs, knobs, config
 

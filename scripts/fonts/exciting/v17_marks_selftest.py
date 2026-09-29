@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Verify the compiled v17 Latin marks, attachment, stacking and case feature."""
-# @ref fonts/exciting/SPEC.md#12-accent-composition [tests] — actual shaping, zero advances, local forms and dot removal
+# @ref LLP 0164#v17-optical-finish-and-portable-latin — actual shaping, zero advances, local forms and dot removal
 # @ref fonts/exciting/SPEC.md#14-spaces-and-contextual-forms [tests] — explicit capital punctuation preserves the clock
 
 from __future__ import annotations

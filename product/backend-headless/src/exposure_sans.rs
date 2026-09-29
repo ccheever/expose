@@ -114,6 +114,8 @@ pub(crate) struct FontRun<'data> {
 #[derive(Debug, PartialEq)]
 pub(crate) struct PositionedGlyph {
     pub(crate) id: GlyphId,
+    /// Visual cluster ordinal: a base and its combining marks share tracking.
+    pub(crate) cluster: usize,
     pub(crate) x: f32,
     pub(crate) y: f32,
 }
@@ -179,7 +181,13 @@ impl<'data> FontRun<'data> {
         let mut glyphs = Vec::with_capacity(buffer.len());
         let mut pen_x = 0.0;
         let mut pen_y = 0.0;
+        let mut previous_cluster = None;
+        let mut cluster = 0;
         for (info, position) in buffer.glyph_infos().iter().zip(buffer.glyph_positions()) {
+            if previous_cluster.is_some_and(|previous| previous != info.cluster) {
+                cluster += 1;
+            }
+            previous_cluster = Some(info.cluster);
             let mut id = GlyphId(info.glyph_id as u16);
             let mut advance = position.x_advance as f32;
             // Preserve the app's replacement policy after shaping, so a
@@ -190,6 +198,7 @@ impl<'data> FontRun<'data> {
             }
             glyphs.push(PositionedGlyph {
                 id,
+                cluster,
                 x: (pen_x + position.x_offset as f32) * self.scale,
                 // Font coordinates are y-up; canvas coordinates are y-down.
                 y: -(pen_y + position.y_offset as f32) * self.scale,

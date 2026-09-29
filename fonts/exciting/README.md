@@ -19,23 +19,26 @@ where all of it lives.
 - **Evaluation machinery:** [LLP 0160](../../llp/0160-parametric-type-design-and-tournament-evaluation.plan.md)
 - **Skeleton format / expansion semantics:** [SPEC.md](./SPEC.md)
 
-Current build: **v16** (2026-09-29), **Exciting Black**, `Version 0.160`.
-From the 2026-09-29 whole-font review, with Exposure Sans Original 08 as the
-partner: the whole design is scaled so its caps land on Original 08's 710;
-`f j k K J A t` lose their hidden body slack and gain missing kerning
-families; one punctuation dot, a baseline text colon with the clock colon
-chosen by context between figures, hanging `¡ ¿`, one dash, maths and fence
-system; `%`, `© ® ° #`, `e a B 8` at display weight; `M Q Æ & 3 Z 4 7 J j t W`
-repaired; Latin Extended-A and `· ‹ › ‚ „ ±` plus four spaces
-(332 characters, 3,922 kerning pairs). The 17px floor is 17
-logical pixels and its counter gate admits on the shipping vertical fit.
-[Interactive review](./handoff/review-v16.html) ·
-[TTF](./handoff/Exciting-Black-v16.ttf) ·
-[alert, clock and recovery with Original 08](./handoff/review-context-v16.png) ·
-[size ladder](./handoff/review-specimen-v16.png) ·
-[decisions](./decisions.md#v16-spacing-punctuation-colour-and-coverage--2026-09-29).
-Previous: [v15](./handoff/counter-review-v15.html) (`Exciting-Regular-v15.ttf`),
-preserved alongside.
+Current build: **v17** (2026-09-29), **Exciting Black**, `Version 0.170`.
+The original Exciting has continuous lowercase shoulders, refined apertures
+and joins, clearer accents and local forms, and an oblique, flowing section
+sign. A shorter j hook and a measured clearance pass protect difficult pairs
+through the full display tracking allowance. OpenType `case`, `mark`, `mkmk`,
+GDEF and dot removal make the Latin accents portable beyond precomposed text.
+The frozen proportions, Black weight, 710 cap alignment with Exposure Sans
+Original 08, and tabular clocks remain intact.
+
+[**Compare v16 and v17**](./handoff/review-v17.html) ·
+[v17 TTF](./handoff/Exciting-Black-v17.ttf) ·
+[WOFF2](./handoff/Exciting-Black-v17.woff2) ·
+[editable sources](./handoff/Exciting-v17-sources.zip) ·
+[rebuild and usage](./handoff/REBUILD-v17.md) ·
+[native context](./handoff/review-context-v17.png).
+
+**Preserved:** [v16 binary](./handoff/Exciting-Black-v16.ttf),
+[complete v16 source snapshot](./handoff/Exciting-v16-sources.zip),
+[hash manifest](./handoff/preserved-v16.json), and
+[v16 comparison](./handoff/review-v16.html). Earlier versioned fonts remain.
 
 ## Alternate concept
 
@@ -48,7 +51,7 @@ replace Exciting or reuse its skeletons.
 
 ```
 skeletons/        stroke skeletons — the authored source (original drawing)
-accents/          seven shared original mark skeletons for Latin composition
+accents/          original marks and versioned optical variants
 config/           build-config.json: knobs, ranges, ladder, inventory, spacing
 candidates/       knob-override specs for tournament candidates
 build/            generated UFO + binaries (gitignored)
@@ -61,8 +64,10 @@ handoff/          Stage 2 designer package, assembled when Stage 1 is done
 Current regression checks (from the repo root):
 
 ```sh
-.venv/fonts/bin/python -B scripts/fonts/exciting/v16_selftest.py --font fonts/exciting/handoff/Exciting-Black-v16.ttf
-.venv/fonts/bin/python -B scripts/fonts/exciting/gates.py --font fonts/exciting/handoff/Exciting-Black-v16.ttf --stages stage_control,stage_core,stage_caps,stage_digits,stage_punct,stage_accents,stage_extended,stage_v16_punct,stage_v16_forms,stage_latin_ext --counter-fit vertical
+.venv/fonts/bin/python -B scripts/fonts/exciting/v17_selftest.py --font fonts/exciting/handoff/Exciting-Black-v17.ttf
+.venv/fonts/bin/python -B scripts/fonts/exciting/v17_marks_selftest.py --font fonts/exciting/handoff/Exciting-Black-v17.ttf
+.venv/fonts/bin/python -B scripts/fonts/exciting/v17_package_selftest.py --rebuild
+.venv/fonts/bin/python -B scripts/fonts/exciting/gates.py --font fonts/exciting/handoff/Exciting-Black-v17.ttf --stages stage_control,stage_core,stage_caps,stage_digits,stage_punct,stage_accents,stage_extended,stage_v16_punct,stage_v16_forms,stage_latin_ext --counter-fit vertical
 .venv/fonts/bin/python -B scripts/fonts/exciting/counter_refinement_selftest.py --font fonts/exciting/handoff/Exciting-Regular-v15.ttf
 .venv/fonts/bin/python -B scripts/fonts/exciting/stacked_counter_selftest.py --font fonts/exciting/handoff/Exciting-Regular-v15.ttf
 ```
@@ -80,7 +85,11 @@ rule the app will use at Exciting's use sites.
 
 ## Hard limits
 
-- Size floor **17px**. Below that Exciting is not rendered, not tested, and
-  its use is a design-system lint error.
+- Size floor **17 logical pixels**. `RuntimeFont::display_or_fallback` chooses
+  Exposure Sans below the floor or for incomplete shaped-string coverage.
+  Callers must use this selection at display use sites; the app still embeds
+  Exposure Sans.
+- Combining stacks require line height for the actual ink; the normal metrics
+  enclose encoded glyphs, not arbitrarily tall stacks.
 - Use sites are the rationed list in LLP 0159. Not general headings, not list
   titles, not anything that appears more than a few times per session.

@@ -764,3 +764,36 @@ compositions, fitted counters), the full gates, and reproducible rebuilds.
 [3x](handoff/review-context-3x-v16.png) ·
 [full specimen](handoff/review-grid-v16.png) ·
 [gate report](handoff/gates-full-v16.json).
+
+
+## V17 optical finish and portable Latin — 2026-09-29
+
+The owner requested the whole-font review's changes as a new version, with
+v16 preserved. V17 keeps all frozen knobs, cap 710/x-height 576, weight 900,
+and clock figures. Its local changes replace n/m/h/r's clipped shoulders,
+open a/e/æ/œ, balance S/s, smooth g and K/k/R/G joins, and refine f/t/&/@.
+The section sign is rebuilt around an oblique central eye with tangent tail
+joins. `$` and `ħ` now inherit S and h. Inspected M/W/w/X/x stay as drawn.
+
+The j hook is shortened 0.035 design em at its free end while its stem and
+advance stay fixed. Authored kerning is retained; a geometric clearance pass
+adds only the positive correction necessary to reserve 50 units for the worst
+pairs, including generated case forms. Thirty units are the maximum tracking
+allowance. The compiled-font threshold is 48 native / 18 tracked units to
+allow quadratic rounding. Arbitrary positioned mark stacks are outside this
+advancing-pair guarantee and receive separate shaping and visual tests.
+
+New versioned circumflex/caron skeletons have open notches; breves use a
+curved cup. Optical mark placement handles narrow bases, capitals and tall
+ascenders. Fourteen combining codepoints plus mark variants, GDEF, `mark`,
+`mkmk`, dot removal and explicit `case` make this work outside precomposed
+Latin. Ordinary line metrics enclose encoded outlines; extra stacks require
+extra height. Tracking follows clusters. Whole-string font selection checks
+shaped coverage and the 17 logical pixel floor.
+
+[Comparison](handoff/review-v17.html) · [native drawing proof](handoff/review-comparison-v17.png) ·
+[gates](handoff/gates-full-v17.json) · [validation](handoff/validation-v17.json) ·
+[rebuild instructions](handoff/REBUILD-v17.md).
+V16's font and complete sources are preserved with SHA-256 manifests.
+The frozen tournament decisions remain; designer handoff, owner preference,
+physical-device review and native-language review are not claimed by this pass.

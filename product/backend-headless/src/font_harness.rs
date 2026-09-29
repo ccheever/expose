@@ -95,6 +95,30 @@ impl<'data> RuntimeFont<'data> {
         self.fit = fit;
     }
 
+    /// Test coverage after shaping, so canonically decomposed text can compose.
+    pub fn covers_text(&self, text: &str) -> bool {
+        FontRun::new(&self.face, 17.0)
+            .shape_harness(text)
+            .glyphs
+            .iter()
+            .all(|glyph| glyph.id.0 != 0)
+    }
+
+    /// Select the entire display string, with the size floor in logical pixels.
+    // @ref LLP 0164#v17-optical-finish-and-portable-latin — incomplete coverage falls back as one string
+    pub fn display_or_fallback<'a>(
+        &'a self,
+        fallback: &'a Self,
+        text: &str,
+        logical_size_px: f32,
+    ) -> &'a Self {
+        if logical_size_px.is_finite() && logical_size_px >= 17.0 && self.covers_text(text) {
+            self
+        } else {
+            fallback
+        }
+    }
+
     /// Select a variable-font axis for both shaping and rasterization.
     /// Values outside the font's range clamp according to the font table.
     pub fn set_variation(&mut self, tag: [u8; 4], value: f32) -> Result<(), HarnessError> {
@@ -122,8 +146,8 @@ impl<'data> RuntimeFont<'data> {
         self.rasterize_text_tracked(text, size_px, padding_px, 0.0)
     }
 
-    /// `rasterize_text` with letter tracking: each glyph after the first is
-    /// shifted by its index times `tracking_em * size_px`.
+    /// `rasterize_text` with tracking between shaped clusters. Combining marks
+    /// move with their base, including when the sequence cannot precompose.
     pub fn rasterize_text_tracked(
         &self,
         text: &str,
@@ -255,13 +279,12 @@ impl<'data> RuntimeFont<'data> {
         let mut max_y = nominal_bottom
             .max(0)
             .saturating_add(origin.y_px.ceil() as i32);
-        // Tracking shifts glyph i by i * tracking_px, so the run advance
-        // grows by (n - 1) * tracking_px; a negative result clamps to zero.
-        let tracked_gaps = shaped.glyphs.len().saturating_sub(1) as f32;
+        // @ref LLP 0164#v17-optical-finish-and-portable-latin — marks never acquire independent tracking
+        let tracked_gaps = shaped.glyphs.last().map_or(0, |glyph| glyph.cluster) as f32;
         let tracked_advance = (shaped.advance + tracked_gaps * tracking_px).max(0.0);
 
-        for (index, positioned) in shaped.glyphs.into_iter().enumerate() {
-            let shifted_x = positioned.x + index as f32 * tracking_px + origin.x_px;
+        for positioned in shaped.glyphs {
+            let shifted_x = positioned.x + positioned.cluster as f32 * tracking_px + origin.x_px;
             let glyph = run.rasterize_glyph_at(
                 positioned.id,
                 shifted_x,
@@ -318,7 +341,8 @@ pub fn display_tracking_em(logical_size_px: f32) -> f32 {
     if !logical_size_px.is_finite() || logical_size_px <= 0.0 {
         return 0.0;
     }
-    let position = ((logical_size_px - RAMP_START_PX) / (RAMP_END_PX - RAMP_START_PX)).clamp(0.0, 1.0);
+    let position =
+        ((logical_size_px - RAMP_START_PX) / (RAMP_END_PX - RAMP_START_PX)).clamp(0.0, 1.0);
     position * DISPLAY_TRACKING_EM
 }
 
@@ -444,6 +468,73 @@ mod tests {
                 .unwrap(),
             font.render_rgb("HO", 20.0, 8, Polarity::Dark).unwrap()
         );
+    }
+
+    #[test]
+    fn tracking_preserves_an_uncomposed_mark_cluster() {
+        let font =
+            RuntimeFont::from_bytes(include_bytes!("../fonts/ExposureSansVariable.ttf")).unwrap();
+        let text = "X\u{0301}";
+        let shaped = FontRun::new(&font.face, 64.0).shape_harness(text);
+        assert_eq!(
+            shaped.glyphs.len(),
+            2,
+            "fixture must retain a separate mark"
+        );
+        assert!(shaped.glyphs.iter().all(|glyph| glyph.cluster == 0));
+        let plain = font.rasterize_text(text, 64.0, 8).unwrap();
+        for tracking in [-0.03, 0.1] {
+            assert_eq!(
+                font.rasterize_text_tracked(text, 64.0, 8, tracking)
+                    .unwrap(),
+                plain
+            );
+        }
+        assert_eq!(
+            font.rasterize_text_tracked("école", 64.0, 8, -0.03)
+                .unwrap(),
+            font.rasterize_text_tracked("e\u{0301}cole", 64.0, 8, -0.03)
+                .unwrap(),
+        );
+    }
+
+    #[test]
+    fn exciting_v17_tracks_attached_mark_stacks_as_one_cluster() {
+        let font = RuntimeFont::from_bytes(include_bytes!(
+            "../../../fonts/exciting/handoff/Exciting-Black-v17.ttf"
+        ))
+        .unwrap();
+        let text = "X\u{0301}\u{0304}";
+        assert!(font.covers_text(text));
+        let shaped = FontRun::new(&font.face, 64.0).shape_harness(text);
+        assert_eq!(shaped.glyphs.len(), 3);
+        assert!(shaped.glyphs.iter().all(|glyph| glyph.cluster == 0));
+        assert_eq!(
+            font.rasterize_text(text, 64.0, 8).unwrap(),
+            font.rasterize_text_tracked(text, 64.0, 8, -0.03).unwrap()
+        );
+    }
+
+    #[test]
+    fn display_selection_checks_shaped_whole_string_and_logical_size() {
+        let display = RuntimeFont::from_bytes(include_bytes!(
+            "../../../fonts/exciting/handoff/Exciting-Black-v16.ttf"
+        ))
+        .unwrap();
+        let fallback =
+            RuntimeFont::from_bytes(include_bytes!("../fonts/ExposureSansVariable.ttf")).unwrap();
+        assert!(display.covers_text("Expose\u{0301}"));
+        assert!(!display.covers_text("Chào mừng"));
+        assert!(std::ptr::eq(
+            display.display_or_fallback(&fallback, "Exposé", 17.0),
+            &display
+        ));
+        for (text, size) in [("Chào mừng", 32.0), ("Exposé", 16.99), ("Exposé", f32::NAN)] {
+            assert!(std::ptr::eq(
+                display.display_or_fallback(&fallback, text, size),
+                &fallback
+            ));
+        }
     }
 
     #[test]

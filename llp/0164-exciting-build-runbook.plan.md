@@ -592,6 +592,84 @@ The second is the costume check and is the one to watch. If candidates keep
 winning it by getting *less* Chicago-like, that is real information about the
 brief, and it should go back to LLP 0159 rather than being optimized around.
 
+## V17 optical finish and portable Latin
+
+**Owner-requested revision, 2026-09-29.** The owner asked for the complete
+whole-font review to be implemented as a new version while preserving the
+original. This is original Exciting v17 / **0.170**; Lilt remains separate.
+The frozen knobs and 710/576 cap/x heights remain. This records the requested
+revision without changing this plan's Draft status or asserting designer
+handoff, owner visual acceptance, or physical-device sign-off.
+
+### Drawing
+
+`n m h r` use continuous local cubic shoulders without the raise-and-clip
+ledge. The m has a natural valley and relieved inner joins. The a hood opens,
+e's exit slopes slightly outward, and æ/œ follow those apertures. S/s gain
+optical asymmetry; g's descender, K/k/R/G joins and f/t crossbars get local
+weight corrections. & opens its upper counter and crossing; @ has a clearer
+exit; § has a new oblique eye with flowing tails. `$` inherits S and `ħ`
+inherits h, so these drawings cannot drift when their bases change.
+M/W/w/X/x and the clock figures were inspected and retained. Q keeps its
+characteristic tail; spacing supplies the clearance it needs before j.
+
+### Accents, shaping and spacing
+
+Versioned accent skeletons open circumflex/caron notches and curve the breve.
+Narrow, capital and ascender placements preserve visible notches and clear
+bases. Side carons, Latvian/ Romanian comma forms and attached hooks remain
+language-specific. Fourteen combining codepoints and optical mark forms add
+GDEF, `mark`, `mkmk` and dot removal, with DFLT and Latin feature registration.
+The explicit `case` feature handles spaced capital punctuation while default
+`calt` retains centered clock colons and contextual dashes. NFC and NFD must
+shape identically for every supported canonical composition.
+
+V17 shortens j's overhanging foot without moving its stem or advance. After
+feature generation, `v17_spacing.py` measures every pair of advancing forms,
+including contextual alternates, at 1-unit scan intervals. Authored optical
+kerning stays the starting point. A positive correction reserves 50 units
+where needed: 30 for maximum negative tracking, 20 left over. The exported
+quadratic font must retain at least 48/18 units before/after tracking. This
+is a facing-ink check, not a rectangular bounding-box spacing rule. Marks
+are zero advance and are checked by their attachment tests and proofs;
+unbounded arbitrary stacks are outside the pair-clearance guarantee.
+
+Tracking now follows shaped clusters so a combining accent cannot be pulled
+away from its base. The runtime font harness exposes whole-string selection
+with a 17 **logical** pixel floor and actual shaped coverage. Callers use
+Exposure Sans below the floor or for unsupported strings. This change does
+not register Exciting as the product's global text font.
+
+Normal line metrics enclose all encoded glyphs and case forms. `mkmk` can
+create taller stacks; callers reserve actual ink height or explicit additional
+line spacing. Enlarging every line to accommodate unbounded stacks is neither
+possible nor desirable.
+
+### Release evidence and preservation
+
+The compiled-font `v17_selftest.py` checks the v16 binary hash, retained
+coverage, line bounds, all advancing pairs, all 1,440 clock times, canonical
+normalization and counter floors. The feature selftest checks localized marks,
+dot removal, stack positioning, case and kerning across marks. Full gates
+include provenance, contour integrity, coverage, stem consistency, counter
+survival, tabular stability and FontBakery. Renderer tests cover cluster
+tracking and whole-string/floor selection. A repeat build checks the TTF and
+UFO against the packaged sources.
+
+[Interactive comparison](../fonts/exciting/handoff/review-v17.html) embeds
+v16, v17 and Exposure Sans Original 08. Native proofs show both polarities,
+17–96px, 1×/3× contexts and mark stacks; the FreeType atlas covers every
+glyph, including generated alternates. Both versions use the same partner
+face and settings; recovery uses one primary action in Exciting.
+
+`Exciting-Black-v17.ttf` and `.woff2` are versioned deliverables. The canonical
+TTF/UFO match v17. `Exciting-v16-sources.zip` preserves the exact pre-edit
+source tree and original binary with hashes; `Exciting-v17-sources.zip`
+contains the new editable sources, UFO, binaries and pinned toolchain.
+[Rebuild and usage](../fonts/exciting/handoff/REBUILD-v17.md) explain the
+family names, floor, fallback and extra height for stacked marks. Human
+preference, native-language and physical-device review remain open.
+
 ## Part 6 — Stage 2: designer handoff
 
 ### When

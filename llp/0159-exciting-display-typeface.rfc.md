@@ -287,6 +287,26 @@ the binary is `fonts/exciting/handoff/Exciting-Black-v16.ttf`, beside the
 preserved v15. The designer checkpoint, the bitmap strike, capital-height
 accent variants and hinting remain open.
 
+## Exciting v17
+
+**Owner-requested revision, 2026-09-29.** After reviewing original Exciting
+again as words, individual glyphs and a partner to Exposure Sans Original 08,
+the owner requested all proposed refinements in a new preserved version.
+V17 / **0.170** refines shoulders, apertures, local joins, symbols and accent
+construction while keeping the frozen heavy, compact proportions and tabular
+clock figures. It adds explicit capital punctuation, zero-advance combining
+marks, dot removal and mark stacking. The j foot and measured pair corrections
+leave clearance after the full −0.03em display tracking allowance.
+
+The [comparison](../fonts/exciting/handoff/review-v17.html) pairs both versions
+with Original 08; supporting copy and secondary actions use the quiet partner.
+The 17 logical pixel floor, whole-string fallback and rationed use-site list
+still govern. The source packages preserve both versions independently.
+See [the build record](./0164-exciting-build-runbook.plan.md#v17-optical-finish-and-portable-latin)
+for exact construction and gates. This owner-directed refinement is not a
+claim that the formal designer handoff or physical/native-language review has
+occurred. The RFC retains its Draft status.
+
 ## Alternate concept: Exciting Lilt
 
 **Owner-directed study, 2026-09-14.** The owner asked for a new font from scratch

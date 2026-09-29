@@ -416,10 +416,8 @@ base's body declares `"pad": [left, right]` in em: the base drawing shifts
 right by the left pad and each `W` in it becomes the base's own width inside
 the widened body, so the base outline is unchanged at any width knob, and
 spacing edges default to the base body, so the letter keeps its base's
-advance with the bar or slash hanging into the sidebearings. `ħ` is the one
-exception: `h`'s arch clip would notch its bar, so `hbar.json` repeats `h`
-with the clip held to the shoulder's own overshoot and must follow `h`
-edits by hand. `ı ſ Þ ð ª º § ¶` are drawn outright (`ð` keeps a slightly
+advance with the bar or slash hanging into the sidebearings. V17 removes h's shoulder clip, so `ħ` now uses `extends: h` with its
+bar and left pad; the arch follows h automatically. `ı ſ Þ ð ª º § ¶` are drawn outright (`ð` keeps a slightly
 low bowl so its leaning ascender and crossbar fit under the short
 ascender). Barred letters use lighter additions (0.58–0.72·BAR). Letters
 without a canonical decomposition take their base's pairs through
@@ -445,7 +443,7 @@ top-clipping polygon stops at the shared upright: allowing it to extend
 across `e` would shave that bowl's overshoot. Both `æ` and `œ` carry the
 same enlarged inner radii as the standalone `e`. Their authored skeletons
 contain that geometry explicitly; subsequent `e` edits must update all
-three. Likewise `$` carries the revised `S` sweep explicitly.
+three. V17 changes `$` to `extends: S`, so its curve follows S automatically.
 
 `optical_selftest.py` pins v14's eleven-outline scope against v13, all
 advances and kerning, 54 NFC/NFD accent pairs, independent subsets,
@@ -495,3 +493,41 @@ lacks are skipped, and class members are filtered to present glyphs. V16
 substitutes `colon.clock` between figures and `hyphen/endash/emdash.case`
 between capitals or figures. The default colon is a text colon on the
 baseline; the clock colon is centred on the caps.
+
+
+## 15. V17 optical finish and portable Latin
+
+`features_v17` selects the new accent construction and the post-expansion
+`v17_features.apply` stage. It adds 14 encoded, zero-advance combining marks,
+optical mark variants, dot removal, mark-to-base and mark-to-mark anchors,
+GDEF classes, and explicit `case` punctuation. Default `calt` clock and dash
+substitutions remain. Both DFLT and Latin scripts register the positioning
+features, including kerning. Canonical NFC/NFD forms shape identically.
+The original accent files remain for historical builds; v17 files have a
+version suffix. Above marks adapt to narrow bases, capitals and ascenders.
+Localized side carons, Latvian marks, Romanian commas, cedillas and ogoneks
+keep their distinct constructions. Encoded outlines fit the ordinary line
+metrics; unusual below-descender combinations and arbitrary mark stacks require extra layout height.
+
+`spacing_safety` runs after feature generation, so generated advancing forms
+participate. Facing ink is sampled every unit with short curve chords. The
+pass retains authored kerning and adds positive corrections only where the
+native gap is less than 50 units. This reserves 30 units for maximum display
+tracking and leaves 20 units of clearance before quadratic conversion.
+The compiled-font check reads real GPOS adjustments and requires at least
+48 units before tracking (18 after), allowing only conversion rounding.
+Zero-advance marks are positioned by anchors and excluded from this
+advancing-pair test. Clock-to-clock pairs are protected and fail the build
+if they would need a correction. Standalone or stacked marks are not a claim
+of collision-free spacing for every arbitrary sequence.
+
+The renderer applies tracking between shaped clusters, not individual glyphs.
+`RuntimeFont::display_or_fallback` tests the shaped whole string and the logical
+17px floor. The self-contained comparison uses the same floor and conservative
+NFC coverage selection. The product's global embedded text font is unchanged.
+
+The v17 source package records all authored skeletons and accents, generated
+UFO, scripts, frozen config, binary and toolchain pins. V16's complete source
+package and binary hash are preserved independently. See
+[rebuild instructions](handoff/REBUILD-v17.md) and
+[LLP 0164](../../llp/0164-exciting-build-runbook.plan.md#v17-optical-finish-and-portable-latin).

@@ -3,10 +3,10 @@
   <advance width="410"/>
   <outline>
     <contour>
-      <point x="59" y="404" type="line"/>
-      <point x="352" y="404" type="line"/>
-      <point x="352" y="278" type="line"/>
-      <point x="59" y="278" type="line"/>
+      <point x="59" y="418" type="line"/>
+      <point x="352" y="418" type="line"/>
+      <point x="352" y="292" type="line"/>
+      <point x="59" y="292" type="line"/>
     </contour>
   </outline>
 </glyph>

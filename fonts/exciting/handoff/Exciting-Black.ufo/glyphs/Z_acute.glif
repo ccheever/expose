@@ -17,8 +17,8 @@
     </contour>
     <contour>
       <point x="159" y="760" type="line"/>
-      <point x="305" y="921" type="line"/>
-      <point x="486" y="921" type="line"/>
+      <point x="305" y="905" type="line"/>
+      <point x="486" y="905" type="line"/>
       <point x="340" y="760" type="line"/>
     </contour>
   </outline>

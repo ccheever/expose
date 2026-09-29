@@ -278,12 +278,20 @@
     <string>bar.glif</string>
     <key>braceleft</key>
     <string>braceleft.glif</string>
+    <key>braceleft.case</key>
+    <string>braceleft.case.glif</string>
     <key>braceright</key>
     <string>braceright.glif</string>
+    <key>braceright.case</key>
+    <string>braceright.case.glif</string>
     <key>bracketleft</key>
     <string>bracketleft.glif</string>
+    <key>bracketleft.case</key>
+    <string>bracketleft.case.glif</string>
     <key>bracketright</key>
     <string>bracketright.glif</string>
+    <key>bracketright.case</key>
+    <string>bracketright.case.glif</string>
     <key>bullet</key>
     <string>bullet.glif</string>
     <key>c</key>
@@ -302,6 +310,8 @@
     <string>cent.glif</string>
     <key>colon</key>
     <string>colon.glif</string>
+    <key>colon.case</key>
+    <string>colon.case.glif</string>
     <key>colon.clock</key>
     <string>colon.clock.glif</string>
     <key>comma</key>
@@ -386,12 +396,20 @@
     <string>greater.glif</string>
     <key>guillemotleft</key>
     <string>guillemotleft.glif</string>
+    <key>guillemotleft.case</key>
+    <string>guillemotleft.case.glif</string>
     <key>guillemotright</key>
     <string>guillemotright.glif</string>
+    <key>guillemotright.case</key>
+    <string>guillemotright.case.glif</string>
     <key>guilsinglleft</key>
     <string>guilsinglleft.glif</string>
+    <key>guilsinglleft.case</key>
+    <string>guilsinglleft.case.glif</string>
     <key>guilsinglright</key>
     <string>guilsinglright.glif</string>
+    <key>guilsinglright.case</key>
+    <string>guilsinglright.case.glif</string>
     <key>h</key>
     <string>h.glif</string>
     <key>hbar</key>
@@ -404,6 +422,8 @@
     <string>hyphen.case.glif</string>
     <key>i</key>
     <string>i.glif</string>
+    <key>i.nodot</key>
+    <string>i.nodot.glif</string>
     <key>iacute</key>
     <string>iacute.glif</string>
     <key>ibreve</key>
@@ -420,10 +440,14 @@
     <string>imacron.glif</string>
     <key>iogonek</key>
     <string>iogonek.glif</string>
+    <key>iogonek.nodot</key>
+    <string>iogonek.nodot.glif</string>
     <key>itilde</key>
     <string>itilde.glif</string>
     <key>j</key>
     <string>j.glif</string>
+    <key>j.nodot</key>
+    <string>j.nodot.glif</string>
     <key>jcircumflex</key>
     <string>jcircumflex.glif</string>
     <key>k</key>
@@ -500,8 +524,12 @@
     <string>paragraph.glif</string>
     <key>parenleft</key>
     <string>parenleft.glif</string>
+    <key>parenleft.case</key>
+    <string>parenleft.case.glif</string>
     <key>parenright</key>
     <string>parenright.glif</string>
+    <key>parenright.case</key>
+    <string>parenright.case.glif</string>
     <key>percent</key>
     <string>percent.glif</string>
     <key>period</key>
@@ -632,6 +660,128 @@
     <string>uni021A_.glif</string>
     <key>uni021B</key>
     <string>uni021B_.glif</string>
+    <key>uni0300</key>
+    <string>uni0300.glif</string>
+    <key>uni0300.cap</key>
+    <string>uni0300.cap.glif</string>
+    <key>uni0300.narrow</key>
+    <string>uni0300.narrow.glif</string>
+    <key>uni0300.narrow.tall</key>
+    <string>uni0300.narrow.tall.glif</string>
+    <key>uni0300.tall</key>
+    <string>uni0300.tall.glif</string>
+    <key>uni0301</key>
+    <string>uni0301.glif</string>
+    <key>uni0301.cap</key>
+    <string>uni0301.cap.glif</string>
+    <key>uni0301.narrow</key>
+    <string>uni0301.narrow.glif</string>
+    <key>uni0301.narrow.tall</key>
+    <string>uni0301.narrow.tall.glif</string>
+    <key>uni0301.tall</key>
+    <string>uni0301.tall.glif</string>
+    <key>uni0302</key>
+    <string>uni0302.glif</string>
+    <key>uni0302.cap</key>
+    <string>uni0302.cap.glif</string>
+    <key>uni0302.narrow</key>
+    <string>uni0302.narrow.glif</string>
+    <key>uni0302.narrow.tall</key>
+    <string>uni0302.narrow.tall.glif</string>
+    <key>uni0302.tall</key>
+    <string>uni0302.tall.glif</string>
+    <key>uni0303</key>
+    <string>uni0303.glif</string>
+    <key>uni0303.cap</key>
+    <string>uni0303.cap.glif</string>
+    <key>uni0303.narrow</key>
+    <string>uni0303.narrow.glif</string>
+    <key>uni0303.narrow.tall</key>
+    <string>uni0303.narrow.tall.glif</string>
+    <key>uni0303.tall</key>
+    <string>uni0303.tall.glif</string>
+    <key>uni0304</key>
+    <string>uni0304.glif</string>
+    <key>uni0304.cap</key>
+    <string>uni0304.cap.glif</string>
+    <key>uni0304.narrow</key>
+    <string>uni0304.narrow.glif</string>
+    <key>uni0304.narrow.tall</key>
+    <string>uni0304.narrow.tall.glif</string>
+    <key>uni0304.tall</key>
+    <string>uni0304.tall.glif</string>
+    <key>uni0306</key>
+    <string>uni0306.glif</string>
+    <key>uni0306.cap</key>
+    <string>uni0306.cap.glif</string>
+    <key>uni0306.narrow</key>
+    <string>uni0306.narrow.glif</string>
+    <key>uni0306.narrow.tall</key>
+    <string>uni0306.narrow.tall.glif</string>
+    <key>uni0306.tall</key>
+    <string>uni0306.tall.glif</string>
+    <key>uni0307</key>
+    <string>uni0307.glif</string>
+    <key>uni0307.cap</key>
+    <string>uni0307.cap.glif</string>
+    <key>uni0307.narrow</key>
+    <string>uni0307.narrow.glif</string>
+    <key>uni0307.narrow.tall</key>
+    <string>uni0307.narrow.tall.glif</string>
+    <key>uni0307.tall</key>
+    <string>uni0307.tall.glif</string>
+    <key>uni0308</key>
+    <string>uni0308.glif</string>
+    <key>uni0308.cap</key>
+    <string>uni0308.cap.glif</string>
+    <key>uni0308.narrow</key>
+    <string>uni0308.narrow.glif</string>
+    <key>uni0308.narrow.tall</key>
+    <string>uni0308.narrow.tall.glif</string>
+    <key>uni0308.tall</key>
+    <string>uni0308.tall.glif</string>
+    <key>uni030A</key>
+    <string>uni030A_.glif</string>
+    <key>uni030A.cap</key>
+    <string>uni030A_.cap.glif</string>
+    <key>uni030A.narrow</key>
+    <string>uni030A_.narrow.glif</string>
+    <key>uni030A.narrow.tall</key>
+    <string>uni030A_.narrow.tall.glif</string>
+    <key>uni030A.tall</key>
+    <string>uni030A_.tall.glif</string>
+    <key>uni030B</key>
+    <string>uni030B_.glif</string>
+    <key>uni030B.cap</key>
+    <string>uni030B_.cap.glif</string>
+    <key>uni030B.narrow</key>
+    <string>uni030B_.narrow.glif</string>
+    <key>uni030B.narrow.tall</key>
+    <string>uni030B_.narrow.tall.glif</string>
+    <key>uni030B.tall</key>
+    <string>uni030B_.tall.glif</string>
+    <key>uni030C</key>
+    <string>uni030C_.glif</string>
+    <key>uni030C.cap</key>
+    <string>uni030C_.cap.glif</string>
+    <key>uni030C.narrow</key>
+    <string>uni030C_.narrow.glif</string>
+    <key>uni030C.narrow.tall</key>
+    <string>uni030C_.narrow.tall.glif</string>
+    <key>uni030C.side</key>
+    <string>uni030C_.side.glif</string>
+    <key>uni030C.side.t</key>
+    <string>uni030C_.side.t.glif</string>
+    <key>uni030C.tall</key>
+    <string>uni030C_.tall.glif</string>
+    <key>uni0326</key>
+    <string>uni0326.glif</string>
+    <key>uni0327</key>
+    <string>uni0327.glif</string>
+    <key>uni0327.turned</key>
+    <string>uni0327.turned.glif</string>
+    <key>uni0328</key>
+    <string>uni0328.glif</string>
     <key>uni2007</key>
     <string>uni2007.glif</string>
     <key>uni2009</key>

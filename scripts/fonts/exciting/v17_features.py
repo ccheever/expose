@@ -3,7 +3,7 @@
 The drawings come only from Exciting's authored mark skeletons. This does not
 extend the face's script claim: attachments are provided on its Latin letters.
 """
-# @ref fonts/exciting/SPEC.md#12-accent-composition — shared original marks, Latin attachment and dot replacement
+# @ref LLP 0164#v17-optical-finish-and-portable-latin — shared original marks, Latin attachment and dot replacement
 # @ref fonts/exciting/SPEC.md#14-spaces-and-contextual-forms — case is explicit; the default clock remains contextual
 
 from __future__ import annotations

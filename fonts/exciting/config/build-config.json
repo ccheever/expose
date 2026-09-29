@@ -1,6 +1,6 @@
 {
   "family": "Exciting",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "knobs": {
     "stroke_width": {
       "default": 0.17,
@@ -1243,7 +1243,7 @@
     ]
   },
   "style": "Black",
-  "font_revision": 0.16,
+  "font_revision": 0.17,
   "em_scale": {
     "cap_height_target": 0.71,
     "note": "v16 anchors Exciting to its partner, Exposure Sans Original 08 (cap height 710/1000), by scaling the whole frozen design uniformly at the unit boundary; every proportion is kept."
@@ -1338,5 +1338,11 @@
     "napostrophe": "n",
     "IJ": "I",
     "ij": "i"
+  },
+  "features_v17": true,
+  "spacing_safety": {
+    "minimum_units": 50,
+    "maximum_tracking_em": -0.03,
+    "scan_step_units": 1
   }
 }

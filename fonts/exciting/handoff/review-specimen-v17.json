@@ -1,0 +1,257 @@
+{
+  "out": "review-specimen-v17.png",
+  "rows": [
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 17,
+      "polarity": "dark",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v16 - 17px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 17,
+      "polarity": "dark",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v17 - 17px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 20,
+      "polarity": "dark",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v16 - 20px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 20,
+      "polarity": "dark",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v17 - 20px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 24,
+      "polarity": "dark",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v16 - 24px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 24,
+      "polarity": "dark",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v17 - 24px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 32,
+      "polarity": "dark",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v16 - 32px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 32,
+      "polarity": "dark",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v17 - 32px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 48,
+      "polarity": "dark",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v16 - 48px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 48,
+      "polarity": "dark",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v17 - 48px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v16 - 64px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v17 - 64px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 96,
+      "polarity": "dark",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v16 - 96px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 96,
+      "polarity": "dark",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v17 - 96px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 17,
+      "polarity": "light",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v16 - 17px - light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 17,
+      "polarity": "light",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v17 - 17px - light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 20,
+      "polarity": "light",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v16 - 20px - light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 20,
+      "polarity": "light",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v17 - 20px - light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 24,
+      "polarity": "light",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v16 - 24px - light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 24,
+      "polarity": "light",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v17 - 24px - light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 32,
+      "polarity": "light",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v16 - 32px - light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 32,
+      "polarity": "light",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v17 - 32px - light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 48,
+      "polarity": "light",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v16 - 48px - light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 48,
+      "polarity": "light",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v17 - 48px - light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 64,
+      "polarity": "light",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v16 - 64px - light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 64,
+      "polarity": "light",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v17 - 64px - light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v16.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 96,
+      "polarity": "light",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v16 - 96px - light"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Memory error · Aa eB48",
+      "size": 96,
+      "polarity": "light",
+      "tracking": "display",
+      "fit": "vertical",
+      "label": "v17 - 96px - light"
+    }
+  ]
+}

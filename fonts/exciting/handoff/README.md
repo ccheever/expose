@@ -1,4 +1,23 @@
-# Exciting — Stage 2 Designer Handoff Package
+# Exciting — Versioned Fonts and Designer Handoff Package
+
+Current release: **v17**, Exciting Black `Version 0.170`, 2026-09-29.
+[Compare v16/v17](review-v17.html) · [TTF](Exciting-Black-v17.ttf) ·
+[WOFF2](Exciting-Black-v17.woff2) · [editable sources](Exciting-v17-sources.zip) ·
+[usage and rebuild](REBUILD-v17.md) · [validation](validation-v17.json).
+
+V17 refines original Exciting's drawing, accents and tracked spacing, with
+portable capital punctuation and combining-mark attachment. It keeps the
+frozen proportions and tabular figures. Canonical `Exciting-Black.ttf` and
+`Exciting-Black.ufo` now match v17. The complete v16 source tree and binary
+are preserved in [Exciting-v16-sources.zip](Exciting-v16-sources.zip), verified
+by [preserved-v16.json](preserved-v16.json). Earlier versioned artifacts remain.
+
+The dated notes below describe earlier revisions. Their weaknesses and feature
+limits are historical; current behavior is specified by
+[LLP 0164 v17](../../../llp/0164-exciting-build-runbook.plan.md#v17-optical-finish-and-portable-latin).
+The formal designer handoff and owner visual checkpoint remain open.
+
+## Historical v16 and earlier notes
 
 Prepared 2026-08-12 at the end of Stage 1 (parametric construction), per
 [LLP 0164 Part 6](../../../llp/0164-exciting-build-runbook.plan.md).
@@ -13,7 +32,7 @@ colour, construction and Latin Extended-A from the 2026-09-29 review
 [3x](./review-context-3x-v16.png) ·
 [full specimen](./review-grid-v16.png) ·
 [v16 TTF](./Exciting-Black-v16.ttf) · [v15 TTF](./Exciting-Regular-v15.ttf).
-The v15 notes below are kept as history; the canonical files are now
+The v15 notes below are kept as history; at that revision the canonical files were
 `Exciting-Black.ttf` and `Exciting-Black.ufo`, and v15's generated UFO is
 preserved as `Exciting-Regular-v15.ufo`.
 Updated 2026-09-14 to **v15**: larger triangular `A/4` openings and more

@@ -1,0 +1,86 @@
+{
+  "out": "review-marks-v17.png",
+  "rows": [
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "X́ X̌ X̆ X̨ j́ í̄",
+      "size": 17,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v17 - 17px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "X́̄ X̧̦ ḯ · ď ľ ť Ľ ģ Ș Ț",
+      "size": 17,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v17 - 17px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Â Ă Č Ê Î Ő Ů · â ă č ê î ő ů",
+      "size": 17,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v17 - 17px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "X́ X̌ X̆ X̨ j́ í̄",
+      "size": 32,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v17 - 32px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "X́̄ X̧̦ ḯ · ď ľ ť Ľ ģ Ș Ț",
+      "size": 32,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v17 - 32px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Â Ă Č Ê Î Ő Ů · â ă č ê î ő ů",
+      "size": 32,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v17 - 32px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "X́ X̌ X̆ X̨ j́ í̄",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v17 - 64px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "X́̄ X̧̦ ḯ · ď ľ ť Ľ ģ Ș Ț",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v17 - 64px - dark"
+    },
+    {
+      "font": "fonts/exciting/handoff/Exciting-Black-v17.ttf",
+      "text": "Â Ă Č Ê Î Ő Ů · â ă č ê î ő ů",
+      "size": 64,
+      "polarity": "dark",
+      "tracking": -0.03,
+      "fit": "vertical",
+      "label": "v17 - 64px - dark"
+    }
+  ]
+}
