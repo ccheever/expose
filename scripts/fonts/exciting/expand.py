@@ -1241,6 +1241,17 @@ def expand_glyph(
         if bearing < 0:
             raise ExpansionError(f"glyph {name}: {side} sidebearing must not be negative")
         sidebearings.append(bearing)
+    # @ref fonts/exciting/SPEC.md#6-spacing-model — bearings may be measured from a reference edge inside the body
+    # A j is spaced by its stem, not by the foot that hangs under the
+    # previous letter; the foot then sits left of the origin.
+    left_edge = evaluate_expression(spacing_spec.get("left_edge", 0), variables, f"glyph {name}.spacing.left_edge")
+    right_edge = evaluate_expression(spacing_spec.get("right_edge", "W"), variables, f"glyph {name}.spacing.right_edge")
+    if not -0.002 <= left_edge < right_edge <= body_width + 0.002:
+        raise ExpansionError(
+            f"glyph {name}: spacing edges [{left_edge:g}, {right_edge:g}] must be ordered inside the body"
+        )
+    origin_offset = sidebearings[0] - left_edge
+    advance_width = sidebearings[0] + (right_edge - left_edge) + sidebearings[1]
 
     source_contour_groups: List[Tuple[Contour, ...]] = []
     strokes = skeleton.get("strokes", [])
@@ -1425,12 +1436,45 @@ def expand_glyph(
         name=name,
         codepoint=codepoint,
         body_width=body_width,
-        left_sidebearing=sidebearings[0],
-        right_sidebearing=sidebearings[1],
-        advance_width=sidebearings[0] + body_width + sidebearings[1],
+        left_sidebearing=origin_offset,
+        right_sidebearing=sidebearings[1] + body_width - right_edge,
+        advance_width=advance_width,
         contours=ordered,
         counter_areas=tuple(sorted(counter_areas)),
     )
+
+
+# @ref fonts/exciting/SPEC.md#3-glyph-file — a derived letter reuses its base drawing, so base edits propagate
+def resolve_extends(skeleton: Mapping[str, object], by_name: Mapping[str, Mapping[str, object]],
+                    _seen: Tuple[str, ...] = ()) -> dict:
+    """Merge a skeleton onto the base it names in ``extends``.
+
+    The derived glyph keeps its own name and codepoint (never the base's).
+    Width and each spacing key fall back to the base; strokes, rings and cuts
+    are the base's followed by the derived glyph's own, so added strokes are
+    unioned with the base drawing and added cuts subtract after the base's.
+    """
+
+    base_name = skeleton.get("extends")
+    if base_name is None:
+        return dict(skeleton)
+    name = skeleton.get("glyph")
+    if not isinstance(base_name, str) or base_name not in by_name:
+        raise ExpansionError(f"glyph {name}: extends unknown base {base_name!r}")
+    if base_name in _seen or base_name == name:
+        raise ExpansionError(f"glyph {name}: extends cycle through {base_name!r}")
+    base = resolve_extends(by_name[base_name], by_name, _seen + (str(name),))
+    merged = {key: value for key, value in base.items() if key not in {"glyph", "codepoint"}}
+    for key, value in skeleton.items():
+        if key == "extends":
+            continue
+        if key == "spacing":
+            merged["spacing"] = {**base.get("spacing", {}), **value}
+        elif key in {"strokes", "rings", "cuts"}:
+            merged[key] = list(base.get(key, [])) + list(value)
+        else:
+            merged[key] = value
+    return merged
 
 
 def expand_all(
@@ -1452,6 +1496,11 @@ def expand_all(
     names = [payload.get("glyph") for _, payload in skeletons]
     if len(names) != len(set(names)):
         raise ExpansionError("skeleton directory contains duplicate glyph names")
+    skeletons = [(path, resolve_extends(payload, {p.get("glyph"): p for _, p in skeletons}))
+                 for path, payload in skeletons]
+    if isinstance(config, (str, Path)):
+        # Relative data files named by the config (features) resolve beside it.
+        config_payload.setdefault("_config_dir", str(Path(config).resolve().parent))
     # @ref fonts/exciting/SPEC.md#12-accent-composition — resolve composite dependencies without exporting them in a subset
     import accents
     accent_dir = Path(skeleton_dir).parent / "accents"
@@ -1483,12 +1532,33 @@ def expand_all(
     return glyphs
 
 
-def _round_upm(value: float) -> int:
-    return int(round(value * UPM))
+def _round_upm(value: float, scale: float = 1.0) -> int:
+    return int(round(value * UPM * scale))
 
 
-def _rounded_ufo_contour(contour: Contour, x_offset: float) -> Contour:
-    transform = lambda point: (_round_upm(point[0] + x_offset), _round_upm(point[1]))
+# @ref LLP 0159#proportions — the whole design is scaled so its cap height lands on the partner Sans
+def design_scale(config: Mapping[str, object], knobs: Mapping[str, float]) -> float:
+    """Uniform em scale that puts the frozen cap height on ``em_scale.cap_height_target``.
+
+    Every authored em value (outline, advance, bearing, metric and kerning)
+    is multiplied by the same factor at the unit boundary, so all proportions
+    the tournament froze are preserved; only the design's size on the em moves.
+    """
+
+    spec = config.get("em_scale")
+    if spec is None:
+        return 1.0
+    if not isinstance(spec, dict) or "cap_height_target" not in spec or set(spec) - {"cap_height_target", "note"}:
+        raise ExpansionError("config: em_scale must contain cap_height_target (and an optional note)")
+    target = _finite_number(spec["cap_height_target"], "em_scale.cap_height_target")
+    scale = target / knobs["cap_height"]
+    if not 0.5 <= scale <= 1.5:
+        raise ExpansionError(f"config: em_scale {scale:g} is outside [0.5, 1.5]")
+    return scale
+
+
+def _rounded_ufo_contour(contour: Contour, x_offset: float, scale: float = 1.0) -> Contour:
+    transform = lambda point: (_round_upm(point[0] + x_offset, scale), _round_upm(point[1], scale))
     return Contour(
         transform(contour.start),
         tuple(Segment(segment.kind, tuple(transform(point) for point in segment.points)) for segment in contour.segments),
@@ -1678,6 +1748,75 @@ def _draw_ufo_contour(pen, contour: Contour) -> None:
     pen.closePath()
 
 
+def font_style(config: Mapping[str, object]) -> str:
+    style = config.get("style", "Regular")
+    if style not in {"Regular", "Black"}:
+        raise ExpansionError(f"config: unsupported style {style!r}")
+    return str(style)
+
+
+def font_version(config: Mapping[str, object]) -> Tuple[int, int]:
+    """(major, minor) for the UFO; head.fontRevision follows as major + minor / 1000."""
+
+    revision = config.get("font_revision")
+    if revision is None:
+        return 0, 100
+    value = _finite_number(revision, "font_revision")
+    major = int(math.floor(value))
+    minor = int(round((value - major) * 1000))
+    if not 0 <= minor < 1000:
+        raise ExpansionError(f"config: font_revision {value!r} needs at most three decimals")
+    return major, minor
+
+
+# @ref fonts/exciting/SPEC.md#14-spaces-and-contextual-forms — contextual forms are generated from config, subset-safe
+def contextual_features(font, config: Mapping[str, object]) -> str:
+    """OpenType source for default-on contextual alternates (calt).
+
+    The runtime shapes with default features only, so layout-dependent forms
+    (the clock colon, case-height hyphens) must be chosen by context. Rules
+    whose glyphs are absent from a subset build are skipped, and class members
+    are filtered to the glyphs present, so subsets still compile.
+    """
+
+    rules = config.get("contextual_alternates", [])
+    classes = config.get("glyph_classes", {})
+    if not rules:
+        return ""
+    present = set(font.keys())
+    lines = []
+    used_classes = set()
+    body = []
+    for index, rule in enumerate(rules):
+        if not isinstance(rule, dict) or set(rule) - {"target", "by", "before", "after", "note"}:
+            raise ExpansionError(f"contextual_alternates[{index}]: expected target, by, before, after")
+        if rule["target"] not in present or rule["by"] not in present:
+            continue
+        contexts = []
+        for side in ("before", "after"):
+            class_name = rule[side]
+            if class_name not in classes:
+                raise ExpansionError(f"contextual_alternates[{index}]: unknown class {class_name!r}")
+            if not any(member in present for member in classes[class_name]):
+                contexts = None
+                break
+            used_classes.add(class_name)
+            contexts.append(f"@{class_name}")
+        if contexts is None:
+            continue
+        body.append(f"    sub {contexts[0]} {rule['target']}' {contexts[1]} by {rule['by']};")
+    if not body:
+        return ""
+    for class_name in sorted(used_classes):
+        members = [member for member in classes[class_name] if member in present]
+        lines.append(f"@{class_name} = [{' '.join(members)}];")
+    lines.append("")
+    lines.append("feature calt {")
+    lines.extend(body)
+    lines.append("} calt;")
+    return "\n".join(lines) + "\n"
+
+
 def write_ufo(
     destination: Union[Path, str], glyphs: Sequence[ExpandedGlyph], knobs: Mapping[str, float], config: Mapping[str, object]
 ) -> Path:
@@ -1689,13 +1828,15 @@ def write_ufo(
             destination.unlink()
     destination.parent.mkdir(parents=True, exist_ok=True)
 
-    ascender = _round_upm(knobs["ascender"])
-    descender = _round_upm(knobs["descender"])
-    cap_height = _round_upm(knobs["cap_height"])
-    x_height = _round_upm(knobs["x_height"])
+    scale = design_scale(config, knobs)
+    ascender = _round_upm(knobs["ascender"], scale)
+    descender = _round_upm(knobs["descender"], scale)
+    cap_height = _round_upm(knobs["cap_height"], scale)
+    x_height = _round_upm(knobs["x_height"], scale)
+    style = font_style(config)
     font = Font()
     font.info.familyName = "Exciting"
-    font.info.styleName = "Regular"
+    font.info.styleName = style
     font.info.unitsPerEm = UPM
     font.info.ascender = ascender
     font.info.descender = descender
@@ -1708,16 +1849,23 @@ def write_ufo(
     font.info.openTypeOS2TypoAscender = ascender
     font.info.openTypeOS2TypoDescender = descender
     font.info.openTypeOS2TypoLineGap = 0
-    font.info.openTypeOS2WinAscent = max(ascender, _round_upm(knobs["cap_height"] + knobs["overshoot"]))
-    font.info.openTypeOS2WinDescent = max(abs(descender), _round_upm(knobs["overshoot"]))
+    font.info.openTypeOS2WinAscent = max(ascender, _round_upm(knobs["cap_height"] + knobs["overshoot"], scale))
+    font.info.openTypeOS2WinDescent = max(abs(descender), _round_upm(knobs["overshoot"], scale))
     font.info.openTypeOS2Selection = [7]
     # @ref LLP 0159#design — a 0.17 em stroke is a Black; 900 keeps CSS/system weight matching honest
     font.info.openTypeOS2WeightClass = 900
     font.info.openTypeOS2WidthClass = 5
     font.info.openTypeOS2VendorID = "EXPO"
-    font.info.postscriptFontName = "Exciting-Regular"
-    font.info.versionMajor = 0
-    font.info.versionMinor = 100
+    font.info.postscriptFontName = f"Exciting-{style}"
+    font.info.versionMajor, font.info.versionMinor = font_version(config)
+    underline = config.get("underline")
+    if underline is not None:
+        # A Black's rules should carry its weight: position/thickness in em.
+        font.info.postscriptUnderlinePosition = _round_upm(_finite_number(underline["position"], "underline.position"), scale)
+        font.info.postscriptUnderlineThickness = _round_upm(_finite_number(underline["thickness"], "underline.thickness"), scale)
+        font.info.openTypeOS2StrikeoutSize = font.info.postscriptUnderlineThickness
+        font.info.openTypeOS2StrikeoutPosition = _round_upm(
+            knobs["x_height"] / 2.0 + _finite_number(underline["thickness"], "underline.thickness") / 2.0, scale)
     font.info.copyright = COPYRIGHT
     font.info.openTypeNameManufacturer = "Expose"
     font.info.openTypeNameDesigner = "Expose"
@@ -1726,12 +1874,12 @@ def write_ufo(
     glyph_order = []
     for expanded in glyphs:
         glyph = font.newGlyph(expanded.name)
-        glyph.width = _round_upm(expanded.advance_width)
+        glyph.width = _round_upm(expanded.advance_width, scale)
         if expanded.codepoint is not None:
             glyph.unicodes = [expanded.codepoint]
         pen = glyph.getPen()
         rounded_contours = [
-            _rounded_ufo_contour(contour, expanded.left_sidebearing)
+            _rounded_ufo_contour(contour, expanded.left_sidebearing, scale)
             for contour in expanded.contours
         ]
         rounded_contours = _cleanup_rounded_contours(rounded_contours, expanded.name)
@@ -1764,18 +1912,35 @@ def write_ufo(
     font.info.openTypeOS2WinDescent = max(font.info.openTypeOS2WinDescent, abs(line_descender))
 
     space = font.newGlyph("space")
-    space.width = 240
+    space.width = _round_upm(0.240, scale)
     space.unicodes = [0x20]
     glyph_order.append("space")
 
     nbspace = font.newGlyph("uni00A0")
-    nbspace.width = 240
+    nbspace.width = _round_upm(0.240, scale)
     nbspace.unicodes = [0xA0]
     glyph_order.append("uni00A0")
+    # @ref fonts/exciting/SPEC.md#14-spaces-and-contextual-forms — extra spaces are empty glyphs with authored widths
+    for space_name, space_spec in sorted(config.get("spaces", {}).items()):
+        if space_name in font:
+            raise ExpansionError(f"space {space_name}: duplicates a drawn glyph")
+        extra = font.newGlyph(space_name)
+        extra.unicodes = [int(str(space_spec["codepoint"])[2:], 16)]
+        if "same_as" in space_spec:
+            reference = space_spec["same_as"]
+            if reference not in font:
+                raise ExpansionError(f"space {space_name}: same_as names missing glyph {reference!r}")
+            extra.width = font[reference].width
+        else:
+            extra.width = _round_upm(_finite_number(space_spec["width"], f"space {space_name}.width"), scale)
+        glyph_order.append(space_name)
     font.lib["public.glyphOrder"] = glyph_order
     # @ref LLP 0164#optical-polish-and-kerning — kerning includes the accented families and survives subset builds
     import kerning
-    kerning.apply(font, config)
+    kerning.apply(font, config, scale)
+    features = contextual_features(font, config)
+    if features:
+        font.features.text = features
     font.save(destination, formatVersion=3, overwrite=True)
     return destination
 

@@ -107,24 +107,44 @@ def _set_name(name_table, name_id: int, value: str) -> None:
     name_table.setName(value, name_id, 1, 0, 0)
 
 
-def normalize_ttf(ttf_path: Path) -> None:
-    font = TTFont(ttf_path, recalcTimestamp=False)
-    name_table = font["name"]
+def font_names(config: Optional[Mapping[str, object]] = None) -> Tuple[dict, float]:
+    """Name records and head.fontRevision for the configured style and revision."""
+
+    config = config or {}
+    style = expand.font_style(config)
+    description = ("Exciting is an original design inspired by, and not derived from, "
+                   "Susan Kare's Chicago. Expose's display typeface.")
+    if config.get("font_revision") is None:
+        # The v1-v15 records, kept so historical sources rebuild byte for byte.
+        version, unique, revision = "Version 0.1.0", "0.1.0", 0.1
+    else:
+        major, minor = expand.font_version(config)
+        revision = major + minor / 1000.0
+        version, unique = f"Version {revision:.3f}", f"{revision:.3f}"
+    # @ref LLP 0164#v16 — a single Black style is named as a non-RIBBI style of family Exciting
+    legacy_family = "Exciting" if style == "Regular" else f"Exciting {style}"
+    full_name = f"Exciting {style}"
     names = {
         0: expand.COPYRIGHT,
-        1: "Exciting",
+        1: legacy_family,
         2: "Regular",
-        3: "0.1.0;EXPO;Exciting-Regular",
-        4: "Exciting Regular",
-        5: "Version 0.1.0",
-        6: "Exciting-Regular",
+        3: f"{unique};EXPO;Exciting-{style}",
+        4: full_name,
+        5: version,
+        6: f"Exciting-{style}",
         8: "Expose",
         9: "Expose",
-        10: "Exciting is an original design inspired by, and not derived from, "
-            "Susan Kare's Chicago. Expose's display typeface.",
+        10: description,
         16: "Exciting",
-        17: "Regular",
+        17: style,
     }
+    return names, revision
+
+
+def normalize_ttf(ttf_path: Path, config: Optional[Mapping[str, object]] = None) -> None:
+    font = TTFont(ttf_path, recalcTimestamp=False)
+    name_table = font["name"]
+    names, revision = font_names(config)
     for name_id in sorted(names):
         _set_name(name_table, name_id, names[name_id])
 
@@ -134,14 +154,14 @@ def normalize_ttf(ttf_path: Path) -> None:
         os2.usWinAscent = max(os2.usWinAscent, font["head"].yMax)
         os2.usWinDescent = max(os2.usWinDescent, abs(font["head"].yMin))
     fixed_font_timestamp = timestampSinceEpoch(FIXED_UNIX_TIMESTAMP)
-    font["head"].fontRevision = 0.1
+    font["head"].fontRevision = revision
     font["head"].created = fixed_font_timestamp
     font["head"].modified = fixed_font_timestamp
     font.recalcTimestamp = False
     font.save(ttf_path, reorderTables=True)
 
 
-def build_ttf(ufo_path: Path, ttf_path: Path) -> Path:
+def build_ttf(ufo_path: Path, ttf_path: Path, config: Optional[Mapping[str, object]] = None) -> Path:
     if not ufo_path.exists():
         raise expand.ExpansionError(f"UFO does not exist: {ufo_path}; run the expand subcommand first")
     ttf_path.parent.mkdir(parents=True, exist_ok=True)
@@ -162,7 +182,7 @@ def build_ttf(ufo_path: Path, ttf_path: Path) -> Path:
         ],
         cwd=REPO_ROOT,
     )
-    normalize_ttf(ttf_path)
+    normalize_ttf(ttf_path, config)
     print(f"Built static TTF {ttf_path}")
     return ttf_path
 
@@ -310,7 +330,7 @@ def main() -> None:
                 glyph_names,
             )
         if args.command in {"build", "all"}:
-            build_ttf(ufo_path, ttf_path)
+            build_ttf(ufo_path, ttf_path, config)
         if args.command in {"validate", "all"}:
             validate_ttf(ttf_path, config, args.report, args.skeleton_dir, run_provenance=True, identifier=identifier)
             if args.enforce_gates:

@@ -29,8 +29,8 @@ FONT_SUFFIXES = {
     ".suit",
 }
 
-TOP_LEVEL_KEYS = {"glyph", "codepoint", "width", "spacing", "strokes", "rings", "cuts"}
-SPACING_KEYS = {"left", "right", "left_adjust", "right_adjust"}
+TOP_LEVEL_KEYS = {"glyph", "codepoint", "width", "spacing", "strokes", "rings", "cuts", "extends"}
+SPACING_KEYS = {"left", "right", "left_adjust", "right_adjust", "left_edge", "right_edge"}
 STROKE_KEYS = {"kind", "path", "curve", "junction", "taper", "width_scale", "apex", "joint_relief"}
 RING_KEYS = {"kind", "center", "rx", "ry", "counter_scale", "counter_rx", "counter_ry", "sides", "filled"}
 CUT_KEYS = {"polygon", "superellipse"}
