@@ -28,10 +28,11 @@
           "XH - BAR/2"
         ],
         [
-          "W",
+          "W-.012",
           "XH - BAR/2"
         ]
-      ]
+      ],
+      "width_scale": 0.95
     },
     {
       "kind": "hook",

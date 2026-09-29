@@ -25,8 +25,8 @@
       "kind": "diagonal",
       "path": [
         [
-          "SW*.90",
-          "CAP*0.48"
+          "SW*.83",
+          "CAP*.46"
         ],
         [
           "W - DIAG * 0.78",
@@ -42,8 +42,8 @@
       "kind": "diagonal",
       "path": [
         [
-          "SW*.90",
-          "CAP*0.48"
+          "SW*.94",
+          "CAP*.47"
         ],
         [
           "W - DIAG * 0.8",
@@ -53,7 +53,7 @@
       "junction": [
         "start"
       ],
-      "width_scale": 0.94
+      "width_scale": 0.92
     }
   ]
 }

@@ -25,8 +25,8 @@
       "kind": "diagonal",
       "path": [
         [
-          "SW*.90",
-          "XH*0.46"
+          "SW*.83",
+          "XH*.46"
         ],
         [
           "W - DIAG * 0.85",
@@ -42,8 +42,8 @@
       "kind": "diagonal",
       "path": [
         [
-          "SW*.90",
-          "XH*0.46"
+          "SW*.94",
+          "XH*.47"
         ],
         [
           "W - DIAG * 1.05",
@@ -53,7 +53,7 @@
       "junction": [
         "start"
       ],
-      "width_scale": 0.94
+      "width_scale": 0.92
     }
   ]
 }
