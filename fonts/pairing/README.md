@@ -56,11 +56,12 @@ a 28 px alert title and a 104 px clock. Expose's own rasterizer (the font
 harness) draws every text run at device resolution, with Lilt's display
 tracking keyed to the logical size.
 
-Titles and a dialog's single primary action follow the display rule in
-LLP 0006 and LLP 0159: Lilt only when Lilt covers every character, otherwise
-the whole string in Sans Bold. The Vietnamese dialog shows the fallback, since
-Lilt has `à` but not `ừ`. `screens.json` records each choice and the font
-hashes.
+The lock-screen clock uses Lilt Semibold, and titles and a dialog's single
+primary action use Lilt Bold, following LLP 0159's suggested use. Both follow
+the display rule in LLP 0006 and LLP 0159: Lilt only when Lilt covers every
+character, otherwise the whole string in Sans at the same weight. The
+Vietnamese dialog shows the fallback, since Lilt has `à` but not `ừ`.
+`screens.json` records each choice and the font hashes.
 
 Viewed at one image pixel per device pixel, these are what the panel would
 show. They are not photographs of a phone.

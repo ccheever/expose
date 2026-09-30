@@ -5,8 +5,10 @@ import { Pressable, ScrollView, Text, View } from 'exact/app';
 
 import {
   EXCITING_LILT_FAMILY,
+  EXCITING_LILT_SEMIBOLD_FAMILY,
   EXPOSURE_SANS_FAMILIES,
   excitingLiltAsset,
+  excitingLiltSemiboldAsset,
   exposureSansBoldAsset,
   exposureSansMediumAsset,
   exposureSansRegularAsset,
@@ -62,13 +64,12 @@ function SansText({ style, ...props }: TextElementProps): React.ReactElement {
 }
 
 // @ref LLP 0159#where-it-is-used — Lilt is kept to display moments and marks.
+// Lilt is Bold unless a weight below 650 asks for its Semibold, which sets the
+// clock and the large numerals.
 function LiltText({ style, ...props }: TextElementProps): React.ReactElement {
-  return (
-    <Text
-      {...props}
-      style={{ ...style, fontFamily: EXCITING_LILT_FAMILY, fontWeight: 'normal' }}
-    />
-  );
+  const semibold = style?.fontWeight !== undefined && numericFontWeight(style.fontWeight) < 650;
+  const family = semibold ? EXCITING_LILT_SEMIBOLD_FAMILY : EXCITING_LILT_FAMILY;
+  return <Text {...props} style={{ ...style, fontFamily: family, fontWeight: 'normal' }} />;
 }
 
 function numericFontWeight(weight: FontWeight | undefined): number {
@@ -85,6 +86,7 @@ export default function TypefaceInContextRoute(): React.ReactElement {
     [EXPOSURE_SANS_FAMILIES.semibold]: { source: exposureSansSemiboldAsset, display: 'block' },
     [EXPOSURE_SANS_FAMILIES.bold]: { source: exposureSansBoldAsset, display: 'block' },
     [EXCITING_LILT_FAMILY]: { source: excitingLiltAsset, display: 'block' },
+    [EXCITING_LILT_SEMIBOLD_FAMILY]: { source: excitingLiltSemiboldAsset, display: 'block' },
   });
   const [activeScreen, setActiveScreen] = React.useState<PreviewScreen>('lock');
   const [messageThreadOpen, setMessageThreadOpen] = React.useState(false);
@@ -374,7 +376,7 @@ function LockScreen({ onOpen }: { onOpen: () => void }): React.ReactElement {
         </SansText>
         <LiltText
           testID="lock-time"
-          style={{ color: '#ffffff', fontSize: 86, lineHeight: 94, letterSpacing: -2.5 }}
+          style={{ color: '#ffffff', fontSize: 86, lineHeight: 94, letterSpacing: -2.5, fontWeight: '600' }}
         >
           9:41
         </LiltText>
@@ -554,7 +556,7 @@ function HomeScreen({
                 Clear skies until sunset
               </SansText>
             </View>
-            <LiltText style={{ color: '#202722', fontSize: 52, lineHeight: 58, letterSpacing: -1.5 }}>
+            <LiltText style={{ color: '#202722', fontSize: 52, lineHeight: 58, letterSpacing: -1.5, fontWeight: '600' }}>
               72°
             </LiltText>
           </View>

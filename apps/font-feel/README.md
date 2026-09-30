@@ -6,7 +6,7 @@ messages screens, plus a few small interactions.
 
 The app references the working font outputs directly:
 
-- `fonts/exciting-lilt/ExcitingLilt-Bold.ttf` (Lilt v10, build 0.010)
+- `fonts/exciting-lilt/ExcitingLilt-{Semibold,Bold}.ttf` (Lilt v10, build 0.010; Semibold for the clock and large numerals)
 - `fonts/exposure-sans/original-10/ExposureSansOriginal10-{Regular,Medium,Semibold,Bold}.ttf` (build 0.010)
 
 That means rebuilding the app picks up newly generated font files at those

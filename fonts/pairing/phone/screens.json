@@ -9,6 +9,7 @@
   },
   "fonts": {
     "fonts/exciting-lilt/ExcitingLilt-Bold.ttf": "f6b80fe7d981fc9f2ea5f0366397d1eeb97662147f6653b0b87d42eb8e524749",
+    "fonts/exciting-lilt/ExcitingLilt-Semibold.ttf": "a0a61e2ff8298ffd4e37acbd862733477df8c5f98ee97496f892a1535eaaac42",
     "fonts/exposure-sans/original-10/ExposureSansOriginal10-Bold.ttf": "7a1ba1b2006f8d41a9bed3ea54ace4232edd89ef587ce0c0d3f0520d42ff3afb",
     "fonts/exposure-sans/original-10/ExposureSansOriginal10-Medium.ttf": "d6923646edd1995fb9e0d7867c769fdcce4ae7bd355203194a3f4659449b562d",
     "fonts/exposure-sans/original-10/ExposureSansOriginal10-Regular.ttf": "358b5759081320fc5864fd3b839e7bb16ed3d8c21e7e7c972ea55897f6d7b584",
@@ -35,6 +36,6 @@
     }
   ],
   "jobs": 66,
-  "harness_sha256": "845c450239e0953b8bafc884d264c71d64119ae8fd47642cfc44c25bd7d4ded6",
+  "harness_sha256": "5b016d4965ed6586a726e99280c0b47a91b2254efdb3b91b5ed517189114944e",
   "limits": "Rasterized by Expose at device resolution; not a photograph of a phone and not a reading study."
 }

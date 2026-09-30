@@ -419,6 +419,15 @@ in Lilt but not `ừ`, and a Greek or Cyrillic alert would set its letters in on
 face and its figures and punctuation in another. The decision is per string,
 not per glyph, and belongs to the text stack that chooses the display face.
 
+**Implemented in the product, 2026-09-29** (LLP 0006 § Font loading and
+fallback, item 5). Styled scene text carries a role, `Text` or `Display`. For a
+display string the renderer tries the display face nearest the requested
+weight; if the shaped string has any missing glyph, the whole string is set in
+Exposure Sans at that weight, never below Semibold. Lilt's two styles are drawn
+to Sans Semibold's and Bold's colour, so the weight numbers carry over. The
+product embeds no display face yet. Choosing one is this RFC's open decision,
+and embedding it is then one entry in the renderer's font table.
+
 Validation covers format loading, coverage, line clearance, normalization,
 kerning, clocks, contour integrity, and byte-identical rebuilding. The shared
 contour gate now gives PathPen its glyph set so genuine composite glyphs can be

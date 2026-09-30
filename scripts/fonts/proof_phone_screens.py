@@ -31,7 +31,7 @@ import render_harness  # noqa: E402
 SCALE = 3
 WIDTH, HEIGHT = 1260, 2800
 SANS = ROOT / 'fonts/exposure-sans/original-10'
-LILT = ROOT / 'fonts/exciting-lilt/ExcitingLilt-Bold.ttf'
+LILT = {600: ROOT / 'fonts/exciting-lilt/ExcitingLilt-Semibold.ttf', 700: ROOT / 'fonts/exciting-lilt/ExcitingLilt-Bold.ttf'}
 OUT = ROOT / 'fonts/pairing/phone'
 
 
@@ -59,12 +59,12 @@ def covers(font_path, string):
     return all(ord(ch) in cmap for ch in unicodedata.normalize('NFC', string))
 
 
-def display(screen, x, baseline, string, size, color, align='left', fallback_weight='Bold'):
-    """A display string: Lilt when Lilt covers all of it, otherwise all of it in heavier Sans."""
-    if covers(LILT, string):
-        screen.text(x, baseline, string, LILT, size, color, align, display=True)
+def display(screen, x, baseline, string, size, color, align='left', weight=700):
+    """A display string: Lilt when Lilt covers all of it, otherwise all of it in Sans at the same weight."""
+    if covers(LILT[weight], string):
+        screen.text(x, baseline, string, LILT[weight], size, color, align, display=True)
         return 'lilt'
-    screen.text(x, baseline, string, sans(fallback_weight), size, color, align)
+    screen.text(x, baseline, string, sans({600: 'Semibold', 700: 'Bold'}[weight]), size, color, align)
     return 'sans'
 
 
@@ -101,7 +101,8 @@ def lock_screen():
     s.text(26, 34, '9:41', sans('Semibold'), 15, ink)
     s.text(394, 34, '82 %', sans('Semibold'), 15, ink, 'right')
     s.text(210, 150, 'Tuesday 29 September', sans('Medium'), 20, ink, 'center')
-    display(s, 210, 262, '10:08', 104, ink, 'center')
+    # Lilt's Semibold for the clock; its Bold for titles and actions (LLP 0159 suggested use)
+    display(s, 210, 262, '10:08', 104, ink, 'center', weight=600)
     y = 330
     for app, when, title, body in [
             ('MESSAGES', 'now', 'Nico', ['The new build is on the phone.', 'GROẞE STRAẞE 12, second floor.']),
