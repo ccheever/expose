@@ -13,9 +13,11 @@ The v10 pairing proofs also set **Exposure Sans Original 10**, an original
 drawing for Expose under the MIT license.
 
 [**Open the interactive specimen**](specimen.html) · [**View the specimen image**](specimen.png) ·
-[**Download TTF**](ExcitingLilt-Bold.ttf) · [OTF](ExcitingLilt-Bold.otf) · [WOFF2](ExcitingLilt-Bold.woff2)
+**Download Bold** [TTF](ExcitingLilt-Bold.ttf) · [OTF](ExcitingLilt-Bold.otf) · [WOFF2](ExcitingLilt-Bold.woff2) ·
+**Semibold** [TTF](ExcitingLilt-Semibold.ttf) · [OTF](ExcitingLilt-Semibold.otf) · [WOFF2](ExcitingLilt-Semibold.woff2)
 
-**Current drawing: v10 / 0.010.** [V9 / v10 comparison](drawing-review-v10.png) ·
+**Current drawing: v10 / 0.010, in two styles:** Bold and Semibold
+([below](#two-styles-semibold-and-bold)). [V9 / v10 comparison](drawing-review-v10.png) ·
 [Native 17–48px proof](coherence-at-size-v10.png) · [Enlarged details](terminal-detail-v10.png) ·
 [17px pixels, enlarged](reading-floor-v10.png) · [Measurements](drawing-review-v10.json) ·
 [Preserved v9](versions/v9/README.md) · [v8](versions/v8/README.md) · [v7](versions/v7/README.md) · [v6](versions/v6/README.md) · [v5](versions/v5/README.md) ·
@@ -32,7 +34,7 @@ The intent is a confident welcome and a calm, clear alert.
 
 The 716-unit cap height aligns with the current system sans's V2 proportions;
 the 548-unit lowercase is generous without filling the entire cap height.
-One Bold weight (700), upright, **17px and above**. Use native kerning and zero
+Two weights, Semibold (600) and Bold (700), upright, **17px and above**. Use native kerning and zero
 tracking to start. The existing Exciting's −0.03em display tracking is not
 automatically appropriate for this drawing.
 
@@ -41,6 +43,40 @@ the selected product font. It deliberately explores a different construction
 and visual direction under the owner's 2026-09-14 from-scratch brief.
 The [brief and rationale](../../llp/0159-exciting-display-typeface.rfc.md#alternate-concept-exciting-lilt)
 record that scope separately from the current Exciting runbook.
+
+## Two styles: Semibold and Bold
+
+The owner asked to keep both weights as one family. The heavier v10 drawing is
+**Bold** (700); v9's drawing becomes **Semibold** (600). Both are version
+0.010 and are built from the one source,
+[build.py](../../scripts/fonts/exciting_lilt/build.py). Each style sets its
+weight pass (Bold: an 11 × 6 ellipse with 5 units of spacing back; Semibold:
+none) and its flare growth. Every v10 redraw goes through `per_style()`, so
+Semibold keeps v9's `e`, `A`, `% ‰`, `@`, `&`, `© ® ™`, guillemets, `g`, `ß`,
+parentheses, mark heights, `ą`, figures and kerning.
+
+| | Semibold | Bold |
+|---|---|---|
+| Drawing | v9, unchanged | v10 |
+| `usWeightClass` · names | 600 · nameID 1 “Exciting Lilt Semibold”, 2 “Regular”, 16/17 “Exciting Lilt” / “Semibold” | 700 · nameID 1 “Exciting Lilt”, 2 “Bold” |
+| Lowercase ink density | 0.505 (Sans 10 Semibold 0.513) | 0.572 (Sans 10 Bold 0.562) |
+| Figures · clock colon · `HH:MM` | 651 · 290 · **2,894** | 663 · 302 · **2,954** |
+| 17px minimum counters `o e A B 8` | 24 · 10 · 7 · 13/15 · 11/17 | 20 · 10 · 6 · 12/14 · 10/15 |
+| Kerning pairs | 3,467 | 3,501 |
+
+**Suggested use, a starting point for the owner's review:** Bold for 17–36px
+titles and actions beside Exposure Sans Bold. Semibold for large display, such
+as the lock-screen clock and big numerals, and for light-on-dark display, where
+the heavier weight spreads.
+
+[validate.py](../../scripts/fonts/exciting_lilt/validate.py) proves both
+halves. It shows that the Semibold UFO is v9's file for file: every `.glif`
+(contours, components, anchors, advances, unicodes), `kerning.plist`,
+`groups.plist`, `features.fea` and `lib.plist` is byte-identical to
+[versions/v9](versions/v9/README.md). Only `fontinfo.plist`'s names, weight
+class and version differ. The Bold binaries and UFO are byte-identical to
+their first v10 build (`d117fba0`). Both styles pass every check below, and
+FontBakery reports the same findings for each.
 
 ## Drawing review: v10
 
@@ -129,8 +165,9 @@ open.
 
 Deliberately left: `×` stays 7% larger than `+`; the brackets' arm ends stay
 square; the three census changes above; the fractions' small `4`, whose 17px
-counter measures 2 px² (v9 4) without a change in count; and the choice
-between v9's and v10's weight, which is the owner's.
+counter measures 2 px² (v9 4) without a change in count; and which style
+serves which role, which is the owner's call (both now ship; see
+[Two styles](#two-styles-semibold-and-bold)).
 
 V9's binaries, editable UFO, original drawing source, license, reports and
 specimens are preserved with an exact hash manifest in
@@ -500,19 +537,20 @@ voice remains an owner design judgment.
 
 ## What is included
 
-- 364 mapped characters / 366 glyphs: complete printable ASCII, Latin-1 and
+- Two styles, Semibold and Bold, each with 364 mapped characters / 366 glyphs: complete printable ASCII, Latin-1 and
   Latin Extended-A, Romanian comma accents, combining marks, currency, the
   minus sign, punctuation, and arrows. No claim of complete Unicode or global
   script coverage.
-- All ten digits have a 663-unit advance; between two figures `calt` sets a
-  colon centred on them, so every `HH:MM` clock is 2,954 units wide. Text keeps
-  a baseline colon of the same 302-unit advance. Digits and colons receive no
+- All ten digits share one advance — 663 in the Bold, 651 in the Semibold.
+  Between two figures `calt` sets a colon centred on them, so every `HH:MM`
+  clock is 2,954 units wide in the Bold and 2,894 in the Semibold. Text keeps a
+  baseline colon of the same advance (302 / 290). Digits and colons receive no
   pair kerning.
-- 3,501 kerning pairs, including accented and barred-letter inheritance; mark and mark-to-mark GPOS;
+- 3,501 (Bold) and 3,467 (Semibold) kerning pairs, including accented and barred-letter inheritance; mark and mark-to-mark GPOS;
   dot removal before above marks on `i/j`; native side carons, ogoneks, and
   Latvian comma forms. NFC/NFD equivalents shape identically.
-- Installable TTF and OTF, browser WOFF2, and an editable
-  [UFO](ExcitingLilt-Bold.ufo). The Python coordinates remain the source of truth;
+- Installable TTF and OTF, browser WOFF2, and an editable UFO for each style
+  ([Bold](ExcitingLilt-Bold.ufo), [Semibold](ExcitingLilt-Semibold.ufo)). The Python coordinates remain the source of truth;
   rebuilding overwrites the generated UFO and binaries.
 - The repository's [MIT license](LICENSE.txt), also carried in the font metadata.
 
@@ -529,7 +567,7 @@ From the repository root, using the existing font environment:
 ```
 
 If needed, create that environment using `scripts/fonts/bootstrap_font_toolchain.sh`.
-`build.py --out /some/directory` builds an isolated copy. Build dependencies are
+`build.py` writes both styles; `build.py --out /some/directory` builds an isolated copy. Build dependencies are
 the repository's existing fontTools, ufoLib2, ufo2ft and skia-pathops stack.
 There is no font download step. The scripts read no third-party font data when
 building the face. Proofing reads the two existing comparison fonts and the
@@ -546,28 +584,30 @@ using their exact source snapshots.
 [Validation report](validation.json) · [build hashes](build-report.json) ·
 [glyph atlas](glyph-atlas.png) · [shipping-renderer ladder](renderer-ladder.png)
 
-The validation checks all three output formats, line-metric clearance,
-canonical normalization, mark stacks, real GPOS adjustments, all 1,440 clock
-times with their substituted centred colon, the text colon elsewhere, all 121
-digit/colon pairs, contour integrity, composite contour support,
-and byte-identical rebuilds of TTF, OTF, WOFF2, and UFO.
+For both styles, the validation checks all three output formats, the naming
+and style linking, line-metric clearance, canonical normalization, mark stacks,
+real GPOS adjustments, all 1,440 clock times with their substituted centred
+colon, the text colon elsewhere, all 121 digit/colon pairs, contour integrity
+and composite contour support. It also checks the Semibold's equality with v9
+and byte-identical rebuilds of every TTF, OTF, WOFF2 and UFO.
 
 At 17px through the shipping rasterizer, across all 16 quarter-pixel x/y
 positions, the minimum enclosed backgrounds in **both** polarities are:
 
-| Glyph | Minimum area, px² | Existing admission floor |
-|---|---:|---:|
-| `o` | 20 | 8 |
-| `e` | 10 | 8 |
-| `A` | 6 | 4 |
-| `B`, upper / lower | 12 / 14 | 6 each |
-| `8`, upper / lower | 10 / 15 | 6 each |
+| Glyph | Bold, px² | Semibold, px² | Existing admission floor |
+|---|---:|---:|---:|
+| `o` | 20 | 24 | 8 |
+| `e` | 10 | 10 | 8 |
+| `A` | 6 | 7 | 4 |
+| `B`, upper / lower | 12 / 14 | 13 / 15 | 6 each |
+| `8`, upper / lower | 10 / 15 | 11 / 17 | 6 each |
 
 The `4` is open at the top, so the existing enclosed-triangle test does not
 apply. Its shape is included in the visual and confusion-set proofs.
-`review_v10.py` measures the `%` and `‰` rings the same way: 6 / 6 and
+`review_v10.py` measures the Bold's `%` and `‰` rings the same way: 6 / 6 and
 6 / 6 / 6 px², with exactly two and three enclosed counters in every phase,
-and counts the enclosed backgrounds of all 342 inked characters against v9.
+and counts the enclosed backgrounds of all 342 inked characters against v9;
+the Semibold's are v9's (5 / 6 and 6 / 6 / 6).
 The ladder covers 17, 20, 24, 32, 48, 64, and 96px in both polarities.
 The v9/v10 coherence sheet adds 94 native renderer jobs at 17/24/32/48px,
 including the pairing with Exposure Sans Original 10;
@@ -577,12 +617,13 @@ The colour specimen uses HarfBuzz shaping and FreeType rasterization; it is a
 designed composition. The separate ladder uses Expose's actual rasterizer.
 Neither is a screenshot of the running OS.
 
-[FontBakery output](fontbakery.txt) and its [summary](fontbakery-summary.json)
-record 65 passing checks, written by
-[fontbakery_check.py](../../scripts/fonts/exciting_lilt/fontbakery_check.py).
-The only FAIL is the repository-pinned FontBakery version being older than
-upstream; the remaining warnings concern decomposed side carons and the
-deliberately drawn soft hyphen (also reported by the contour-count check).
+[FontBakery output](fontbakery.txt) and its [summary](fontbakery-summary.json),
+written by [fontbakery_check.py](../../scripts/fonts/exciting_lilt/fontbakery_check.py),
+run both styles together so the family checks see them: 118 checks pass across
+the two fonts, and each style has the same findings. The only FAIL is the
+repository-pinned FontBakery version being older than upstream; the remaining
+warnings concern decomposed side carons and the deliberately drawn soft hyphen
+(also reported by the contour-count check).
 There are no font-content FAILs or tool ERROR/FATAL results.
 These warnings are recorded rather than presented as a clean certification.
 
@@ -609,7 +650,7 @@ outlines and product font selection stay separate.
 - Rationale: [LLP 0092#where-the-character-goes-instead](../../llp/0092-exposure-sans-system-font.rfc.md#where-the-character-goes-instead).
   The owner's fresh-concept request permits a separate visual direction; it does
   not promote this concept or mark the existing designer checkpoints complete.
-- Open questions: owner preference (including v9's or v10's weight),
+- Open questions: owner preference (including which style serves which role),
   physical-size review, and locale-specific polish. Strings Lilt cannot cover
   fall back whole to Exposure Sans
   ([LLP 0159#coverage-and-whole-string-fallback](../../llp/0159-exciting-display-typeface.rfc.md#coverage-and-whole-string-fallback)).

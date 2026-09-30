@@ -10,7 +10,7 @@
     "Bold": "7a1ba1b2006f8d41a9bed3ea54ace4232edd89ef587ce0c0d3f0520d42ff3afb"
   },
   "source_sha256": {
-    "build.py": "8d00aafe03aeae0871307b50512d17e8d00bea9321507dcc18165df0b0e83b2a",
+    "build.py": "127fc050f7285be03863f4ba882dc9a51e54565dacdbac24e2642ad642e43079",
     "terminals.py": "36565e690cbed871f49555f54c88a6e7311ef3a57bf2020f9e368f859a2b0632",
     "weight.py": "5105fba1a72e285ccc6e11d82cc6e83fe8c2e9523e76343441005fde8c3be5f2"
   },
@@ -201,6 +201,46 @@
       "OO": {
         "v9": 138.0,
         "v10": 128.4
+      }
+    }
+  },
+  "semibold": {
+    "drawing": "v9 (0.009) exactly, as Exciting Lilt Semibold 0.010",
+    "proof": {
+      "status": "PASS",
+      "reference": "fonts/exciting-lilt/versions/v9/ExcitingLilt-Bold.ufo",
+      "byte_identical_files": 373,
+      "glyph_files": 367,
+      "identical": "every .glif (contours, components, anchors, advances, unicodes), kerning.plist, groups.plist, features.fea and lib.plist",
+      "fontinfo_fields_changed": {
+        "openTypeNamePreferredFamilyName": [
+          null,
+          "Exciting Lilt"
+        ],
+        "openTypeNamePreferredSubfamilyName": [
+          null,
+          "Semibold"
+        ],
+        "openTypeOS2WeightClass": [
+          700,
+          600
+        ],
+        "styleMapFamilyName": [
+          null,
+          "Exciting Lilt Semibold"
+        ],
+        "styleMapStyleName": [
+          null,
+          "regular"
+        ],
+        "styleName": [
+          "Bold",
+          "Semibold"
+        ],
+        "versionMinor": [
+          9,
+          10
+        ]
       }
     }
   },

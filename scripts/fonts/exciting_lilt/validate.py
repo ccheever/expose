@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the concept's usable coverage, shaping, clocks and real rasterization."""
+"""Validate both Lilt styles' coverage, shaping, clocks, naming and real rasterization."""
 # @ref LLP 0159#alternate-concept-exciting-lilt — concept admission and evidence limits
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import plistlib
 import subprocess
 import sys
 import tempfile
@@ -16,12 +17,21 @@ from fontTools.ttLib import TTFont
 from fontTools.pens.boundsPen import BoundsPen
 from ufo2ft import compileTTF
 import uharfbuzz as hb
-from build import FIGURE, make_ufo
+import build
 
 ROOT=Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(ROOT/'scripts/fonts/exciting'))
 import gates
 import render_harness
+
+STYLES=('Bold','Semibold')
+# @ref LLP 0159#lilt-v10-semibold-and-bold — the Semibold is v9's drawing under new names
+V9_UFO=ROOT/'fonts/exciting-lilt/versions/v9/ExcitingLilt-Bold.ufo'
+NAMING_FIELDS={'styleName','styleMapFamilyName','styleMapStyleName','openTypeNamePreferredFamilyName',
+               'openTypeNamePreferredSubfamilyName','openTypeOS2WeightClass','versionMinor'}
+LINKING={'Bold':{1:'Exciting Lilt',2:'Bold',16:None,17:None,'usWeightClass':700,'fsSelection_bit':5,'macStyle':1},
+         'Semibold':{1:'Exciting Lilt Semibold',2:'Regular',16:'Exciting Lilt',17:'Semibold','usWeightClass':600,
+                     'fsSelection_bit':6,'macStyle':0}}
 
 
 def shape(data,text,features=None):
@@ -32,8 +42,9 @@ def shape(data,text,features=None):
             for i,p in zip(b.glyph_infos,b.glyph_positions)]
 
 
-def validate(directory, rebuild=True):
-    path=(directory/'ExcitingLilt-Bold.ttf').resolve()
+def validate_style(directory, style):
+    build.use_style(style)
+    path=(directory/f'ExcitingLilt-{style}.ttf').resolve()
     font=TTFont(path,checkChecksums=2)
     data=path.read_bytes();cmap=font.getBestCmap()
     report={}
@@ -42,9 +53,16 @@ def validate(directory, rebuild=True):
     assert not missing,missing
     report['coverage']={'mapped':len(cmap),'ASCII_and_Latin1':'PASS','required_symbols':'PASS'}
     for ext in ('ttf','otf','woff2'):
-        with TTFont(directory/f'ExcitingLilt-Bold.{ext}',checkChecksums=2) as face:
+        with TTFont(directory/f'ExcitingLilt-{style}.{ext}',checkChecksums=2) as face:
             assert face.getBestCmap()==cmap,ext
-            assert face['name'].getDebugName(1)=='Exciting Lilt'
+            assert (face['name'].getDebugName(16) or face['name'].getDebugName(1))=='Exciting Lilt'
+            expected=LINKING[style]
+            for name_id in (1,2,16,17):
+                assert face['name'].getDebugName(name_id)==expected[name_id],(style,ext,name_id)
+            assert face['OS/2'].usWeightClass==expected['usWeightClass'],(style,ext)
+            assert face['OS/2'].fsSelection==(1<<expected['fsSelection_bit'])|(1<<7),(style,ext,bin(face['OS/2'].fsSelection))
+            assert face['head'].macStyle==expected['macStyle'],(style,ext)
+            assert face['name'].getDebugName(6)==f'ExcitingLilt-{style}' and abs(face['head'].fontRevision-.010)<.00002
             glyphset=face.getGlyphSet()
             for glyph_name in face.getGlyphOrder():
                 pen=BoundsPen(glyphset);glyphset[glyph_name].draw(pen)
@@ -52,6 +70,9 @@ def validate(directory, rebuild=True):
                     assert -face['OS/2'].usWinDescent<=pen.bounds[1]
                     assert pen.bounds[3]<=face['OS/2'].usWinAscent,(ext,glyph_name,pen.bounds)
     report['formats_and_line_clearance']='PASS (TTF / OTF / WOFF2)'
+    report['naming']={'nameID_1':LINKING[style][1],'nameID_2':LINKING[style][2],'nameID_16':LINKING[style][16],
+                      'nameID_17':LINKING[style][17],'usWeightClass':LINKING[style]['usWeightClass'],
+                      'fsSelection':'BOLD' if style=='Bold' else 'REGULAR','status':'PASS (TTF / OTF / WOFF2)'}
     normalized=[]
     for cp in cmap:
         ch=chr(cp);nfd=unicodedata.normalize('NFD',ch)
@@ -62,7 +83,8 @@ def validate(directory, rebuild=True):
         run=shape(data,s);assert all(row[0] for row in run)
         assert sum(r[1] for r in run)==sum(r[1] for r in shape(data,s[0]))
     report['canonical_normalization']={'status':'PASS','pairs':len(normalized),'mark_stacks':'PASS'}
-    # @ref LLP 0159#lilt-v10-a-heavier-bold — tabular figures at the heavier weight's common advance
+    # @ref LLP 0159#lilt-v10-a-heavier-bold — tabular figures at each style's common advance
+    FIGURE=build.FIGURE
     assert {font['hmtx'][cmap[ord(c)]][0] for c in '0123456789'}=={FIGURE}
     clock_width=4*FIGURE+font['hmtx']['colon.fig'][0]
     widths=set()
@@ -92,7 +114,7 @@ def validate(directory, rebuild=True):
     report['contours']=contours
     # Exercise the shared gate with a real composite as well as final flattened
     # outlines. PathPen needs its glyph set to resolve accent components.
-    source,_=make_ufo()
+    source,_=build.make_ufo()
     composite_font=compileTTF(source,removeOverlaps=False,useProductionNames=False)
     assert composite_font['glyf']['Aacute'].isComposite()
     composite_path=gates._glyph_path(composite_font,'Aacute')
@@ -104,22 +126,54 @@ def validate(directory, rebuild=True):
     assert counter['status']=='PASS',counter['summary']
     report['phase_counters']=counter
     report['four']='Open-top drawing; enclosed-counter gate does not apply.'
+    report['font_sha256']=hashlib.sha256(data).hexdigest()
+    return report
+
+
+def semibold_matches_v9(directory):
+    """Every UFO file but fontinfo.plist is v9's byte for byte; fontinfo differs only in names and version."""
+    fresh=directory/'ExcitingLilt-Semibold.ufo'
+    files=sorted(p.relative_to(V9_UFO) for p in V9_UFO.rglob('*') if p.is_file())
+    assert files==sorted(p.relative_to(fresh) for p in fresh.rglob('*') if p.is_file()),'UFO file lists differ'
+    differing=[str(f) for f in files if (V9_UFO/f).read_bytes()!=(fresh/f).read_bytes()]
+    assert differing==['fontinfo.plist'],differing
+    old,new=(plistlib.loads((ufo/'fontinfo.plist').read_bytes()) for ufo in (V9_UFO,fresh))
+    changed=sorted(k for k in set(old)|set(new) if old.get(k)!=new.get(k))
+    assert set(changed)<=NAMING_FIELDS,changed
+    glyphs=[f for f in files if f.suffix=='.glif']
+    return {'status':'PASS','reference':str(V9_UFO.relative_to(ROOT)),'byte_identical_files':len(files)-1,
+            'glyph_files':len(glyphs),'identical':'every .glif (contours, components, anchors, advances, unicodes), '
+            'kerning.plist, groups.plist, features.fea and lib.plist',
+            'fontinfo_fields_changed':{k:[old.get(k),new.get(k)] for k in changed}}
+
+
+def validate(directory, rebuild=True):
+    report={'styles':{}}
+    try:
+        for style in STYLES:
+            report['styles'][style]=validate_style(directory,style)
+    finally:
+        build.use_style('Bold')
+    report['semibold_matches_v9']=semibold_matches_v9(directory)
     if rebuild:
         with tempfile.TemporaryDirectory(prefix='lilt-rebuild-') as td:
             subprocess.run([sys.executable,str(Path(__file__).with_name('build.py')),'--out',td],check=True,capture_output=True)
-            for ext in ('ttf','otf','woff2'):
-                filename=f'ExcitingLilt-Bold.{ext}'
-                assert (directory/filename).read_bytes()==(Path(td)/filename).read_bytes(),filename
-            original={p.relative_to(directory/'ExcitingLilt-Bold.ufo'):p.read_bytes() for p in (directory/'ExcitingLilt-Bold.ufo').rglob('*') if p.is_file()}
-            fresh={p.relative_to(Path(td)/'ExcitingLilt-Bold.ufo'):p.read_bytes() for p in (Path(td)/'ExcitingLilt-Bold.ufo').rglob('*') if p.is_file()}
-            assert original==fresh,'UFO reproducibility'
-        report['reproducibility']='PASS (byte-identical TTF, OTF, WOFF2 and UFO)'
-    report['font_sha256']=hashlib.sha256(data).hexdigest()
+            for style in STYLES:
+                for ext in ('ttf','otf','woff2'):
+                    filename=f'ExcitingLilt-{style}.{ext}'
+                    assert (directory/filename).read_bytes()==(Path(td)/filename).read_bytes(),filename
+                ufo=f'ExcitingLilt-{style}.ufo'
+                original={p.relative_to(directory/ufo):p.read_bytes() for p in (directory/ufo).rglob('*') if p.is_file()}
+                fresh={p.relative_to(Path(td)/ufo):p.read_bytes() for p in (Path(td)/ufo).rglob('*') if p.is_file()}
+                assert original==fresh,('UFO reproducibility',style)
+        report['reproducibility']='PASS (byte-identical TTF, OTF, WOFF2 and UFO for both styles)'
     report['harness_sha256']=hashlib.sha256(render_harness.harness_binary().read_bytes()).hexdigest()
     report['limits']='Concept proof; no owner acceptance, physical-device trial, hinting program or full fontbakery certification.'
     (directory/'validation.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
-    print('PASS: coverage, three formats, accents, 1,440 clocks, kerning, contours, 16-phase counters and reproducibility.')
-    print(counter['summary'])
+    print('PASS: both styles — coverage, three formats, naming, accents, 1,440 clocks, kerning, contours, '
+          '16-phase counters; Semibold equals v9; reproducibility.')
+    for style in STYLES:
+        print(style, report['styles'][style]['clocks']['advance_units'], report['styles'][style]['phase_counters']['summary'])
 
 
 if __name__=='__main__':

@@ -1,14 +1,14 @@
 {
   "tool": "FontBakery 0.12.10 (repository-pinned)",
-  "command": "fontbakery check-universal --no-progress --loglevel WARN fonts/exciting-lilt/ExcitingLilt-Bold.ttf",
+  "command": "fontbakery check-universal --no-progress --loglevel WARN fonts/exciting-lilt/ExcitingLilt-Bold.ttf fonts/exciting-lilt/ExcitingLilt-Semibold.ttf",
   "exit_code": 1,
   "counts": {
     "(not finished)": 0,
-    "FAIL": 1,
-    "INFO": 2,
-    "PASS": 65,
-    "SKIP": 36,
-    "WARN": 3
+    "FAIL": 2,
+    "INFO": 4,
+    "PASS": 118,
+    "SKIP": 74,
+    "WARN": 6
   },
   "nonpassing_checks": {
     "com.google.fonts/check/alt_caron": "WARN",
@@ -16,6 +16,27 @@
     "com.google.fonts/check/fontbakery_version": "FAIL",
     "com.google.fonts/check/soft_hyphen": "WARN"
   },
-  "font_sha256": "f6b80fe7d981fc9f2ea5f0366397d1eeb97662147f6653b0b87d42eb8e524749",
-  "observations": "The only FAIL is the pinned tool-version check; WARNs are the decomposed side carons, the deliberately drawn soft hyphen and the contour-count heuristic."
+  "nonpassing_by_font": {
+    "com.google.fonts/check/alt_caron": {
+      "ExcitingLilt-Bold.ttf": "WARN",
+      "ExcitingLilt-Semibold.ttf": "WARN"
+    },
+    "com.google.fonts/check/contour_count": {
+      "ExcitingLilt-Bold.ttf": "WARN",
+      "ExcitingLilt-Semibold.ttf": "WARN"
+    },
+    "com.google.fonts/check/fontbakery_version": {
+      "ExcitingLilt-Bold.ttf": "FAIL",
+      "ExcitingLilt-Semibold.ttf": "FAIL"
+    },
+    "com.google.fonts/check/soft_hyphen": {
+      "ExcitingLilt-Bold.ttf": "WARN",
+      "ExcitingLilt-Semibold.ttf": "WARN"
+    }
+  },
+  "font_sha256": {
+    "ExcitingLilt-Bold.ttf": "f6b80fe7d981fc9f2ea5f0366397d1eeb97662147f6653b0b87d42eb8e524749",
+    "ExcitingLilt-Semibold.ttf": "a0a61e2ff8298ffd4e37acbd862733477df8c5f98ee97496f892a1535eaaac42"
+  },
+  "observations": "Both styles report the same results. The only FAIL is the pinned tool-version check; WARNs are the decomposed side carons, the deliberately drawn soft hyphen and the contour-count heuristic. The family checks pass."
 }

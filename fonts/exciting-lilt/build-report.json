@@ -1,11 +1,44 @@
 {
   "family": "Exciting Lilt",
-  "style": "Bold",
   "version": "0.010",
-  "glyphs": 366,
-  "source_glyphs": 367,
-  "mapped_characters": 364,
-  "kerning_pairs": 3501,
+  "styles": {
+    "Bold": {
+      "weight_class": 700,
+      "weight_pass": {
+        "dx": 11,
+        "dy": 6,
+        "room": 5
+      },
+      "glyphs": 366,
+      "source_glyphs": 367,
+      "mapped_characters": 364,
+      "kerning_pairs": 3501,
+      "figure_advance": 663,
+      "sha256": {
+        "ExcitingLilt-Bold.ttf": "f6b80fe7d981fc9f2ea5f0366397d1eeb97662147f6653b0b87d42eb8e524749",
+        "ExcitingLilt-Bold.otf": "c81095918c52ae8329f1b3428d97c4818f5409a777ae82030832e1e982161d4f",
+        "ExcitingLilt-Bold.woff2": "54fbf68e772ac0fc2a4910c2d57d0a0694e2a9498f936b3dd99cae513778c09f"
+      }
+    },
+    "Semibold": {
+      "weight_class": 600,
+      "weight_pass": {
+        "dx": 0,
+        "dy": 0,
+        "room": 0
+      },
+      "glyphs": 366,
+      "source_glyphs": 367,
+      "mapped_characters": 364,
+      "kerning_pairs": 3467,
+      "figure_advance": 651,
+      "sha256": {
+        "ExcitingLilt-Semibold.ttf": "a0a61e2ff8298ffd4e37acbd862733477df8c5f98ee97496f892a1535eaaac42",
+        "ExcitingLilt-Semibold.otf": "e0f5a66da8d834a6d58967f963f68feab6b90f09b30fa8fd1f192269bb02210b",
+        "ExcitingLilt-Semibold.woff2": "9b5ce4eef39425e0836dca71caa49ad734b706e95c3124b675626b7679c482ea"
+      }
+    }
+  },
   "compositions": [
     [
       "À",
@@ -833,10 +866,5 @@
       "̦"
     ]
   ],
-  "provenance": "Original coordinates in scripts/fonts/exciting_lilt/build.py; no font inputs.",
-  "sha256": {
-    "ExcitingLilt-Bold.ttf": "f6b80fe7d981fc9f2ea5f0366397d1eeb97662147f6653b0b87d42eb8e524749",
-    "ExcitingLilt-Bold.otf": "c81095918c52ae8329f1b3428d97c4818f5409a777ae82030832e1e982161d4f",
-    "ExcitingLilt-Bold.woff2": "54fbf68e772ac0fc2a4910c2d57d0a0694e2a9498f936b3dd99cae513778c09f"
-  }
+  "provenance": "Original coordinates in scripts/fonts/exciting_lilt/build.py; no font inputs."
 }

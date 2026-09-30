@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Build Exciting Lilt from original cubic outlines; no font is an input.
+"""Build Exciting Lilt Semibold and Bold from original cubic outlines; no font is an input.
 
 Run with .venv/fonts/bin/python scripts/fonts/exciting_lilt/build.py.
-Coordinates are font units, y up. This file is the editable drawing source.
+Coordinates are font units, y up. This file is the editable drawing source
+for both styles.
 """
 # @ref LLP 0159#alternate-concept-exciting-lilt — fresh modulated display drawing
 from __future__ import annotations
@@ -36,19 +37,53 @@ EPOCH = 3849984000  # 2026-01-01 in the OpenType epoch; reproducible output.
 # stems gain 22 and horizontals about 10, so the contrast stays moderate, and the
 # zones are restored so strokes thicken inward from the baseline, x-height,
 # cap height, ascender and descender. Each sidebearing gives back 5 units.
-WEIGHT = {'dx': 11, 'dy': 6, 'room': 5}
+# @ref LLP 0159#lilt-v10-semibold-and-bold — one source, two styles
+# Semibold is v9's drawing exactly: no weight pass and none of the redraws
+# that keep the Bold's 17px counters open. Every such choice below goes
+# through per_style(), so the two styles differ only where it says so.
+STYLES = {
+    'Semibold': {'weight_class': 600, 'weight': {'dx': 0, 'dy': 0, 'room': 0}, 'flare': 1.0,
+                 'names': {'styleMapFamilyName': 'Exciting Lilt Semibold', 'styleMapStyleName': 'regular',
+                           'openTypeNamePreferredFamilyName': 'Exciting Lilt',
+                           'openTypeNamePreferredSubfamilyName': 'Semibold'}},
+    'Bold': {'weight_class': 700, 'weight': {'dx': 11, 'dy': 6, 'room': 5}, 'flare': 1.18, 'names': {}},
+}
 X_HEIGHT = 548
-# Flares grow with the stems so the ends keep v9's 1.29 end-to-waist ratio.
-FLARE = 1.18
-FIGURE = 651 + 2 * WEIGHT['dx'] - 2 * WEIGHT['room']
 MATH_AXIS = 314
 
 
+def use_style(style):
+    """Select the style that every drawing, spacing and kerning rule reads."""
+    global STYLE, WEIGHT, FLARE, FIGURE, SHIFT
+    STYLE = style
+    WEIGHT = dict(STYLES[style]['weight'])
+    # Flares grow with the stems so the ends keep v9's 1.29 end-to-waist ratio.
+    FLARE = STYLES[style]['flare']
+    FIGURE = 651 + 2 * WEIGHT['dx'] - 2 * WEIGHT['room']
+    SHIFT = WEIGHT['dx'] - WEIGHT['room']
+
+
+def per_style(**values):
+    """This style's value: Semibold's is v9's drawing, Bold's the v10 redraw."""
+    return values[STYLE]
+
+
+def weighted():
+    return bool(WEIGHT['dx'] or WEIGHT['dy'])
+
+
+use_style('Bold')
+
+
 def finish(path, ends):
+    if FLARE == 1:
+        return _finish(path, ends)
     return _finish(path, [(a, b, depth, fa * FLARE, fb * FLARE) for a, b, depth, fa, fb in ends])
 
 
 def flare(path, cuts, **options):
+    if FLARE == 1:
+        return _flare(path, cuts, **options)
     return _flare(path, [(a, b, fa * FLARE, fb * FLARE) for a, b, fa, fb in cuts], **options)
 
 
@@ -91,13 +126,15 @@ def moved(p, dx=0, dy=0, sx=1, sy=1):
 
 
 # @ref LLP 0159#lilt-v4-terminal-and-colour-review — fuller waists with restrained ends
-def terminal(x, y=0, w=126, top=False, depth=128, reverse=False, swell=17.5*FLARE):
+def terminal(x, y=0, w=126, top=False, depth=128, reverse=False, swell=None):
     """From left to right waist at a foot, right to left at a head.
 
     A 126-unit nominal stem has a 120-unit waist and about 155-unit ends.
     The shallow convex face reaches the baseline/cap line at its centre.
     Curvature lives near the terminal, leaving the middle of an upright calm.
     """
+    if swell is None:
+        swell = 17.5 * FLARE if FLARE != 1 else 17.5
     def point(a, b):
         return f'{x+w-a if top != reverse else x+a} {y+(-1 if top else 1)*b*depth/128}'
     edge=3-swell
@@ -189,11 +226,12 @@ def centre(path):
 
 def heavier(path):
     """The v10 weight: grow by the WEIGHT ellipse, then restore the zones."""
+    if not weighted():
+        return path
     grown=weight.offset(path,WEIGHT['dx'],WEIGHT['dy'])
     return weight.zone_map(grown,WEIGHT['dy'],X_HEIGHT)
 
 
-SHIFT = WEIGHT['dx'] - WEIGHT['room']
 # Open diagonal sides keep v9's sidebearings: their flared tips already sat
 # 4–8 units apart in vv, xx and yy, and the heavier tips would touch.
 DIAGONAL_SIDES = {'v':(1,1),'w':(1,1),'x':(1,1),'y':(1,1),'V':(1,1),'W':(1,1),'X':(1,1),'Y':(1,1),
@@ -208,6 +246,8 @@ def heavier_glyph(width, path, ch=None):
 
 def heavier_mark(path, below=False):
     """Marks keep the edge that faces their base, so accent gaps stay v9's."""
+    if not weighted():
+        return path
     grown=weight.offset(path,WEIGHT['dx'],WEIGHT['dy'])
     return moved(grown,dy=-WEIGHT['dy'] if below else WEIGHT['dy'])
 
@@ -230,9 +270,14 @@ def draw_alphabet():
     # height, and its 17px minimum fell from 10 to 7 px² (floor 8). The right
     # of the bowl moves out 16 and the bar, still 58 before the weight pass,
     # sits 14 lower; the crest keeps its full growth, and the eye is back at
-    # v9's 10 px² in all sixteen phases.
-    put('e', 613, shape('M579 238 L159 238 C168 126 222 70 321 70 C396 70 450 96 494 143 L559 82 C504 21 422 -12 316 -12 C137 -12 32 99 32 274 C32 448 140 562 312 562 C484 562 582 450 582 285 C582 269 581 253 579 238 Z'))
-    drawings['e'] = (613, minus(drawings['e'][1], shape('M155 296 L461 296 C457 432 402 492 310 492 C222 492 168 432 155 296 Z')))
+    # v9's 10 px² in all sixteen phases. The Semibold keeps v9's e.
+    width, body, eye = per_style(
+        Semibold=(597, 'M563 252 L159 252 C167 130 221 70 321 70 C386 70 437 96 479 143 L544 82 C490 21 412 -12 308 -12 C133 -12 32 99 32 274 C32 448 138 562 304 562 C470 562 566 450 566 285 C566 274 565 263 563 252 Z',
+                  'M155 310 L445 310 C441 434 388 492 302 492 C218 492 168 434 155 310 Z'),
+        Bold=(613, 'M579 238 L159 238 C168 126 222 70 321 70 C396 70 450 96 494 143 L559 82 C504 21 422 -12 316 -12 C137 -12 32 99 32 274 C32 448 140 562 312 562 C484 562 582 450 582 285 C582 269 581 253 579 238 Z',
+              'M155 296 L461 296 C457 432 402 492 310 492 C222 492 168 432 155 296 Z'))
+    put('e', width, shape(body))
+    drawings['e'] = (width, minus(drawings['e'][1], shape(eye)))
     put('n', 632, stem(52,0,548),arch(52,445))
     put('h', 632, stem(52,0,740),arch(52,445))
     put('m', 934, stem(52,0,548),arch(52,408),arch(408,751))
@@ -249,10 +294,12 @@ def draw_alphabet():
     # @ref LLP 0159#lilt-v10-a-heavier-bold — g's tail ends earlier for the heavier weight
     # The heavier tail end came within a pixel of the bowl and closed a second
     # counter at 17px in some phases; it now stops 31 units sooner along its
-    # curve, with the same width across the cut.
+    # curve, with the same width across the cut. The Semibold keeps v9's tail.
+    tail = per_style(Semibold='C232 -128 175 -99 121 -54 L66 -132 C133 -188 216 -217 316 -217 ',
+                     Bold='C244 -128 193 -107 146 -73 L93 -152 C155 -195 229 -217 316 -217 ')
     put('g', 637, moved(open_bowl(),dx=637,sx=-1),shape('M580 420 '+terminal(457,548,top=True,swell=15*FLARE)+
-        'L460 274 C460 178 457 98 457 31 C457 -78 410 -128 311 -128 C244 -128 193 -107 146 -73 '
-        'L93 -152 C155 -195 229 -217 316 -217 C481 -217 583 -131 583 36 '
+        'L460 274 C460 178 457 98 457 31 C457 -78 410 -128 311 -128 '+tail+
+        'C481 -217 583 -131 583 36 '
         'C583 150 580 220 580 274 L580 420 Z'))
     put('r', 419, stem(52,0,548),shape('M144 458 C192 534 271 562 348 562 C374 562 396 558 411 550 L389 423 C366 439 343 455 319 455 C245 455 189 426 144 389 Z'))
     put('s', 529, shape('M457 511 C406 546 345 562 274 562 C137 562 52 497 52 397 C52 292 134 261 250 230 C333 208 377 191 377 147 C377 99 337 70 270 70 C205 70 143 94 97 133 L35 61 C95 12 176 -12 270 -12 C412 -12 498 54 498 161 C498 264 416 301 303 330 C216 353 172 368 172 411 C172 455 210 482 270 482 C323 482 367 465 407 436 Z'))
@@ -306,8 +353,10 @@ def draw_alphabet():
         'C620 82 591 90 566 119 C539 148 511 192 484 259 C477 273 480 278 493 284 '
         'C564 313 622 380 622 478 C622 630 525 716 344 716 L182 716 '
         'C120 716 82 717 44.5 714 C43 714 42 712 41.5 708 C49 679 57 639 57 580 L57 128 Z'),upper_counter))
-    # v10: the crossbar sits 16 lower so A's counter keeps 6 px² at 17px (v9 7).
-    put('A', 715, polygon((7,0),(292,716),(421,716),(708,0),(563,0),(354,553),(135,0)), rect(160,169,389,86))
+    # v10: the Bold's crossbar sits 16 lower so A's counter keeps 6 px² at
+    # 17px (v9 7); the Semibold's stays at v9's 185.
+    put('A', 715, polygon((7,0),(292,716),(421,716),(708,0),(563,0),(354,553),(135,0)),
+        rect(160,per_style(Semibold=185,Bold=169),389,86))
     put('E', 610, stem(54), rect(160,622,407,94), rect(160,317,354,90), rect(160,0,423,94))
     put('F', 584, stem(54), rect(160,622,397,94), rect(160,317,342,90))
     put('I', 361, stem(117), rect(35,0,290,88), rect(35,628,290,88))
@@ -403,7 +452,7 @@ def draw_alphabet():
         return (inner, outer, fi, fo)
     curved={
         'c':[soft((452,424),(515,488)),soft((460,158),(537,72))],
-        'e':[soft((494,143),(559,82))],
+        'e':[per_style(Semibold=soft((479,143),(544,82)),Bold=soft((494,143),(559,82)))],
         's':[soft((407,436),(457,511)),soft((97,133),(35,61))],
         'a':[soft((129,429),(74,494)),soft((605,91),(614,12),3,5)],
         'r':[soft((389,423),(411,550),4,8)],
@@ -411,7 +460,7 @@ def draw_alphabet():
         't':[soft((366,107),(392,26))],
         'l':[soft((237,85),(237,0),4,7)],
         'j':[soft((-6,-111),(-24,-200))],
-        'g':[soft((146,-73),(93,-152))],
+        'g':[per_style(Semibold=soft((121,-54),(66,-132)),Bold=soft((146,-73),(93,-152)))],
         'y':[soft((65,-105),(36,-195))],
         'C':[soft((610,528),(694,602)),soft((614,199),(702,126))],
         'G':[soft((610,528),(694,602))],
@@ -474,8 +523,10 @@ def draw_alphabet():
     put('/', 434, polygon((1,-108),(106,-108),(433,763),(328,763)))
     copy('\\','/',dx=434,sx=-1)
     # v10: the pointed ends grow 4 units past their cuts in the weight pass,
-    # so the crescent is drawn 4 inside each edge and finishes at −190…770.
-    put('(', 357, paren(FENCE_TOP-4,FENCE_BOTTOM+4))
+    # so the Bold's crescent is drawn 4 inside each edge and finishes at
+    # −190…770; the Semibold draws it at the fence height itself.
+    inset = per_style(Semibold=0, Bold=4)
+    put('(', 357, paren(FENCE_TOP-inset,FENCE_BOTTOM+inset))
     copy(')','(',dx=357,sx=-1)
     put('[', 357, bracket(FENCE_TOP,FENCE_BOTTOM))
     copy(']','[',dx=357,sx=-1)
@@ -509,10 +560,15 @@ def draw_alphabet():
     # taller, so % and ‰ keep exactly two and three counters in all sixteen
     # phases, each at least 6 px² (v9 5 and 6). The diagonal starts 108 wide,
     # 88 across its stroke, and finishes 107 across.
-    put('%', 929, ring(30,355,352,374,92,72), ring(547,-13,352,374,92,72), polygon((158,0),(266,0),(773,716),(665,716)))
+    # The Semibold keeps v9's rings, diagonal and advances.
+    if weighted():
+        put('%', 929, ring(30,355,352,374,92,72), ring(547,-13,352,374,92,72), polygon((158,0),(266,0),(773,716),(665,716)))
+    else:
+        put('%', 875, ring(30,359,352,370,104,80), ring(493,-13,352,370,104,80), polygon((127,0),(245,0),(752,716),(634,716)))
     # Per mille keeps a 26-unit gap between its lower rings and stays centred
-    # (v10: 48 before the weight pass).
-    put('‰', 1317, moved(drawings['%'][1],-6), ring(941,-13,352,374,92,72))
+    # (v10 Bold: 48 before the weight pass).
+    put('‰', *per_style(Semibold=(1240, moved(drawings['%'][1],-6), ring(865,-13,352,370,104,80)),
+                        Bold=(1317, moved(drawings['%'][1],-6), ring(941,-13,352,374,92,72))))
     put('$', 651, moved(drawings['S'][1],dx=1), rect(293,-105,67,925))
     put('¢', 567, drawings['c'][1], polygon((223,-104),(293,-104),(375,666),(305,666)))
     put('£', 651, flare(shape('M61 0 L61 90 C142 127 172 181 172 269 L172 298 L58 298 L58 380 L172 380 L172 491 C172 647 260 729 414 729 C501 729 568 704 617 655 L555 577 C519 615 475 635 423 635 C345 635 300 589 300 501 L300 380 L486 380 L486 298 L300 298 L300 270 C300 194 273 138 217 95 L610 95 L610 0 Z'),[((555,577),(617,655),5,9)]))
@@ -526,29 +582,37 @@ def draw_alphabet():
     # v10: the head sits 20 lower along its slant. v9 left 2 units between
     # it and the ring; grown in place they joined and closed the channel
     # into a third contour. The finished slot is 3.5 units, as near as v9's.
+    # The Semibold keeps v9's head at 610.
+    head = per_style(Semibold=((705,610),(599,610)), Bold=((702,590),(596,590)))
     at = shape('M686 103 C622 81 551 74 478 74 '
         'C251 74 110 186 110 367 C110 558 250 669 471 669 '
         'C687 669 823 563 823 383 C823 277 783 211 713 211 '
-        'C671 211 651 243 663 326 L702 590 L596 590 L591 562 '
+        f'C671 211 651 243 663 326 L{head[0][0]} {head[0][1]} L{head[1][0]} {head[1][1]} L591 562 '
         'C561 598 515 616 445 616 C327 616 255 529 255 390 '
         'C255 250 324 165 435 165 C493 165 541 195 565 235 '
         'C574 248 583 250 587 234 C605 159 644 123 716 123 '
         'C840 123 911 219 911 382 '
         'C911 610 738 757 471 757 C195 757 22 608 22 367 '
         'C22 126 195 -14 473 -14 C559 -14 641 -4 717 22 Z')
-    at = finish(at, [((702,590),(596,590),42,3,3)])
+    at = finish(at, [(head[0],head[1],42,3,3)])
     at = flare(at, [((686,103),(717,22),3,5)])
     put('@', 942, minus(at, shape('M439 236 C373 236 342 292 342 390 '
         'C342 489 380 545 444 545 C511 545 549 493 549 400 '
         'C549 303 507 236 439 236 Z')))
-    put('&', 755, shape('M685 398 C666 291 633 212 587 148 L725 0 L568 0 L505 68 C432 14 355 -13 267 -13 C121 -13 29 70 29 198 C29 304 92 374 198 429 C138 492 114 537 114 590 C114 676 185 729 297 729 C415 729 485 671 485 584 C485 501 431 450 342 407 L511 228 C540 279 560 335 574 398 Z'))
+    loop, counter = per_style(
+        Semibold=('C144 492 120 537 120 590 C120 676 191 729 297 729 C409 729 479 671 479 584 C479 501 425 450 342 407',
+                  'M283 474 C342 509 370 539 370 580 C370 620 342 647 300 647 C257 647 229 621 229 582 C229 549 246 518 283 474 Z'),
+        Bold=('C138 492 114 537 114 590 C114 676 185 729 297 729 C415 729 485 671 485 584 C485 501 431 450 342 407',
+              'M283 468 C350 503 378 536 378 580 C378 626 350 653 300 653 C249 653 221 627 221 582 C221 546 238 512 283 468 Z'))
+    put('&', 755, shape('M685 398 C666 291 633 212 587 148 L725 0 L568 0 L505 68 C432 14 355 -13 267 -13 C121 -13 29 70 29 198 C29 304 92 374 198 429 '+loop+' L511 228 C540 279 560 335 574 398 Z'))
     # The arm and the leg are free ends like any diagonal foot (v5).
     # @ref LLP 0159#lilt-v10-a-heavier-bold — the ampersand's upper loop opens with the weight
     # v10: the upper loop is 6 wider each side and its counter 8 wider each
     # side and 6 taller at both ends, so the 17px counter keeps v9's 4 px²
     # (grown in place it fell to 2) while the loop's sides still gain 20.
+    # The Semibold keeps v9's loop.
     drawings['&'] = (755, finish(drawings['&'][1], [((574,398),(685,398),60,6,6),((725,0),(568,0),84,2,10)]))
-    drawings['&'] = (755, minus(drawings['&'][1], union(shape('M264 359 C194 317 156 272 156 206 C156 126 204 80 283 80 C340 80 393 99 438 138 Z'),shape('M283 468 C350 503 378 536 378 580 C378 626 350 653 300 653 C249 653 221 627 221 582 C221 546 238 512 283 468 Z'))))
+    drawings['&'] = (755, minus(drawings['&'][1], union(shape('M264 359 C194 317 156 272 156 206 C156 126 204 80 283 80 C340 80 393 99 438 138 Z'),shape(counter))))
     put("'", 244, polygon((59,716),(186,716),(164,480),(77,480)))
     put('"', 434, drawings["'"][1], moved(drawings["'"][1],190))
     put('’', 262, moved(drawings[','][1],-11,595))
@@ -575,20 +639,27 @@ def draw_alphabet():
     # letters and figures; their rings and the fraction bar are grown like
     # any stroke, and the weight pass only spaces them. The © and ® rings
     # finish at 72 x 61 (v9 60 x 59).
+    # Without the weight pass (Semibold) heavier() changes nothing, so these
+    # are v9's forms, and © and ® keep v9's rings and letter placement.
     weighed = set('©®™¹²³ªº¼½¾')
-    circle = heavier(ring(32,-13,804,742,50,49))
-    put('©', 868, circle, moved(heavier(drawings['C'][1]),219,137,sx=.58,sy=.62))
-    put('®', 868, circle, moved(heavier(drawings['R'][1]),221,140,sx=.61,sy=.62))
+    if weighted():
+        circle = heavier(ring(32,-13,804,742,50,49))
+        put('©', 868, circle, moved(heavier(drawings['C'][1]),219,137,sx=.58,sy=.62))
+        put('®', 868, circle, moved(heavier(drawings['R'][1]),221,140,sx=.61,sy=.62))
+    else:
+        put('©', 868, ring(32,-13,804,742,60,59),moved(drawings['C'][1],211,130,sx=.60,sy=.64))
+        put('®', 868, ring(32,-13,804,742,60,59),moved(drawings['R'][1],225,140,sx=.60,sy=.62))
     put('™', 873, moved(heavier(drawings['T'][1]),0,387,sx=.53,sy=.46),moved(heavier(drawings['M'][1]),352,387,sx=.53,sy=.46))
     # @ref LLP 0159#lilt-v8-punctuation-percent-and-guillemets — guillemets end like the diagonals
     # Their free ends take the soft crown and small spread of v/w/x; the
     # chevrons' position, weight and advances are v7's.
     chevron=polygon((264,525),(327,471),(173,282),(327,91),(264,36),(49,282))
     chevron=finish(chevron,[((264,525),(327,471),60,6,6),((327,91),(264,36),60,6,6)])
-    # v10: the pair sits 18 further apart (advance +18), so the heavier
+    # v10: the Bold's pair sits 18 further apart (advance +18), so the heavier
     # chevrons keep v9's clear channel and pinch off no pocket at 17px.
-    put('«', 641, chevron, moved(chevron,262))
-    copy('»','«',dx=641,sx=-1)
+    advance, apart = per_style(Semibold=(623, 244), Bold=(641, 262))
+    put('«', advance, chevron, moved(chevron,apart))
+    copy('»','«',dx=advance,sx=-1)
     put('‹', 379, chevron)
     copy('›','‹',dx=379,sx=-1)
     put('¬', 652, rect(70,339,512,87),rect(495,105,87,270))
@@ -598,17 +669,20 @@ def draw_alphabet():
     put('Ø',772,drawings['O'][1],polygon((72,-52),(159,-52),(702,768),(615,768)))
     put('ø',606,drawings['o'][1],polygon((53,-48),(126,-48),(557,600),(484,600)))
     put('Æ',967,moved(drawings['A'][1],sx=.88),moved(drawings['E'][1],417,sx=.89))
-    put('æ',962,moved(drawings['a'][1],sx=.89),moved(drawings['e'][1],403,sx=.89))
+    # The Bold's e is 16 wider, and æ and œ widen with it.
+    put('æ',per_style(Semibold=948,Bold=962),moved(drawings['a'][1],sx=.89),moved(drawings['e'][1],403,sx=.89))
     put('Œ',1087,moved(drawings['O'][1],sx=.87),moved(drawings['E'][1],541,sx=.89))
-    put('œ',984,moved(drawings['o'][1],sx=.90),moved(drawings['e'][1],427,sx=.90))
-    # v10: the lower terminal stops 20 units sooner, so the heavier stroke
-    # no longer closes against the stem at 17px.
+    put('œ',per_style(Semibold=969,Bold=984),moved(drawings['o'][1],sx=.90),moved(drawings['e'][1],427,sx=.90))
+    # v10: the Bold's lower terminal stops 20 units sooner, so the heavier
+    # stroke no longer closes against the stem at 17px; the Semibold's is v9's.
+    exit_, cut = per_style(Semibold=('C344 80 314 86 282 100 L262 12 C301 -5 347 -13 394 -13 ', ((282,100),(262,12))),
+                           Bold=('C351 80 326 84 301 93 L286 3 C319 -8 356 -13 394 -13 ', ((301,93),(286,3))))
     put('ß',651,flare(shape('M55 128 '+terminal(52,w=128)+
         'L177 384 C177 433 180 473 180 515 C180 608 219 661 297 661 C364 661 400 619 400 555 '
         'C400 487 360 438 296 408 L296 312 C420 277 484 237 484 166 C484 112 447 80 378 80 '
-        'C351 80 326 84 301 93 L286 3 C319 -8 356 -13 394 -13 C524 -13 613 48 613 170 '
+        +exit_+'C524 -13 613 48 613 170 '
         'C613 265 548 333 421 375 C487 413 526 477 526 559 C526 676 444 753 292 753 '
-        'C137 753 55 666 55 512 L55 128 Z'),[((301,93),(286,3),5,9)]))
+        'C137 753 55 666 55 512 L55 128 Z'),[(cut[0],cut[1],5,9)]))
     put('ð',622,ring(37,-12,548,561,124,86),shape('M172 710 L248 773 C467 661 585 511 585 287 L471 264 C471 454 384 599 172 710 Z'),polygon((117,587),(440,749),(474,683),(151,521)))
     put('Ð',756,drawings['D'][1],rect(0,315,344,83))
     # A joined form has one upright: layering complete flared letters leaves
@@ -671,6 +745,9 @@ def draw_alphabet():
     # Derived glyphs above were composed from v9's drawings, so each outline
     # here is grown exactly once. The operators return to v9's 314 axis and
     # the clock colon (make_ufo) to the figures' middle after the zone map.
+    # The Semibold has no weight pass; its drawings are v9's as they stand.
+    if not weighted():
+        return drawings
     for ch,(width,path) in list(drawings.items()):
         if ch in weighed:
             drawings[ch]=(width+2*SHIFT,moved(path,dx=SHIFT)); continue
@@ -682,13 +759,17 @@ def draw_alphabet():
 
 
 def mark_drawings():
+    tilde = shape('M-176 13 C-162 98 -126 139 -68 139 C-13 139 16 95 57 95 C83 95 99 113 112 144 L178 112 C163 27 127 -14 69 -14 C14 -14 -15 30 -56 30 C-82 30 -98 12 -111 -19 Z')
+    if weighted():
+        # v10: the Bold's tilde sits 8 higher, so its dipping left end clears
+        # A's apex at 17px.
+        tilde = moved(tilde,0,8)
     acute = polygon((-74,0),(18,0),(135,142),(5,142))
     grave = moved(acute,sx=-1)
     marks = {
         '\u0300': grave, '\u0301': acute,
         '\u0302': polygon((-165,0),(-63,142),(63,142),(165,0),(61,0),(0,72),(-61,0)),
-        # v10: 8 higher, so the dipping left end clears A's apex at 17px.
-        '\u0303': moved(shape('M-176 13 C-162 98 -126 139 -68 139 C-13 139 16 95 57 95 C83 95 99 113 112 144 L178 112 C163 27 127 -14 69 -14 C14 -14 -15 30 -56 30 C-82 30 -98 12 -111 -19 Z'),0,8),
+        '\u0303': tilde,
         '\u0304': rect(-157,29,314,73),
         '\u0306': shape('M-169 137 L-93 137 C-85 86 -51 61 0 61 C51 61 85 86 93 137 L169 137 C162 31 102 -17 0 -17 C-102 -17 -162 31 -169 137 Z'),
         '\u0307': oval(-60,14,120,111),
@@ -719,7 +800,12 @@ CAPITAL_ROOM = {
 def make_ufo():
     f = ufoLib2.Font()
     info = f.info
-    info.familyName, info.styleName = 'Exciting Lilt', 'Bold'
+    info.familyName, info.styleName = 'Exciting Lilt', STYLE
+    # Semibold is outside the four-style link: nameID 1 "Exciting Lilt
+    # Semibold", nameID 2 "Regular", 16/17 the family and style. Bold keeps
+    # the names it always had.
+    for field, value in STYLES[STYLE]['names'].items():
+        setattr(info, field, value)
     info.unitsPerEm, info.ascender, info.descender = 1000, 1000, -260
     info.capHeight, info.xHeight = 716, 548
     info.versionMajor, info.versionMinor = 0, 10
@@ -728,7 +814,7 @@ def make_ufo():
     info.openTypeNameDesigner = 'Expose / Codex'
     info.openTypeNameManufacturer = 'Expose'
     info.openTypeNameDescription = 'Exciting Lilt: an original glyphic display face with softly flared terminals and balanced stroke colour. All outlines authored from scratch; no third-party font data used.'
-    info.openTypeOS2WeightClass = 700
+    info.openTypeOS2WeightClass = STYLES[STYLE]['weight_class']
     info.openTypeOS2WidthClass = 5
     info.openTypeOS2VendorID = 'EXPO'
     info.openTypeOS2TypoAscender, info.openTypeOS2TypoDescender = 1000, -260
@@ -756,10 +842,14 @@ def make_ufo():
         # row between them at 17px fell below half a pixel in some phases, and
         # â, ê, ô and û closed a pocket under the circumflex. Capitals and
         # ascenders keep 57, under the 1,000-unit ascender (Å and Ů reach 994).
-        top = max(548, path.bounds[3]) + (65 if path.bounds[3] < 600 else 57)
-        # v10: ą's ogonek hangs 16 further right; under the heavier bowl it
-        # pinched a 1 px² pocket against the foot at 17px.
-        ogonek_x,ogonek_y={'A':(639+WEIGHT['dx'],6),'a':(503+SHIFT,0),'E':(514+SHIFT,0),'e':(392+SHIFT,0),
+        # The Semibold's marks keep v9's 57 everywhere.
+        lift = per_style(Semibold=0, Bold=8)
+        top = max(548, path.bounds[3]) + (57 + lift if path.bounds[3] < 600 else 57)
+        # v10: the Bold's ą ogonek hangs 16 further right; under the heavier
+        # bowl it pinched a 1 px² pocket against the foot at 17px. Its e is 16
+        # wider, so e's ogonek moves 8 with the bowl.
+        a_ogonek, e_ogonek = per_style(Semibold=(487, 384), Bold=(503, 392))
+        ogonek_x,ogonek_y={'A':(639+WEIGHT['dx'],6),'a':(a_ogonek+SHIFT,0),'E':(514+SHIFT,0),'e':(e_ogonek+SHIFT,0),
                            'I':(245+SHIFT,0),'i':(130+SHIFT,6),'U':(477+SHIFT,5),'u':(499+SHIFT,6)}.get(ch,(width*.7,0))
         if ch in 'AEIU': ogonek_x += CAPITAL_ROOM[ch][0]
         # Attached accents overlap the shallow terminal crown, rather than
@@ -770,8 +860,11 @@ def make_ufo():
         g=f.newGlyph(name(ch));g.unicodes=[ord(ch)];g.width=width
     # The clock colon is unencoded; calt chooses it between two figures.
     g=f.newGlyph('colon.fig');g.width=290+2*SHIFT
-    clock=moved(heavier(clock_colon()),dx=SHIFT)
-    moved(clock,dy=358-centre(clock)).draw(g.getPen())
+    if weighted():
+        clock=moved(heavier(clock_colon()),dx=SHIFT)
+        moved(clock,dy=358-centre(clock)).draw(g.getPen())
+    else:
+        clock_colon().draw(g.getPen())
     g=f.newGlyph('.notdef');g.width=651
     minus(rect(60,0,531,716),rect(139,79,373,558)).draw(g.getPen())
     for ch, p in mark_drawings().items():
@@ -870,11 +963,14 @@ def make_ufo():
     # took +46 after all five). Beside q's stem, Q's
     # tail, a second j and below an ogonek it clears the ink by 10 units; the
     # ogonek pairs also mend v8's Lithuanian "įjungti" and "naujųjų". g clears
-    # it by 27 at the v10 weight.
-    pairs('[{¡','jĵȷ',57);pairs('(','jĵȷ',58);pairs('¿','jĵȷ',61);pairs('q','jĵȷ',56);pairs('Q','jĵȷ',33);pairs('jĵȷ','jĵȷ',14)
-    # v10: r's heavier arm came within 33 units of the question mark, and the
-    # brackets' heavier arms within 39 of Y's; both keep the 40-unit rule.
-    pairs('r','?',7);pairs('Y',']',1);pairs('[','Y',1)
+    # it by 27 at the v10 weight. The Semibold keeps v9's values.
+    if weighted():
+        pairs('[{¡','jĵȷ',57);pairs('(','jĵȷ',58);pairs('¿','jĵȷ',61);pairs('q','jĵȷ',56);pairs('Q','jĵȷ',33);pairs('jĵȷ','jĵȷ',14)
+        # v10: r's heavier arm came within 33 units of the question mark, and the
+        # brackets' heavier arms within 39 of Y's; both keep the 40-unit rule.
+        pairs('r','?',7);pairs('Y',']',1);pairs('[','Y',1)
+    else:
+        pairs('([{¡¿','jĵȷ',46);pairs('q','jĵȷ',43);pairs('Q','jĵȷ',22)
     # Class inheritance folds accented letters into their bases, so pairs that
     # belong to one accented form are kept exactly. Their left side still
     # inherits: Ţ Ť Ț Ŧ Ý Ŷ Ÿ Ŵ follow T Y W.
@@ -883,27 +979,37 @@ def make_ufo():
         for l in left:
             for r in right:
                 if name(l) in f and name(r) in f: exact[(name(l),name(r))]=value
-    exact_pairs('į','jĵȷ',69);exact_pairs('Į','jĵȷ',39);exact_pairs('ų','jĵȷ',38)
-    # v10: ą's ogonek hangs 16 further right and met j's hook; it takes the
-    # same 10-unit clearance (v9 cleared it by 11 unkerned).
-    exact_pairs('ą','jĵȷ',20)
+    exact_pairs('į','jĵȷ',per_style(Semibold=60,Bold=69))
+    exact_pairs('Į','jĵȷ',per_style(Semibold=34,Bold=39))
+    exact_pairs('ų','jĵȷ',per_style(Semibold=29,Bold=38))
+    if weighted():
+        # v10: ą's ogonek hangs 16 further right and met j's hook; it takes the
+        # same 10-unit clearance (v9 cleared it by 11 unkerned).
+        exact_pairs('ą','jĵȷ',20)
     # The marks of ī ĩ î ï ĭ are wider than i and met the arms of T V W X Y
     # and the hooks of F f (Latvian "Tīkls" overlapped by 18 units). Each pair
     # opens just enough for a 10-unit ink gap in unhinted FreeType at 1 px per
     # unit; pairs that already clear it are left alone.
-    # Values re-measured at the v10 weight and mark heights.
-    for left, values in {'T':(38,57,39,50,37),'V':(48,48,51,18,44),'W':(46,47,49,21,42),
-                         'X':(38,39,42,0,35),'Y':(49,49,52,0,45),'F':(28,47,29,39,27),
-                         'f':(47,46,57,17,40)}.items():
+    # The Bold's values are re-measured at its weight and mark heights.
+    for left, values in per_style(
+            Semibold={'T':(28,46,34,33,28),'V':(41,30,50,3,30),'W':(38,28,47,6,28),
+                      'X':(28,15,40,0,14),'Y':(40,26,51,0,26),'F':(18,35,24,23,18),
+                      'f':(32,27,50,0,24)},
+            Bold={'T':(38,57,39,50,37),'V':(48,48,51,18,44),'W':(46,47,49,21,42),
+                  'X':(38,39,42,0,35),'Y':(49,49,52,0,45),'F':(28,47,29,39,27),
+                  'f':(47,46,57,17,40)}).items():
         for right, value in zip('īĩĭîï', values):
             if value: exact_pairs(left, right, value)
     # The shorter fences' arms and ends now reach the height of those marks
     # (v8's arms sat above them), so [ī ī] and ĩ) touched or overlapped. Beside
     # each fence the narrow accented i opens to the same 10-unit gap.
-    # At the v10 weight the arms also reach the narrower marks of ì í.
-    for mark, values in {'ĩ':(42,45,38,20,34,27),'ĭ':(32,36,29,32,36,29),
-                         'ī':(26,24,17,26,24,17),'ï':(16,24,17,16,24,17),
-                         'ì':(0,0,0,0,8,1),'í':(0,8,1,0,0,0)}.items():
+    # At the Bold's weight the arms also reach the narrower marks of ì í.
+    for mark, values in per_style(
+            Semibold={'ĩ':(27,35,28,0,10,4),'ĭ':(24,26,19,24,26,19),
+                      'ī':(0,14,7,0,14,7),'ï':(0,10,4,0,10,4)},
+            Bold={'ĩ':(42,45,38,20,34,27),'ĭ':(32,36,29,32,36,29),
+                  'ī':(26,24,17,26,24,17),'ï':(16,24,17,16,24,17),
+                  'ì':(0,0,0,0,8,1),'í':(0,8,1,0,0,0)}).items():
         for fence, value in zip(')]}([{', values):
             if value: exact_pairs(mark, fence, value) if fence in ')]}' else exact_pairs(fence, mark, value)
     # Left and right class inheritance across all composed Latin letters.
@@ -928,11 +1034,11 @@ def make_ufo():
     return f, compositions
 
 
-def build(out):
-    out.mkdir(parents=True,exist_ok=True)
+def build_style(out, style):
+    """One style's UFO, TTF, OTF and WOFF2; returns its build record."""
+    use_style(style)
     f, compositions=make_ufo()
-    (out/'LICENSE.txt').write_text((ROOT/'LICENSE').read_text())
-    f.save(out/'ExcitingLilt-Bold.ufo',overwrite=True)
+    f.save(out/f'ExcitingLilt-{style}.ufo',overwrite=True)
     paths=[]
     for ext,compiler in [('ttf',compileTTF),('otf',compileOTF)]:
         compiled_source=copy.deepcopy(f)
@@ -957,16 +1063,28 @@ def build(out):
         font['head'].created=font['head'].modified=EPOCH
         font.recalcTimestamp=False
         font['name'].setName('Version 0.010',5,3,1,0x409)
-        path=out/f'ExcitingLilt-Bold.{ext}'
+        path=out/f'ExcitingLilt-{style}.{ext}'
         font.save(path);paths.append(path)
     web=TTFont(paths[0],recalcTimestamp=False);web.flavor='woff2'
-    web.save(out/'ExcitingLilt-Bold.woff2');paths.append(out/'ExcitingLilt-Bold.woff2')
-    report={'family':'Exciting Lilt','style':'Bold','version':'0.010',
+    web.save(out/f'ExcitingLilt-{style}.woff2');paths.append(out/f'ExcitingLilt-{style}.woff2')
+    return {'weight_class':STYLES[style]['weight_class'],'weight_pass':STYLES[style]['weight'],
             'glyphs':len(TTFont(paths[0]).getGlyphOrder()),'source_glyphs':len(f),
             'mapped_characters':sum(len(g.unicodes) for g in f),
-            'kerning_pairs':len(f.kerning),'compositions':compositions,
-            'provenance':'Original coordinates in scripts/fonts/exciting_lilt/build.py; no font inputs.',
-            'sha256':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}}
+            'kerning_pairs':len(f.kerning),'figure_advance':FIGURE,
+            'sha256':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}}, compositions
+
+
+def build(out):
+    out.mkdir(parents=True,exist_ok=True)
+    (out/'LICENSE.txt').write_text((ROOT/'LICENSE').read_text())
+    styles={}
+    try:
+        for style in ('Bold','Semibold'):
+            styles[style],compositions=build_style(out,style)
+    finally:
+        use_style('Bold')
+    report={'family':'Exciting Lilt','version':'0.010','styles':styles,'compositions':compositions,
+            'provenance':'Original coordinates in scripts/fonts/exciting_lilt/build.py; no font inputs.'}
     (out/'build-report.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
     print(json.dumps({k:v for k,v in report.items() if k!='compositions'},indent=2))
 

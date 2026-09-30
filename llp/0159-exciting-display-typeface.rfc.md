@@ -377,9 +377,10 @@ fills out `e` and completes Latin Extended-A. V8 fixes `A`'s punctuation
 kerning, gives `%` the figures' colour and finishes the guillemets and
 asterisk. V9 gives text a baseline colon beside the clock's centred one,
 puts the fences on one height, spaces `j` like `i`, sets the operators on one
-axis and completes one-sided kerning classes. V10 makes the one Bold heavier,
-to about Exposure Sans Bold's colour, in a single weight pass over the finished
-drawing (see the versioned reviews below).
+axis and completes one-sided kerning classes. V10 makes the Bold heavier, to
+about Exposure Sans Bold's colour, in a single weight pass over the finished
+drawing, and keeps v9's drawing as a Semibold beside it (see the versioned
+reviews below).
 A two-storey `a`, distinct `I/l/1`, and open-top `4` retain ordinary reading cues.
 
 The original coordinate source is
@@ -390,17 +391,17 @@ build. This independent construction is the scope of the fresh study, not a
 retroactive change to LLP 0164's skeleton pipeline. It uses the repository MIT
 license. The editable UFO and TTF/OTF/WOFF2 files are reproducible outputs.
 
-The prototype has one Bold weight, 364 mapped characters, 366 glyphs, and 3,501
-kerning pairs, including accent inheritance. Cap height is **716/1000**, aligned
+The prototype has two styles, Semibold (600, v9's drawing) and Bold (700),
+each with 364 mapped characters and 366 glyphs, and 3,467 and 3,501 kerning pairs, including accent inheritance. Cap height is **716/1000**, aligned
 with the current V2 counterpart rather than the older 727.5/1000 target above;
 x-height is **548/1000**. Line metrics are +1000/−260, with Windows clearance
 +1000/−280. The ordinary size floor stays **17px** and the rationed use-site list
 above still governs. Start with native kerning and **zero tracking**; the older
 Exciting's display tracking was fitted to a different spacing design.
 
-Every digit advances 663 units; between two figures a contextual alternate sets
-the colon centred on them, 302 units wide, and all 1,440 `HH:MM` times shape to
-2,954 units. Text keeps a baseline colon of the same advance. Canonical Latin
+In the Bold every digit advances 663 units; between two figures a contextual
+alternate sets the colon centred on them, 302 units wide, and all 1,440 `HH:MM`
+times shape to 2,954 units (Semibold: 651, 290 and 2,894). Text keeps a baseline colon of the same advance. Canonical Latin
 compositions, combining marks, and dot removal are supported; Romanian comma
 accents, Latvian forms, and Czech/Slovak side carons receive explicit drawings.
 Coverage remains selected Latin, not a claim of full localization or non-Latin
@@ -1154,10 +1155,60 @@ it.
 
 Left deliberately: `×` stays 7% larger than `+`; the brackets' arm ends stay
 square; the census's `@`, `ª` and `Ţ` changes; the fractions' small `4`, whose
-17px counter measures 2 px² (v9 4); and the choice between v9's and v10's
-weight, which is the owner's. These comparisons use HarfBuzz/FreeType
+17px counter measures 2 px² (v9 4); and which style serves which role, which
+is the owner's call (both now ship; see
+[Semibold and Bold](#lilt-v10-semibold-and-bold)). These comparisons use HarfBuzz/FreeType
 and the shipping rasterizer; none is a running-device screenshot. **17px
 remains a display floor**, not a text-role approval. This candidate does not
 select the product font or accept this Draft RFC. Owner comparison,
 physical-device and native-language review, and production hinting remain
 open.
+
+### Lilt v10 Semibold and Bold
+
+**Owner decision, 2026-09-29: keep both weights as one family.** The heavier
+v10 drawing stays **Exciting Lilt Bold** (700). V9's drawing becomes
+**Exciting Lilt Semibold** (600), the name Exposure Sans uses for that weight.
+Both are version 0.010: the v10 family gains a second style, and no new
+drawing is involved.
+
+One source, [`build.py`](../scripts/fonts/exciting_lilt/build.py), draws both.
+Each style sets its weight pass — Bold's 11 × 6 ellipse with 5 units of spacing
+back, none for Semibold — and its flare growth. Every v10 redraw is chosen
+through `per_style()`, so the styles differ only where the source says so. The
+Semibold therefore keeps v9's `e`, `A` crossbar, `% ‰`, `@` head, `&` loop,
+`© ® ™` construction, guillemet spacing, `g` tail, `ß` terminal, fence-height
+parentheses, mark heights, `ą` ogonek, 651-unit figures and v9's kerning.
+[`validate.py`](../scripts/fonts/exciting_lilt/validate.py) proves both halves
+on every run. The Semibold UFO matches the
+[v9 archive](../fonts/exciting-lilt/versions/v9/README.md) file for file: every
+glyph's contours, components, anchors, advances and unicodes, and the
+kerning, groups, features and lib, byte for byte. Only `fontinfo.plist`'s
+names, weight class and version differ. The Bold's TTF, OTF, WOFF2 and UFO are
+byte-identical to their first v10 build (`d117fba0`).
+
+| | Semibold | Bold |
+|---|---|---|
+| Names | nameID 1 “Exciting Lilt Semibold”, 2 “Regular”, 16 “Exciting Lilt”, 17 “Semibold”; `usWeightClass` 600; fsSelection REGULAR | nameID 1 “Exciting Lilt”, 2 “Bold” (unchanged); 700; BOLD |
+| Lowercase ink density | 0.505 (Sans 10 Semibold 0.513) | 0.572 (Sans 10 Bold 0.562) |
+| `HH:MM` | 2,894 units (figures 651) | 2,954 units (figures 663) |
+| 17px minimum counters `o e A B 8` (floors 8 8 4 6 6) | 24 · 10 · 7 · 13/15 · 11/17 | 20 · 10 · 6 · 12/14 · 10/15 |
+| Kerning pairs | 3,467 | 3,501 |
+
+The Semibold stays outside the four-style link. The only RIBBI member of
+“Exciting Lilt” is its Bold, and the typographic family groups both. Validation,
+the contour and 16-phase counter gates and byte-identical rebuilds cover both
+styles. FontBakery runs them together, so its family checks see them: it
+reports the same findings for each style (the pinned-tool-version FAIL and
+three WARNs), and the family checks pass.
+
+**Suggested use, a starting point for the owner's review:** Bold for 17–36px
+titles and actions beside Exposure Sans Bold. Semibold for large display, such
+as the lock-screen clock and big numerals, and for light-on-dark display, where
+the heavier weight spreads.
+
+Two Bold changes could serve the Semibold too, and are left for the owner
+rather than applied. First, the Bold's 8-unit mark lift and raised tilde also
+cleared 17px pockets that v9 already had, in `ã Õ î ĵ ŝ ũ ŷ`. Second, the
+Bold's `jj` pair opens v9's 6-unit ink gap to 10. Applying either would make
+the Semibold differ from v9.

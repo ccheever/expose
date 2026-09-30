@@ -216,8 +216,13 @@ def measure():
     report['spacing'] = {'sidebearings': spacing, 'area_model_units': area}
 
     # Clock: tabular figures, the figure colon between two figures, one width.
-    validation = json.loads((OUT / 'validation.json').read_text())
+    family_validation = json.loads((OUT / 'validation.json').read_text())
+    validation = family_validation['styles']['Bold']
     assert validation['font_sha256'] == report['font_sha256']['v10'], 'Run validate.py first.'
+    # The family's Semibold is v9's drawing; validate.py proves it file by file.
+    assert family_validation['semibold_matches_v9']['status'] == 'PASS'
+    report['semibold'] = {'drawing': 'v9 (0.009) exactly, as Exciting Lilt Semibold 0.010',
+                          'proof': family_validation['semibold_matches_v9']}
     assert validation['clocks']['figure_advance'] == 663 and validation['clocks']['advance_units'] == 2954, validation['clocks']
     clock = gates._glyph_path(after, 'colon.fig')
     assert centre(clock) == 358 and after['hmtx']['colon.fig'][0] == 302, (centre(clock), after['hmtx']['colon.fig'])

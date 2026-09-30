@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="quotedbl" format="2">
+  <advance width="434"/>
+  <unicode hex="0022"/>
+  <anchor x="217.0" y="773.0" name="top"/>
+  <anchor x="217.0" y="0" name="bottom"/>
+  <anchor x="303.79999999999995" y="0" name="ogonek"/>
+  <outline>
+    <contour>
+      <point x="59.0" y="716.0" type="line"/>
+      <point x="77.0" y="480.0" type="line"/>
+      <point x="164.0" y="480.0" type="line"/>
+      <point x="186.0" y="716.0" type="line"/>
+    </contour>
+    <contour>
+      <point x="249.0" y="716.0" type="line"/>
+      <point x="267.0" y="480.0" type="line"/>
+      <point x="354.0" y="480.0" type="line"/>
+      <point x="376.0" y="716.0" type="line"/>
+    </contour>
+  </outline>
+</glyph>
