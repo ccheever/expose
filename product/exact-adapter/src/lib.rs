@@ -12,7 +12,7 @@ use std::fmt;
 
 use expose_input::{InputEvent, InputRouter, InputSequence, PointerPhase};
 use expose_scene::{
-    Color, Content, LayerId, Op, Rect, Scene, SurfaceId, Transaction, TransactionError,
+    Color, Content, LayerId, Op, Rect, Scene, SurfaceId, TextRole, Transaction, TransactionError,
 };
 use expose_semantics::{
     Action as ExposeAction, Node as ExposeNode, NodeId, Role as ExposeRole, SemanticsTree,
@@ -1633,6 +1633,7 @@ fn build_visible(
                 color: text_color,
                 font_size: text_font_size,
                 font_weight: text_font_weight,
+                role: TextRole::Text,
             },
         })
         .push(Op::CreateLayer {
@@ -1659,6 +1660,7 @@ fn build_visible(
                 color: button_foreground,
                 font_size: COUNTER_LABEL_FONT_SIZE,
                 font_weight: COUNTER_LABEL_FONT_WEIGHT,
+                role: TextRole::Text,
             },
         });
     let mut scene = Scene::new();
@@ -2815,6 +2817,7 @@ mod tests {
                 color: COUNTER_TEXT_FOREGROUND,
                 font_size: COUNTER_TEXT_FONT_SIZE,
                 font_weight: COUNTER_TEXT_FONT_WEIGHT,
+                role: TextRole::Text,
             }
         );
         assert_eq!(
@@ -2838,6 +2841,7 @@ mod tests {
                 color: COUNTER_BUTTON_FOREGROUND,
                 font_size: COUNTER_LABEL_FONT_SIZE,
                 font_weight: COUNTER_LABEL_FONT_WEIGHT,
+                role: TextRole::Text,
             }
         );
         assert_eq!(

@@ -22,7 +22,7 @@
 
 use std::cmp::Ordering;
 
-use expose_scene::Transform;
+use expose_scene::{TextRole, Transform};
 use ttf_parser::{Face, GlyphId, OutlineBuilder, Tag};
 
 use crate::pixel_fit::{self, FitMode, RecordedOutline, VerticalFit, Zones};
@@ -34,6 +34,12 @@ const VARIABLE_BYTES: &[u8] = include_bytes!("../fonts/ExposureSansVariable.ttf"
 
 pub(crate) const EMBEDDED_BYTES: usize = VARIABLE_BYTES.len();
 
+// @ref LLP 0006#font-loading-and-fallback — a display string that falls back stays display-weight
+/// The least weight a display string falls back to. Lilt's Semibold and Bold
+/// are drawn to Exposure Sans Semibold's and Bold's colour, so the requested
+/// weight means the same darkness in either face.
+const DISPLAY_FALLBACK_MIN_WEIGHT: u16 = 600;
+
 const SUBPIXEL_SAMPLES: i32 = 8;
 const MAX_FONT_SIZE: f32 = 256.0;
 const CURVE_SEGMENT_LENGTH: f32 = 0.25;
@@ -41,6 +47,9 @@ const MAX_CURVE_STEPS: usize = 64;
 
 pub(crate) struct FontFaces {
     variable: Face<'static>,
+    /// Display faces by weight. The product embeds none until LLP 0159
+    /// selects one, so every display string takes the text face.
+    display: Vec<(u16, Face<'static>)>,
     fit: FitMode,
     #[cfg(feature = "font-harness")]
     study_weights: Vec<(u16, Face<'static>)>,
@@ -51,6 +60,7 @@ impl FontFaces {
     pub(crate) fn from_bytes(bytes: &'static [u8]) -> Result<Self, ttf_parser::FaceParsingError> {
         Ok(Self {
             variable: Face::parse(bytes, 0)?,
+            display: Vec::new(),
             fit: FitMode::Off,
             study_weights: Vec::new(),
         })
@@ -73,10 +83,57 @@ impl FontFaces {
         Self {
             variable: Face::parse(VARIABLE_BYTES, 0)
                 .expect("embedded Exposure Sans Variable must remain a valid TTF"),
+            display: Vec::new(),
             fit: FitMode::from_env(),
             #[cfg(feature = "font-harness")]
             study_weights: Vec::new(),
         }
+    }
+
+    /// Add a display face at `weight` (tests and font tooling; the product
+    /// embeds no display face yet).
+    #[cfg(any(test, feature = "font-harness"))]
+    pub(crate) fn with_display(
+        mut self,
+        weight: u16,
+        bytes: &'static [u8],
+    ) -> Result<Self, ttf_parser::FaceParsingError> {
+        self.display.push((weight, Face::parse(bytes, 0)?));
+        Ok(self)
+    }
+
+    /// The run for one string in `role`.
+    ///
+    /// A display string is set in the display face nearest its weight only
+    /// when that face covers all of it. Otherwise the whole string is set in
+    /// the text face, at no less than Semibold. The choice is made once for
+    /// the string, so faces never switch mid-word.
+    // @ref LLP 0006#font-loading-and-fallback — decide per string, never per glyph
+    // @ref LLP 0159#coverage-and-whole-string-fallback — "Chào mừng" has à in Lilt but not ừ
+    pub(crate) fn run_for(
+        &self,
+        role: TextRole,
+        text: &str,
+        font_size: f32,
+        font_weight: u16,
+    ) -> FontRun<'static> {
+        if role == TextRole::Display {
+            let nearest = self
+                .display
+                .iter()
+                .min_by_key(|(weight, _)| weight.abs_diff(font_weight));
+            if let Some((_, face)) = nearest.filter(|(_, face)| covers(face, text)) {
+                let mut run = FontRun::new(face, font_size);
+                // A static display face has no axes; a variable one takes the weight.
+                run.face.set_variation(
+                    Tag::from_bytes(b"wght"),
+                    f32::from(font_weight.clamp(100, 900)),
+                );
+                return run.with_fit(self.fit);
+            }
+            return self.run(font_size, font_weight.max(DISPLAY_FALLBACK_MIN_WEIGHT));
+        }
+        self.run(font_size, font_weight)
     }
 
     pub(crate) fn run(&self, font_size: f32, font_weight: u16) -> FontRun<'static> {
@@ -102,6 +159,20 @@ impl FontFaces {
         run.face.set_variation(Tag::from_bytes(b"opsz"), size);
         run.with_fit(self.fit)
     }
+}
+
+/// Whether `face` sets every character of `text`. The string is shaped
+/// first, so a decomposed accent counts when it composes to a glyph the face
+/// has; this is the normalization the run itself applies.
+fn covers(face: &Face<'_>, text: &str) -> bool {
+    let face = rustybuzz::Face::from_face(face.clone());
+    let mut buffer = rustybuzz::UnicodeBuffer::new();
+    buffer.push_str(text);
+    buffer.guess_segment_properties();
+    rustybuzz::shape(&face, &[], buffer)
+        .glyph_infos()
+        .iter()
+        .all(|info| info.glyph_id != 0)
 }
 
 pub(crate) struct FontRun<'data> {
@@ -557,6 +628,86 @@ fn accumulate_span(row: &mut [u16], left: i32, start_x: f32, end_x: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Lilt v10's Bold, and v9's lighter drawing (Lilt's Semibold weight).
+    const LILT_BOLD: &[u8] = include_bytes!("../../../fonts/exciting-lilt/ExcitingLilt-Bold.ttf");
+    const LILT_V9: &[u8] =
+        include_bytes!("../../../fonts/exciting-lilt/versions/v9/ExcitingLilt-Bold.ttf");
+
+    fn display_run(bytes: &'static [u8], faces: &FontFaces, size: f32) -> FontRun<'static> {
+        FontRun::new(&Face::parse(bytes, 0).unwrap(), size).with_fit(faces.fit)
+    }
+
+    #[test]
+    fn display_strings_without_a_display_face_take_semibold_sans() {
+        let faces = FontFaces::new();
+        let text = "Update failed";
+        let shaped = |role, weight| faces.run_for(role, text, 28.0, weight).shape(text);
+        assert_eq!(
+            shaped(TextRole::Display, 400),
+            faces.run(28.0, 600).shape(text)
+        );
+        assert_eq!(
+            shaped(TextRole::Display, 700),
+            faces.run(28.0, 700).shape(text)
+        );
+        assert_eq!(
+            shaped(TextRole::Text, 400),
+            faces.run(28.0, 400).shape(text)
+        );
+    }
+
+    // @ref LLP 0159#coverage-and-whole-string-fallback — the whole string changes face, or none of it
+    #[test]
+    fn display_strings_use_the_display_face_only_when_it_covers_all_of_them() {
+        // The archived v9 drawing keeps this coverage fixed as Lilt grows.
+        let faces = FontFaces::new().with_display(700, LILT_V9).unwrap();
+        let lilt = display_run(LILT_V9, &faces, 28.0);
+        for text in [
+            "Storage almost full",
+            "10:08",
+            "Crème brûlée",
+            "Cre\u{0300}me",
+        ] {
+            let run = faces.run_for(TextRole::Display, text, 28.0, 700);
+            assert_eq!(run.shape(text), lilt.shape(text), "{text}");
+        }
+        // Lilt has à but not ừ, Greek or ẞ: each string is set wholly in Sans.
+        for text in ["Chào mừng trở lại", "Καλημέρα", "GROẞE STRAẞE"] {
+            let run = faces.run_for(TextRole::Display, text, 28.0, 700);
+            assert_eq!(run.shape(text), faces.run(28.0, 700).shape(text), "{text}");
+        }
+        let text = "Storage almost full";
+        let body = faces.run_for(TextRole::Text, text, 28.0, 700);
+        assert_eq!(body.shape(text), faces.run(28.0, 700).shape(text));
+    }
+
+    #[test]
+    fn display_weight_selects_the_nearest_display_face() {
+        let faces = FontFaces::new()
+            .with_display(600, LILT_V9)
+            .unwrap()
+            .with_display(700, LILT_BOLD)
+            .unwrap();
+        let text = "Welcome back";
+        for (weight, bytes) in [
+            (600, LILT_V9),
+            (650, LILT_V9),
+            (700, LILT_BOLD),
+            (900, LILT_BOLD),
+        ] {
+            let run = faces.run_for(TextRole::Display, text, 28.0, weight);
+            assert_eq!(
+                run.shape(text),
+                display_run(bytes, &faces, 28.0).shape(text),
+                "{weight}"
+            );
+        }
+        assert_ne!(
+            display_run(LILT_V9, &faces, 28.0).shape(text),
+            display_run(LILT_BOLD, &faces, 28.0).shape(text)
+        );
+    }
 
     #[test]
     fn embedded_faces_parse_and_cover_latin_ui_text() {

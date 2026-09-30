@@ -16,7 +16,7 @@ pub mod pixel_fit;
 pub mod font_harness;
 
 use expose_scene::backend::{Frame, RenderBackend};
-use expose_scene::{Color, Content, Layer, Rect, Scene, Surface, Transform};
+use expose_scene::{Color, Content, Layer, Rect, Scene, Surface, TextRole, Transform};
 
 /// Background color the framebuffer is cleared to before compositing.
 pub const CLEAR_COLOR: Color = Color::rgb(0, 0, 0);
@@ -270,6 +270,7 @@ fn render_layer(
             color,
             font_size,
             font_weight,
+            role,
         } => {
             match text_rasterizer {
                 TextRasterizer::Fixture5x7 => {
@@ -306,6 +307,7 @@ fn render_layer(
                         *color,
                         *font_size,
                         *font_weight,
+                        *role,
                         layer_alpha,
                         faces,
                     )
@@ -325,6 +327,7 @@ fn render_exposure_sans(
     color: Color,
     font_size: f32,
     font_weight: u16,
+    role: TextRole,
     layer_alpha: u32,
     faces: &exposure_sans::FontFaces,
 ) {
@@ -335,7 +338,7 @@ fn render_exposure_sans(
         return;
     }
 
-    let run = faces.run(font_size, font_weight);
+    let run = faces.run_for(role, text, font_size, font_weight);
     let baseline = layer.rect.y + run.ascender();
     for positioned in run.shape(text).glyphs {
         let (x, y) = layer
@@ -817,6 +820,7 @@ mod tests {
                             color: Color::rgb(255, 255, 255),
                             font_size: 24.0,
                             font_weight: 700,
+                            role: TextRole::Text,
                         },
                     }),
             )
@@ -832,6 +836,10 @@ mod tests {
     }
 
     fn styled_text_scene(font_size: f32, font_weight: u16) -> Scene {
+        styled_text_scene_with_role(font_size, font_weight, TextRole::Text)
+    }
+
+    fn styled_text_scene_with_role(font_size: f32, font_weight: u16, role: TextRole) -> Scene {
         let mut scene = Scene::new();
         scene
             .apply(
@@ -849,6 +857,7 @@ mod tests {
                             color: Color::rgb(255, 255, 255),
                             font_size,
                             font_weight,
+                            role,
                         },
                     }),
             )
@@ -862,6 +871,30 @@ mod tests {
             .chunks_exact(4)
             .filter(|pixel| pixel[0] != 0 || pixel[1] != 0 || pixel[2] != 0)
             .count()
+    }
+
+    // @ref LLP 0006#font-loading-and-fallback — with no display face embedded, display means heavier Sans
+    #[test]
+    fn display_text_renders_as_semibold_sans_until_a_display_face_is_embedded() {
+        let render = |weight, role| {
+            HeadlessBackend::with_text_rasterizer(TextRasterizer::ExposureSans).render(
+                &styled_text_scene_with_role(28.0, weight, role),
+                160,
+                64,
+            )
+        };
+        let display = render(400, TextRole::Display);
+        assert_eq!(display, render(600, TextRole::Text));
+        assert_ne!(display, render(400, TextRole::Text));
+        assert_eq!(render(700, TextRole::Display), render(700, TextRole::Text));
+    }
+
+    #[test]
+    fn fixture_text_ignores_the_role() {
+        let render = |role| {
+            HeadlessBackend::new().render(&styled_text_scene_with_role(24.0, 700, role), 160, 64)
+        };
+        assert_eq!(render(TextRole::Display), render(TextRole::Text));
     }
 
     #[test]
@@ -922,6 +955,7 @@ mod tests {
                                 color: Color::rgb(200, 210, 220),
                                 font_size: 14.0 / scale,
                                 font_weight: 500,
+                                role: TextRole::Text,
                             },
                         })
                         .push(Op::SetTransform {
@@ -964,6 +998,7 @@ mod tests {
                         color: Color::rgb(255, 255, 255),
                         font_size: 48.0,
                         font_weight: 400,
+                        role: TextRole::Text,
                     },
                 });
             }

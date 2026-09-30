@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 
 use expose_backend_headless::{HeadlessBackend, TextRasterizer};
 use expose_scene::backend::{Frame, RenderBackend};
-use expose_scene::{Color, Content, LayerId, Op, Rect, Scene, SurfaceId, Transaction, Transform};
+use expose_scene::{
+    Color, Content, LayerId, Op, Rect, Scene, SurfaceId, TextRole, Transaction, Transform,
+};
 
 struct SceneBuilder {
     width: u32,
@@ -63,6 +65,7 @@ impl SceneBuilder {
                 color,
                 font_size: size,
                 font_weight: weight,
+                role: TextRole::Text,
             },
         );
     }

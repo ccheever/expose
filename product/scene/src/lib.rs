@@ -92,6 +92,26 @@ impl Color {
     }
 }
 
+/// Which typographic voice a run of styled text asks for.
+///
+/// The display role is the rationed attention voice: alerts, boot and
+/// recovery, onboarding, the lock-screen clock and a dialog's single primary
+/// action. The renderer sets a display string in the display face only when
+/// that face covers every character in it. Otherwise the whole string goes to
+/// the text face at no less than Semibold. It never switches faces within a
+/// string.
+///
+/// @ref LLP 0006#font-loading-and-fallback — display falls back per string, never per glyph
+/// @ref LLP 0159#coverage-and-whole-string-fallback — the display face's use sites
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TextRole {
+    /// Recurring interface and reading text, set in the system text face.
+    #[default]
+    Text,
+    /// Display text, set in the display face when it covers the string.
+    Display,
+}
+
 /// What a layer draws.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Content {
@@ -123,6 +143,8 @@ pub enum Content {
         color: Color,
         font_size: f32,
         font_weight: u16,
+        /// The voice the producer asks for; the fixture renderer ignores it.
+        role: TextRole,
     },
 }
 
@@ -404,6 +426,11 @@ impl Scene {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn styled_text_defaults_to_the_text_role() {
+        assert_eq!(TextRole::default(), TextRole::Text);
+    }
 
     fn base_txn() -> Transaction {
         Transaction::new()

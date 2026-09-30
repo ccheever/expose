@@ -168,6 +168,8 @@ The system font stack should be configured so that:
 4. The system enforces consistent rendering settings (hinting mode, AA mode) regardless of which font is active — apps should not be able to opt into Windows-style grid-fitted rendering
 5. The display face falls back per string, not per glyph: a string is set in Exciting only when Exciting covers every character in it, otherwise the whole string is set in Exposure Sans at a heavier weight (LLP 0159 § Coverage and whole-string fallback). Per-glyph fallback would switch faces mid-word in Vietnamese, Greek or Cyrillic alerts.
 
+   **Implemented 2026-09-29.** A scene's styled text carries a `TextRole`, either `Text` (the default) or `Display`. For a `Display` string, the CPU text renderer shapes the string with the display face nearest the requested weight. It sets the string in that face only if no glyph comes back missing. Shaping first means a decomposed accent counts when it composes to a glyph the face has. Otherwise the whole string is set in Exposure Sans at the requested weight, but never below Semibold (600). Lilt's Semibold and Bold are drawn to Exposure Sans Semibold's and Bold's colour, so a weight number means the same darkness in either face. The product embeds no display face until LLP 0159 selects one, so today every display string renders in Sans Semibold or Bold. The deterministic fixture renderer ignores the role. The code is `FontFaces::run_for` in `product/backend-headless/src/exposure_sans.rs`.
+
 ### Font API for apps
 
 Apps should be able to:

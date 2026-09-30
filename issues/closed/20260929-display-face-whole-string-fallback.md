@@ -1,6 +1,6 @@
 # Display face: whole-string fallback needs a text role in the scene
 
-**Status:** Open. Needs an owner decision before it is built.
+**Status:** Closed 2026-09-29. Option (a) is implemented; selecting a display face stays with LLP 0159.
 **Date:** 2026-09-29
 **Systems:** Typography, Scene, Compositor
 **Related:** LLP 0006 (§ Font loading and fallback, item 5), LLP 0159 (§ Coverage and whole-string fallback), LLP 0092, LLP 0158
@@ -70,3 +70,36 @@ options:
 Recommendation: (a) now, with (b) if an on-device display review is wanted.
 Either touches shared scene types, so it should land in coordination with the
 lanes that own `product/scene` fixtures.
+
+## Resolution
+
+The owner chose (a), plumbing only.
+
+- `product/scene` has `TextRole { Text, Display }` (default `Text`) as a new
+  `role` field on `Content::StyledGlyphBlocks`. Every producer passes `Text`,
+  so fixture pixels and golden hashes are unchanged.
+- `FontFaces::run_for(role, text, size, weight)` in
+  `product/backend-headless/src/exposure_sans.rs` makes the per-string
+  decision:
+  - shape the string with the display face nearest the requested weight, and
+    use that face only if no glyph is missing;
+  - otherwise set the whole string in Exposure Sans at the requested weight,
+    but never below 600.
+  
+  The product still embeds no display face, so every display string renders
+  in Sans Semibold or Bold.
+- Tests:
+  - display with no face embedded renders pixel-identical to Sans Semibold;
+  - Lilt sets "Storage almost full", "10:08" and a decomposed "Crème";
+  - "Chào mừng trở lại", Greek and "STRAẞE" fall back whole to Sans;
+  - the nearest display weight is chosen;
+  - the fixture renderer ignores the role.
+- LLP 0006 § Font loading and fallback, item 5, records the mechanism.
+
+Still open, outside this ticket:
+
+- Choosing and embedding a display face (LLP 0159). Embedding it is then a
+  `display` entry in `FontFaces::new`.
+- Marking use sites as `Display` once they exist in the product slice: alerts,
+  boot and recovery, onboarding, the lock-screen clock, and a dialog's primary
+  action.

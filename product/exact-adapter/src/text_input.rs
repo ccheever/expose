@@ -10,7 +10,7 @@
 //! production IME, prediction, selection, or internationalization claim.
 
 use expose_input::{InputEvent, InputRouter, InputSequence, PointerPhase};
-use expose_scene::{Color, Content, LayerId, Op, Rect, Scene, SurfaceId, Transaction};
+use expose_scene::{Color, Content, LayerId, Op, Rect, Scene, SurfaceId, TextRole, Transaction};
 use expose_semantics::{Action as ExposeAction, Node as ExposeNode, NodeId, Role, SemanticsTree};
 
 use super::{
@@ -636,6 +636,7 @@ fn validate_and_build(
                 color: PRIMARY_TEXT,
                 font_size: 20.0,
                 font_weight: 700,
+                role: TextRole::Text,
             },
         })
         .push(Op::CreateLayer {
@@ -677,6 +678,7 @@ fn validate_and_build(
                 },
                 font_size: 20.0,
                 font_weight: 400,
+                role: TextRole::Text,
             },
         })
         .push(Op::CreateLayer {
@@ -692,6 +694,7 @@ fn validate_and_build(
                 },
                 font_size: 14.0,
                 font_weight: 400,
+                role: TextRole::Text,
             },
         });
     if projection.focused {
@@ -743,6 +746,7 @@ fn validate_and_build(
                         color: PRIMARY_TEXT,
                         font_size: 15.0,
                         font_weight: 700,
+                        role: TextRole::Text,
                     },
                 });
         }

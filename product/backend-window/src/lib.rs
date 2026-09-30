@@ -304,7 +304,7 @@ fn rgba8_to_0rgb(rgba: &[u8], out: &mut [u32]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use expose_scene::{Color, Content, LayerId, Op, Rect, SurfaceId, Transaction};
+    use expose_scene::{Color, Content, LayerId, Op, Rect, SurfaceId, TextRole, Transaction};
 
     #[test]
     fn window_backend_preserves_shared_renderer_pixels() {
@@ -349,6 +349,7 @@ mod tests {
                             color: Color::rgb(255, 255, 255),
                             font_size: 20.0,
                             font_weight: 700,
+                            role: TextRole::Text,
                         },
                     }),
             )

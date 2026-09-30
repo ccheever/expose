@@ -622,7 +622,7 @@ mod tests {
     fn variable_specimen_matches_the_product_compositor() {
         use crate::{HeadlessBackend, TextRasterizer};
         use expose_scene::backend::RenderBackend;
-        use expose_scene::{Content, LayerId, Op, Rect, Scene, SurfaceId, Transaction};
+        use expose_scene::{Content, LayerId, Op, Rect, Scene, SurfaceId, TextRole, Transaction};
 
         let mut font =
             RuntimeFont::from_bytes(include_bytes!("../fonts/ExposureSansVariable.ttf")).unwrap();
@@ -687,6 +687,7 @@ mod tests {
                                 color: Color::rgb(255, 255, 255),
                                 font_size: 14.0,
                                 font_weight: 500,
+                                role: TextRole::Text,
                             },
                         }),
                 )

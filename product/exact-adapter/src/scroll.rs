@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 
 use expose_input::{InputEvent, InputRouter, InputSequence, PointerPhase};
-use expose_scene::{Color, Content, LayerId, Op, Rect, Scene, SurfaceId, Transaction};
+use expose_scene::{Color, Content, LayerId, Op, Rect, Scene, SurfaceId, TextRole, Transaction};
 use expose_semantics::{Node as ExposeNode, NodeId, Role as ExposeRole, SemanticsTree};
 
 use super::{
@@ -744,6 +744,7 @@ fn validate_and_build(
                     color: SCROLL_TEXT_COLOR,
                     font_size: 16.0,
                     font_weight: 400,
+                    role: TextRole::Text,
                 },
             })
             .push(Op::SetClip {
