@@ -180,6 +180,16 @@ sophisticated text stack exists, and a fixed-size bitmap is the simplest text
 rendering path available. Prototype after the outline face has a shape worth
 sampling.
 
+> **2026-09-29:** Prototyped from v18. Three strikes (12, 18 and 24 ppem) are
+> drawn on the grid from the skeletons and hand-finished, embedded in
+> `fonts/exciting/handoff/strike/Exciting-Black-v18-bitmap.ttf`, exported as
+> sprite atlases for the bootloader and verified through FreeType; the proofs
+> are in `strike-proof.html`. Three sizes rather than one or two, because at
+> four device pixels per strike pixel they give a title, a body and a caption
+> size. See [LLP 0164](./0164-exciting-build-runbook.plan.md#v18-bitmap-strike-prototype).
+> The final sizes from the real boot layouts, a designer pass over the grids
+> and the renderer integration remain open.
+
 ## Why this is the right font to draw from scratch
 
 Conventional instinct is to derive the display face from something existing and
@@ -345,12 +355,16 @@ with Exposure Sans Original 10, whose 710 caps and 535 x-height equal Original
 08's. Every fitted 17px counter minimum matches or exceeds v17's. See
 [the build record](./0164-exciting-build-runbook.plan.md#v18-weight-construction-spacing-and-capital-context).
 Three `ß` variants, the `§` and the `s S v V` finishing details were examined
-and left for a designer. The designer checkpoint (risk 1,
-[issue](../issues/20260929-exciting-designer-finish.md)), the bitmap strike
-([issue](../issues/20260929-exciting-bitmap-strike.md)) and the product's
-display role ([issue](../issues/20260929-display-face-whole-string-fallback.md))
-remain open, as do physical-device and native-language review. The RFC retains
-its Draft status.
+and left for a designer. The bitmap strike was prototyped from v18 the same day
+at 12, 18 and 24 ppem
+([LLP 0164](./0164-exciting-build-runbook.plan.md#v18-bitmap-strike-prototype),
+[closed issue](../issues/closed/20260929-exciting-bitmap-strike.md)). The
+designer checkpoint (risk 1,
+[issue](../issues/20260929-exciting-designer-finish.md), now including the
+strike grids) and the product's display role
+([issue](../issues/20260929-display-face-whole-string-fallback.md)) remain
+open, as do physical-device and native-language review. The RFC retains its
+Draft status.
 
 ## Alternate concept: Exciting Lilt
 

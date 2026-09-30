@@ -3,7 +3,8 @@
 Current release: **v18**, Exciting Black `Version 0.180`, 2026-09-29.
 [Compare v17/v18](review-v18.html) · [TTF](Exciting-Black-v18.ttf) ·
 [WOFF2](Exciting-Black-v18.woff2) · [editable sources](Exciting-v18-sources.zip) ·
-[usage and rebuild](REBUILD-v18.md) · [validation](validation-v18.json).
+[usage and rebuild](REBUILD-v18.md) · [validation](validation-v18.json) ·
+[bitmap strike proof](strike/strike-proof.html).
 
 V18 carries letter weight into the arrows and `%`, redraws `A Æ ð @ 8 ª £ ~`,
 rounds the `i j` dots, levels `r`, gives capitals their own spacing and
@@ -12,6 +13,9 @@ targets, and completes Latin-1 (except the soft hyphen) with the dash code
 points. Canonical `Exciting-Black.ttf` and `Exciting-Black.ufo` now match v18.
 The v17 binary and its complete source package are preserved, verified by
 [preserved-v17.json](preserved-v17.json) and `v17_package_selftest.py --rebuild`.
+`strike/` holds the prototype bitmap strikes for boot and recovery (12, 18 and
+24 ppem): `Exciting-Black-v18-bitmap.ttf`, per-size JSON and atlases, the
+pen's text-art dumps and the proofs ([strike-proof.html](strike/strike-proof.html)).
 
 The dated notes below describe earlier revisions. Their weaknesses and feature
 limits are historical; current behavior is specified by

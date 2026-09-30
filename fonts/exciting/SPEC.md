@@ -573,3 +573,43 @@ least two capitals or figures on one side. Fences and guillemets stay on the
 explicit `case` feature, because a one-sided context could raise one
 parenthesis of a pair and not the other. The `case` feature gains the new
 forms, and each alternate carries its source's kerning.
+
+## 17. Bitmap strike (prototype)
+
+The strike is a separate build (`scripts/fonts/exciting/strike.py`) that reads
+the same skeletons and knobs and writes `EBDT`/`EBLC` into a copy of the
+compiled font, plus per-size JSON and 1-bit atlases. It changes nothing in the
+outline pipeline.
+
+**Zones.** For a pixel size, the baseline is row 0 and the x-height, cap
+height, ascender and descender round to whole rows (the ascender is at least a
+row above the cap; the descender gains a row). Stems and bars round to whole
+pixels, at least one. `fonts/exciting/strike/zones.json` may override any zone
+per size.
+
+**Pen.** Strokes are stamped along their sampled centerlines with a pen of
+whole-pixel width: full-weight stems and bars take the zone widths; other kinds
+round `BAR + (SW − BAR)·|tangent_y|` times the width scale. A steep segment
+lays one horizontal run per row (a diagonal may widen by one pixel below 0.85
+steepness); a shallow one lays one vertical run per column. A free end fills
+its last row or column only when it covers at least half of it. The
+design-to-row warp folds the overshoot onto the zone lines; a level sample pair
+on a zone row (a plateau) steers by the tangent over one pixel, and a level run
+whose design edge only overshoots a zone line stays inside it. Rings are
+integer boxes with walls snapped to the zone stem or bar when the design wall
+is the stem or bar, keeping at least a pixel of counter; filled rings are
+squares, and a tittle sits one clear row above the x-height. Polygon cuts erase
+pixels covered 35 % or more; superellipse cuts erase by centre test. Lone
+pixels are removed, ink never starts left of the origin, and the advance keeps
+a pixel of air right of the ink.
+
+**Overrides.** `fonts/exciting/strike/overrides-{ppem}.txt` holds text art: a
+header `# glyph adv=<px> top=<row above the top ink row>`, then rows from the
+top with `#` for ink and `.` for paper; other `#` lines are comments. An
+override replaces the drawn glyph whole.
+
+**Alternates.** The strike covers every glyph the default `calt` can choose.
+`colon.clock` and the `.case` dashes are drawn from their skeletons; the
+capital colon and middle dot are the base glyph recentred on half the cap row,
+the inverted marks are the base raised by cap minus x-height, and `space.case`
+is the space plus the `hmtx` difference, at least one pixel.

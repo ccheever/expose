@@ -1,0 +1,179 @@
+<title>Exciting Strike Proof</title>
+<style>
+  :root {
+    --bg: #f5f3ee; --panel: #ffffff; --fg: #161b16; --muted: #686e63; --rule: #d6d7cc;
+    --accent: #f0822a; --ink-screen: #000000; --code-bg: #ecebe4;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15171a; --panel: #1e2125; --fg: #ecebe4; --muted: #9aa094; --rule: #33373c;
+      --accent: #f0a05a; --code-bg: #24272c; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15171a; --panel: #1e2125; --fg: #ecebe4; --muted: #9aa094; --rule: #33373c;
+    --accent: #f0a05a; --code-bg: #24272c; color-scheme: dark;
+  }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding-block: 32px 64px; padding-inline: 16px; }
+  h1 { font-size: clamp(28px, 5vw, 40px); line-height: 1.1; margin: 0 0 8px; letter-spacing: -0.01em; text-wrap: balance; }
+  h2 { font-size: 20px; margin: 48px 0 8px; text-wrap: balance; }
+  h3 { font-size: 15px; margin: 24px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+  p { max-width: 68ch; margin: 0 0 12px; }
+  .lede { font-size: 17px; color: var(--muted); max-width: 70ch; }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 20px 0 8px; padding: 12px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+  .facts span { color: var(--muted); }
+  .facts b { color: var(--fg); font-weight: 600; }
+  figure { margin: 16px 0; min-width: 0; }
+  figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .px { image-rendering: pixelated; image-rendering: crisp-edges; }
+  .phones { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: start; }
+  .phone { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 12px; }
+  .phone img { display: block; width: 315px; max-width: 100%; height: auto; margin: 0 auto; border-radius: 6px; }
+  .phone.two img { width: 630px; }
+  .scroll { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); }
+  .scroll img { display: block; max-width: none; }
+  .fit img { display: block; max-width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); }
+  .toggle { display: inline-flex; gap: 4px; border: 1px solid var(--rule); border-radius: 999px; padding: 3px; margin: 0 0 12px; }
+  .toggle button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 999px; cursor: pointer; }
+  .toggle button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  .native { display: grid; gap: 16px; }
+  .native figure { margin: 0; }
+  .native img { display: block; max-width: 100%; height: auto; }
+  pre { background: var(--code-bg); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font: 12px/1.15 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.08em; margin: 8px 0 16px; }
+  .art { display: flex; flex-wrap: wrap; gap: 16px; }
+  .art pre { margin: 0; }
+  code { font: 13px ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  ul { padding-left: 20px; max-width: 72ch; }
+  li { margin-bottom: 6px; }
+  .note { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; color: var(--muted); margin: 16px 0; }
+  a { color: inherit; }
+</style>
+
+<div class="wrap">
+  <h1>Exciting, pixelated</h1>
+  <p class="lede">Three hand-finished bitmap strikes of Exciting Black v18 — 12, 18 and 24 pixels per em — for the screens whose pixel size we control: the bootloader, fastboot and recovery. Drawn on the grid from the skeletons, embedded as EBDT/EBLC in a copy of the outline font, exported as sprite atlases, and served by FreeType at exactly those sizes.</p>
+  <div class="facts">
+    <span><b>3</b> strikes · 12 / 18 / 24 ppem</span>
+    <span>stems <b>2 / 3 / 4</b> px</span>
+    <span><b>120</b> glyphs each</span>
+    <span>hand-drawn <b>38 / 19 / 15</b></span>
+    <span><b>342</b> FreeType bitmaps verified</span>
+    <span>outline tables <b>byte-identical</b></span>
+  </div>
+
+  <h2>On the phone</h2>
+  <p>Both screens are 1260 × 2800, the Nothing Phone (4a) Pro panel, with the strike at four device pixels per strike pixel: the 24 ppem strike makes a 96 px title, 18 ppem the 72 px menu, 12 ppem the 48 px captions. Text is shaped with the font's default features, so <code>18:08</code> gets the clock colon and capital runs get the capital space and middle dot. No antialiasing, no kerning, whole-pixel advances — what a bootloader can draw.</p>
+  <div class="toggle" role="group" aria-label="Screen scale">
+    <button type="button" data-scale="1" aria-pressed="true">¼ scale · 1 strike px = 1 px</button>
+    <button type="button" data-scale="2" aria-pressed="false">½ scale · 2 px</button>
+  </div>
+  <div class="phones">
+    <figure class="phone"><img class="px" src="strike-screen-fastboot.png" alt="Fastboot screen mockup on black: FASTBOOT MODE, product details, a highlighted START option and navigation hints, all set in the Exciting bitmap strikes"><figcaption>Fastboot on black: 24 ppem title, 12 ppem key/value block, 18 ppem menu with the selected row inverted.</figcaption></figure>
+    <figure class="phone"><img class="px" src="strike-screen-recovery.png" alt="Recovery screen mockup on paper: Expose Recovery, a short message, a seven-item menu with the first row selected, and a status footer"><figcaption>Recovery on paper, in the grayscale system idiom: 24 ppem title, 12 ppem message, 18 ppem menu.</figcaption></figure>
+  </div>
+
+  <h3>Actual pixels</h3>
+  <p>Crops at 1:1 device pixels (1200 px wide; scroll sideways on a narrow screen). Each block is one strike pixel.</p>
+  <figure><div class="scroll"><img class="px" src="strike-screen-fastboot-crop.png" alt="1:1 crop of the fastboot menu: START highlighted, then Restart bootloader, Recovery mode, Power off"></div><figcaption>Fastboot menu, 18 ppem × 4.</figcaption></figure>
+  <figure><div class="scroll"><img class="px" src="strike-screen-recovery-crop.png" alt="1:1 crop of the recovery menu: Reboot system now highlighted, then five further options"></div><figcaption>Recovery menu, 18 ppem × 4.</figcaption></figure>
+
+  <h2>Strike versus outline</h2>
+  <p>The same lines three ways: the strike at integer scale; the outline antialiased at the same device size; and the outline antialiased at the strike's own size then scaled up, which is what a boot renderer without a strike would tend to produce.</p>
+  <figure class="fit"><img class="px" src="strike-compare.png" alt="Comparison sheet: Reboot system now, FASTBOOT MODE · 18:08 · Wi-Fi, and Your phone couldn't start normally, each as a crisp strike, a smooth antialiased outline, and a blurry upscaled small rendering"><figcaption>24 × 4, 18 × 4 and 12 × 4 beside the antialiased outline and the naive upscale.</figcaption></figure>
+
+  <h2>Lines at 4×</h2>
+  <figure class="fit"><img class="px" src="strike-lines.png" alt="Four sample lines set at 12, 18 and 24 ppem, magnified four times"><figcaption>Boot vocabulary and a pangram at all three sizes, magnified 4×.</figcaption></figure>
+
+  <h2>Native size</h2>
+  <p>One device pixel per strike pixel, then the same strip at 2× and 4× — what a 1× panel, a 2× panel and a boot screen at 4× would show. Hold your phone at arm's length for the last one.</p>
+  <div class="native">
+    <figure><img class="px" src="strike-native.png" alt="Recovery · Restart · More options 18:08 at 12, 18 and 24 ppem, one pixel per strike pixel" style="width:auto"><figcaption>1×</figcaption></figure>
+    <figure><img class="px" src="strike-native.png" alt="" aria-hidden="true" style="width:auto;transform-origin:0 0" id="n2"><figcaption>2×</figcaption></figure>
+    <figure><img class="px" src="strike-native.png" alt="" aria-hidden="true" style="width:auto" id="n4"><figcaption>4×</figcaption></figure>
+  </div>
+
+  <h2>Every glyph</h2>
+  <p>Magnified grids with the baseline (blue), x-height and cap lines (green) and the advance (orange). A pencil marks a hand-drawn glyph; the rest are drawn by the pixel pen from the skeletons and left as drawn.</p>
+  <figure class="fit"><img src="strike-grid-12.png" alt="12 ppem glyph grid, 8× magnified"><figcaption>12 ppem, 8×. Stems 2 px, x-height 7, caps 9. The diagonals, <code>a e s g 8 2 5 6 9 ? &amp; $ % × ~</code> and the fences are hand-drawn.</figcaption></figure>
+  <figure class="fit"><img src="strike-grid-18.png" alt="18 ppem glyph grid, 8× magnified"><figcaption>18 ppem, 8×. Stems 3 px, x-height 10, caps 13. <code>a 8 &amp; S $ Y y R ~ * ×</code>, the fences and the vertical arrows are hand-drawn.</figcaption></figure>
+  <figure class="fit"><img src="strike-grid-24.png" alt="24 ppem glyph grid, 6× magnified"><figcaption>24 ppem, 6×. Stems 4 px, x-height 14, caps 17. <code>8 &amp; S $ Y R ~</code>, the fences and the vertical arrows are hand-drawn.</figcaption></figure>
+
+  <h2>How the pixels are chosen</h2>
+  <p>The strikes are not thresholded outlines. <code>strike.py</code> reads the same skeletons the outline font is built from and draws them with a pixel pen: whole-pixel stem and bar widths taken from the zones, one run per row along a steep stroke and one per column along a shallow one, so a diagonal is exactly one step per row the way a bitmap designer draws it. A free stroke end fills its last row only when it covers half of it. Rings become rounded boxes with whole-pixel walls and a counter that never closes. The vertical zones are whole rows, and the outline's overshoot is folded onto the zone lines, so an <code>O</code> and an <code>H</code> share a top row. Lone pixels are removed. Where the pen is not enough — diagonal joins, the two-story <code>a</code>, the <code>8</code>'s two counters, <code>&amp;</code>, <code>$</code>, the tilde, the fences — the glyph is redrawn by hand as text art beside the zones:</p>
+  <div class="art">
+<pre># a adv=9 top=7
+..#####.
+......##
+..######
+.##...##
+.##...##
+.##...##
+..######</pre>
+<pre># eight adv=13 top=13
+...#######...
+..#########..
+..###...###..
+..###...###..
+..###...###..
+..#########..
+...#######...
+..#########..
+.###.....###.
+.###.....###.
+.###.....###.
+..#########..
+...#######...</pre>
+<pre># ampersand adv=10 top=9
+..####....
+.##..##...
+.##..##...
+..####....
+.###..###.
+##..###...
+##...##...
+##...###..
+.####..##.</pre>
+  </div>
+  <p>Every glyph the outline font's default <code>calt</code> can substitute has a strike too — the clock colon, the capital colon, middle dot, <code>¡ ¿</code>, the raised dashes and the capital word space — so a line can never mix bitmaps and outlines. The capital forms are derived in pixels the same way the feature stage derives them in outlines: centred on the capitals, or raised by the x-height-to-cap difference.</p>
+
+  <h2>Files</h2>
+  <ul>
+    <li><code>Exciting-Black-v18-bitmap.ttf</code> — the v18 outline font with EBDT/EBLC added; FreeType returns 1-bit bitmaps at exactly 12, 18 and 24 ppem and outlines everywhere else. Load it by file: it keeps the outline font's names.</li>
+    <li><code>strike-{12,18,24}.json</code> — each glyph's rows, advance and bearings; <code>strike-atlas-{ppem}.png/.json</code> — a 1-bit sprite sheet with a shared baseline, for a renderer with no font stack.</li>
+    <li><code>fonts/exciting/strike/overrides-{ppem}.txt</code> — the hand-drawn glyphs; <code>drawn-{ppem}.txt</code> — the pen's output for every glyph, in the same format, ready to edit.</li>
+    <li><code>scripts/fonts/exciting/strike.py</code>, <code>strike_proof.py</code>, <code>strike_selftest.py</code>.</li>
+  </ul>
+
+  <h2>What this settles, and what it doesn't</h2>
+  <ul>
+    <li>Three sizes, not the one or two LLP 0159 guessed: at 4 device pixels per strike pixel on a 1260-wide panel they make a title, a body and a caption size. The final sizes should come from the real boot and recovery layouts.</li>
+    <li>The strike has no kerning, and its advances are whole pixels — a pixel wider than <code>hmtx</code> where a glyph needed air on its right.</li>
+    <li>The renderer path is decided by the screen: FreeType picks the strike from the bitmap binary at the exact size; the bootloader draws from the atlas.</li>
+    <li>Open: an owner or designer pass over the three grids (the pen's glyphs are correct but not all considered — <code>K k y @</code> at 18 and 24 could be tighter), and integration into the boot and recovery renderer.</li>
+  </ul>
+  <p class="note">No Chicago data was consulted or entered the pipeline. The strikes derive from the v18 skeletons and hand corrections on the grid, per LLP 0159 § Legal.</p>
+</div>
+
+<script>
+  (function () {
+    var buttons = document.querySelectorAll('.toggle button');
+    var phones = document.querySelectorAll('.phone');
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () {
+        buttons.forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+        var two = b.getAttribute('data-scale') === '2';
+        phones.forEach(function (p) { p.classList.toggle('two', two); });
+      });
+    });
+    var n1 = document.querySelector('.native img');
+    function size() {
+      if (!n1.naturalWidth) return;
+      var n2 = document.getElementById('n2'), n4 = document.getElementById('n4');
+      n2.style.width = (n1.naturalWidth * 2) + 'px';
+      n4.style.width = (n1.naturalWidth * 4) + 'px';
+    }
+    if (n1.complete) size(); else n1.addEventListener('load', size);
+  })();
+</script>

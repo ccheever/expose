@@ -1,0 +1,859 @@
+{
+ "ppem": 12,
+ "cell": [
+  14,
+  15
+ ],
+ "baseline_row": 11,
+ "zones": {
+  "ppem": 12,
+  "xh": 7,
+  "cap": 9,
+  "asc": 10,
+  "desc": -3,
+  "stem": 2,
+  "bar": 2
+ },
+ "glyphs": {
+  "exclam": {
+   "cell": [
+    0,
+    0
+   ],
+   "advance": 4
+  },
+  "quotedbl": {
+   "cell": [
+    14,
+    0
+   ],
+   "advance": 6
+  },
+  "numbersign": {
+   "cell": [
+    28,
+    0
+   ],
+   "advance": 10
+  },
+  "dollar": {
+   "cell": [
+    42,
+    0
+   ],
+   "advance": 9
+  },
+  "percent": {
+   "cell": [
+    56,
+    0
+   ],
+   "advance": 11
+  },
+  "ampersand": {
+   "cell": [
+    70,
+    0
+   ],
+   "advance": 10
+  },
+  "quotesingle": {
+   "cell": [
+    84,
+    0
+   ],
+   "advance": 3
+  },
+  "parenleft": {
+   "cell": [
+    98,
+    0
+   ],
+   "advance": 5
+  },
+  "parenright": {
+   "cell": [
+    112,
+    0
+   ],
+   "advance": 5
+  },
+  "asterisk": {
+   "cell": [
+    126,
+    0
+   ],
+   "advance": 7
+  },
+  "plus": {
+   "cell": [
+    140,
+    0
+   ],
+   "advance": 9
+  },
+  "comma": {
+   "cell": [
+    154,
+    0
+   ],
+   "advance": 4
+  },
+  "hyphen": {
+   "cell": [
+    168,
+    0
+   ],
+   "advance": 6
+  },
+  "period": {
+   "cell": [
+    182,
+    0
+   ],
+   "advance": 4
+  },
+  "slash": {
+   "cell": [
+    196,
+    0
+   ],
+   "advance": 7
+  },
+  "zero": {
+   "cell": [
+    210,
+    0
+   ],
+   "advance": 9
+  },
+  "one": {
+   "cell": [
+    0,
+    15
+   ],
+   "advance": 9
+  },
+  "two": {
+   "cell": [
+    14,
+    15
+   ],
+   "advance": 9
+  },
+  "three": {
+   "cell": [
+    28,
+    15
+   ],
+   "advance": 9
+  },
+  "four": {
+   "cell": [
+    42,
+    15
+   ],
+   "advance": 9
+  },
+  "five": {
+   "cell": [
+    56,
+    15
+   ],
+   "advance": 9
+  },
+  "six": {
+   "cell": [
+    70,
+    15
+   ],
+   "advance": 9
+  },
+  "seven": {
+   "cell": [
+    84,
+    15
+   ],
+   "advance": 9
+  },
+  "eight": {
+   "cell": [
+    98,
+    15
+   ],
+   "advance": 9
+  },
+  "nine": {
+   "cell": [
+    112,
+    15
+   ],
+   "advance": 9
+  },
+  "colon": {
+   "cell": [
+    126,
+    15
+   ],
+   "advance": 4
+  },
+  "semicolon": {
+   "cell": [
+    140,
+    15
+   ],
+   "advance": 4
+  },
+  "less": {
+   "cell": [
+    154,
+    15
+   ],
+   "advance": 8
+  },
+  "equal": {
+   "cell": [
+    168,
+    15
+   ],
+   "advance": 9
+  },
+  "greater": {
+   "cell": [
+    182,
+    15
+   ],
+   "advance": 9
+  },
+  "question": {
+   "cell": [
+    196,
+    15
+   ],
+   "advance": 8
+  },
+  "at": {
+   "cell": [
+    210,
+    15
+   ],
+   "advance": 12
+  },
+  "A": {
+   "cell": [
+    0,
+    30
+   ],
+   "advance": 9
+  },
+  "B": {
+   "cell": [
+    14,
+    30
+   ],
+   "advance": 9
+  },
+  "C": {
+   "cell": [
+    28,
+    30
+   ],
+   "advance": 9
+  },
+  "D": {
+   "cell": [
+    42,
+    30
+   ],
+   "advance": 9
+  },
+  "E": {
+   "cell": [
+    56,
+    30
+   ],
+   "advance": 8
+  },
+  "F": {
+   "cell": [
+    70,
+    30
+   ],
+   "advance": 8
+  },
+  "G": {
+   "cell": [
+    84,
+    30
+   ],
+   "advance": 9
+  },
+  "H": {
+   "cell": [
+    98,
+    30
+   ],
+   "advance": 9
+  },
+  "I": {
+   "cell": [
+    112,
+    30
+   ],
+   "advance": 6
+  },
+  "J": {
+   "cell": [
+    126,
+    30
+   ],
+   "advance": 6
+  },
+  "K": {
+   "cell": [
+    140,
+    30
+   ],
+   "advance": 9
+  },
+  "L": {
+   "cell": [
+    154,
+    30
+   ],
+   "advance": 8
+  },
+  "M": {
+   "cell": [
+    168,
+    30
+   ],
+   "advance": 12
+  },
+  "N": {
+   "cell": [
+    182,
+    30
+   ],
+   "advance": 10
+  },
+  "O": {
+   "cell": [
+    196,
+    30
+   ],
+   "advance": 10
+  },
+  "P": {
+   "cell": [
+    210,
+    30
+   ],
+   "advance": 9
+  },
+  "Q": {
+   "cell": [
+    0,
+    45
+   ],
+   "advance": 10
+  },
+  "R": {
+   "cell": [
+    14,
+    45
+   ],
+   "advance": 9
+  },
+  "S": {
+   "cell": [
+    28,
+    45
+   ],
+   "advance": 9
+  },
+  "T": {
+   "cell": [
+    42,
+    45
+   ],
+   "advance": 9
+  },
+  "U": {
+   "cell": [
+    56,
+    45
+   ],
+   "advance": 9
+  },
+  "V": {
+   "cell": [
+    70,
+    45
+   ],
+   "advance": 9
+  },
+  "W": {
+   "cell": [
+    84,
+    45
+   ],
+   "advance": 12
+  },
+  "X": {
+   "cell": [
+    98,
+    45
+   ],
+   "advance": 9
+  },
+  "Y": {
+   "cell": [
+    112,
+    45
+   ],
+   "advance": 9
+  },
+  "Z": {
+   "cell": [
+    126,
+    45
+   ],
+   "advance": 9
+  },
+  "bracketleft": {
+   "cell": [
+    140,
+    45
+   ],
+   "advance": 5
+  },
+  "backslash": {
+   "cell": [
+    154,
+    45
+   ],
+   "advance": 7
+  },
+  "bracketright": {
+   "cell": [
+    168,
+    45
+   ],
+   "advance": 5
+  },
+  "asciicircum": {
+   "cell": [
+    182,
+    45
+   ],
+   "advance": 7
+  },
+  "underscore": {
+   "cell": [
+    196,
+    45
+   ],
+   "advance": 8
+  },
+  "grave": {
+   "cell": [
+    210,
+    45
+   ],
+   "advance": 5
+  },
+  "a": {
+   "cell": [
+    0,
+    60
+   ],
+   "advance": 9
+  },
+  "b": {
+   "cell": [
+    14,
+    60
+   ],
+   "advance": 9
+  },
+  "c": {
+   "cell": [
+    28,
+    60
+   ],
+   "advance": 8
+  },
+  "d": {
+   "cell": [
+    42,
+    60
+   ],
+   "advance": 9
+  },
+  "e": {
+   "cell": [
+    56,
+    60
+   ],
+   "advance": 9
+  },
+  "f": {
+   "cell": [
+    70,
+    60
+   ],
+   "advance": 6
+  },
+  "g": {
+   "cell": [
+    84,
+    60
+   ],
+   "advance": 9
+  },
+  "h": {
+   "cell": [
+    98,
+    60
+   ],
+   "advance": 8
+  },
+  "i": {
+   "cell": [
+    112,
+    60
+   ],
+   "advance": 4
+  },
+  "j": {
+   "cell": [
+    126,
+    60
+   ],
+   "advance": 5
+  },
+  "k": {
+   "cell": [
+    140,
+    60
+   ],
+   "advance": 8
+  },
+  "l": {
+   "cell": [
+    154,
+    60
+   ],
+   "advance": 4
+  },
+  "m": {
+   "cell": [
+    168,
+    60
+   ],
+   "advance": 12
+  },
+  "n": {
+   "cell": [
+    182,
+    60
+   ],
+   "advance": 8
+  },
+  "o": {
+   "cell": [
+    196,
+    60
+   ],
+   "advance": 9
+  },
+  "p": {
+   "cell": [
+    210,
+    60
+   ],
+   "advance": 9
+  },
+  "q": {
+   "cell": [
+    0,
+    75
+   ],
+   "advance": 9
+  },
+  "r": {
+   "cell": [
+    14,
+    75
+   ],
+   "advance": 6
+  },
+  "s": {
+   "cell": [
+    28,
+    75
+   ],
+   "advance": 7
+  },
+  "t": {
+   "cell": [
+    42,
+    75
+   ],
+   "advance": 6
+  },
+  "u": {
+   "cell": [
+    56,
+    75
+   ],
+   "advance": 8
+  },
+  "v": {
+   "cell": [
+    70,
+    75
+   ],
+   "advance": 7
+  },
+  "w": {
+   "cell": [
+    84,
+    75
+   ],
+   "advance": 12
+  },
+  "x": {
+   "cell": [
+    98,
+    75
+   ],
+   "advance": 8
+  },
+  "y": {
+   "cell": [
+    112,
+    75
+   ],
+   "advance": 7
+  },
+  "z": {
+   "cell": [
+    126,
+    75
+   ],
+   "advance": 7
+  },
+  "braceleft": {
+   "cell": [
+    140,
+    75
+   ],
+   "advance": 6
+  },
+  "bar": {
+   "cell": [
+    154,
+    75
+   ],
+   "advance": 3
+  },
+  "braceright": {
+   "cell": [
+    168,
+    75
+   ],
+   "advance": 6
+  },
+  "asciitilde": {
+   "cell": [
+    182,
+    75
+   ],
+   "advance": 9
+  },
+  "quoteright": {
+   "cell": [
+    196,
+    75
+   ],
+   "advance": 4
+  },
+  "quoteleft": {
+   "cell": [
+    210,
+    75
+   ],
+   "advance": 4
+  },
+  "quotedblleft": {
+   "cell": [
+    0,
+    90
+   ],
+   "advance": 7
+  },
+  "quotedblright": {
+   "cell": [
+    14,
+    90
+   ],
+   "advance": 7
+  },
+  "endash": {
+   "cell": [
+    28,
+    90
+   ],
+   "advance": 9
+  },
+  "emdash": {
+   "cell": [
+    42,
+    90
+   ],
+   "advance": 13
+  },
+  "ellipsis": {
+   "cell": [
+    56,
+    90
+   ],
+   "advance": 10
+  },
+  "periodcentered": {
+   "cell": [
+    70,
+    90
+   ],
+   "advance": 4
+  },
+  "arrowright": {
+   "cell": [
+    84,
+    90
+   ],
+   "advance": 11
+  },
+  "arrowleft": {
+   "cell": [
+    98,
+    90
+   ],
+   "advance": 11
+  },
+  "arrowup": {
+   "cell": [
+    112,
+    90
+   ],
+   "advance": 9
+  },
+  "arrowdown": {
+   "cell": [
+    126,
+    90
+   ],
+   "advance": 9
+  },
+  "degree": {
+   "cell": [
+    140,
+    90
+   ],
+   "advance": 5
+  },
+  "exclamdown": {
+   "cell": [
+    154,
+    90
+   ],
+   "advance": 4
+  },
+  "questiondown": {
+   "cell": [
+    168,
+    90
+   ],
+   "advance": 7
+  },
+  "multiply": {
+   "cell": [
+    182,
+    90
+   ],
+   "advance": 9
+  },
+  "colon.clock": {
+   "cell": [
+    196,
+    90
+   ],
+   "advance": 4
+  },
+  "hyphen.case": {
+   "cell": [
+    210,
+    90
+   ],
+   "advance": 6
+  },
+  "endash.case": {
+   "cell": [
+    0,
+    105
+   ],
+   "advance": 9
+  },
+  "emdash.case": {
+   "cell": [
+    14,
+    105
+   ],
+   "advance": 13
+  },
+  "space": {
+   "cell": [
+    28,
+    105
+   ],
+   "advance": 3
+  },
+  "colon.case": {
+   "cell": [
+    42,
+    105
+   ],
+   "advance": 4
+  },
+  "periodcentered.case": {
+   "cell": [
+    56,
+    105
+   ],
+   "advance": 4
+  },
+  "exclamdown.case": {
+   "cell": [
+    70,
+    105
+   ],
+   "advance": 4
+  },
+  "questiondown.case": {
+   "cell": [
+    84,
+    105
+   ],
+   "advance": 7
+  },
+  "space.case": {
+   "cell": [
+    98,
+    105
+   ],
+   "advance": 4
+  }
+ }
+}

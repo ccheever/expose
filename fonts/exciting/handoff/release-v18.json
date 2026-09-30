@@ -2,8 +2,8 @@
   "version": "0.180",
   "sources": {
     "LICENSE": "5d73284fcd4b1880d3b7e536624160e1acf8447e2eca310b128c86779920daeb",
-    "fonts/exciting/README.md": "6da04cf29ab0131607b5dc66ad836cf50a51b194506f1f3eeb99f3f30100d2f0",
-    "fonts/exciting/SPEC.md": "644f266ba86c06aee7507b90b65c22aa36125e603e13c90c0c4349586745d9c0",
+    "fonts/exciting/README.md": "fc4d5257155ed5686a6198d56ae886367a747dc12500f2ebe1d98fb72ae31871",
+    "fonts/exciting/SPEC.md": "f1e7dc173baee68fabd0be94e8b8f59f008fc9c2a0b89a997d37cfaea706cb33",
     "fonts/exciting/accents/acute.json": "22f45c30f9e9391db1c46b7182c545c97a17f037e730b9d42fd212fd2e7e6bd4",
     "fonts/exciting/accents/acute.narrow.v17.json": "5f503f65bab0191ad8f37e5e0fe4b304ac7dd700ea83c16222cfa20f2fbd958f",
     "fonts/exciting/accents/breve.json": "7fa4210c91cfb56608d34a0cad99169bdefa19d8a338915a9df964da5ccb8095",
@@ -32,7 +32,7 @@
     "fonts/exciting/accents/tilde.narrow.json": "4cc81db460bcdac19cf3919fc4dee04d830c64a159d9a2840520441b72dbfc77",
     "fonts/exciting/accents/tilde.narrow.v17.json": "440e5737a1a84fdfa69c95955fcfc48d693ef1994d72132fa0db21131126c05d",
     "fonts/exciting/config/build-config.json": "f478c81fada5b74c1d7ea0f1ca9105a9f6cdb9237e10501f9212a22979ee574d",
-    "fonts/exciting/decisions.md": "007704faab61ec76db17f1f69bd1b9e8144605ed58382d5ff3247f862eacc2bb",
+    "fonts/exciting/decisions.md": "1ebabdc82dea197ef42babd8e2c451058da4796170aaf3df219795bc6ebadd9d",
     "fonts/exciting/handoff/Exciting-Black-v18.ttf": "d127c07d9c5154e09b866dfc9a9a5aa84de499ba0fc5b607fbbe4835013e81d6",
     "fonts/exciting/handoff/Exciting-Black-v18.woff2": "8321bd32e7dfd04b1f1aa701c0c86f9bf009cacdd4654b165b1b6dbb150395ce",
     "fonts/exciting/handoff/Exciting-Black.ufo/features.fea": "16970c0f2d0c2399cfdf487750b6c56cbe40a9a309646d117ca7b083baf3ae51",
@@ -683,6 +683,9 @@
     "scripts/fonts/exciting/review_v18.py": "870d6af1a45ae694e14cd30881acd5dbdff32ebf3fa29b5911d4de8567a26fcf",
     "scripts/fonts/exciting/selftest.py": "a1e89429a98aebafd089ad809db90839f00e9b811f39280e0b6c780cac67074a",
     "scripts/fonts/exciting/stacked_counter_selftest.py": "c63dadb0eaf8a0e7ebe0f40c2fc0cd1d0da9b2ef3ce38fe5df7359d301bca589",
+    "scripts/fonts/exciting/strike.py": "d6f491116f659fe521736779f14fecf7c95e2e4c9b3b9e8aa86118b5d6e94d60",
+    "scripts/fonts/exciting/strike_proof.py": "f3c42099075c5064ba069c9abc13a5cc122bfa23acbbd5e28ddbb686680f3286",
+    "scripts/fonts/exciting/strike_selftest.py": "c8ad94168b0baf3283df37e5c529ff7043c08d8780f7c08997ce4cb2e7f4662e",
     "scripts/fonts/exciting/v16_selftest.py": "bb13987beef1d4249a185f28e4e3d6c3ba1df92f27e19e80f6e5351407bc095d",
     "scripts/fonts/exciting/v17_features.py": "0a5a4814af1083f01974a4e9eb2cdb0e8825544b7cff7a2e11bfd15f6b3dee95",
     "scripts/fonts/exciting/v17_marks_selftest.py": "5fc21d22ce3b01665c945e34c98a59020d166bc11e7814b365e7100c6c7a0b3a",
@@ -694,7 +697,7 @@
     "scripts/fonts/exciting/v18_selftest.py": "4705bed9b7d60ba2d375e4b0d5952351d60e4062214dd3ec6724dc3f87ea746b",
     "scripts/fonts/requirements.txt": "f32f565b8bed9dd1fd7ba2bf6e019dc5a538551b4e127e71c115b2e1305c416b"
   },
-  "archive_sha256": "5abde1ac2c3268535696333b8a8defd84380249fde0a0310b2afe933ae1f8468",
+  "archive_sha256": "d5af14d7e8eaeacc8a669671c4eb730778eb5049f911b0dd499586a6ef97f29b",
   "preserved_v17_sha256": "6d5681681cea56cf2d5487c6ec9135538f02fb15e3aaa85ad9da630a012e4456",
   "preserved_v17_archive_sha256": "d94736695af0bd98a847515a5877187088e96a6bc65752a2002641157377d8b3"
 }

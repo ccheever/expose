@@ -731,6 +731,78 @@ native proofs and glyph atlas pair both versions with Exposure Sans Original 10,
 which has Original 08's metrics. Human preference, designer handoff,
 native-language and physical-device review remain open.
 
+## V18 bitmap strike prototype
+
+**Owner-requested, 2026-09-29.** After v18 the owner asked to see Exciting
+pixelated: the embedded bitmap strike that
+[LLP 0159 § The bitmap strike](./0159-exciting-display-typeface.rfc.md#the-bitmap-strike)
+proposes for boot, fastboot and recovery screens. This is a prototype beside
+the outline font, which it does not change. The rationale and the drawing rules
+are in `fonts/exciting/decisions.md` (v18 bitmap strike) and
+`fonts/exciting/SPEC.md` §17.
+
+### What was built
+
+Three strikes at **12, 18 and 24 ppem** (stems 2, 3 and 4 px; x-height 7/10/14,
+caps 9/13/17), each covering printable ASCII, the boot punctuation
+(`’ ‘ “ ” – — … · → ← ↑ ↓ ° ¡ ¿ ×`) and every glyph the default `calt` can
+substitute (`colon.clock`, the `.case` punctuation, `space.case`): 120 glyphs
+per strike. `scripts/fonts/exciting/strike.py` draws them **from the skeletons
+on the pixel grid**, not by thresholding rasterized outlines. Strokes are
+stamped with a whole-pixel pen along their centerlines (one run per row on a
+steep segment, one per column on a shallow one), rings become rounded boxes
+with whole-pixel walls, cuts erase pixels, and the vertical zones are whole rows
+with the overshoot folded onto the zone lines. Hand corrections are text art in
+`fonts/exciting/strike/overrides-{12,18,24}.txt`: 38, 19 and 15 glyphs (the
+diagonals, `a e s g 8 & $ ~` and the fences at 12; `a 8 & S $ Y y R` and the
+fences at 18; `8 & S $ Y R` and the fences at 24). The pen's output for every
+glyph is dumped in the same format so a designer edits pixels, not code. No
+Chicago data was consulted or entered the pipeline (LLP 0159 § Legal).
+
+### Deliverables
+
+`fonts/exciting/handoff/strike/Exciting-Black-v18-bitmap.ttf` is the v18
+outline font with `EBDT`/`EBLC` added; every other table is byte-identical, so
+it keeps the outline font's names and must be loaded by file, never registered
+beside the outline font. `strike-{ppem}.json` carries each glyph's rows,
+advance and bearings, and `strike-atlas-{ppem}.png/.json` is a 1-bit sprite
+sheet with a shared baseline for a renderer with no font stack (the
+bootloader). Proofs: magnified grids, lines at 4×, two 1260 × 2800 screens
+(fastboot on black, recovery on paper; strikes at 4 device px per strike px),
+the strike beside the antialiased outline and a naive upscale, and the
+native-size strip, gathered in
+[strike-proof.html](../fonts/exciting/handoff/strike/strike-proof.html).
+
+### Verification
+
+`strike_selftest.py` loads the bitmap binary through FreeType at each strike
+size and checks that all 342 served one-bit bitmaps equal the JSON (rows,
+bearings, advance) and that the neighbouring sizes get outlines; that flat
+capitals and figures span baseline to cap, x-height letters baseline to
+x-height, and descenders reach the descender row; that no glyph rises above the
+ascender row, carries dust or lacks a pixel of air on the right; that every
+`calt` alternate has a strike; and that the outline tables are unchanged.
+
+### Decisions and residue
+
+- Three sizes rather than the RFC's "one or two": at 4 device px per strike
+  px on the 1260-wide Nothing panel they make a 96 px title, a 72 px body and
+  a 48 px caption. The final sizes should be confirmed from the real boot and
+  recovery layouts.
+- The strike has no kerning and advances by whole pixels (a pixel wider than
+  `hmtx` where a glyph needed air). Text is shaped with the outline font's
+  default features, so "18:08", "WI-FI" and "A · B" pick the same alternates
+  as the outline; the proofs shape with HarfBuzz through the bitmap binary.
+- The renderer path follows the screen: FreeType serves the strike at exactly
+  12/18/24 ppem; the bootloader draws from the atlas.
+- Open: an owner or designer pass over the three grids (the pen's glyphs are
+  correct but not all considered; `K k y @` at 18 and 24 could be tighter),
+  the final sizes, and integration into the boot and recovery renderer. The
+  prototype ticket is closed
+  ([issue](../issues/closed/20260929-exciting-bitmap-strike.md)); the grids
+  join the designer checkpoint
+  ([issue](../issues/20260929-exciting-designer-finish.md)).
+
 ## Part 6 — Stage 2: designer handoff
 
 ### When

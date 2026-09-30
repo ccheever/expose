@@ -3,7 +3,7 @@
 **Status:** Open. Needs an owner decision (LLP 0159 risk 1).
 **Date:** 2026-09-29
 **Systems:** Typography
-**Related:** LLP 0159 (§ Risks and open questions, item 1), LLP 0164 (Part 6), fonts/exciting/decisions.md (v18)
+**Related:** LLP 0159 (§ Risks and open questions, item 1), LLP 0164 (Part 6, § V18 bitmap strike prototype), fonts/exciting/decisions.md (v18, v18 bitmap strike)
 
 ## Finding
 
@@ -21,6 +21,11 @@ the remaining faults are the kind parametric passes handle least well:
 - `ß`'s middle tongue: three v18 variants were not better than v17's.
 - `§` (redrawn in v17): the lower bowl and oblique eye are heavy at display sizes.
 - Capital-height accent variants and hinting, listed as open since v16.
+- The bitmap strike grids (`fonts/exciting/handoff/strike/strike-grid-{12,18,24}.png`,
+  prototyped 2026-09-29): the pen-drawn glyphs are correct but unreviewed, and
+  `K k y @` at 18 and 24 could be tighter. Pixels are edited as text art in
+  `fonts/exciting/strike/overrides-{ppem}.txt`, starting from
+  `handoff/strike/drawn-{ppem}.txt`.
 
 ## Needed
 

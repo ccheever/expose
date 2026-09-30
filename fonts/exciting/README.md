@@ -29,6 +29,13 @@ from the default-ignorable soft hyphen, with U+2010/U+2011 so "Wi‑Fi" stays in
 Exciting. The frozen proportions, Black weight, 710 caps and tabular clocks
 remain.
 
+The **bitmap strike** proposed in LLP 0159 is prototyped: 12, 18 and 24 ppem
+strikes drawn on the grid from the skeletons and hand-finished, embedded in
+`handoff/strike/Exciting-Black-v18-bitmap.ttf`, with per-size JSON and sprite
+atlases for the bootloader. See the [proof page](./handoff/strike/strike-proof.html),
+`decisions.md` (v18 bitmap strike) and [SPEC.md §17](./SPEC.md). The outline
+font is unchanged by it.
+
 [**Compare v17 and v18**](./handoff/review-v18.html) ·
 [v18 TTF](./handoff/Exciting-Black-v18.ttf) ·
 [WOFF2](./handoff/Exciting-Black-v18.woff2) ·

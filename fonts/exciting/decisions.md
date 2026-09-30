@@ -886,3 +886,80 @@ Original 08's.
 [Comparison](handoff/review-v18.html) · [native drawing proof](handoff/review-comparison-v18.png) ·
 [gates](handoff/gates-full-v18.json) · [validation](handoff/validation-v18.json) ·
 [rebuild instructions](handoff/REBUILD-v18.md).
+
+## v18 bitmap strike: 12, 18 and 24 ppem for boot and recovery — 2026-09-29
+
+**Owner request.** After v18 the owner asked what the bitmap strike was and
+then to build it: "I'd like to see how it looks pixelated." LLP 0159 § The
+bitmap strike proposes an embedded `EBDT`/`EBLC` strike, hand-tuned on the
+grid, for the screens whose pixel size we control (boot, fastboot, recovery),
+as the one form of homage to Chicago that is faithful in method rather than in
+silhouette. This is a prototype beside the outline font, which is unchanged.
+
+**Method.** `scripts/fonts/exciting/strike.py` draws the strikes from the
+skeletons on the pixel grid rather than thresholding rasterized outlines. The
+zones are whole rows from the frozen proportions (12 ppem: x-height 7, caps 9,
+ascender 10, descender −3, stems and bars 2 px; 18: 10/13/14/−4, 3 px; 24:
+14/17/19/−5, 4 px). A piecewise-linear warp maps design y to rows with the
+0.012 em overshoot folded onto the zone lines, so `O` and `H` share a top row.
+Each stroke is stamped with a pen of whole-pixel width along its centerline:
+one horizontal run per row on a steep segment (a diagonal is one step per row,
+as a bitmap designer draws it) and one vertical run per column on a shallow one;
+full-weight stems and bars take the zone widths exactly. A free end fills its
+last row or column only when it covers half of it. Two rules protect the zones:
+where the folded overshoot leaves a diagonal's last samples level on the cap or
+baseline, the end steers by the tangent over a whole pixel, so `Y`'s arms and
+`R`'s leg no longer leak a row past the line; and a level run whose design edge
+only overshoots a zone line is clamped inside it (the tops of `2 3 6 ? ↑`).
+Rings become integer boxes whose walls snap to the zone stem and bar and never
+close the counter below a pixel; polygon cuts erase at 35 % coverage. Lone
+pixels are dropped, and every glyph keeps a pixel of air on its right, widening
+the advance where the pen needed it.
+
+**Hand drawing.** Where the pen cannot judge — diagonal junctions, the
+two-story `a`, the `8`'s two counters, `& $ ~`, thin fences — the glyph is
+redrawn as text art in `fonts/exciting/strike/overrides-{ppem}.txt` and
+replaces the drawn one: 38 glyphs at 12 ppem (`A V W X Y M N K R k v w x y a e
+s g j 2 5 6 8 9 ? & $ % × ~ ( ) { } / \ ↑ ↓`), 19 at 18 (`a 8 & S $ Y y R ~ *
+× / \ ( ) { } ↑ ↓`) and 15 at 24 (`8 & S $ Y R ~ / \ ( ) { } ↑ ↓`). The pen's
+own output for every glyph is dumped in the same format (`drawn-{ppem}.txt`),
+so a designer edits pixels, not code.
+
+**Coverage.** Printable ASCII, `’ ‘ “ ” – — … · → ← ↑ ↓ ° ¡ ¿ ×`, and every
+glyph the default `calt` can substitute — `colon.clock` and
+`hyphen/endash/emdash.case` from their skeletons; `colon.case`,
+`periodcentered.case`, `exclamdown.case`, `questiondown.case` and `space.case`
+derived in pixels as the feature stage derives them in outlines — 120 glyphs
+per strike, so a shaped line never mixes bitmaps and outlines.
+
+**Deliverables.** `fonts/exciting/handoff/strike/Exciting-Black-v18-bitmap.ttf`
+(v18 with `EBDT`/`EBLC`; every other table byte-identical, so it keeps the
+outline font's names and must be loaded by file), `strike-{ppem}.json` (rows,
+advance, bearings), `strike-atlas-{ppem}.png/.json` (1-bit sprite sheets with a
+shared baseline for the bootloader, which has no font stack), and the proofs:
+magnified grids, 4× lines, two 1260 × 2800 screens with strikes at 4 device px
+per strike px, the strike beside the antialiased outline and a naive upscale,
+and the native-size strip, gathered in `strike-proof.html`.
+
+**Verification.** `strike_selftest.py`: FreeType serves 342 one-bit bitmaps at
+12/18/24 ppem equal to the JSON in rows, bearings and advance, and outlines at
+13/19/25; flat capitals and figures span baseline to cap, x-height letters
+baseline to x-height, descenders reach the descender row; nothing rises above
+the ascender row, carries dust or lacks air on the right; every `calt`
+alternate is present; the outline tables are unchanged.
+
+**Decisions.** Three sizes rather than LLP 0159's "one or two": at 4 device
+px per strike px on the 1260-wide Nothing panel they make a 96 px title, a
+72 px body and a 48 px caption. The strike has no kerning; text is shaped with
+the outline's default features and advanced by whole pixels. Sizes should be
+confirmed from the real boot and recovery layouts.
+
+**Left open.** An owner or designer pass over the three grids (the pen's
+glyphs are correct but not all considered: `K k y @` at 18 and 24 could be
+tighter), the final sizes, and integration into the boot and recovery renderer.
+The prototype ticket is closed; the grids join the designer checkpoint
+(issues/20260929-exciting-designer-finish.md).
+
+[Proof page](handoff/strike/strike-proof.html) · [bitmap font](handoff/strike/Exciting-Black-v18-bitmap.ttf) ·
+[grids 12](handoff/strike/strike-grid-12.png) · [18](handoff/strike/strike-grid-18.png) · [24](handoff/strike/strike-grid-24.png) ·
+[screens](handoff/strike/strike-screen-recovery.png) · [comparison](handoff/strike/strike-compare.png).
