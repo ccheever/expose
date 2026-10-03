@@ -66,10 +66,12 @@ impl Atlas {
         // The lowest shelf it fits that wastes at most a third of its height.
         let mut best: Option<usize> = None;
         for (i, s) in self.shelves.iter().enumerate() {
-            if s.h >= gh && s.h <= gh + gh / 2 + 2 && s.x + gw <= self.size {
-                if best.is_none_or(|b| self.shelves[b].h > s.h) {
-                    best = Some(i);
-                }
+            if s.h >= gh
+                && s.h <= gh + gh / 2 + 2
+                && s.x + gw <= self.size
+                && best.is_none_or(|b| self.shelves[b].h > s.h)
+            {
+                best = Some(i);
             }
         }
         let i = match best {

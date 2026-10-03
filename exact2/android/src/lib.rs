@@ -262,6 +262,11 @@ mod jni {
         std::env::set_var("EXACT_FONT", "Roboto");
         std::env::set_var("BENCH_LIVE", if live == JNI_TRUE { "1" } else { "0" });
         std::env::set_var("EXACT_PAINTER", "custom");
+        // `adb shell setprop debug.expose.imagelog <frames>`: exact2's picture
+        // cache counters in the log every so many frames.
+        if let Some(every) = property(c"debug.expose.imagelog") {
+            std::env::set_var("EXACT_IMAGE_LOG", every);
+        }
         exact_linux::presenter::set_custom_painter("expose", make);
         PRESENTED.store(false, Ordering::Release);
         *SIZE.lock().unwrap() = (width as u32, height as u32);
@@ -342,7 +347,10 @@ mod jni {
 
     /// Register the natives on `class` (a JNI binary name, e.g.
     /// `dev/exact/expose/listbench/Native`) for app `D` with its plan.
-    pub fn on_load<D: exact_runner::DataSource + Default + 'static>(
+    ///
+    /// # Safety
+    /// `vm` is the VM `JNI_OnLoad` was handed, called from `JNI_OnLoad`.
+    pub unsafe fn on_load<D: exact_runner::DataSource + Default + 'static>(
         vm: *mut jni_sys::JavaVM,
         class: &CStr,
         plan: &'static [u8],

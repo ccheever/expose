@@ -54,7 +54,7 @@ fn grouped(n: usize) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
             out.push(',');
         }
         out.push(c);
@@ -86,7 +86,7 @@ impl ListBench {
             Value::str(&format!("Message {}", i + 1)),
             Value::str(TEXTS[i % 4]),
             Value::Bool(i % 2 == 1),
-            Value::Bool(i % 5 == 0),
+            Value::Bool(i.is_multiple_of(5)),
             Value::Bool(first),
             Value::Bool(last),
             // The section decorations ride on the section's first and last rows.

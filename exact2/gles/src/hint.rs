@@ -87,13 +87,10 @@ pub fn thread_cpu_ns() -> i64 {
 /// Ask for a display thread's niceness (Android's THREAD_PRIORITY_DISPLAY
 /// and below); the first the system allows. Returns the one set.
 pub fn display_priority() -> Option<i32> {
-    for nice in [-10, -8, -4] {
-        // SAFETY: PRIO_PROCESS (0) of this thread.
-        if unsafe { setpriority(0, tid() as u32, nice) } == 0 {
-            return Some(nice);
-        }
-    }
-    None
+    // SAFETY: PRIO_PROCESS (0) of this thread.
+    [-10, -8, -4]
+        .into_iter()
+        .find(|nice| unsafe { setpriority(0, tid() as u32, *nice) } == 0)
 }
 
 /// Frames a report covers: a report is a binder call (a twelfth of a
