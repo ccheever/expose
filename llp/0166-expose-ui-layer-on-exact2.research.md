@@ -24,7 +24,11 @@ runs on Android (`~/bench/android` on the Linux builder: the "easy" Expo PR
 49975 list and the "heavy" rich-text feed) were built on this stack and run on
 the same two Nothing A069P phones, with the same harness, driver, traces and
 metrics as Android Views, Jetpack Compose, Expo and exact2's earlier Android
-hosts. Results are in [§5](#5-results).
+hosts. Results are in [§5](#5-results): on the easy list Expose matches Views
+frame for frame at 9% less CPU (32–36% less at 48k–96k dp/s) and reaches
+first rows sooner; on the heavy list it presents the most frames with the
+tightest frame gaps of any stack at Views' CPU, holds 105 fps at 96k dp/s
+where Views falls to 34, and starts fastest — while using more memory.
 
 On these phones the stack has no Expose boot path or display of its own yet
 (LLP 0137's D3 blocker stands); an app is an Android activity whose window
@@ -125,5 +129,54 @@ has been swapped to the window — the stricter of the two.
 
 ## 5. Results
 
-_Filled in from the final series (`expose-final-*` under
-`~/bench/android/results` on the builder)._
+Final series, 2026-10-03: both phones, three fling rounds and two ladder
+rounds per phone (6 and 4 runs per app), two rounds each of live fling and
+rest with live updates (heavy), 20 cold starts per app. fps and CPU are
+medians over runs of the mean across the ten measured segments (±1k–±24k
+dp/s). Raw results: `expose-final-{easy,heavy}-{A,B}` under
+`~/bench/android/results` on the builder; the results page is built by
+`exact2/report/build.py`.
+
+### Easy list (Expo PR 49975's demo)
+
+| Stack | fps | late/s | p99 gap ms | CPU ms/s | main ms/s | peak RSS MB | first rows ms |
+|---|---|---|---|---|---|---|---|
+| **Expose on exact2** | **119.3** | 0.4 | **9.2** | **760** | 68 | **173** | **101** |
+| Android Views | 119.0 | 0.2 | 9.3 | 833 | 243 | 224 | 104 |
+| Jetpack Compose | 109.6 | 9.8 | 14.2 | 1,006 | 417 | 202 | 129 |
+| exact2 + Android Canvas | 111.3 | 7.5 | 13.5 | 1,191 | 623 | 177 | 134 |
+
+By speed (fps / CPU ms/s): at 24k Expose 119.8 / 831, Views 118.8 / 1,086;
+at 48k 119.8 / 856 against 119.1 / 1,341 (36% less CPU); at 96k 118.2 /
+1,091 against 119.3 / 1,615 (32% less CPU, 1 fps fewer).
+
+### Heavy list (the rich-text feed)
+
+| Stack | fps | late/s | p99 gap ms | CPU ms/s | main ms/s | peak RSS MB | live fps | live CPU | first rows ms |
+|---|---|---|---|---|---|---|---|---|---|
+| **Expose on exact2** | **119.3** | **0.5** | **9.5** | 862 | 71 | 378 | 118.6 | 861 | **178** |
+| Android Views | 118.7 | 0.7 | 10.5 | 876 | 244 | 231 | 118.8 | 870 | 208 |
+| Jetpack Compose | 112.4 | 6.8 | 17.3 | 857 | 268 | 242 | 113.0 | 860 | 270 |
+| exact2 + Android Canvas | 115.3 | 4.1 | 13.4 | 1,070 | 364 | 559 | 113.4 | 1,093 | 208 |
+| exact2 + Skia | 109.0 | 9.8 | 19.2 | 1,344 | 66 | 466 | 106.1 | 1,353 | 364 |
+
+Ladder: at 96k dp/s Expose 105 fps at 1,904 ms/s; Views 34 fps at 4,304
+(its image decoding saturates); Compose 118 at 2,087.
+
+### Where Expose is behind
+
+- **Memory, heavy list:** peak RSS 378 MB against Views' 231. exact2 keeps
+  each decoded photo in its cache and Expose keeps a GPU copy; a host that
+  draws from textures could release the CPU pixels.
+- **CPU at 24k dp/s, heavy list:** 1,210 ms/s against 1,138. exact2's JPEG
+  decoding is the difference: it decodes each photo to its box size exactly
+  (a scaled decode plus a resample), about twice Coil's decode CPU, and at
+  speed cancels ~50 started decodes a second (its cache barely evicts: 3
+  evictions in a 20 s fling).
+- **At rest with live updates (heavy):** 182 ms/s against Views' 90. Each
+  250 ms tick the data source rebuilds the whole 10,000-message feed and the
+  runner re-keys it; Views' adapter inserts one row. exact2's other hosts pay
+  the same (Canvas 156, Skia 204).
+
+The first two are exact2 image-pipeline work; the third is the list data
+model's (a keyed insert instead of a whole-feed answer).

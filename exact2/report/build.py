@@ -23,25 +23,44 @@ def find(d, name):
     return next((k for k in d["fling"] if name in k), None)
 
 
+def change(ours, theirs):
+    """'9% less' / '6% more' for a lower-is-better measure."""
+    d = round((1 - ours / theirs) * 100)
+    return f"{d}% less" if d >= 0 else f"{-d}% more"
+
+
 def facts(easy, heavy):
     out = []
-    for label, d, us, them in [("Easy list", easy, "expose", "views"), ("Heavy list", heavy, "expose", "views")]:
-        u, v = find(d, us), find(d, them)
+    for label, d, speed in [("Easy list", easy, "48000"), ("Heavy list", heavy, "96000")]:
+        u, v = find(d, "expose"), find(d, "views")
         if not (u and v):
             continue
         fu, fv = d["fling"][u], d["fling"][v]
-        less = round((1 - fu["cpu"] / fv["cpu"]) * 100)
-        word = f"{less}% less" if less > 0 else f"{-less}% more"
-        out.append({"k": f"{label} · fling CPU", "v": f"{fu['cpu']:,.0f} ms/s",
-                    "d": f"{word} than Android Views ({fv['cpu']:,.0f}) at {fu['fps']:.1f} fps against {fv['fps']:.1f}"})
-        top = "24000"
-        su, sv = d["fling_speeds"][u][top], d["fling_speeds"][v][top]
-        out.append({"k": f"{label} · CPU at 24k dp/s", "v": f"{su[1]:,.0f} ms/s",
-                    "d": f"Views {sv[1]:,.0f} · {round((1 - su[1] / sv[1]) * 100)}% less, {su[0]:.1f} fps against {sv[0]:.1f}"})
+        out.append({"k": f"{label} · fling, 1k–24k dp/s", "v": f"{fu['fps']:.1f} fps",
+                    "d": f"at {fu['cpu']:,.0f} ms/s CPU: Views {fv['fps']:.1f} fps at {fv['cpu']:,.0f} ({change(fu['cpu'], fv['cpu'])} CPU)"})
+        lu, lv = d["ladder"].get(u, {}).get(speed), d["ladder"].get(v, {}).get(speed)
+        if lu and lv:
+            out.append({"k": f"{label} · {int(speed) // 1000}k dp/s", "v": f"{lu[0]:.0f} fps",
+                        "d": f"at {lu[1]:,.0f} ms/s: Views {lv[0]:.0f} fps at {lv[1]:,.0f} ({change(lu[1], lv[1])} CPU)"})
         if d["cold"].get(u) and d["cold"].get(v):
             cu, cv = d["cold"][u]["content"], d["cold"][v]["content"]
             out.append({"k": f"{label} · first rows", "v": f"{cu:.0f} ms",
                         "d": f"Views {cv:.0f} ms (median of {d['cold'][u]['n']} cold starts each)"})
+    return out
+
+
+def behind(easy, heavy):
+    """Where Expose is not ahead, with the measured numbers."""
+    out = []
+    u, v = find(heavy, "expose"), find(heavy, "views")
+    if u and v:
+        fu, fv = heavy["fling"][u], heavy["fling"][v]
+        out.append(["Memory, heavy list", f"Peak RSS {fu['rss']:.0f} MB against Views' {fv['rss']:.0f}. exact2 keeps each decoded photo in its own cache and Expose keeps a GPU copy; a host that draws from GPU textures could release the CPU pixels."])
+        su, sv = heavy["fling_speeds"][u]["24000"], heavy["fling_speeds"][v]["24000"]
+        out.append(["CPU at 24k dp/s, heavy list", f"{su[1]:,.0f} ms/s against Views' {sv[1]:,.0f}. The difference is exact2's JPEG decoding: it decodes each photo to its box size exactly (a scaled decode plus a resample), about twice Coil's decode CPU, and cancels ~50 started decodes a second as rows fly past."])
+        if heavy["rest"].get(u) and heavy["rest"].get(v):
+            ru, rv = heavy["rest"][u], heavy["rest"][v]
+            out.append(["At rest with live updates", f"{ru['cpu']:,.0f} ms/s against Views' {rv['cpu']:,.0f}. Each 250 ms tick, the data source rebuilds the whole 10,000-message feed and exact2 re-keys it; Views' adapter inserts one row. exact2's other hosts pay the same."])
     return out
 
 
@@ -57,6 +76,7 @@ def main():
         "easy": easy,
         "heavy": heavy,
         "facts": facts(easy, heavy),
+        "behind": behind(easy, heavy),
         "lede": (
             "Expose's UI layer now runs on exact2: exact2 lays out, shapes and walks each app, and Expose "
             "keeps every list row as a retained GPU layer and composites it. The Android list benchmarks, "

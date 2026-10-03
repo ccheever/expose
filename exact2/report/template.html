@@ -116,6 +116,12 @@ pre.mermaid { background: var(--surface); border: 1px solid var(--rule); border-
     </div>
   </section>
 
+  <section id="behind">
+    <div class="eyebrow">Where it is behind</div>
+    <h2>What Android still does better here</h2>
+    <ul class="steps" id="behind-list"></ul>
+  </section>
+
   <section id="how">
     <div class="eyebrow">How it works</div>
     <h2>exact2 produces; Expose keeps the rows and composites</h2>
@@ -275,6 +281,8 @@ function render() {
   document.getElementById("lede").textContent = DATA.lede;
   const S = document.getElementById("steps"); S.textContent = "";
   for (const [b, s] of DATA.steps) { const li = h("li"); li.append(h("b", null, b), h("span", null, s)); S.append(li); }
+  const Bh = document.getElementById("behind-list"); Bh.textContent = "";
+  for (const [b, s] of DATA.behind) { const li = h("li"); li.append(h("b", null, b), h("span", null, s)); Bh.append(li); }
   const C = document.getElementById("changes"); C.textContent = "";
   for (const [b, s] of DATA.changes) { const li = h("li"); li.append(h("b", null, b), h("span", null, s)); C.append(li); }
   document.getElementById("method-text").textContent = DATA.method;
