@@ -1,0 +1,285 @@
+<title>Expose List Bench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=IBM+Plex+Mono:wght@400;500&family=Public+Sans:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+/* Layout: one reading column; charts and tables run the column's full width, two-up when there is room. */
+:root {
+  --bg: #f5f6f8; --surface: #ffffff; --ink: #121821; --ink-2: #485260; --muted: #77818e; --rule: #e1e5ea; --grid: #edf0f3;
+  --accent: #2a78d6;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4;
+  --good: #1f7a3d; --bad: #b4332a;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body: "Public Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1116; --surface: #161a21; --ink: #eef1f5; --ink-2: #b8c0ca; --muted: #8a94a1; --rule: #262c35; --grid: #1f242c;
+  --accent: #3987e5; --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181;
+  --good: #57b97a; --bad: #e0675d; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1116; --surface: #161a21; --ink: #eef1f5; --ink-2: #b8c0ca; --muted: #8a94a1; --rule: #262c35; --grid: #1f242c;
+  --accent: #3987e5; --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181;
+  --good: #57b97a; --bad: #e0675d; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body); }
+.page { max-width: 980px; margin: 0 auto; padding-inline: 20px; padding-block: 40px 72px; display: flex; flex-direction: column; gap: 44px; }
+h1, h2, h3 { font-family: var(--display); font-stretch: 85%; line-height: 1.1; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(34px, 6vw, 52px); font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 26px; font-weight: 750; }
+h3 { font-size: 17px; font-weight: 700; font-stretch: 90%; }
+p { margin: 0; max-width: 68ch; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+header { display: flex; flex-direction: column; gap: 14px; }
+.lede { font-size: 18px; color: var(--ink-2); max-width: 64ch; }
+section { display: flex; flex-direction: column; gap: 18px; }
+.verdict { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.fact { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fact .k { font: 500 12px/1.3 var(--mono); color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.fact .v { font: 700 30px/1.1 var(--display); font-stretch: 90%; font-variant-numeric: tabular-nums; }
+.fact .d { font-size: 13px; color: var(--ink-2); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; position: relative; }
+.card .sub { font-size: 13px; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 16px; height: 2px; border-radius: 1px; display: inline-block; }
+.legend i.box { width: 10px; height: 10px; border-radius: 2px; }
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+svg.chart text { font: 11px var(--mono); fill: var(--muted); }
+svg.chart text.lab { fill: var(--ink-2); font-size: 11.5px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.12); min-width: 168px; z-index: 2; }
+.tip .t { font: 500 11px var(--mono); color: var(--muted); margin-bottom: 4px; }
+.tip .r { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.tip .r b { font: 600 13px var(--mono); color: var(--ink); }
+.tip .r span { color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
+.tip .r i { width: 12px; height: 2px; display: inline-block; }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+th, td { padding: 9px 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--rule); }
+th:first-child, td:first-child { text-align: left; }
+th { font: 500 11.5px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+tr:last-child td { border-bottom: 0; }
+td .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 8px; vertical-align: 0; }
+tr.us td { font-weight: 600; }
+.better { color: var(--good); } .worse { color: var(--bad); }
+.note { font-size: 13px; color: var(--muted); max-width: 72ch; }
+.steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.steps li { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 14px; padding: 12px 0; border-top: 1px solid var(--rule); }
+.steps li b { font-family: var(--display); font-stretch: 90%; font-size: 15px; }
+.steps li span { color: var(--ink-2); min-width: 0; }
+code { font: 13px var(--mono); background: var(--grid); padding: 1px 5px; border-radius: 4px; }
+pre.mermaid { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 16px; margin: 0; overflow-x: auto; }
+@media (max-width: 560px) { .steps li { grid-template-columns: 1fr; gap: 4px; } .grid2 { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="page">
+  <header>
+    <div class="eyebrow">Nothing A069P ×2 · Snapdragon SM7750 · Adreno 722 · Android 16 · 120 Hz · October 2026</div>
+    <h1>Expose List Bench</h1>
+    <p class="lede" id="lede"></p>
+  </header>
+
+  <section>
+    <div class="verdict" id="verdict"></div>
+  </section>
+
+  <section id="easy">
+    <div class="eyebrow">The easy list · Expo PR 49975's demo</div>
+    <h2>10,000 messages in two sections, swipe rows, symbols</h2>
+    <p>Each stack built the ordinary way for it; Expose runs exact2's own port of the list (the same <code>app.contract</code> exact2's other Android hosts run). Fling: the driver moves the list at constant speed through 2-second segments, ±1k to ±24k dp/s; the ladder doubles to ±96k.</p>
+    <div class="grid2">
+      <div class="card"><h3>CPU while scrolling</h3><div class="sub">ms of CPU per second, every thread of the app · lower is better</div><div class="legend" data-legend="easy"></div><div data-chart="easy-cpu"></div></div>
+      <div class="card"><h3>Frames presented</h3><div class="sub">per second, at SurfaceFlinger · 120 is every vsync</div><div class="legend" data-legend="easy"></div><div data-chart="easy-fps"></div></div>
+    </div>
+    <div class="tablewrap"><table data-table="easy"></table></div>
+  </section>
+
+  <section id="heavy">
+    <div class="eyebrow">The heavy list · the rich-text feed</div>
+    <h2>Rich text in five scripts, photo grids, link cards, live updates</h2>
+    <p>10,000 messages with bold, italic, code, links, mentions, emoji, Cyrillic, Arabic and Devanagari; 1–4 photo grids, link cards and wrapping reaction chips. Live mode inserts a message at the top and bumps a reaction every 250 ms while the list keeps its place.</p>
+    <div class="grid2">
+      <div class="card"><h3>CPU while scrolling</h3><div class="sub">ms of CPU per second, every thread of the app · lower is better</div><div class="legend" data-legend="heavy"></div><div data-chart="heavy-cpu"></div></div>
+      <div class="card"><h3>Frames presented</h3><div class="sub">per second, at SurfaceFlinger · 120 is every vsync</div><div class="legend" data-legend="heavy"></div><div data-chart="heavy-fps"></div></div>
+    </div>
+    <div class="tablewrap"><table data-table="heavy"></table></div>
+  </section>
+
+  <section id="cold">
+    <div class="eyebrow">Cold start</div>
+    <h2>Process start to first rows on screen</h2>
+    <p>Each launch kills the process first; the page cache is warm (these phones can't drop it without root). Views reports when its UI thread has drawn the first rows, before its RenderThread renders them; Expose reports when its first frame has been swapped to the window.</p>
+    <div class="grid2">
+      <div class="card"><h3>Easy list</h3><div class="sub">median ms · lower is better</div><div data-bars="easy"></div></div>
+      <div class="card"><h3>Heavy list</h3><div class="sub">median ms · lower is better</div><div data-bars="heavy"></div></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="eyebrow">How it works</div>
+    <h2>exact2 produces; Expose keeps the rows and composites</h2>
+    <p>exact2 owns the app, layout, shaping, the list's virtualization and the paint walk. Expose's recorder turns the walk into display lists and keeps every list row as a retained layer; its compositor draws each kept row with one instanced draw at its new offset. It is the Core Animation / RenderNode model with exact2 as the producer.</p>
+<pre class="mermaid">
+flowchart LR
+  A["exact2 runner + kernel<br/>layout · shaping · virtualization"] --> B["exact2 paint walk<br/>row protocol"]
+  B -->|"changed rows only"| C["Expose recorder<br/>display lists · glyph atlas"]
+  C -->|"new layers, offsets"| D["Expose compositor<br/>GLES 3 · present thread"]
+  D --> E["the activity's window surface"]
+</pre>
+    <ul class="steps" id="steps"></ul>
+  </section>
+
+  <section id="exact2">
+    <div class="eyebrow">What exact2 needed</div>
+    <h2>Changes on exact2's side, each measured on the phone</h2>
+    <ul class="steps" id="changes"></ul>
+  </section>
+
+  <section id="method">
+    <div class="eyebrow">Method</div>
+    <h2>The Android benchmark's own harness</h2>
+    <p class="note" id="method-text"></p>
+  </section>
+</div>
+
+<script>
+const DATA = /*DATA*/null/*END*/;
+const NAMES = {
+  "expose-easy": "Expose on exact2", "expose-heavy": "Expose on exact2",
+  "easy-views": "Android Views", "views": "Android Views",
+  "easy-compose": "Jetpack Compose", "compose": "Jetpack Compose",
+  "easy-exactcanvas": "exact2 + Android Canvas", "exactcanvas": "exact2 + Android Canvas",
+  "exactskia": "exact2 + Skia",
+};
+// Fixed slots: the entity keeps its colour everywhere.
+const SLOT = { "Expose on exact2": "--s1", "Android Views": "--s2", "Jetpack Compose": "--s3", "exact2 + Android Canvas": "--s4", "exact2 + Skia": "--s5" };
+const ORDER = ["Expose on exact2", "Android Views", "Jetpack Compose", "exact2 + Android Canvas", "exact2 + Skia"];
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt = (v, d = 0) => (v == null || isNaN(v)) ? "–" : v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const SVGNS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function h(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function apps(list) {
+  const d = DATA[list]; const keys = Object.keys(d.fling);
+  return ORDER.map(n => keys.find(k => NAMES[k] === n)).filter(Boolean);
+}
+
+function legend(list) {
+  document.querySelectorAll(`[data-legend="${list}"]`).forEach(L => {
+    L.textContent = "";
+    for (const k of apps(list)) { const s = h("span"); const i = h("i"); i.style.background = css(SLOT[NAMES[k]]); s.append(i, document.createTextNode(NAMES[k])); L.append(s); }
+  });
+}
+
+// A line chart over the scroll speeds (fling 1k–24k, then the ladder's 48k and 96k), one y scale.
+function lineChart(host, list, metric) {
+  const d = DATA[list]; const ks = apps(list);
+  const speeds = ["1000", "3000", "6000", "12000", "24000", "48000", "96000"];
+  const val = (k, sp) => { const i = metric === "fps" ? 0 : 1;
+    const f = d.fling_speeds[k] && d.fling_speeds[k][sp]; const l = d.ladder[k] && d.ladder[k][sp];
+    return f ? f[i] : l ? l[i] : null; };
+  const W = 460, H = 250, L = 44, R = 64, T = 10, B = 30;
+  let ymax = metric === "fps" ? 120 : Math.ceil(Math.max(...ks.flatMap(k => speeds.map(s => val(k, s) || 0))) / 500) * 500;
+  const ymin = 0;
+  const x = i => L + i * (W - L - R) / (speeds.length - 1);
+  const y = v => T + (H - T - B) * (1 - (v - ymin) / (ymax - ymin));
+  host.textContent = "";
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img" }, host);
+  const ticks = metric === "fps" ? [0, 30, 60, 90, 120] : Array.from({ length: ymax / 500 + 1 }, (_, i) => i * 500);
+  for (const t of ticks) { el("line", { x1: L, x2: W - R, y1: y(t), y2: y(t), stroke: css("--grid"), "stroke-width": 1 }, svg); const tx = el("text", { x: L - 6, y: y(t) + 4, "text-anchor": "end" }, svg); tx.textContent = fmt(t); }
+  speeds.forEach((s, i) => { const tx = el("text", { x: x(i), y: H - 10, "text-anchor": "middle" }, svg); tx.textContent = (+s / 1000) + "k"; });
+  const ends = [];
+  for (const k of ks) {
+    const pts = speeds.map((s, i) => [i, val(k, s)]).filter(p => p[1] != null);
+    const color = css(SLOT[NAMES[k]]);
+    el("path", { d: pts.map((p, j) => (j ? "L" : "M") + x(p[0]).toFixed(1) + " " + y(p[1]).toFixed(1)).join(" "), fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+    const last = pts[pts.length - 1];
+    el("circle", { cx: x(last[0]), cy: y(last[1]), r: 4, fill: color, stroke: css("--surface"), "stroke-width": 2 }, svg);
+    ends.push({ k, yv: y(last[1]), v: last[1] });
+  }
+  // Direct labels for the two stacks the story is about, with leader lines when they crowd.
+  const lab = ends.filter(e => ["Expose on exact2", "Android Views"].includes(NAMES[e.k])).sort((a, b) => a.yv - b.yv);
+  let prev = -1e9;
+  for (const e of lab) { const ly = Math.max(e.yv, prev + 14); prev = ly;
+    if (Math.abs(ly - e.yv) > 1) el("line", { x1: W - R + 4, x2: W - R + 10, y1: e.yv, y2: ly, stroke: css("--muted"), "stroke-width": 1 }, svg);
+    const tx = el("text", { x: W - R + 12, y: ly + 4, class: "lab" }, svg); tx.textContent = NAMES[e.k] === "Expose on exact2" ? "Expose" : "Views"; }
+  // Hover: a crosshair snaps to the nearest speed; one readout lists every stack.
+  const cross = el("line", { y1: T, y2: H - B, stroke: css("--muted"), "stroke-width": 1, visibility: "hidden" }, svg);
+  const tip = h("div", "tip"); tip.hidden = true; host.parentElement.appendChild(tip);
+  const hit = el("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "transparent", tabindex: 0 }, svg);
+  const show = (i) => {
+    cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+    tip.textContent = ""; tip.append(h("div", "t", (+speeds[i] / 1000) + "k dp/s · " + (metric === "fps" ? "frames / s" : "CPU ms / s")));
+    for (const k of ks) { const v = val(k, speeds[i]); if (v == null) continue; const r = h("div", "r"); const s = h("span"); const ln = h("i"); ln.style.background = css(SLOT[NAMES[k]]); s.append(ln, document.createTextNode(NAMES[k])); r.append(s, h("b", null, fmt(v, metric === "fps" ? 1 : 0))); tip.append(r); }
+    tip.hidden = false; const box = host.getBoundingClientRect(), card = host.parentElement.getBoundingClientRect();
+    const px = (x(i) / W) * box.width + box.left - card.left; tip.style.top = (box.top - card.top + 8) + "px";
+    tip.style.left = Math.min(Math.max(px + 12, 8), card.width - tip.offsetWidth - 8) + "px";
+  };
+  let cur = 0;
+  hit.addEventListener("pointermove", ev => { const b = svg.getBoundingClientRect(); const sx = (ev.clientX - b.left) / b.width * W; cur = Math.round((sx - L) / ((W - L - R) / (speeds.length - 1))); cur = Math.max(0, Math.min(speeds.length - 1, cur)); show(cur); });
+  hit.addEventListener("pointerleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
+  hit.addEventListener("focus", () => show(cur));
+  hit.addEventListener("blur", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
+  hit.addEventListener("keydown", ev => { if (ev.key === "ArrowRight") show(cur = Math.min(speeds.length - 1, cur + 1)); if (ev.key === "ArrowLeft") show(cur = Math.max(0, cur - 1)); });
+}
+
+function bars(host, list) {
+  const d = DATA[list].cold; const ks = apps(list).filter(k => d[k]);
+  const W = 460, rowH = 30, L = 170, R = 52, H = ks.length * rowH + 22;
+  const max = Math.ceil(Math.max(...ks.map(k => d[k].content)) / 50) * 50;
+  const x = v => L + (W - L - R) * v / max;
+  host.textContent = "";
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img" }, host);
+  for (let t = 0; t <= max; t += 50) { el("line", { x1: x(t), x2: x(t), y1: 0, y2: H - 20, stroke: css("--grid"), "stroke-width": 1 }, svg); const tx = el("text", { x: x(t), y: H - 6, "text-anchor": "middle" }, svg); tx.textContent = t; }
+  ks.forEach((k, i) => {
+    const yy = i * rowH + 6, v = d[k].content, w = x(v) - L;
+    const name = el("text", { x: L - 10, y: yy + 13, "text-anchor": "end", class: "lab" }, svg); name.textContent = NAMES[k];
+    el("path", { d: `M${L} ${yy} h${w - 4} a4 4 0 0 1 4 4 v10 a4 4 0 0 1 -4 4 h${-(w - 4)} z`, fill: css(SLOT[NAMES[k]]) }, svg);
+    const tx = el("text", { x: x(v) + 6, y: yy + 13, class: "lab" }, svg); tx.textContent = fmt(v) + " ms";
+  });
+}
+
+function table(t, list) {
+  const d = DATA[list]; const ks = apps(list);
+  const views = ks.find(k => NAMES[k] === "Android Views");
+  t.textContent = "";
+  const head = ["Stack", "fps", "late / s", "p99 gap ms", "CPU ms / s", "main ms / s", "peak RSS MB", "first rows ms"];
+  if (Object.keys(d.live).length) head.splice(7, 0, "live fps", "live CPU");
+  const tr = h("tr"); head.forEach(c => tr.append(h("th", null, c))); t.append(tr);
+  for (const k of ks) {
+    const f = d.fling[k], r = h("tr"); if (NAMES[k] === "Expose on exact2") r.className = "us";
+    const c0 = h("td"); const sw = h("span", "sw"); sw.style.background = css(SLOT[NAMES[k]]); c0.append(sw, document.createTextNode(NAMES[k])); r.append(c0);
+    const cells = [fmt(f.fps, 1), fmt(f.late, 1), fmt(f.p99, 1), fmt(f.cpu), fmt(f.main), fmt(f.rss)];
+    if (Object.keys(d.live).length) cells.push(d.live[k] ? fmt(d.live[k].fps, 1) : "–", d.live[k] ? fmt(d.live[k].cpu) : "–");
+    cells.push(d.cold[k] ? fmt(d.cold[k].content) : "–");
+    cells.forEach(c => r.append(h("td", null, c))); t.append(r);
+  }
+}
+
+function fact(k, v, d) { const f = h("div", "fact"); f.append(h("div", "k", k), h("div", "v", v), h("div", "d", d)); return f; }
+function pct(a, b) { return Math.round((1 - a / b) * 100); }
+
+function render() {
+  for (const list of ["easy", "heavy"]) {
+    if (!DATA[list] || !Object.keys(DATA[list].fling).length) { document.getElementById(list).hidden = true; continue; }
+    legend(list);
+    lineChart(document.querySelector(`[data-chart="${list}-cpu"]`), list, "cpu");
+    lineChart(document.querySelector(`[data-chart="${list}-fps"]`), list, "fps");
+    table(document.querySelector(`[data-table="${list}"]`), list);
+    if (Object.keys(DATA[list].cold).length) bars(document.querySelector(`[data-bars="${list}"]`), list);
+  }
+  const V = document.getElementById("verdict"); V.textContent = "";
+  for (const f of DATA.facts) V.append(fact(f.k, f.v, f.d));
+  document.getElementById("lede").textContent = DATA.lede;
+  const S = document.getElementById("steps"); S.textContent = "";
+  for (const [b, s] of DATA.steps) { const li = h("li"); li.append(h("b", null, b), h("span", null, s)); S.append(li); }
+  const C = document.getElementById("changes"); C.textContent = "";
+  for (const [b, s] of DATA.changes) { const li = h("li"); li.append(h("b", null, b), h("span", null, s)); C.append(li); }
+  document.getElementById("method-text").textContent = DATA.method;
+}
+render();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+</script>
