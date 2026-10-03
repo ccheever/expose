@@ -5,8 +5,10 @@
 //! what each frame cost the producer (exact2's work plus recording).
 //!
 //! `<app>-desktop [--out DIR] [--frames N] [--step PX] [--shots 0,10,…]
-//!  [--size WxH] [--scale S] [--no-composite]`; `EXACT_ASSETS` names the
-//! directory the plan's `assets/…` resolve under.
+//!  [--size WxH] [--scale S] [--no-composite] [--live N]`; `EXACT_ASSETS`
+//! names the directory the plan's `assets/…` resolve under. `--live N`
+//! (the heavy list) runs N live ticks at rest instead of scrolling: the
+//! clock advances 250 ms a step and each step's timers and frame are timed.
 
 use expose_exact2::{Keep, Recorder};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -98,6 +100,10 @@ pub fn main<D: exact_runner::DataSource + Default + 'static>(
     let boot_ms = t.elapsed().as_secs_f64() * 1000.0;
     p.wait_images(std::time::Duration::from_millis(500));
 
+    if let Some(n) = arg("--live").and_then(|v| v.parse::<usize>().ok()) {
+        live(&mut p, n);
+        return;
+    }
     let mut compositor = expose_display::cpu::Compositor::new();
     let center = (viewport.0 / 2.0, viewport.1 / 2.0);
     if std::env::var("EXPOSE_IMAGES").is_ok() {
@@ -164,4 +170,40 @@ pub fn main<D: exact_runner::DataSource + Default + 'static>(
         pct(0.9),
         sorted.last().copied().unwrap_or(0.0)
     );
+}
+
+/// `--live N`: N steps of 250 ms at rest, each one's timers (the tick: the
+/// data source, the runner, layout) and its frame timed apart.
+fn live<D: exact_runner::DataSource + Default + 'static>(
+    p: &mut exact_linux::presenter::Presenter<D>,
+    n: usize,
+) {
+    let mut now = 0.0;
+    let (mut ticks, mut frames) = (Vec::new(), Vec::new());
+    for _ in 0..n {
+        now += 250.0;
+        let t = Instant::now();
+        let (_, err) = p.clock(now);
+        if let Some(e) = err {
+            eprintln!("clock: {e}");
+        }
+        let t1 = Instant::now();
+        let _ = p.frame();
+        ticks.push((t1 - t).as_secs_f64() * 1000.0);
+        frames.push(t1.elapsed().as_secs_f64() * 1000.0);
+        SINK.get().unwrap().0.lock().unwrap().0.clear();
+    }
+    let rows: Vec<usize> = p.host().collections().iter().map(|c| c.count).collect();
+    println!("{n} steps; list rows now {rows:?}");
+    for (name, v) in [("tick", &mut ticks), ("frame", &mut frames)] {
+        let v = &mut v[8..];
+        v.sort_by(f64::total_cmp);
+        println!(
+            "{name}: mean {:.3} p50 {:.3} p90 {:.3} max {:.3} ms",
+            v.iter().sum::<f64>() / v.len() as f64,
+            v[v.len() / 2],
+            v[v.len() * 9 / 10],
+            v[v.len() - 1]
+        );
+    }
 }

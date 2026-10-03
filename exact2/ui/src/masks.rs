@@ -9,7 +9,7 @@
 //! outline, so the same icon in a hundred rows is rasterized once.
 
 use expose_display::atlas::{Atlas, Sprite};
-use std::collections::HashMap;
+use rustc_hash::FxHashMap as HashMap;
 use std::hash::{Hash, Hasher};
 use swash::scale::{image::Content, Render, ScaleContext, Source, StrikeWith};
 use swash::zeno::{Format, Vector};
@@ -72,8 +72,8 @@ impl Masks {
     pub fn new(size: u32) -> Masks {
         Masks {
             atlas: Atlas::new(size),
-            glyphs: HashMap::new(),
-            paths: HashMap::new(),
+            glyphs: HashMap::default(),
+            paths: HashMap::default(),
             scaler: ScaleContext::new(),
             new_colors: Vec::new(),
             next_color: COLOR_BASE,

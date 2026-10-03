@@ -31,7 +31,7 @@ use exact_linux::text::{Paragraph, RunPaint, TextEngine};
 use expose_display::{
     premultiply, Clip, DisplayList, Frame, ImageUpload, Instance, Op, IMAGE, MASK, NO_CLIP,
 };
-use std::collections::HashMap;
+use rustc_hash::FxHashMap as HashMap;
 use std::sync::{Arc, Weak};
 use tiny_skia::{Pixmap, Transform};
 
@@ -192,7 +192,7 @@ impl<S: Sink> Recorder<S> {
             size,
             masks: Masks::new(ATLAS),
             sink,
-            images: HashMap::new(),
+            images: HashMap::default(),
             next_image: 1,
             new_images: Vec::new(),
             freed_images: Vec::new(),
@@ -204,7 +204,7 @@ impl<S: Sink> Recorder<S> {
             opacity: Vec::new(),
             origin: (0.0, 0.0),
             row: None,
-            kept: HashMap::new(),
+            kept: HashMap::default(),
             new_layers: Vec::new(),
             freed: Vec::new(),
             clear: [255, 255, 255, 255],

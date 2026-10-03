@@ -793,6 +793,7 @@ dependencies = [
  "expose-display",
  "expose-gles",
  "png",
+ "rustc-hash 2.1.3",
  "skrifa 0.44.0",
  "swash",
  "tiny-skia",
