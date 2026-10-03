@@ -291,9 +291,10 @@ impl Renderer {
                         GL_UNSIGNED_BYTE,
                         i.pixels.rgba().as_ptr().cast(),
                     );
-                    glGenerateMipmap(GL_TEXTURE_2D);
+                    // Decoded at the size it is drawn (the platform decoder
+                    // samples to the plan's size): no mipmaps to make.
                     for (p, v) in [
-                        (GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR),
+                        (GL_TEXTURE_MIN_FILTER, GL_LINEAR),
                         (GL_TEXTURE_MAG_FILTER, GL_LINEAR),
                         (GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE),
                         (GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE),
@@ -520,6 +521,18 @@ impl Egl {
         })
     }
 
+    /// Load the GL driver and initialize the display on a thread of its own,
+    /// now: the first call takes tens of milliseconds (the vendor driver's
+    /// libraries), and an app that starts it as its library loads has it
+    /// done before its first frame is ready to draw.
+    pub fn preload() {
+        let _ = std::thread::Builder::new()
+            .name("expose-egl".into())
+            .spawn(|| {
+                let _ = Self::display();
+            });
+    }
+
     /// A context current on a 1×1 stand-in surface, before any window
     /// exists: the shader compiles and the context warms while the app
     /// boots; [`Egl::attach`] moves it onto the window.
@@ -712,14 +725,22 @@ impl Present {
                 }
                 .and_then(|egl| Ok((egl, Renderer::new()?)));
                 let (mut egl, mut renderer) = match setup {
-                    Ok(v) => {
+                    Ok((egl, mut renderer)) => {
+                        // One draw of every kind on the stand-in surface: the
+                        // driver finishes the shader and fills its state on
+                        // first use, which the first frame need not pay.
+                        if !egl.on_window {
+                            renderer.draw(&warm_frame());
+                            // SAFETY: the current context.
+                            unsafe { glFinish() };
+                        }
                         let nice = crate::hint::display_priority();
                         hooks.log(&format!(
                             "expose-gles: {} (present thread nice {nice:?})",
                             Egl::describe()
                         ));
                         let _ = ready_tx.send(Ok(()));
-                        v
+                        (egl, renderer)
                     }
                     Err(e) => {
                         let _ = ready_tx.send(Err(e));
@@ -848,6 +869,57 @@ impl Drop for Present {
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
+    }
+}
+
+/// A 1×1 frame drawing one primitive of every kind: a layer and an
+/// immediate list, a solid, a ring, a mask and a picture.
+fn warm_frame() -> Frame {
+    use expose_display::{Clip, ImageUpload, IMAGE, MASK};
+    let mut list = DisplayList::default();
+    list.push(
+        0,
+        Instance::solid([0.0, 0.0, 1.0, 1.0], [0.5; 4], [0, 0, 0, 1]),
+    );
+    let mut ring = Instance::solid([0.0, 0.0, 1.0, 1.0], [0.0; 4], [0, 0, 0, 1]);
+    ring.inner = [0.25, 0.25, 0.75, 0.75];
+    list.push(0, ring);
+    list.push(
+        0,
+        Instance::textured(MASK, [0.0, 0.0, 1.0, 1.0], [0.0; 4], [0, 0, 0, 1]),
+    );
+    list.push(
+        u32::MAX,
+        Instance::textured(
+            IMAGE,
+            [0.0, 0.0, 1.0, 1.0],
+            [0.0, 0.0, 1.0, 1.0],
+            [0, 0, 0, 1],
+        ),
+    );
+    Frame {
+        size: (1, 1),
+        clear: [0, 0, 0, 0],
+        atlas_size: ATLAS,
+        images: vec![ImageUpload {
+            id: u32::MAX,
+            width: 1,
+            height: 1,
+            pixels: Arc::new(vec![0u8; 4]),
+        }],
+        images_freed: vec![],
+        layers: vec![(u32::MAX, Arc::new(list.clone()))],
+        freed: vec![],
+        immediate: list,
+        ops: vec![
+            Op::Immediate { start: 0, end: 1 },
+            Op::Layer {
+                id: u32::MAX,
+                offset: [0.0, 0.0],
+                clip: Clip::NONE,
+            },
+        ],
+        atlas: vec![],
     }
 }
 

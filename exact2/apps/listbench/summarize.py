@@ -1,0 +1,71 @@
+#!/home/ccheever/bench/android/tools/venv/bin/python
+"""Summarize a series as the Android list benchmark's report does: for each
+app, the median over runs of the measured segments' means (fling: ±1k..±24k;
+ladder: per speed, both directions averaged), and cold starts' medians.
+
+  summarize.py <tag> [<tag> ...]     (tags under ~/bench/android/results)
+"""
+import glob, json, os, statistics, sys
+ROOT = os.path.expanduser("~/bench/android/results")
+
+def runs(tags, scenario):
+    out = {}
+    for tag in tags:
+        for d in glob.glob(f"{ROOT}/{tag}/r*/*-{scenario}-1") + glob.glob(f"{ROOT}/{tag}/*-{scenario}-[0-9]*"):
+            f = os.path.join(d, "summary.json")
+            if not os.path.exists(f):
+                continue
+            s = json.load(open(f))
+            segs = [g for g in s["segments"] if not g["seg"].startswith("warm")]
+            if not segs:
+                continue
+            out.setdefault(s["app"], []).append(segs)
+    return out
+
+def med(xs):
+    return statistics.median(xs) if xs else float("nan")
+
+tags = sys.argv[1:]
+fl = runs(tags, "fling")
+print("## fling 1k-24k dp/s (median over runs of the 10 segments' mean)")
+print(f"{'app':18} {'runs':>4} {'fps':>6} {'late/s':>7} {'p99 ms':>7} {'cpu ms/s':>9} {'main':>6} {'rss MB':>7}")
+for app, rs in sorted(fl.items()):
+    m = lambda k: med([statistics.mean(g[k] or 0 for g in segs) for segs in rs])
+    rss = med([max(g["rss_peak_mb"] for g in segs) for segs in rs])
+    print(f"{app:18} {len(rs):>4} {m('fps'):6.1f} {m('late')/2:7.1f} {m('gap_p99'):7.1f} {m('cpu_ms_s'):9.0f} {m('main_ms_s'):6.0f} {rss:7.0f}")
+print()
+print("## fling by speed: fps / cpu (median over runs, both directions averaged)")
+speeds = ["1000", "3000", "6000", "12000", "24000"]
+print(f"{'app':18} " + " ".join(f"{s:>12}" for s in speeds))
+for app, rs in sorted(fl.items()):
+    cells = []
+    for sp in speeds:
+        f = med([statistics.mean(g["fps"] for g in segs if g["seg"].lstrip("+-") == sp) for segs in rs])
+        c = med([statistics.mean(g["cpu_ms_s"] for g in segs if g["seg"].lstrip("+-") == sp) for segs in rs])
+        cells.append(f"{f:5.1f}/{c:5.0f}")
+    print(f"{app:18} " + " ".join(f"{x:>12}" for x in cells))
+ld = runs(tags, "ladder")
+if ld:
+    print()
+    print("## ladder: fps / cpu by speed")
+    speeds = ["3000", "6000", "12000", "24000", "48000", "96000"]
+    print(f"{'app':18} " + " ".join(f"{s:>12}" for s in speeds))
+    for app, rs in sorted(ld.items()):
+        cells = []
+        for sp in speeds:
+            f = med([statistics.mean(g["fps"] for g in segs if g["seg"].lstrip("+-") == sp) for segs in rs])
+            c = med([statistics.mean(g["cpu_ms_s"] for g in segs if g["seg"].lstrip("+-") == sp) for segs in rs])
+            cells.append(f"{f:5.1f}/{c:5.0f}")
+        print(f"{app:18} {len(rs):>0} " + " ".join(f"{x:>12}" for x in cells))
+cold = {}
+for tag in tags:
+    for f in glob.glob(f"{ROOT}/{tag}/cold-*.json"):
+        for app, vs in json.load(open(f)).items():
+            cold.setdefault(app, []).extend(vs)
+if cold:
+    print()
+    print("## cold start (median ms): first rows on screen / am TotalTime")
+    for app, vs in sorted(cold.items()):
+        c = [v["content"] for v in vs if v.get("content")]
+        t = [v["total"] for v in vs if v.get("total")]
+        print(f"{app:18} n={len(vs):3} first rows {med(c):6.0f}   am total {med(t):6.0f}")

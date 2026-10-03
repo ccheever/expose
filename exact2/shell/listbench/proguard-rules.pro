@@ -1,0 +1,2 @@
+-keep class dev.exact.expose.listbench.Native { *; }
+-keep class dev.exact.expose.listbench.ListBenchApp { *; }

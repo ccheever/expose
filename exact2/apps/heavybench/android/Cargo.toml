@@ -1,0 +1,22 @@
+[package]
+name = "heavybench-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+build = "../build.rs"
+description = "The heavy list on Expose's exact2 UI layer, on Android"
+
+[lib]
+name = "exposeheavybench"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+heavybench-data = { path = "../data" }
+expose-android = { path = "../../../android" }
+jni-sys = "0.3"
+
+[build-dependencies]
+heavybench-data = { path = "../data" }
+contract = { path = "../../../../../exact2-expose/contract/cli" }
+exact-bake = { path = "../../../../../exact2-expose/bake" }

@@ -13,3 +13,7 @@ exact-linux = { path = "../../../exact2-expose/host/linux" }
 exact-kernel = { path = "../../../exact2-expose/kernel" }
 tiny-skia = "0.12"
 swash = "0.2.10"
+skrifa = "0.44"
+
+[dev-dependencies]
+png = "=0.18.1"

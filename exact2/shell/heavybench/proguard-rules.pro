@@ -1,0 +1,2 @@
+-keep class dev.exact.expose.heavybench.Native { *; }
+-keep class dev.exact.expose.heavybench.HeavyBenchApp { *; }

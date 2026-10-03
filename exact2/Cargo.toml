@@ -6,9 +6,14 @@ members = [
     "display",
     "gles",
     "ui",
+    "android",
+    "desktop",
     "apps/listbench/data",
     "apps/listbench/android",
     "apps/listbench/desktop",
+    "apps/heavybench/data",
+    "apps/heavybench/android",
+    "apps/heavybench/desktop",
 ]
 resolver = "2"
 

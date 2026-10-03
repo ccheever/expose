@@ -125,6 +125,20 @@ impl Masks {
         phase: u8,
         italic: bool,
     ) -> Glyph {
+        // COLR colour glyphs (Android's emoji are COLRv1) first; swash
+        // paints bitmap strikes and outlines.
+        if let Some(r) = crate::colr::raster(data, index, glyph, px, phase as f32 / PHASES) {
+            let id = self.next_color;
+            self.next_color += 1;
+            self.new_colors.push((id, r.width, r.height, r.rgba));
+            return Glyph::Color(ColorGlyph {
+                id,
+                width: r.width,
+                height: r.height,
+                left: r.left,
+                top: r.top,
+            });
+        }
         let Some(font) = swash::FontRef::from_index(data, index as usize) else {
             return Glyph::Blank;
         };

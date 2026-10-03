@@ -96,10 +96,18 @@ pub fn display_priority() -> Option<i32> {
     None
 }
 
+/// Frames a report covers: a report is a binder call (a twelfth of a
+/// light frame's work on this phone), so the per-frame mean goes every
+/// fourth frame — the controller sees the same work a frame, a quarter as
+/// often.
+const FRAMES_A_REPORT: i64 = 4;
+
 /// A hint session over some threads.
 pub struct Session {
     session: *mut c_void,
     last_cpu: i64,
+    pending: i64,
+    frames: i64,
 }
 // SAFETY: the session handle may be used from any thread.
 unsafe impl Send for Session {}
@@ -113,6 +121,8 @@ impl Session {
         (!session.is_null()).then_some(Session {
             session,
             last_cpu: thread_cpu_ns(),
+            pending: 0,
+            frames: 0,
         })
     }
 
@@ -120,8 +130,15 @@ impl Session {
     /// nanoseconds of the session's other threads, as a frame's work.
     pub fn frame(&mut self, other: i64) {
         let now = thread_cpu_ns();
-        let work = (now - self.last_cpu + other).max(1);
+        self.pending += now - self.last_cpu + other;
         self.last_cpu = now;
+        self.frames += 1;
+        if self.frames < FRAMES_A_REPORT {
+            return;
+        }
+        let work = (self.pending / self.frames).max(1);
+        self.pending = 0;
+        self.frames = 0;
         if let Some(api) = api() {
             // SAFETY: a live session.
             unsafe { (api.report)(self.session, work) };

@@ -19,9 +19,10 @@
 //! are relative to the row's origin (rounded to whole pixels when drawn);
 //! elsewhere they are the window's.
 
+mod colr;
 mod masks;
 
-pub use masks::Masks;
+pub use masks::{ColorGlyph, Glyph, Masks};
 
 use exact_linux::image::Bitmap;
 use exact_linux::paint::border::{BorderFill, PathOp};
@@ -96,16 +97,31 @@ impl Clipping {
             self.rect[2].min(rect[2]),
             self.rect[3].min(rect[3]),
         ];
-        // One rounded clip can be carried: the new one's corners when it is
-        // the binding edge, else the old one's, else square.
-        let radii = if r == rect {
-            radii
-        } else if r == self.rect {
-            self.radii
-        } else {
-            [0.0; 4]
+        // Corner by corner (top-left, top-right, bottom-right, bottom-left):
+        // where the intersection's corner is one clip's corner, that clip's
+        // radius (the larger when both); else square. A photo filling a
+        // rounded card's corner keeps the card's rounding there.
+        let corner = |c: [f32; 4], k: usize| match k {
+            0 => (c[0], c[1]),
+            1 => (c[2], c[1]),
+            2 => (c[2], c[3]),
+            _ => (c[0], c[3]),
         };
-        Clipping { rect: r, radii }
+        let mut out = [0.0; 4];
+        for (k, o) in out.iter_mut().enumerate() {
+            let at = corner(r, k);
+            let old = if corner(self.rect, k) == at {
+                self.radii[k]
+            } else {
+                0.0
+            };
+            let new = if corner(rect, k) == at { radii[k] } else { 0.0 };
+            *o = old.max(new);
+        }
+        Clipping {
+            rect: r,
+            radii: out,
+        }
     }
 }
 

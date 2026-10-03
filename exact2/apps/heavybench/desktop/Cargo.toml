@@ -1,0 +1,20 @@
+[package]
+name = "heavybench-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+build = "../build.rs"
+
+[[bin]]
+name = "heavybench-desktop"
+path = "src/main.rs"
+
+[dependencies]
+heavybench-data = { path = "../data" }
+expose-desktop = { path = "../../../desktop" }
+
+[build-dependencies]
+heavybench-data = { path = "../data" }
+contract = { path = "../../../../../exact2-expose/contract/cli" }
+exact-bake = { path = "../../../../../exact2-expose/bake" }

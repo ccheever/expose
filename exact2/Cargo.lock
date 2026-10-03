@@ -758,6 +758,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "expose-android"
+version = "0.1.0"
+dependencies = [
+ "exact-linux",
+ "exact-runner",
+ "expose-display",
+ "expose-exact2",
+ "expose-gles",
+ "jni-sys 0.3.1",
+]
+
+[[package]]
+name = "expose-desktop"
+version = "0.1.0"
+dependencies = [
+ "exact-linux",
+ "exact-runner",
+ "expose-display",
+ "expose-exact2",
+ "png",
+]
+
+[[package]]
 name = "expose-display"
 version = "0.1.0"
 
@@ -769,6 +792,8 @@ dependencies = [
  "exact-linux",
  "expose-display",
  "expose-gles",
+ "png",
+ "skrifa 0.44.0",
  "swash",
  "tiny-skia",
 ]
@@ -1098,6 +1123,37 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 dependencies = [
  "foldhash 0.2.0",
+]
+
+[[package]]
+name = "heavybench-android"
+version = "0.1.0"
+dependencies = [
+ "contract",
+ "exact-bake",
+ "expose-android",
+ "heavybench-data",
+ "jni-sys 0.3.1",
+]
+
+[[package]]
+name = "heavybench-data"
+version = "0.1.0"
+dependencies = [
+ "exact-plan",
+ "exact-runner",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "heavybench-desktop"
+version = "0.1.0"
+dependencies = [
+ "contract",
+ "exact-bake",
+ "expose-desktop",
+ "heavybench-data",
 ]
 
 [[package]]
@@ -1454,9 +1510,7 @@ dependencies = [
  "exact-bake",
  "exact-linux",
  "exact-listbench-data",
- "expose-display",
- "expose-exact2",
- "expose-gles",
+ "expose-android",
  "jni-sys 0.3.1",
 ]
 
@@ -1466,11 +1520,8 @@ version = "0.1.0"
 dependencies = [
  "contract",
  "exact-bake",
- "exact-linux",
  "exact-listbench-data",
- "expose-display",
- "expose-exact2",
- "png",
+ "expose-desktop",
 ]
 
 [[package]]

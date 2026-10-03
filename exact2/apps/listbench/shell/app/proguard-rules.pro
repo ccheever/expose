@@ -1,1 +1,0 @@
--keep class dev.exact.expose.listbench.Native { *; }

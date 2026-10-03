@@ -1,0 +1,14 @@
+[package]
+name = "expose-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "An exact2 app on Expose's UI layer, headless: frames through the CPU compositor, recording costs"
+
+[dependencies]
+exact-linux = { path = "../../../exact2-expose/host/linux" }
+expose-display = { path = "../display" }
+expose-exact2 = { path = "../ui" }
+png = "=0.18.1"
+exact-runner = { path = "../../../exact2-expose/runner" }
