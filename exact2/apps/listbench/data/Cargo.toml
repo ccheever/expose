@@ -1,0 +1,10 @@
+[package]
+name = "exact-listbench-data"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+exact-plan = { path = "../../../../../exact2-expose/plan" }
+exact-runner = { path = "../../../../../exact2-expose/runner" }

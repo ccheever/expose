@@ -1,0 +1,15 @@
+[package]
+name = "expose-exact2"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Expose's UI layer on exact2: the exact2 paint walk recorded into retained Expose display lists"
+
+[dependencies]
+expose-display = { path = "../display" }
+expose-gles = { path = "../gles" }
+exact-linux = { path = "../../../exact2-expose/host/linux" }
+exact-kernel = { path = "../../../exact2-expose/kernel" }
+tiny-skia = "0.12"
+swash = "0.2.10"

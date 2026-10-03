@@ -1,0 +1,24 @@
+[package]
+name = "listbench-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+build = "../build.rs"
+description = "List Bench on Expose's exact2 UI layer, headless: frames through the CPU compositor, recording costs"
+
+[[bin]]
+name = "listbench-desktop"
+path = "src/main.rs"
+
+[dependencies]
+exact-listbench-data = { path = "../data" }
+exact-linux = { path = "../../../../../exact2-expose/host/linux" }
+expose-display = { path = "../../../display" }
+expose-exact2 = { path = "../../../ui" }
+png = "=0.18.1"
+
+[build-dependencies]
+exact-listbench-data = { path = "../data" }
+contract = { path = "../../../../../exact2-expose/contract/cli" }
+exact-bake = { path = "../../../../../exact2-expose/bake" }

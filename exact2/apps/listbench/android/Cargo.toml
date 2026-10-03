@@ -1,0 +1,25 @@
+[package]
+name = "listbench-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+build = "../build.rs"
+description = "List Bench on Expose's exact2 UI layer, on Android: JNI over exact2's Android loop, Expose's GPU compositor"
+
+[lib]
+name = "exposelistbench"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+exact-listbench-data = { path = "../data" }
+exact-linux = { path = "../../../../../exact2-expose/host/linux" }
+expose-display = { path = "../../../display" }
+expose-exact2 = { path = "../../../ui" }
+expose-gles = { path = "../../../gles" }
+jni-sys = "0.3"
+
+[build-dependencies]
+exact-listbench-data = { path = "../data" }
+contract = { path = "../../../../../exact2-expose/contract/cli" }
+exact-bake = { path = "../../../../../exact2-expose/bake" }

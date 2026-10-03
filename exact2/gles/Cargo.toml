@@ -1,0 +1,10 @@
+[package]
+name = "expose-gles"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Expose's GPU compositor: retained display-list layers drawn with OpenGL ES 3 on a present thread"
+
+[dependencies]
+expose-display = { path = "../display" }

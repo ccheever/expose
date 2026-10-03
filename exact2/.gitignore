@@ -1,0 +1,5 @@
+target/
+apps/*/shell/.gradle/
+apps/*/shell/build/
+apps/*/shell/*/build/
+apps/*/shell/local.properties

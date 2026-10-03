@@ -1,0 +1,34 @@
+# Expose's UI layer on exact2 (see README.md): exact2 lays out, shapes and walks;
+# Expose keeps each list row as a retained layer and composites on the GPU.
+# exact2 is consumed by path, from a sibling checkout at ../../exact2-expose.
+[workspace]
+members = [
+    "display",
+    "gles",
+    "ui",
+    "apps/listbench/data",
+    "apps/listbench/android",
+    "apps/listbench/desktop",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+# exact2's vendored patches, as its root workspace declares them.
+[patch.crates-io]
+taffy = { path = "../../exact2-expose/vendor/taffy" }
+cosmic-text = { path = "../../exact2-expose/vendor/cosmic-text" }
+wgpu-hal = { path = "../../exact2-expose/vendor/wgpu-hal" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+panic = "abort"
+
+[profile.release.build-override]
+strip = false

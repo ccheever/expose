@@ -4,6 +4,8 @@
 
 [workspace]
 resolver = "2"
+# Expose's UI layer on exact2 is its own workspace (it consumes exact2 by path).
+exclude = ["exact2"]
 members = [
     "product/scene",
     "product/input",
