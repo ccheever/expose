@@ -15,7 +15,8 @@ import dev.exact.bench.Driver
 /** The Rust library: exact2 on its render thread, Expose's compositor presenting to the surface. */
 object Native {
     init { System.loadLibrary("exposelistbench") }
-    @JvmStatic external fun start(surface: android.view.Surface, width: Int, height: Int, scale: Float, dir: String, live: Boolean)
+    @JvmStatic external fun boot(width: Int, height: Int, scale: Float, dir: String, live: Boolean)
+    @JvmStatic external fun attach(surface: android.view.Surface, width: Int, height: Int): Boolean
     @JvmStatic external fun scroll(dy: Float)
     @JvmStatic external fun touch(action: Int, x: Float, y: Float)
     @JvmStatic external fun firstFrame(): Boolean
@@ -35,6 +36,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         super.onCreate(state)
         driver = Driver(this, "expose-easy") { dy -> Native.scroll(dy) }
         dir = createDeviceProtectedStorageContext().filesDir.absolutePath
+        // exact2 boots first, for the surface the layout will give it (the
+        // window below the status bar), while the window is still being made;
+        // the surface is attached when it exists.
+        val metrics = windowManager.currentWindowMetrics
+        val top = metrics.windowInsets.getInsets(android.view.WindowInsets.Type.systemBars()).top
+        bootFor(metrics.bounds.width(), metrics.bounds.height() - top)
         val surface = SurfaceView(this)
         surface.holder.addCallback(this)
         surface.setOnTouchListener { _, e ->
@@ -53,6 +60,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         waitForFirstFrame()
     }
 
+    private fun bootFor(width: Int, height: Int) {
+        Native.boot(width, height, resources.displayMetrics.density, dir, driver.live)
+        started = true
+    }
+
     private fun waitForFirstFrame() {
         Choreographer.getInstance().postFrameCallback {
             if (Native.firstFrame()) driver.contentReady() else waitForFirstFrame()
@@ -62,10 +74,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     override fun surfaceCreated(holder: SurfaceHolder) {}
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        if (started) return
-        started = true
-        val scale = resources.displayMetrics.density * width / resources.displayMetrics.widthPixels
-        Native.start(holder.surface, width, height, scale, dir, driver.live)
+        if (!started || !Native.attach(holder.surface, width, height)) {
+            // Not the surface it booted for: boot again at this size.
+            bootFor(width, height)
+            Native.attach(holder.surface, width, height)
+        }
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {

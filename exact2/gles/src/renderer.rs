@@ -7,6 +7,8 @@ use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::Arc;
 
 const STRIDE: GLsizei = std::mem::size_of::<Instance>() as GLsizei;
+/// The mask atlas side producers use (made at start; another is remade).
+pub const ATLAS: u32 = 2048;
 
 /// One retained layer on the GPU: its instance buffer and a vertex array per batch.
 struct Layer {
@@ -138,7 +140,7 @@ impl Renderer {
             glGenBuffers(1, &mut immediate);
             let mut immediate_vao = 0;
             glGenVertexArrays(1, &mut immediate_vao);
-            Ok(Renderer {
+            let mut r = Renderer {
                 program,
                 u,
                 atlas: 0,
@@ -149,7 +151,10 @@ impl Renderer {
                 immediate_capacity: 0,
                 immediate_vao,
                 stats: Stats::default(),
-            })
+            };
+            // The producer's atlas size, made before its first frame needs it.
+            r.atlas(ATLAS);
+            Ok(r)
         }
     }
 
@@ -165,7 +170,7 @@ impl Renderer {
             glGenTextures(1, &mut self.atlas);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, self.atlas);
-            let zero = vec![0u8; (size * size) as usize];
+            // Undefined contents: only uploaded sprites are ever sampled.
             glTexImage2D(
                 GL_TEXTURE_2D,
                 0,
@@ -175,7 +180,7 @@ impl Renderer {
                 0,
                 GL_RED,
                 GL_UNSIGNED_BYTE,
-                zero.as_ptr().cast(),
+                std::ptr::null(),
             );
             for (p, v) in [
                 (GL_TEXTURE_MIN_FILTER, GL_NEAREST),
@@ -437,6 +442,9 @@ pub struct Egl {
     pub display: EGLDisplay,
     pub context: EGLContext,
     pub surface: EGLSurface,
+    config: EGLConfig,
+    /// Whether `surface` is a window's (else the 1×1 stand-in).
+    pub on_window: bool,
 }
 
 impl Egl {
@@ -507,7 +515,61 @@ impl Egl {
             display,
             context,
             surface,
+            config,
+            on_window: true,
         })
+    }
+
+    /// A context current on a 1×1 stand-in surface, before any window
+    /// exists: the shader compiles and the context warms while the app
+    /// boots; [`Egl::attach`] moves it onto the window.
+    pub fn detached() -> Result<Egl, String> {
+        let display = Self::display()?;
+        let config = Self::config(display, EGL_WINDOW_BIT | EGL_PBUFFER_BIT)?;
+        // SAFETY: valid display, config and attribute lists.
+        unsafe {
+            let context = eglCreateContext(
+                display,
+                config,
+                EGL_NO_CONTEXT,
+                [EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE].as_ptr(),
+            );
+            let surface = eglCreatePbufferSurface(
+                display,
+                config,
+                [EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE].as_ptr(),
+            );
+            if context.is_null()
+                || surface.is_null()
+                || eglMakeCurrent(display, surface, surface, context) == 0
+            {
+                return Err(format!("egl detached: {:#x}", eglGetError()));
+            }
+            Ok(Egl {
+                display,
+                context,
+                surface,
+                config,
+                on_window: false,
+            })
+        }
+    }
+
+    /// Present into `window` from now on.
+    ///
+    /// # Safety
+    /// `window` must be a live native window for the life of this value.
+    pub unsafe fn attach(&mut self, window: *mut c_void) -> Result<(), String> {
+        let surface =
+            eglCreateWindowSurface(self.display, self.config, window, [EGL_NONE].as_ptr());
+        if surface.is_null() || eglMakeCurrent(self.display, surface, surface, self.context) == 0 {
+            return Err(format!("egl attach: {:#x}", eglGetError()));
+        }
+        eglDestroySurface(self.display, self.surface);
+        self.surface = surface;
+        self.on_window = true;
+        eglSwapInterval(self.display, 1);
+        Ok(())
     }
 
     /// An offscreen context of `w`×`h` (tests, golden frames).
@@ -537,6 +599,8 @@ impl Egl {
                 display,
                 context,
                 surface,
+                config,
+                on_window: false,
             })
         }
     }
@@ -593,13 +657,15 @@ pub struct Presented {
 
 /// The producer's end of a present thread.
 pub struct Present {
-    frames: Option<SyncSender<Frame>>,
+    frames: Option<SyncSender<Message>>,
     done: Receiver<Result<Presented, String>>,
     in_flight: bool,
     thread: Option<std::thread::JoinHandle<()>>,
     pub last: Presented,
     /// The present thread's id, and its CPU time not yet taken (nanoseconds).
     work: Arc<(AtomicI32, AtomicI64)>,
+    /// Until the first submit: whether the thread's context came up.
+    ready: Option<Receiver<Result<(), String>>>,
 }
 
 /// Hooks around the present thread's work: trace sections, logs.
@@ -607,6 +673,14 @@ pub trait Hooks: Send + 'static {
     fn begin(&self, _name: &'static std::ffi::CStr) {}
     fn end(&self) {}
     fn log(&self, _line: &str) {}
+    /// A frame reached the window (`count` so far).
+    fn presented(&self, _count: u64) {}
+}
+
+/// What the present thread is handed.
+enum Message {
+    Frame(Frame),
+    Attach(Window),
 }
 
 /// No hooks.
@@ -615,24 +689,29 @@ impl Hooks for Quiet {}
 
 impl Present {
     /// Start a present thread drawing into `window`.
-    /// Start a present thread drawing into `window`.
-    pub fn spawn(window: Window, hooks: impl Hooks) -> Result<Present, String> {
+    /// Start a present thread: its context and shader are made at once, and
+    /// it presents into `window` — or, given none, into the window
+    /// [`Present::attach`] hands it later (frames before then are drawn
+    /// nowhere; the producer holds them back).
+    pub fn spawn(window: Option<Window>, hooks: impl Hooks) -> Result<Present, String> {
         let thread = Arc::new((AtomicI32::new(0), AtomicI64::new(0)));
         let shared = thread.clone();
-        let (frames, rx) = sync_channel::<Frame>(1);
+        let (frames, rx) = sync_channel::<Message>(1);
         let (done_tx, done) = sync_channel::<Result<Presented, String>>(2);
         let (ready_tx, ready) = sync_channel::<Result<(), String>>(1);
         let handle = std::thread::Builder::new()
             .name("expose-present".into())
             .spawn(move || {
-                let window = window;
                 let thread = shared;
                 thread.0.store(crate::hint::tid(), Ordering::Release);
-                // SAFETY: the window stays alive while this thread runs (the
-                // producer stops the thread before releasing it).
-                let setup =
-                    unsafe { Egl::window(window.0) }.and_then(|egl| Ok((egl, Renderer::new()?)));
-                let (egl, mut renderer) = match setup {
+                let setup = match window {
+                    // SAFETY: the window stays alive while this thread runs (the
+                    // producer stops the thread before releasing it).
+                    Some(w) => unsafe { Egl::window(w.0) },
+                    None => Egl::detached(),
+                }
+                .and_then(|egl| Ok((egl, Renderer::new()?)));
+                let (mut egl, mut renderer) = match setup {
                     Ok(v) => {
                         let nice = crate::hint::display_priority();
                         hooks.log(&format!(
@@ -648,7 +727,18 @@ impl Present {
                     }
                 };
                 let mut cpu_at = crate::hint::thread_cpu_ns();
-                while let Ok(frame) = rx.recv() {
+                let mut presented = 0u64;
+                while let Ok(message) = rx.recv() {
+                    let frame = match message {
+                        Message::Attach(w) => {
+                            // SAFETY: as above, for the window handed over.
+                            if let Err(e) = unsafe { egl.attach(w.0) } {
+                                hooks.log(&format!("expose-gles: {e}"));
+                            }
+                            continue;
+                        }
+                        Message::Frame(frame) => frame,
+                    };
                     let t0 = std::time::Instant::now();
                     hooks.begin(c"expose draw");
                     renderer.draw(&frame);
@@ -657,6 +747,10 @@ impl Present {
                     hooks.begin(c"expose swap");
                     let swapped = egl.swap();
                     hooks.end();
+                    if swapped && egl.on_window {
+                        presented += 1;
+                        hooks.presented(presented);
+                    }
                     let cpu = crate::hint::thread_cpu_ns();
                     thread.1.fetch_add(cpu - cpu_at, Ordering::Relaxed);
                     cpu_at = cpu;
@@ -678,8 +772,10 @@ impl Present {
                 drop(egl);
             })
             .map_err(|e| e.to_string())?;
-        ready.recv().map_err(|e| e.to_string())??;
+        // The context and shader are made while the producer boots; the
+        // first submit waits for them (and reports a failure there).
         Ok(Present {
+            ready: Some(ready),
             frames: Some(frames),
             done,
             in_flight: false,
@@ -689,22 +785,42 @@ impl Present {
         })
     }
 
+    /// Present into `window` from the next frame on.
+    pub fn attach(&mut self, window: Window) -> Result<(), String> {
+        self.frames
+            .as_ref()
+            .ok_or("present thread stopped")?
+            .send(Message::Attach(window))
+            .map_err(|_| "present thread gone".to_string())
+    }
+
     /// Hand over a frame, first waiting for the one before it to be drawn
     /// and swapped: at most one frame waits while another draws.
     pub fn submit(&mut self, frame: Frame) -> Result<(), String> {
+        if let Some(ready) = self.ready.take() {
+            ready.recv().map_err(|e| e.to_string())??;
+        }
         self.wait()?;
         self.frames
             .as_ref()
             .ok_or("present thread stopped")?
-            .send(frame)
+            .send(Message::Frame(frame))
             .map_err(|_| "present thread gone".to_string())?;
         self.in_flight = true;
         Ok(())
     }
 
-    /// The present thread's id (zero until it runs).
+    /// The present thread's id.
     pub fn tid(&self) -> i32 {
-        self.work.0.load(Ordering::Acquire)
+        // Its first act; wait the moment it takes to start.
+        for _ in 0..10_000 {
+            let tid = self.work.0.load(Ordering::Acquire);
+            if tid != 0 {
+                return tid;
+            }
+            std::thread::yield_now();
+        }
+        0
     }
 
     /// The present thread's CPU time since the last call, nanoseconds.

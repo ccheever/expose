@@ -34,7 +34,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 use tiny_skia::{Pixmap, Transform};
 
-/// The mask atlas's side.
+/// The mask atlas's side (the compositor makes one this size at start).
 pub const ATLAS: u32 = 2048;
 
 /// Where a recorder sends its frames.

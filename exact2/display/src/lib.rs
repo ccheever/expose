@@ -259,6 +259,52 @@ pub struct Frame {
     pub ops: Vec<Op>,
 }
 
+impl Frame {
+    /// This frame and an earlier one never presented, as one: the earlier
+    /// frame's retained changes (layers, uploads, frees) carried, the later
+    /// drawing kept. A producer holds frames back this way until it has a
+    /// window to present to. Ids are never reused, so a layer or picture
+    /// made in the earlier frame and freed in this one simply never goes.
+    pub fn after(mut self, earlier: Frame) -> Frame {
+        use std::collections::HashSet;
+        let made: HashSet<u32> = earlier.layers.iter().map(|(id, _)| *id).collect();
+        let freed: HashSet<u32> = self.freed.iter().copied().collect();
+        let mut layers: Vec<_> = earlier
+            .layers
+            .into_iter()
+            .filter(|(id, _)| !freed.contains(id))
+            .collect();
+        layers.append(&mut self.layers);
+        self.layers = layers;
+        let mut gone = earlier.freed;
+        gone.extend(self.freed.iter().copied().filter(|id| !made.contains(id)));
+        self.freed = gone;
+
+        let uploaded: HashSet<u32> = earlier.images.iter().map(|i| i.id).collect();
+        let dropped: HashSet<u32> = self.images_freed.iter().copied().collect();
+        let mut images: Vec<_> = earlier
+            .images
+            .into_iter()
+            .filter(|i| !dropped.contains(&i.id))
+            .collect();
+        images.append(&mut self.images);
+        self.images = images;
+        let mut images_freed = earlier.images_freed;
+        images_freed.extend(
+            self.images_freed
+                .iter()
+                .copied()
+                .filter(|id| !uploaded.contains(id)),
+        );
+        self.images_freed = images_freed;
+
+        let mut atlas = earlier.atlas;
+        atlas.append(&mut self.atlas);
+        self.atlas = atlas;
+        self
+    }
+}
+
 /// Straight RGBA to premultiplied, times an opacity.
 pub fn premultiply(c: [u8; 4], opacity: f32) -> [u8; 4] {
     let a = (c[3] as f32 * opacity.clamp(0.0, 1.0)).round();
@@ -299,6 +345,42 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn held_back_frames_merge() {
+        let list = || Arc::new(DisplayList::default());
+        let earlier = Frame {
+            layers: vec![(1, list()), (2, list())],
+            freed: vec![9],
+            atlas: vec![AtlasUpload {
+                x: 0,
+                y: 0,
+                w: 1,
+                h: 1,
+                data: vec![1],
+            }],
+            ..Frame::default()
+        };
+        let later = Frame {
+            layers: vec![(3, list())],
+            freed: vec![2, 8],
+            atlas: vec![AtlasUpload {
+                x: 1,
+                y: 0,
+                w: 1,
+                h: 1,
+                data: vec![2],
+            }],
+            ..Frame::default()
+        };
+        let f = later.after(earlier);
+        assert_eq!(
+            f.layers.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+            vec![1, 3]
+        );
+        assert_eq!(f.freed, vec![9, 8], "2 was made and freed while held back");
+        assert_eq!(f.atlas.len(), 2);
     }
 
     #[test]
