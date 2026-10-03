@@ -22,17 +22,31 @@ def runs(tags, scenario):
             out.setdefault(s["app"], []).append(segs)
     return out
 
+def pss(tags, scenario):
+    """Each run's proportional set size at its end (dumpsys meminfo: Java,
+    native, code and graphics alike), by app."""
+    out = {}
+    for tag in tags:
+        for d in glob.glob(f"{ROOT}/{tag}/r*/*-{scenario}-1") + glob.glob(f"{ROOT}/{tag}/*-{scenario}-[0-9]*"):
+            f = os.path.join(d, "summary.json")
+            if os.path.exists(f):
+                s = json.load(open(f))
+                if s.get("pss_end_mb"):
+                    out.setdefault(s["app"], []).append(s["pss_end_mb"])
+    return out
+
 def med(xs):
     return statistics.median(xs) if xs else float("nan")
 
 def report(tags):
   fl = runs(tags, "fling")
+  ps = pss(tags, "fling")
   print("## fling 1k-24k dp/s (median over runs of the 10 segments' mean)")
-  print(f"{'app':18} {'runs':>4} {'fps':>6} {'late/s':>7} {'p99 ms':>7} {'cpu ms/s':>9} {'main':>6} {'rss MB':>7}")
+  print(f"{'app':18} {'runs':>4} {'fps':>6} {'late/s':>7} {'p99 ms':>7} {'cpu ms/s':>9} {'main':>6} {'rss MB':>7} {'pss MB':>7}")
   for app, rs in sorted(fl.items()):
       m = lambda k: med([statistics.mean(g[k] or 0 for g in segs) for segs in rs])
       rss = med([max(g["rss_peak_mb"] for g in segs) for segs in rs])
-      print(f"{app:18} {len(rs):>4} {m('fps'):6.1f} {m('late')/2:7.1f} {m('gap_p99'):7.1f} {m('cpu_ms_s'):9.0f} {m('main_ms_s'):6.0f} {rss:7.0f}")
+      print(f"{app:18} {len(rs):>4} {m('fps'):6.1f} {m('late')/2:7.1f} {m('gap_p99'):7.1f} {m('cpu_ms_s'):9.0f} {m('main_ms_s'):6.0f} {rss:7.0f} {med(ps.get(app, [])):7.0f}")
   print()
   print("## fling by speed: fps / cpu (median over runs, both directions averaged)")
   speeds = ["1000", "3000", "6000", "12000", "24000"]
@@ -75,12 +89,14 @@ def as_json(tags):
     """The same summaries as data: {fling: {app: {...}}, speeds, ladder, cold, live, rest}."""
     out = {"fling": {}, "fling_speeds": {}, "ladder": {}, "cold": {}, "live": {}, "rest": {}}
     fl = runs(tags, "fling")
+    ps = pss(tags, "fling")
     for app, rs in fl.items():
         m = lambda k: med([statistics.mean(g[k] or 0 for g in segs) for segs in rs])
         out["fling"][app] = {
             "runs": len(rs), "fps": m("fps"), "late": m("late") / 2, "p99": m("gap_p99"),
             "cpu": m("cpu_ms_s"), "main": m("main_ms_s"),
             "rss": med([max(g["rss_peak_mb"] for g in segs) for segs in rs]),
+            "pss": med(ps.get(app, [])),
         }
         out["fling_speeds"][app] = {
             sp: [med([statistics.mean(g["fps"] for g in segs if g["seg"].lstrip("+-") == sp) for segs in rs]),

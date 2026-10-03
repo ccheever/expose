@@ -251,13 +251,13 @@ function table(t, list) {
   const d = DATA[list]; const ks = apps(list);
   const views = ks.find(k => NAMES[k] === "Android Views");
   t.textContent = "";
-  const head = ["Stack", "fps", "late / s", "p99 gap ms", "CPU ms / s", "main ms / s", "peak RSS MB", "first rows ms"];
-  if (Object.keys(d.live).length) head.splice(7, 0, "live fps", "live CPU");
+  const head = ["Stack", "fps", "late / s", "p99 gap ms", "CPU ms / s", "main ms / s", "peak RSS MB", "PSS MB", "first rows ms"];
+  if (Object.keys(d.live).length) head.splice(8, 0, "live fps", "live CPU");
   const tr = h("tr"); head.forEach(c => tr.append(h("th", null, c))); t.append(tr);
   for (const k of ks) {
     const f = d.fling[k], r = h("tr"); if (NAMES[k] === "Expose on exact2") r.className = "us";
     const c0 = h("td"); const sw = h("span", "sw"); sw.style.background = css(SLOT[NAMES[k]]); c0.append(sw, document.createTextNode(NAMES[k])); r.append(c0);
-    const cells = [fmt(f.fps, 1), fmt(f.late, 1), fmt(f.p99, 1), fmt(f.cpu), fmt(f.main), fmt(f.rss)];
+    const cells = [fmt(f.fps, 1), fmt(f.late, 1), fmt(f.p99, 1), fmt(f.cpu), fmt(f.main), fmt(f.rss), f.pss ? fmt(f.pss) : "–"];
     if (Object.keys(d.live).length) cells.push(d.live[k] ? fmt(d.live[k].fps, 1) : "–", d.live[k] ? fmt(d.live[k].cpu) : "–");
     cells.push(d.cold[k] ? fmt(d.cold[k].content) : "–");
     cells.forEach(c => r.append(h("td", null, c))); t.append(r);

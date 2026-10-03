@@ -5,6 +5,7 @@
 **Systems:** Graphics, Product, Exact Native, Android, Evidence
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-10-03
+**Revised:** 2026-10-03 (second round: the heavy list's CPU, decoding and 96k frame drops; results replaced)
 **Related:** LLP 0141, LLP 0143, LLP 0144, LLP 0157, LLP 0163, exact2 LLP 1076 (Android rendering choices), `exact2/README.md`
 
 ## Summary
@@ -24,11 +25,14 @@ runs on Android (`~/bench/android` on the Linux builder: the "easy" Expo PR
 49975 list and the "heavy" rich-text feed) were built on this stack and run on
 the same two Nothing A069P phones, with the same harness, driver, traces and
 metrics as Android Views, Jetpack Compose, Expo and exact2's earlier Android
-hosts. Results are in [§5](#5-results): on the easy list Expose matches Views
-frame for frame at 9% less CPU (32–36% less at 48k–96k dp/s) and reaches
-first rows sooner; on the heavy list it presents the most frames with the
-tightest frame gaps of any stack at Views' CPU, holds 105 fps at 96k dp/s
-where Views falls to 34, and starts fastest — while using more memory.
+hosts. Results are in [§5](#5-results) (after a second round of work the
+same day): on the easy list Expose matches Views frame for frame at 13% less
+CPU (26% less at 24k dp/s, 40–42% at 48k–96k), in a third less memory, and
+reaches first rows sooner; on the heavy list it presents the most frames
+with the tightest frame gaps of any stack at 6% less CPU than Views (less at
+every speed), holds 115 fps at 96k dp/s where Views falls to 34, starts
+fastest and ends its runs with a quarter less memory (PSS). Behind: idle CPU
+with live updates, and frame delivery while they arrive.
 
 On these phones the stack has no Expose boot path or display of its own yet
 (LLP 0137's D3 blocker stands); an app is an Android activity whose window
@@ -86,6 +90,21 @@ each measured on the phone:
 | Android loop: display priority at thread start, windowless boot, `Command::Repaint`, safe-area insets, picture polls only on the image fd, witness bounds only for clipping boxes | Cold start, steady CPU |
 | An Android font fallback list for cosmic-text | The first missing glyph searched every installed font file |
 
+A second round (the same day, after the first final series) went after
+what was left: the heavy list's CPU at speed, its photo decoding and its
+frame drops at 96k dp/s. Each was found in a simpleperf profile of the
+render thread on the phone or a `sample` of the desktop runner:
+
+| Change | Effect |
+|---|---|
+| The text cache's trim walks each identity once, counts an identity's key bytes once, prunes shortcuts only when one can be stale, and runs once after a layout rather than before and after it; same evictions (its tests compare against the reference trim) | The trim and its pruning were 17% of the render thread at 96k |
+| cosmic-text's shape-run cache, its key given the run's bidi direction | A word is shaped once; shaping 11.7% → 7.8% of the render thread |
+| Measuring a run resolves the fourteen style rows text reads, not a clone of the node's whole style | `StyleProps::clone` (lists included) was 3.4% |
+| The picture cache's cold limit counts before it sorts, and a wake makes no system call with no decoder waiting | Half of picture sync |
+| A decode already running when its row scrolls away finishes into the cache instead of being cancelled | Android's decoder cannot stop: ~50 decodes a second finished for nothing and ran again a few rows later |
+| Android JPEGs decode at libjpeg-turbo's power-of-two reduction, then a bilinear pass in Rust sizes them | The platform's scaler was half of each decode |
+| A face's variable-weight axis is read once per font system | Matching each new weight opened every installed font file |
+
 ## 3. Method
 
 The harness is the Android program's own (`bench.py`, its Perfetto config,
@@ -121,62 +140,82 @@ has been swapped to the window — the stricter of the two.
   loads the Vulkan driver while Expose loads GLES; both contend with the
   main thread. Owning the window surface removes HWUI; loading the GLES
   driver as the library loads takes it off the critical path.
-- **What remains is exact2's.** On the heavy list the steady cost left is
-  exact2's per-frame bookkeeping (the paint walk's replay of kept rows, the
-  collection turn, picture sync) and its JPEG decoding (about twice Coil's
-  CPU at 24k dp/s); the text cache trims its whole cache on every insert,
-  which its tests pin. These are exact2's to change.
+- **Cancelling work a decoder cannot stop is waste twice.** The heavy list
+  repeats 104 pictures; a decode cancelled half-way still ran to the end,
+  and the photo was decoded again when the next row showed it. Letting it
+  land in the cache cut decode CPU at 24k dp/s by a third.
+- **Maintenance that walks everything, per insert, dominates a fast list.**
+  The text cache, the picture cache and the font matcher each walked their
+  whole table on every insert or request; none was wrong, and together they
+  were a quarter of the render thread at 96k dp/s.
+- **Peak RSS is not the app's memory.** Views' photos are hardware bitmaps,
+  graphics memory that VmRSS leaves out; Expose's are exact2's decoded
+  cache, native heap that it counts. `dumpsys meminfo`'s PSS counts both.
+- **At low speed, CPU time follows the clock.** Cutting per-frame work at
+  1k dp/s (snapshots, picture maps, the frame-end trim) left the render
+  thread's ms/s where it was: the performance hint reports short frames,
+  the governor lowers the clock, and the same time is spent. Work shows in
+  the busy segments (24k fling, the 48k/96k ladder) and in energy.
+- **What remains is exact2's.** At speed the cost is a new row's real work:
+  text measurement (shaping, three or four line layouts per paragraph) and
+  layout, then the runner's and kernel's node creation. At rest with live
+  updates it is the list index's O(rows) splice per data update.
 
 ## 5. Results
 
-Final series, 2026-10-03: both phones, three fling rounds and two ladder
-rounds per phone (6 and 4 runs per app), two rounds each of live fling and
-rest with live updates (heavy), 20 cold starts per app. fps and CPU are
+Second-round series, 2026-10-03 evening: both phones, Expose and Views in
+the same rounds (three fling and two ladder rounds per phone, two each of
+live fling and rest with live updates, 20 cold starts per app); Compose and
+exact2's Canvas and Skia builds, not rebuilt, from the morning's final
+series, in which Views measured within 1% of the evening's. fps and CPU are
 medians over runs of the mean across the ten measured segments (±1k–±24k
-dp/s). Raw results: `expose-final-{easy,heavy}-{A,B}` under
-`~/bench/android/results` on the builder; the results page is built by
-`exact2/report/build.py`.
+dp/s). PSS is `dumpsys meminfo`'s at a fling's end (graphics included);
+peak RSS is the harness's VmRSS. Raw results: `expose-v3-{easy,heavy}-{A,B}`
+(and the morning's `expose-final-*`) under `~/bench/android/results` on the
+builder; the results page is built by `exact2/report/build.py`.
 
 ### Easy list (Expo PR 49975's demo)
 
-| Stack | fps | late/s | p99 gap ms | CPU ms/s | main ms/s | peak RSS MB | first rows ms |
-|---|---|---|---|---|---|---|---|
-| **Expose on exact2** | **119.3** | 0.4 | **9.2** | **760** | 68 | **173** | **101** |
-| Android Views | 119.0 | 0.2 | 9.3 | 833 | 243 | 224 | 104 |
-| Jetpack Compose | 109.6 | 9.8 | 14.2 | 1,006 | 417 | 202 | 129 |
-| exact2 + Android Canvas | 111.3 | 7.5 | 13.5 | 1,191 | 623 | 177 | 134 |
+| Stack | fps | late/s | p99 gap ms | CPU ms/s | main ms/s | peak RSS MB | PSS MB | first rows ms |
+|---|---|---|---|---|---|---|---|---|
+| **Expose on exact2** | **119.3** | 0.3 | **9.2** | **750** | 69 | **176** | **71** | **100** |
+| Android Views | 119.0 | 0.2 | 9.3 | 867 | 252 | 225 | 109 | 104 |
+| Jetpack Compose (morning) | 109.6 | 9.8 | 14.2 | 1,006 | 417 | 202 | 83 | 129 |
+| exact2 + Android Canvas (morning) | 111.3 | 7.5 | 13.5 | 1,191 | 623 | 177 | 78 | 134 |
 
-By speed (fps / CPU ms/s): at 24k Expose 119.8 / 831, Views 118.8 / 1,086;
-at 48k 119.8 / 856 against 119.1 / 1,341 (36% less CPU); at 96k 118.2 /
-1,091 against 119.3 / 1,615 (32% less CPU, 1 fps fewer).
+By speed (fps / CPU ms/s): at 24k Expose 119.5 / 832, Views 118.8 / 1,121;
+ladder at 48k 119.4 / 815 against 119.1 / 1,349 (40% less CPU); at 96k
+119.7 / 933 against 119.1 / 1,615 (42% less).
 
 ### Heavy list (the rich-text feed)
 
-| Stack | fps | late/s | p99 gap ms | CPU ms/s | main ms/s | peak RSS MB | live fps | live CPU | first rows ms |
-|---|---|---|---|---|---|---|---|---|---|
-| **Expose on exact2** | **119.3** | **0.5** | **9.5** | 862 | 71 | 378 | 118.6 | 861 | **178** |
-| Android Views | 118.7 | 0.7 | 10.5 | 876 | 244 | 231 | 118.8 | 870 | 208 |
-| Jetpack Compose | 112.4 | 6.8 | 17.3 | 857 | 268 | 242 | 113.0 | 860 | 270 |
-| exact2 + Android Canvas | 115.3 | 4.1 | 13.4 | 1,070 | 364 | 559 | 113.4 | 1,093 | 208 |
-| exact2 + Skia | 109.0 | 9.8 | 19.2 | 1,344 | 66 | 466 | 106.1 | 1,353 | 364 |
+| Stack | fps | late/s | p99 gap ms | CPU ms/s | main ms/s | peak RSS MB | PSS MB | live fps | live CPU | first rows ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **Expose on exact2** | **119.3** | **0.5** | **9.4** | **815** | 73 | 423 | **325** | 118.4 | **829** | **180** |
+| Android Views | 118.7 | 0.8 | 10.5 | 866 | 240 | 229 | 438 | 118.9 | 878 | 208 |
+| Jetpack Compose (morning) | 112.4 | 6.8 | 17.3 | 857 | 268 | 242 | 272 | 113.0 | 860 | 270 |
+| exact2 + Android Canvas (morning) | 115.3 | 4.1 | 13.4 | 1,070 | 364 | 559 | 361 | 113.4 | 1,093 | 208 |
+| exact2 + Skia (morning) | 109.0 | 9.8 | 19.2 | 1,344 | 66 | 466 | 358 | 106.1 | 1,353 | 364 |
 
-Ladder: at 96k dp/s Expose 105 fps at 1,904 ms/s; Views 34 fps at 4,304
-(its image decoding saturates); Compose 118 at 2,087.
+By speed: Expose's CPU is below Views' at every fling speed (1k 673 / 717
+… 24k 1,055 / 1,112). Ladder: at 48k Expose 119.8 fps at 1,254 ms/s, Views
+109.5 at 1,349; at 96k Expose 114.6 at 1,594, Views 34 at 4,182, Compose
+(morning) 118 at 2,087. The first round's Expose: 862 ms/s on the fling,
+1,210 at 24k, 105 fps at 96k.
 
 ### Where Expose is behind
 
-- **Memory, heavy list:** peak RSS 378 MB against Views' 231. exact2 keeps
-  each decoded photo in its cache and Expose keeps a GPU copy; a host that
-  draws from textures could release the CPU pixels.
-- **CPU at 24k dp/s, heavy list:** 1,210 ms/s against 1,138. exact2's JPEG
-  decoding is the difference: it decodes each photo to its box size exactly
-  (a scaled decode plus a resample), about twice Coil's decode CPU, and at
-  speed cancels ~50 started decodes a second (its cache barely evicts: 3
-  evictions in a 20 s fling).
-- **At rest with live updates (heavy):** 182 ms/s against Views' 90. Each
-  250 ms tick the data source rebuilds the whole 10,000-message feed and the
-  runner re-keys it; Views' adapter inserts one row. exact2's other hosts pay
-  the same (Canvas 156, Skia 204).
-
-The first two are exact2 image-pipeline work; the third is the list data
-model's (a keyed insert instead of a whole-feed answer).
+- **At rest with live updates (heavy):** 184 ms/s against Views' 89. Each
+  250 ms tick answers the whole 10,000-message feed, and exact2's list
+  index splices it in O(rows) (it copies every row and rebuilds its size
+  tree); Views' adapter inserts one row. About half of the rest is the
+  benchmark driver on the main thread, which both pay. exact2 QUEUE: an
+  order-statistics index.
+- **Frame delivery with live updates (heavy):** 118.4 fps (p99 11.9 ms)
+  against Views' 118.9 (10.0), at 6% less CPU: the same tick, now run after
+  the frame that was due, still costs a frame now and then.
+- **Peak RSS (heavy):** 423 MB against Views' 229, while PSS is 325 against
+  438: Views' photos are hardware bitmaps (GPU memory, outside VmRSS), and
+  Expose's are exact2's decoded-picture cache (eight screens, native heap).
+  exact2 QUEUE: a painter that keeps a picture's texture releasing its CPU
+  pixels.
