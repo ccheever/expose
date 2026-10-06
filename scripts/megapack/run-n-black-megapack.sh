@@ -19,7 +19,9 @@ set -euo pipefail
 export LC_ALL=C
 
 SERIAL="003383658003733"
-EXPECTED_ADB_USB="usb:2-1.2"
+# Bones pins N-BLACK to its USB port; another Mac (the demo laptop) sets this
+# empty to skip the port check, keeping the serial/product/build/slot checks.
+EXPECTED_ADB_USB="${EXPECTED_ADB_USB-usb:2-1.2}"
 EXPECTED_PRODUCT="FroggerPro"
 EXPECTED_BUILD="2603231635"
 EXPECTED_SLOT="_a"
@@ -27,14 +29,25 @@ BOOT_IMAGE="${BOOT_IMAGE:?set BOOT_IMAGE to the megapack boot.img}"
 EXPECTED_IMAGE_SHA256="${EXPECTED_IMAGE_SHA256:?set EXPECTED_IMAGE_SHA256}"
 WIFI_CREDENTIALS="${WIFI_CREDENTIALS:-}"
 SESSION_SECONDS="${SESSION_SECONDS:-3600}"
-RUN_ROOT="${RUN_ROOT:-/Users/ccheever/n-black-megapack}"
-LOCK_PATH="${N_BLACK_LOCK_PATH:-/Users/ccheever/n-black-phone.lock}"
-PLATFORM_TOOLS="${PLATFORM_TOOLS:-/Users/ccheever/Library/Android/sdk/platform-tools}"
+RUN_ROOT="${RUN_ROOT:-$HOME/n-black-megapack}"
+LOCK_PATH="${N_BLACK_LOCK_PATH:-$HOME/n-black-phone.lock}"
+PLATFORM_TOOLS="${PLATFORM_TOOLS:-$HOME/Library/Android/sdk/platform-tools}"
 ADB="$PLATFORM_TOOLS/adb"
+[ -x "$ADB" ] || ADB="$(command -v adb || true)"
 FASTBOOT="$PLATFORM_TOOLS/fastboot"
+[ -x "$FASTBOOT" ] || FASTBOOT="$(command -v fastboot || true)"
 TIMEOUT="${TIMEOUT:-/opt/homebrew/bin/timeout}"
+[ -x "$TIMEOUT" ] || TIMEOUT="$(command -v timeout || command -v gtimeout || true)"
+if [ -z "$TIMEOUT" ]; then
+    # Portable fallback: perl's alarm delivers SIGALRM to the exec'd command.
+    TIMEOUT="$(mktemp -t expose-timeout)"
+    printf '#!/bin/sh\nsecs=$1; shift\nexec perl -e '\''alarm shift; exec @ARGV'\'' "$secs" "$@"\n' >"$TIMEOUT"
+    chmod +x "$TIMEOUT"
+fi
 FLOCK="${FLOCK:-/opt/homebrew/bin/flock}"
+[ -x "$FLOCK" ] || FLOCK="$(command -v flock || true)"
 SHA256SUM="${SHA256SUM:-/sbin/sha256sum}"
+[ -x "$SHA256SUM" ] || SHA256SUM="$(command -v sha256sum || true)"
 PYTHON="${PYTHON:-/usr/bin/python3}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -94,11 +107,14 @@ cleanup() {
 trap cleanup EXIT
 
 [ "${1:-}" = "--execute" ] || die "pass --execute for the attended temporary boot"
-for tool in "$ADB" "$FASTBOOT" "$TIMEOUT" "$FLOCK" "$SHA256SUM" "$PYTHON"; do
+for tool in "$ADB" "$FASTBOOT" "$TIMEOUT" "$PYTHON"; do
     [ -x "$tool" ] || die "missing tool: $tool"
 done
+sha256_of() {
+    if [ -n "$SHA256SUM" ]; then "$SHA256SUM" "$1"; else shasum -a 256 "$1"; fi | awk '{ print $1 }'
+}
 [ -f "$BOOT_IMAGE" ] || die "boot image is missing: $BOOT_IMAGE"
-[ "$("$SHA256SUM" "$BOOT_IMAGE" | awk '{ print $1 }')" = "$EXPECTED_IMAGE_SHA256" ] ||
+[ "$(sha256_of "$BOOT_IMAGE")" = "$EXPECTED_IMAGE_SHA256" ] ||
     die "boot image SHA-256 does not match EXPECTED_IMAGE_SHA256"
 if [ -n "$WIFI_CREDENTIALS" ]; then
     [ -f "$WIFI_CREDENTIALS" ] || die "WIFI_CREDENTIALS file is missing"
@@ -107,16 +123,19 @@ fi
 
 mkdir -p "$EVIDENCE_ROOT"
 exec 9>"$LOCK_PATH"
-"$FLOCK" -n 9 || die "another session owns N-BLACK"
+if [ -n "$FLOCK" ]; then
+    "$FLOCK" -n 9 || die "another session owns N-BLACK"
+fi
 
 "$ADB" devices -l >"$EVIDENCE_ROOT/adb-devices.txt"
 awk -v serial="$SERIAL" -v usb="$EXPECTED_ADB_USB" '
     $1 == serial && $2 == "device" {
+        if (usb == "") matched = 1
         for (i = 3; i <= NF; i++) if ($i == usb) matched = 1
     }
     END { exit !matched }
 ' "$EVIDENCE_ROOT/adb-devices.txt" ||
-    die "N-BLACK is not authorized at its pinned Bones USB port $EXPECTED_ADB_USB"
+    die "N-BLACK is not an authorized adb device${EXPECTED_ADB_USB:+ at USB port $EXPECTED_ADB_USB}"
 
 {
     echo "timestamp_utc=$STAMP"
