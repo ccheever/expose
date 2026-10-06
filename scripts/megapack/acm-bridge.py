@@ -14,6 +14,7 @@ and acknowledgement markers as the proven N-PINK rung-13 runner.
 from __future__ import annotations
 
 import argparse
+import re
 import errno
 import fcntl
 import glob
@@ -115,6 +116,7 @@ def main() -> int:
     parser.add_argument("--ignore-device", action="append", default=[])
     parser.add_argument("--seconds", type=int, default=3600)
     parser.add_argument("--reboot-after-session", action="store_true")
+    parser.add_argument("--echo", help="regex; matching console lines are printed to stdout")
     args = parser.parse_args()
     if not 30 <= args.seconds <= 4 * 3600:
         parser.error("--seconds must be in 30..14400")
@@ -128,6 +130,8 @@ def main() -> int:
     accepted = False
     attempts = 0
     next_send = 0.0
+    echo = re.compile(args.echo.encode()) if args.echo else None
+    pending_line = bytearray()
     session_seen = False
     session_ticks = 0
     reboot_sent_at = 0.0
@@ -172,6 +176,14 @@ def main() -> int:
                 if not chunk:
                     raise OSError(errno.ENODEV, "ACM disconnected")
                 log.write(chunk)
+                if echo:
+                    pending_line.extend(chunk)
+                    *lines, rest = bytes(pending_line).split(b"\n")
+                    pending_line[:] = rest[-4096:]
+                    for line in lines:
+                        if echo.search(line):
+                            sys.stdout.write(line.decode("utf-8", "replace")[:240] + "\n")
+                    sys.stdout.flush()
                 if SESSION_READY_MARKER in recent + chunk:
                     session_seen = True
                 if session_seen:

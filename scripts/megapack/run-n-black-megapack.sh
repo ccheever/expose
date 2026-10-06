@@ -40,7 +40,6 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 EVIDENCE_ROOT="$RUN_ROOT/runs/$STAMP"
 BRIDGE_PID=""
-TAIL_PID=""
 SESSION_ACTIVE=0
 
 die() {
@@ -86,7 +85,6 @@ recover_stock_bounded() {
 
 cleanup() {
     set +e
-    stop_pid "$TAIL_PID"
     stop_pid "$BRIDGE_PID"
     if [ "$SESSION_ACTIVE" = 1 ]; then
         echo "cleanup: attempting bounded serial-pinned return to stock" >&2
@@ -159,18 +157,15 @@ for node in /dev/cu.usbmodem*; do
 done
 bridge_args=(--log "$EVIDENCE_ROOT/acm.log" --seconds "$((SESSION_SECONDS + 120))" --reboot-after-session)
 [ -n "$WIFI_CREDENTIALS" ] && bridge_args+=(--credentials "$WIFI_CREDENTIALS")
-"$PYTHON" "$HERE/acm-bridge.py" "${bridge_args[@]}" ${ignore_args[@]+"${ignore_args[@]}"} &
+# The bridge also echoes human-readable progress lines for whoever is running
+# the demo. It is one process, so stopping it never waits on a pipeline.
+"$PYTHON" "$HERE/acm-bridge.py" "${bridge_args[@]}" ${ignore_args[@]+"${ignore_args[@]}"} \
+    --echo 'session=interactive-ready|lab=|=unavailable|rung13 event=(config_accepted|connected)|wifi_config|result=(passed|failed)|reboot_requested' &
 BRIDGE_PID="$!"
 
 echo "event=fastboot_boot_begin timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)" >"$EVIDENCE_ROOT/timeline.txt"
 "$TIMEOUT" 180 "$FASTBOOT" -s "$SERIAL" boot "$BOOT_IMAGE" >"$EVIDENCE_ROOT/fastboot-boot.txt" 2>&1
 echo "event=fastboot_boot_returned timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)" >>"$EVIDENCE_ROOT/timeline.txt"
-
-# Live, human-readable progress for whoever is running the demo.
-touch "$EVIDENCE_ROOT/acm.log"
-tail -n +1 -F "$EVIDENCE_ROOT/acm.log" 2>/dev/null |
-    LC_ALL=C grep -a --line-buffered -E 'session=interactive-ready|lab=accepted|lab=sidecar-request|lab=fling-complete|=unavailable|rung13 event=(config_accepted|connected)|wifi_config|result=(passed|failed)|error=' &
-TAIL_PID="$!"
 
 echo
 echo "Expose is booting on N-BLACK. Hand over the phone once the launcher appears."
@@ -197,7 +192,7 @@ while [ "$SECONDS" -lt "$deadline" ]; do
 done
 echo "returned_via=${returned:-session-bound-expired} timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)" >"$EVIDENCE_ROOT/session-return.txt"
 
-stop_pid "$TAIL_PID"; TAIL_PID=""
+
 stop_pid "$BRIDGE_PID"; BRIDGE_PID=""
 recover_stock_bounded || die "stock Android did not return fully booted within the bound"
 SESSION_ACTIVE=0
@@ -205,6 +200,7 @@ SESSION_ACTIVE=0
 {
     echo "interactive_ready=$(grep -ac 'session=interactive-ready target=lab' "$EVIDENCE_ROOT/acm.log" || true)"
     echo "accepted_taps=$(grep -ac 'lab=accepted' "$EVIDENCE_ROOT/acm.log" || true)"
+    echo "glyph_pulses=$(grep -ac 'glyph=pulse-complete' "$EVIDENCE_ROOT/acm.log" || true)"
     echo "sidecar_requests=$(grep -ac 'lab=sidecar-request' "$EVIDENCE_ROOT/acm.log" || true)"
     echo "flings=$(grep -ac 'lab=fling-complete' "$EVIDENCE_ROOT/acm.log" || true)"
     echo "exit_passed=$(grep -ac 'result=passed target=lab completion=exit' "$EVIDENCE_ROOT/acm.log" || true)"
