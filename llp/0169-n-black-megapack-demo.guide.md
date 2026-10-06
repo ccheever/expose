@@ -116,6 +116,31 @@ unattended, 06:57–07:05 PT:
 | Wi-Fi from baked credentials (N-CLEAR hotspot) | yes | yes | yes |
 | Native T-Mobile LTE + SNTP + HTTPS fetch | yes | registering at cap | yes |
 
+The owner's hands-on with those images found "Wi-Fi didn't work, cellular
+didn't work": bring-up took 1–1.5 min and only started on a tile tap. Two
+fix rounds followed (NET, then NET2, source `881acf73`):
+
+- Wi-Fi and LTE now connect at boot, a tap queues behind bring-up, the Wi-Fi
+  tile fetches automatically, and the launcher shows a connectivity line.
+- Exit asks "Restart Expose?" first. On a flashed phone Exit only reboots,
+  and the phone comes back into Expose.
+- LTE fetches retry DNS. The first query over a fresh rmnet link returned
+  `EAGAIN` ("DNS response failed: Resource temporarily unavailable").
+- Audio starts before networking. Before this, sound sat at "Starting
+  audio…". Each network stage waits up to 20 s on `/run/expose-lab/audio-ready`.
+
+`final3-*-cold-diag` results, unattended, at 10:35–10:45 PT, with no taps:
+
+| | N-BLACK-CASE | N-SILVER |
+| --- | --- | --- |
+| Sound Ready | yes | yes |
+| Wi-Fi auto-fetch | 1367 ms | 1945 ms |
+| LTE (T-Mobile) HTTPS fetch | 1619 ms | 3989 ms |
+
+`final3-*-cold` (no stage0 console, no self-return) was flashed to `boot_a`
+on N-BLACK-CASE and N-SILVER at 10:43 PT. N-BLACK gets it once the owner's
+tethered session ends.
+
 Earlier hands-on and unattended evidence on N-BLACK: haptics and Glyph felt
 and seen by the owner; chime audible; Wi-Fi fetch over HTTPS after NTP; a
 20-minute autopilot soak with 5,956 taps and zero reconcile mismatches;
@@ -152,6 +177,16 @@ Root causes worth remembering:
 `b15be857…`). The runner writes only `boot_a`, pins every image by SHA-256,
 and checks product, build, slot and unlock state in Android and fastboot.
 `--restore` writes the stock image back and waits for Android.
+
+`run-phone.sh <phone>` wraps it with each phone's serial, build and stock pin.
+It reads the candidate from `images/final-nblack-cold.img`,
+`final-nblack-case-cold.img` or `final-nsilver-cold.img`, and the pin from a
+`.sha256` file next to it. That file must hold the producer's hash, copied
+from the builder's READY file; never re-hash the staged copy to make it.
+
+`--flash` leaves the phone in the bootloader. The image has only been proven
+cable-free through a physical cold start: choose Power off, unplug USB, then
+press Power.
 
 A backup tethered kit for any Mac lives in `~/expose-demo-kit/` on the
 owner's laptop (`./run-demo.sh 003383658003733`); the runner skips the Bones
