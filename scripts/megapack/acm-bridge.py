@@ -3,11 +3,11 @@
 
 The megapack image talks over a single CDC ACM console. This bridge is the
 only reader: it appends everything to a log, and when the Wi-Fi stage asks for
-credentials it injects the rung-13 V2 config frame (built in memory from a
+credentials it injects the rung-13 V2/V3 config frame (built in memory from a
 mode-0600 file; only the derived PMK crosses the wire, and nothing secret is
 logged). It runs on macOS (/dev/cu.usbmodem*) and Linux (/dev/ttyACM*).
 
-@ref LLP 0157#13-wi-fi-with-visible-data — same EXPOSE_RUNG13_CONFIG_V2 frame
+@ref LLP 0157#13-wi-fi-with-visible-data — same EXPOSE_RUNG13_CONFIG_V2 frame (V3 adds the SAE passphrase)
 and acknowledgement markers as the proven N-PINK rung-13 runner.
 """
 
@@ -30,7 +30,12 @@ import termios
 import time
 from datetime import datetime, timezone
 
-CONFIG_MARKER = b"EXPOSE rung13 event=config_wait protocol=EXPOSE_RUNG13_CONFIG_V2"
+# The image announces the frame version it accepts. V3 (megapack WIFI2) also
+# carries the passphrase so WPA3-SAE hotspots work; V2 carries only the PMK.
+CONFIG_MARKERS = {
+    3: b"EXPOSE rung13 event=config_wait protocol=EXPOSE_RUNG13_CONFIG_V3",
+    2: b"EXPOSE rung13 event=config_wait protocol=EXPOSE_RUNG13_CONFIG_V2",
+}
 CONFIG_ACCEPTED_MARKER = b"EXPOSE rung13 event=config_accepted "
 CONFIG_SEND_LIMIT = 6
 CONFIG_RETRY_SECONDS = 0.75
@@ -46,7 +51,7 @@ def timestamp() -> str:
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
-def config_frame(path: pathlib.Path) -> bytearray:
+def config_frame(path: pathlib.Path, version: int) -> bytearray:
     status = path.stat()
     if not stat.S_ISREG(status.st_mode) or status.st_uid != os.getuid() or status.st_mode & 0o077:
         raise SystemExit("credential file must be a user-owned regular file with mode 0600")
@@ -60,18 +65,20 @@ def config_frame(path: pathlib.Path) -> bytearray:
     if not 1 <= len(ssid) <= 32 or any(byte in ssid for byte in b"\r\x00"):
         raise SystemExit("SSID must be 1..32 bytes")
     if passphrase:
-        if not 8 <= len(passphrase) <= 63 or any(byte in passphrase for byte in b"\r\x00"):
-            raise SystemExit("passphrase must be empty or 8..63 bytes")
-        security = b"wpa2"
+        if not 8 <= len(passphrase) <= 63 or any(byte < 0x20 or byte > 0x7E for byte in passphrase):
+            raise SystemExit("passphrase must be empty or 8..63 printable ASCII bytes")
+        security = b"wpa2-wpa3" if version == 3 else b"wpa2"
         credential = hashlib.pbkdf2_hmac("sha1", passphrase, ssid, 4096, 32).hex().encode()
+        sae_password = passphrase.hex().encode()
     else:
         security = b"open"
         credential = b"-"
+        sae_password = b"-"
+    fields = [b"EXPOSE_RUNG13_CONFIG_V%d" % version, ssid.hex().encode(), security, credential]
+    if version == 3:
+        fields.append(sae_password)
     frame = bytearray(b" ".join((
-        b"EXPOSE_RUNG13_CONFIG_V2",
-        ssid.hex().encode(),
-        security,
-        credential,
+        *fields,
         b"1.1.1.1",
         b"443",
         secrets.token_hex(32).encode(),
@@ -121,7 +128,7 @@ def main() -> int:
     if not 30 <= args.seconds <= 4 * 3600:
         parser.error("--seconds must be in 30..14400")
 
-    frame = config_frame(args.credentials) if args.credentials else bytearray()
+    frames = {v: config_frame(args.credentials, v) for v in CONFIG_MARKERS} if args.credentials else {}
     preexisting = set(args.ignore_device)
     deadline = time.monotonic() + args.seconds
     fd = -1
@@ -140,7 +147,7 @@ def main() -> int:
         def note(text: str) -> None:
             log.write(f"event={text} timestamp_utc={timestamp()}\n".encode())
 
-        note(f"bridge_begin credentials={'yes' if frame else 'no'}")
+        note(f"bridge_begin credentials={'yes' if frames else 'no'}")
         while time.monotonic() < deadline:
             if fd < 0:
                 device = find_acm(preexisting)
@@ -159,15 +166,17 @@ def main() -> int:
                     continue
                 note(f"acm_open device={device}")
             try:
-                if frame and not accepted and CONFIG_ACCEPTED_MARKER in recent:
+                if frames and not accepted and CONFIG_ACCEPTED_MARKER in recent:
                     accepted = True
-                    frame[:] = b"\x00" * len(frame)
+                    for pending in frames.values():
+                        pending[:] = b"\x00" * len(pending)
                     note("wifi_config_acknowledged credential_erased=yes")
-                if (frame and not accepted and attempts < CONFIG_SEND_LIMIT
-                        and time.monotonic() >= next_send and CONFIG_MARKER in recent):
+                wanted = next((v for v, marker in CONFIG_MARKERS.items() if marker in recent), None)
+                if (frames and not accepted and wanted and attempts < CONFIG_SEND_LIMIT
+                        and time.monotonic() >= next_send):
                     attempts += 1
-                    write_all(fd, frame)
-                    note(f"wifi_config_sent credential_logged=no attempt={attempts}")
+                    write_all(fd, frames[wanted])
+                    note(f"wifi_config_sent version={wanted} credential_logged=no attempt={attempts}")
                     next_send = time.monotonic() + CONFIG_RETRY_SECONDS
                 ready, _, _ = select.select([fd], [], [], 0.5)
                 if not ready:
@@ -209,7 +218,8 @@ def main() -> int:
                 time.sleep(0.25)
         if fd >= 0:
             os.close(fd)
-        frame[:] = b"\x00" * len(frame)
+        for pending in frames.values():
+            pending[:] = b"\x00" * len(pending)
         note(f"bridge_complete wifi_config_accepted={'yes' if accepted else 'no'}")
     return 0
 
