@@ -5,6 +5,7 @@
 **Systems:** Product, Demo, Exact Native, Boot, Display, Input, Audio, Wi-Fi, Haptics, Glyph
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-10-06
+**Revised:** 2026-10-06 (all three phones validated; flash kit; root causes)
 **Related:** LLP 0126, LLP 0157, LLP 0162, LLP 0163, LLP 0166, `scripts/megapack/`
 
 ## Summary
@@ -101,30 +102,66 @@ Decisions that are not obvious from the code:
   `EXPOSE_STAGE0_CONTROL_SECONDS` also bounds the payload, so the demo image
   raises it and relies on Exit plus the bridge's `reboot`.
 
-## What the phone has shown (2026-10-06)
+## What the phones have shown (2026-10-06)
 
-| Capability | Result on N-BLACK |
-| --- | --- |
-| Boot to launcher, return to stock | yes, every run |
-| Haptic on each tap | felt by the owner (F0 1732–1737, in range) |
-| Glyph on each tap | seen by the owner (controller `0x21` on this unit) |
-| Full-screen portrait launcher | yes (images 030, 050) |
-| Wi-Fi association + DHCP | yes (images 030, 050) |
-| Scroll | crashed and was sluggish in 011; fixed in the v2–v4 hosts, awaiting hands-on confirmation |
-| Sound | bring-up completes and readiness fires (050); audible chime awaiting hands-on confirmation |
-| HTTPS fetch on tap | awaiting hands-on confirmation |
-| Camera, Cellular | not wired |
+Final cable-free images (`final-<phone>-cold-diag`: same composition as the
+flashed images plus the stage0 console and a 120 s self-return) on each phone,
+unattended, 06:57–07:05 PT:
 
-Update this table as runs confirm or refute each row.
+| Capability | N-BLACK (12 GB, 2603231635) | N-BLACK-CASE (8 GB, EEA 2604241447) | N-SILVER (12 GB, 2601281407) |
+| --- | --- | --- | --- |
+| Launcher, present mode A + pipeline | yes | yes | yes |
+| Haptic + Glyph armed | yes (`0x21`) | yes (`0x21`) | yes (`0x20`) |
+| Sound Ready | yes | yes | yes |
+| Wi-Fi from baked credentials (N-CLEAR hotspot) | yes | yes | yes |
+| Native T-Mobile LTE + SNTP + HTTPS fetch | yes | registering at cap | yes |
+
+Earlier hands-on and unattended evidence on N-BLACK: haptics and Glyph felt
+and seen by the owner; chime audible; Wi-Fi fetch over HTTPS after NTP; a
+20-minute autopilot soak with 5,956 taps and zero reconcile mismatches;
+camera bring-up reaches Ready (photo capture still to be confirmed by hand).
+
+Present path, measured by the autopilot on N-BLACK (120 s each): legacy
+CPU-scaled 1260×2800 copy into a write-combined dumb buffer p50/p95/max
+82.7/88.3/97.3 ms; display-controller 3× scaling (mode A) 16.7/23.8/25.6 ms;
+mode A + pipelined commits 15.4/16.9/19.1 ms. Cached DMA-heap scanout (mode B)
+failed at startup (CreateDumb) and is unused.
+
+Root causes worth remembering:
+
+- **ramoops on the 8 GB phone.** The `ramoops.mem_address=0xaffbff000`
+  reservation is valid on the 12 GB units and kills N-BLACK-CASE (8 GB) before
+  init; bisection (a, b1–b4) isolated it. No megapack image carries it.
+- **Wi-Fi on phone hotspots.** The rung-13 WPA2-PSK-only supplicant config
+  cannot join WPA2/WPA3 transition hotspots reliably; the V3 credential frame
+  carries the passphrase for SAE and falls back to the proven WPA2 config if
+  the SAE config will not start. Stage helpers must reopen `/dev/ttyGS0`: the
+  USB ACM gadget re-enumerates ~10 s into every session, so inherited console
+  descriptors go dead.
+- **Clock.** Natively booted Expose starts near the epoch; TLS needs SNTP over
+  Wi-Fi or LTE before the first fetch.
+- **Rendered recipes.** An empty template placeholder shifted arguments, and an
+  explicit autopilot value of `0` was rejected; the renderer now refuses empty
+  placeholders and `0` means off.
+
+## Flashing and restoring
+
+`~/megapack/flashkit/` on Bones (N-BLACK, N-BLACK-CASE) and the Minisforum
+(N-SILVER) holds `flash-boot-a.sh`, the final images and the exact stock
+`boot_a` images (N-BLACK `119191c2…`, N-BLACK-CASE `9fd6503e…`, N-SILVER
+`b15be857…`). The runner writes only `boot_a`, pins every image by SHA-256,
+and checks product, build, slot and unlock state in Android and fastboot.
+`--restore` writes the stock image back and waits for Android.
+
+A backup tethered kit for any Mac lives in `~/expose-demo-kit/` on the
+owner's laptop (`./run-demo.sh 003383658003733`); the runner skips the Bones
+USB-port pin there.
 
 ## Follow-ups
 
-- Wire Camera (LLP 0157 §16; needs an image view in the lab host) and
-  Cellular/SMS on T-Mobile (§17c/§17e; CLAT for IPv4, SMS-over-IMS).
 - Bring the megapack branches from the builders into `main` (the builder-local
-  branches are the source of truth until then).
+  branches on Builder 2/3 are the source of truth until then).
+- 120 Hz: mode A + pipeline still lands at ~60 Hz (p50 ≈ 15.4 ms).
+- Native SMS on T-Mobile (SMS-over-IMS), calls with audio, receive paths.
 - LLP 0166 §Summary says the phones have no Expose boot path or display of
   their own; that predates LLP 0157 rungs 1–17 and should be corrected.
-- A cold-boot (7b-style `boot_a`) megapack would remove the cable, but needs
-  explicit owner authorization for N-BLACK (LLP 0162 authorizes N-BLACK-CASE
-  only).
