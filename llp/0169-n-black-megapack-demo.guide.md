@@ -147,8 +147,13 @@ reaches the flash only through the `cam-flash-dev` V4L subdevices. Final5 is
 final3 with the extras host, minus the Flashlight tile (host `lab-final5`
 `2da18239`, sha `90af7e6a…`). Its unattended `final5-nblack-cold-diag` run on
 N-BLACK (11:20 PT) passed: Wi-Fi 1961 ms, LTE 4007 ms, sound Ready, haptic
-and Glyph armed. `final5-*-cold` was flashed to `boot_a` on all three phones
-by 11:26 PT. N-BLACK-CASE and N-SILVER were already in the bootloader, so they
+and Glyph armed. `final5-*-cold` was flashed to `boot_a` on all three phones by 11:26 PT,
+but **none of the cable-free images boots**. See
+`issues/20261006-megapack-cable-free-mode-boot-failure.md`. Stock `boot_a`
+was restored on all three. The demo runs as a temporary boot of uncapped
+images: the tethered `final5-nblack`, and uncapped copies of the cold-diag
+images (`final5-nblackcase-backup`, `final5-nsilver-backup`). After the
+launcher appears they keep running with the cable unplugged. N-BLACK-CASE and N-SILVER were already in the bootloader, so they
 were reflashed with `scripts/megapack/flash-from-fastboot.sh`.
 
 The UI is drawn on the CPU at 420×933 and scaled 3× by the display
