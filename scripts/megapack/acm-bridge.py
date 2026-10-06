@@ -34,6 +34,11 @@ CONFIG_ACCEPTED_MARKER = b"EXPOSE rung13 event=config_accepted "
 CONFIG_SEND_LIMIT = 6
 CONFIG_RETRY_SECONDS = 0.75
 DEVICE_GLOBS = ("/dev/cu.usbmodem*", "/dev/ttyACM*")
+SESSION_READY_MARKER = b"session=interactive-ready target=lab"
+# Once the lab payload has ended, stage0 returns to its control loop and polls
+# the console every tick for status|reboot|panic; "reboot" reboots to stock
+# Android at once instead of idling out the control window.
+CONTROL_TICK_MARKER = b"EXPOSE stage0 tick="
 
 
 def timestamp() -> str:
@@ -109,6 +114,7 @@ def main() -> int:
     parser.add_argument("--credentials", type=pathlib.Path)
     parser.add_argument("--ignore-device", action="append", default=[])
     parser.add_argument("--seconds", type=int, default=3600)
+    parser.add_argument("--reboot-after-session", action="store_true")
     args = parser.parse_args()
     if not 30 <= args.seconds <= 4 * 3600:
         parser.error("--seconds must be in 30..14400")
@@ -122,6 +128,9 @@ def main() -> int:
     accepted = False
     attempts = 0
     next_send = 0.0
+    session_seen = False
+    session_ticks = 0
+    reboot_sent_at = 0.0
 
     with open(args.log, "ab", buffering=0) as log:
         def note(text: str) -> None:
@@ -163,8 +172,18 @@ def main() -> int:
                 if not chunk:
                     raise OSError(errno.ENODEV, "ACM disconnected")
                 log.write(chunk)
+                if SESSION_READY_MARKER in recent + chunk:
+                    session_seen = True
+                if session_seen:
+                    session_ticks += chunk.count(CONTROL_TICK_MARKER)
                 recent.extend(chunk)
                 del recent[:-8192]
+                # Two control ticks after the lab ran means the payload is over.
+                if (args.reboot_after_session and session_ticks >= 2
+                        and time.monotonic() - reboot_sent_at > 5):
+                    write_all(fd, b"reboot\n")
+                    reboot_sent_at = time.monotonic()
+                    note("reboot_requested reason=session-ended")
             except (OSError, termios.error) as error:
                 number = getattr(error, "errno", 0) or 0
                 if number in (errno.EAGAIN, errno.EWOULDBLOCK):

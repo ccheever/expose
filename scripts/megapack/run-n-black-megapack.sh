@@ -157,7 +157,7 @@ ignore_args=()
 for node in /dev/cu.usbmodem*; do
     [ -e "$node" ] && ignore_args+=(--ignore-device "$node")
 done
-bridge_args=(--log "$EVIDENCE_ROOT/acm.log" --seconds "$((SESSION_SECONDS + 120))")
+bridge_args=(--log "$EVIDENCE_ROOT/acm.log" --seconds "$((SESSION_SECONDS + 120))" --reboot-after-session)
 [ -n "$WIFI_CREDENTIALS" ] && bridge_args+=(--credentials "$WIFI_CREDENTIALS")
 "$PYTHON" "$HERE/acm-bridge.py" "${bridge_args[@]}" ${ignore_args[@]+"${ignore_args[@]}"} &
 BRIDGE_PID="$!"
