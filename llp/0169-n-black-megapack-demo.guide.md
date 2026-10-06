@@ -137,9 +137,24 @@ fix rounds followed (NET, then NET2, source `881acf73`):
 | Wi-Fi auto-fetch | 1367 ms | 1945 ms |
 | LTE (T-Mobile) HTTPS fetch | 1619 ms | 3989 ms |
 
-`final3-*-cold` (no stage0 console, no self-return) was flashed to `boot_a`
-on N-BLACK-CASE and N-SILVER at 10:43 PT. N-BLACK gets it once the owner's
-tethered session ends.
+`final3-*-cold` (no stage0 console, no self-return) went to `boot_a` on
+N-BLACK-CASE and N-SILVER at 10:43 PT.
+
+Then the extras. The owner tried the extras test image on N-BLACK. Brightness
+(25/50/75/100 %) worked perfectly. Flashlight reported "unavailable": the
+tile looks for a torch LED sysfs node, but in this boot the camera stage
+reaches the flash only through the `cam-flash-dev` V4L subdevices. Final5 is
+final3 with the extras host, minus the Flashlight tile (host `lab-final5`
+`2da18239`, sha `90af7e6a…`). Its unattended `final5-nblack-cold-diag` run on
+N-BLACK (11:20 PT) passed: Wi-Fi 1961 ms, LTE 4007 ms, sound Ready, haptic
+and Glyph armed. `final5-*-cold` was flashed to `boot_a` on all three phones
+by 11:26 PT. N-BLACK-CASE and N-SILVER were already in the bootloader, so they
+were reflashed with `scripts/megapack/flash-from-fastboot.sh`.
+
+The UI is drawn on the CPU at 420×933 and scaled 3× by the display
+controller, so it looks softer than Android at the native 1260×2800. Rung 15
+(LLP 0157) proved Turnip composition on the Adreno 722, but there is no
+native-resolution GPU raster or zero-copy scanout path yet.
 
 Earlier hands-on and unattended evidence on N-BLACK: haptics and Glyph felt
 and seen by the owner; chime audible; Wi-Fi fetch over HTTPS after NTP; a
@@ -197,6 +212,11 @@ USB-port pin there.
 - Bring the megapack branches from the builders into `main` (the builder-local
   branches on Builder 2/3 are the source of truth until then).
 - 120 Hz: mode A + pipeline still lands at ~60 Hz (p50 ≈ 15.4 ms).
+- Native-resolution rendering: draw at 1260×2800 on the GPU and scan out
+  without a copy, instead of the CPU drawing at 420×933 and the display
+  controller scaling 3×.
+- Flashlight: drive the torch through the camera's flash device
+  (`cam-flash-dev`), or load the LED class driver that exposes a torch node.
 - Native SMS on T-Mobile (SMS-over-IMS), calls with audio, receive paths.
 - LLP 0166 §Summary says the phones have no Expose boot path or display of
   their own; that predates LLP 0157 rungs 1–17 and should be corrected.
