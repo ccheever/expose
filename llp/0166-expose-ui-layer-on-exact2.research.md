@@ -5,7 +5,7 @@
 **Systems:** Graphics, Product, Exact Native, Android, Evidence
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-10-03
-**Revised:** 2026-10-03 (second round: the heavy list's CPU, decoding and 96k frame drops; results replaced)
+**Revised:** 2026-10-03 (second round: the heavy list's CPU, decoding and 96k frame drops; results replaced; 2026-10-08: the exact2 changes on exact2 main, §2)
 **Related:** LLP 0141, LLP 0143, LLP 0144, LLP 0157, LLP 0163, exact2 LLP 1076 (Android rendering choices), `exact2/README.md`
 
 ## Summary
@@ -104,6 +104,33 @@ render thread on the phone or a `sample` of the desktop runner:
 | A decode already running when its row scrolls away finishes into the cache instead of being cancelled | Android's decoder cannot stop: ~50 decodes a second finished for nothing and ran again a few rows later |
 | Android JPEGs decode at libjpeg-turbo's power-of-two reduction, then a bilinear pass in Rust sizes them | The platform's scaler was half of each decode |
 | A face's variable-weight axis is read once per font system | Matching each new weight opened every installed font file |
+
+### On exact2 main (2026-10-08)
+
+Once Android was admitted to exact2 (its DEFERRED waiver, 2026-10-07) and
+`android/explore` merged, the branch was ported onto exact2's main
+(83228a25f → 3cadcd399), which had moved ~2,800 commits. Most of the
+work above was by then on main in its own form, from the Android Canvas
+host's work: rows that keep a scroller's offset, the symbols-only picture
+sync, batched intrinsic sizes, decodes that finish into the cache, the
+cold limit's count before sorting, text measured without cloning a style,
+the font-weight axes read once, and the text cache's walks (deferred
+through a frame and gated on budget rather than made cheaper). Five
+commits landed: the deferred collection turn and the Android loop
+(display priority, windowless boot, `Command::Repaint`, trace sections);
+safe-area insets and picture polls only on the image fd; the cold limit's
+selection and the wake without a system call; the timer that runs after
+a due frame; and two QUEUE entries. Left behind: everything for
+cosmic-text (main's Linux host shapes with Parley, which has its own
+Android fallback list and no word cache yet), the witness that kept
+bounds only for clipping boxes, and the JPEG reduction plus resample here
+(main chose the platform's scaler against a scalar resample, measuring
+7% fewer instructions; not re-run against this SWAR one). The original
+commits stay on exact2's `expose/x2-ui`.
+
+The results in §5 were measured on the branch, before Parley. On main
+both apps were checked on a Pixel 10a (they boot, render, scroll); they
+have not been re-measured on the Nothing phones, which were offline.
 
 ## 3. Method
 

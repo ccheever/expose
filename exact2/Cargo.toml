@@ -25,7 +25,8 @@ license = "MIT"
 # exact2's vendored patches, as its root workspace declares them.
 [patch.crates-io]
 taffy = { path = "../../exact2-expose/vendor/taffy" }
-cosmic-text = { path = "../../exact2-expose/vendor/cosmic-text" }
+parley = { path = "../../exact2-expose/vendor/parley" }
+fontique = { path = "../../exact2-expose/vendor/fontique" }
 wgpu-hal = { path = "../../exact2-expose/vendor/wgpu-hal" }
 
 [profile.release]

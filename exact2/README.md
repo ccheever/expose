@@ -30,9 +30,9 @@ exact2 app (app.contract + data source)
 | `apps/listbench/`, `apps/heavybench/` | The two Android list benchmarks (`app.contract` + `data/` from exact2's ports): `android/` (the JNI library), `desktop/`, build and cycle scripts. |
 | `report/` | The results page, built from a series' summaries (`build.py`). |
 
-exact2 is consumed by path from a sibling checkout, `../exact2-expose`
-(branch `expose/x2-ui`: exact2's `android/explore` plus the host changes this
-work needed — see LLP 0166 §2).
+exact2 is consumed by path from a sibling checkout of exact2's main,
+`../exact2-expose`. The host changes this work needed landed there on
+2026-10-08 (LLP 0166 §2, "On exact2 main").
 
 ## Build and run
 
