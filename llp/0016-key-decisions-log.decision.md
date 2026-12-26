@@ -8,7 +8,7 @@
 **Revised:** 2026-12-26
 **Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0057, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0076, LLP 0077, LLP 0080, LLP 0083, LLP 0087, LLP 0089, LLP 0090, LLP 0091, LLP 0092, LLP 0093, LLP 0094, LLP 0095, LLP 0101, LLP 0102, LLP 0103, LLP 0104, LLP 0141, LLP 0142, LLP 0143, LLP 0144, LLP 0151
 
-> **Expose 2 (2026-12-26).** [LLP 0170](./0170-expose-2.decision.md) records
+> **Expose2-Astra (2026-12-26).** [LLP 0170](./0170-expose2-astra.decision.md) records
 > the owner's new direction for Nothing Phone and Pixel. Build a new OS
 > kernel, drivers and services around security, performance, Exact UI and
 > agent access throughout. The original Linux, GKI, Binder, glibc and

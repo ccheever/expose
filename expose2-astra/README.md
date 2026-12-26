@@ -1,6 +1,6 @@
-# Expose 2 on ARM64
+# Expose2-Astra on ARM64
 
-This is the first executable experiment for [LLP 0170](../llp/0170-expose-2.decision.md).
+This is the first executable experiment for [LLP 0170](../llp/0170-expose2-astra.decision.md).
 A tiny Rust supervisor boots directly in QEMU. An unprivileged task tries
 to mute a single conversation. With the optional Exact host, that request
 changes the state of a real [Contract view](./exact/app.contract). It has
@@ -14,18 +14,18 @@ From the repository root, run
 
 ```sh
 rustup target add aarch64-unknown-none-softfloat
-python3 expose2/check.py
+python3 expose2-astra/check.py
 ```
 
 This runs the policy unit tests, builds the freestanding release ELF with
 Rust's linker, then boots three fresh VMs. The first can only observe. The
 second receives a negative acknowledgement after delivery. The third has
 a single successful use. The harness checks every serial response, the
-EL0 read fault, a [virtual work budget](../llp/0170-expose-2.decision.md#performance-evidence)
+EL0 read fault, a [virtual work budget](../llp/0170-expose2-astra.decision.md#performance-evidence)
 and clean shutdown. Each process has a ten-second watchdog. No phone,
 firmware, network service or Exact checkout is needed for these tests.
 
-The ELF in `expose2/target/aarch64-unknown-none-softfloat/release/virt`
+The ELF in `expose2-astra/target/aarch64-unknown-none-softfloat/release/virt`
 is specific to QEMU. Never flash it to a phone.
 
 ## Exercise Exact
@@ -34,17 +34,17 @@ With [Exact](https://github.com/expo/exact) checked out at `../exact`
 beside this repository, run
 
 ```sh
-python3 expose2/check.py --exact
+python3 expose2-astra/check.py --exact
 ```
 
-Use the [tested revision](../docs/current-state.md#expose-2). The Exact
+Use the [tested revision](../docs/current-state.md#expose2-astra). The Exact
 checkout selects its own Rust toolchain. The separate [host crate](./exact/)
 uses local path dependencies, so its lockfile pins registry crates only.
 The optional run builds the host, compiles the Contract, and boots one
 more VM. CI runs the self-contained tests.
 
 ```text
-Exact runner on host                 Expose 2 kernel (EL1)       task (EL0)
+Exact runner on host                 Expose2-Astra kernel (EL1)  task (EL0)
   publish two press handlers  ─────►  bind view and grant
                                       return IDs and epoch  ───► observe
                                       deny                  ◄─── mute all

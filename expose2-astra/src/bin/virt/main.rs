@@ -1,4 +1,4 @@
-//! Expose 2 on QEMU virt. No firmware, heap, host ABI or runtime in the guest.
+//! Expose2-Astra on QEMU virt. No firmware, heap, host ABI or runtime in the guest.
 //! @ref LLP 0170#virtual-board — scope of the boot and isolation proof
 #![no_std]
 #![no_main]
@@ -10,7 +10,7 @@ mod serial;
 use core::arch::{asm, global_asm};
 use core::fmt::Write;
 use core::ptr::addr_of;
-use expose2::{Decision, Session};
+use expose2_astra::{Decision, Session};
 use serial::Serial;
 
 global_asm!(include_str!("entry.S"));
@@ -51,7 +51,7 @@ fn ticks() -> u64 {
 extern "C" fn boot() -> ! {
     // SAFETY: _start has installed the EL1 stack and cleared BSS on one CPU.
     unsafe { memory::enable() };
-    writeln!(Serial, "EXPOSE2 virt EL1").unwrap();
+    writeln!(Serial, "Expose2-Astra virt EL1").unwrap();
 
     // The test supervisor binds one fresh port to the only runnable task.
     // Publishing the view gives no authority. A separate word supplies the

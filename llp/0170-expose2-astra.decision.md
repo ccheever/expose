@@ -1,4 +1,4 @@
-# LLP 0170: Expose 2
+# LLP 0170: Expose2-Astra
 
 **Type:** Decision
 **Status:** Active
@@ -13,7 +13,7 @@ Charlie set this direction in the 2026-12-26 project conversation. Under
 [LLP 0151](./0151-standing-execution-authority-and-linux-driven-nothing-phone-pixels.decision.md),
 `Active` records his decision on these five points.
 
-1. Build Expose 2 from the ground up, including our own kernel. Linux is
+1. Build Expose2-Astra from the ground up, including our own kernel. Linux is
    excluded as both the base and the eventual destination.
 2. Keep the promise of Expose. Give people an excellent phone they control.
 3. Treat security and performance as design constraints at every layer.
@@ -34,7 +34,7 @@ including touching an Exact control, scrolling a list and waking the display.
 Retain those interactions, test inputs, device observations and failure
 reports. Re-establish every result on the new stack.
 
-For Expose 2 the Linux, GKI and userspace choices in LLPs 0002, 0011, 0016,
+For Expose2-Astra the Linux, GKI and userspace choices in LLPs 0002, 0011, 0016,
 0039, 0137 and 0151 belong to the earlier implementation. No Linux stage
 before our kernel, Linux modules, Android services, Binder, libc or systemd
 in the boot path. A development host may run Linux. A phone bootloader
@@ -56,7 +56,7 @@ one change to one conversation. A tap, a screen reader and an assistant
 should reach the same Exact handler, with distinct caller identities. The
 owner needs to see which change occurred and be able to reverse it.
 
-The [first experiment](../expose2/README.md) reduces this to one live Exact
+The [first experiment](../expose2-astra/README.md) reduces this to one live Exact
 Contract session and a scripted, unprivileged ARM task. The host resolves
 two visible buttons with press handlers from Exact's agent tree. It supplies
 their IDs and epoch to the test supervisor. It independently selects the
@@ -86,7 +86,7 @@ the actual effect even if the UI lies.
 
 ## Virtual board
 
-The small [Rust guest](../expose2/src/bin/virt/main.rs) targets
+The small [Rust guest](../expose2-astra/src/bin/virt/main.rs) targets
 [`aarch64-unknown-none-softfloat`](https://doc.rust-lang.org/rustc/platform-support/aarch64-unknown-none.html).
 [QEMU virt](https://www.qemu.org/docs/master/system/arm/virt.html) loads its
 ELF directly. The harness selects `virt-8.2`, one Cortex-A53, 128 MiB of

@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "expose2"
+name = "expose2-astra"
 version = "0.1.0"

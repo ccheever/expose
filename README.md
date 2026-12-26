@@ -2,17 +2,17 @@
 
 **An open mobile operating system built around Exact, for people and their agents.**
 
-## Expose 2
+## Expose2-Astra
 
 We're building our own kernel, drivers and system services from the ground
-up for Nothing Phone and Google Pixel. Expose 2 has no Linux base.
+up for Nothing Phone and Google Pixel. Expose2-Astra has no Linux base.
 [Exact](https://github.com/expo/exact) is the UI foundation. A person
 should be able to delegate one action to an agent, see what changed and
 keep using the phone smoothly while the agent works.
 
-Start with the [architecture and phone milestones](./llp/0170-expose-2.decision.md),
-[run the ARM64 experiment](./expose2/README.md) or see
-[current evidence](./docs/current-state.md#expose-2).
+Start with the [architecture and phone milestones](./llp/0170-expose2-astra.decision.md),
+[run the ARM64 experiment](./expose2-astra/README.md) or see
+[current evidence](./docs/current-state.md#expose2-astra).
 
 ## Original Expose program
 
@@ -94,7 +94,7 @@ Eventually: most Android devices, and possibly beyond.
 ## Project status
 
 Expose is a **research and developer OS program**. See
-[current state](./docs/current-state.md) for Expose 2 and the original
+[current state](./docs/current-state.md) for Expose2-Astra and the original
 phone and host work. Design and decisions live in [llp/](./llp/).
 
 Licensing note: Expose userland is MIT; kernel work derived from Linux remains under the kernel's GPLv2 terms.

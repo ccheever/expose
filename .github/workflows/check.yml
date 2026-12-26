@@ -8,18 +8,18 @@ on:
   pull_request:
 
 jobs:
-  expose2:
+  expose2-astra:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-unknown-none-softfloat
-      - name: Boot Expose 2 and verify the EL0 action boundary
+      - name: Boot Expose2-Astra and verify the EL0 action boundary
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-arm
-          python3 expose2/check.py
+          python3 expose2-astra/check.py
 
   check:
     runs-on: ubuntu-24.04

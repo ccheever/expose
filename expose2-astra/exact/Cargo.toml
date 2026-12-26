@@ -2,7 +2,7 @@
 [workspace]
 
 [package]
-name = "expose2-exact"
+name = "expose2-astra-exact"
 version = "0.1.0"
 edition = "2021"
 publish = false

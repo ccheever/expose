@@ -56,7 +56,7 @@ def send(child, data):
 def exercise(peer=None, *, delegate=True, ack=True):
     thread, other, epoch = map(int, line(peer).split()) if peer else (31, 82, 9)
     with process(QEMU) as vm:
-        line(vm, "EXPOSE2 virt EL1")
+        line(vm, "Expose2-Astra virt EL1")
         send(vm, struct.pack("<IIII", thread, other, epoch, thread if delegate else 0))
         line(vm, f"observe {thread} {other} {epoch}")
         line(vm, f"denied {other} {epoch}")
@@ -88,7 +88,7 @@ def main():
     parser.add_argument("--exact", action="store_true", help="also drive a local Exact runner")
     args = parser.parse_args()
     if not shutil.which(QEMU[0]):
-        parser.error("install qemu-system-aarch64 with virt-8.2 support (see expose2/README.md)")
+        parser.error("install qemu-system-aarch64 with virt-8.2 support (see expose2-astra/README.md)")
     checkout = ROOT.parents[1] / "exact"
     if args.exact and not (checkout / "contract/cli/Cargo.toml").is_file():
         parser.error(f"--exact requires the sibling Exact checkout at {checkout}")
@@ -107,10 +107,10 @@ def main():
         cargo(checkout, "build", "--locked",
               "--manifest-path", host / "Cargo.toml", "--target-dir", host / "target")
         print("Exact host with a fresh Contract session")
-        with process([host / "target/debug/expose2-exact"]) as peer:
+        with process([host / "target/debug/expose2-astra-exact"]) as peer:
             exercise(peer)
         print("Exact confirmed Thread muted and Other alerts on")
-    print("Expose 2 virt checks passed")
+    print("Expose2-Astra virt checks passed")
 
 
 if __name__ == "__main__":

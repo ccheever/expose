@@ -9,7 +9,7 @@
 **Related:** LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0060, LLP 0115, LLP 0142
 
 > **Version scope (2026-12-26).** The Linux recommendation covers the
-> original Expose implementation. [Expose 2](./0170-expose-2.decision.md)
+> original Expose implementation. [Expose2-Astra](./0170-expose2-astra.decision.md)
 > takes on the driver, graphics and isolation work identified here as the
 > cost of writing our own kernel.
 
