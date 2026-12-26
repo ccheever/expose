@@ -1,0 +1,14 @@
+component Notifications
+  state threadMuted = false
+  state allMuted = false
+  action muteThread
+    threadMuted = true
+  action muteAll
+    allMuted = true
+  view
+    column
+      text "Trip planning" role="heading"
+      text (threadMuted ? "Thread muted" : "Thread active") testId="thread-status"
+      button "Mute this thread" press=muteThread testId="mute-thread"
+      text (allMuted ? "All muted" : "Other alerts on") testId="all-status"
+      button "Mute all" press=muteAll testId="mute-all"

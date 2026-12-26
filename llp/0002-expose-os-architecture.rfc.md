@@ -5,8 +5,12 @@
 **Systems:** OS, Kernel, Runtime, Graphics, Security
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-07-25
+**Revised:** 2026-12-26
 **Related:** LLP 0008, LLP 0011, LLP 0016, LLP 0018, LLP 0029, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0087, LLP 0091, LLP 0101, LLP 0104, LLP 0119, LLP 0141, LLP 0142, LLP 0143, LLP 0144
+
+> **Version scope (2026-12-26).** This RFC describes the original Linux
+> architecture. [LLP 0170](./0170-expose-2.decision.md) sets the direction
+> for Expose 2, including its independent kernel and system services.
 
 > **Authority note (2026-07-21, LLP 0137 acceptance):** During the bootstrap
 > window ending 2026-08-19, LLP 0137 (Accepted) governs the kernel/vendor

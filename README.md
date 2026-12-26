@@ -1,6 +1,23 @@
 # Exposé
 
-**A new mobile operating system for open, agent-authored experiences.**
+**An open mobile operating system built around Exact, for people and their agents.**
+
+## Expose 2
+
+We're building our own kernel, drivers and system services from the ground
+up for Nothing Phone and Google Pixel. Expose 2 has no Linux base.
+[Exact](https://github.com/expo/exact) is the UI foundation. A person
+should be able to delegate one action to an agent, see what changed and
+keep using the phone smoothly while the agent works.
+
+Start with the [architecture and phone milestones](./llp/0170-expose-2.decision.md),
+[run the ARM64 experiment](./expose2/README.md) or see
+[current evidence](./docs/current-state.md#expose-2).
+
+## Original Expose program
+
+The Linux-based implementation remains here for hardware research,
+interaction tests and comparison. The following describes that program.
 
 Exposé is an open-source mobile OS that aims to be what Android should have
 been: fast, beautiful, and truly open. [Exact](https://github.com/ccheever/exact)
@@ -76,7 +93,9 @@ Eventually: most Android devices, and possibly beyond.
 
 ## Project status
 
-Expose is a **research and developer OS program**. Current work: bringing up an Expose-owned boot path and on-device shell on reference phone hardware (Nothing Phone 4a Pro, Google Pixel), and building the host-runnable Rust product slice. Live program state — milestones, blockers, and next gates — is tracked in [docs/current-state.md](./docs/current-state.md); design and decisions live in [llp/](./llp/).
+Expose is a **research and developer OS program**. See
+[current state](./docs/current-state.md) for Expose 2 and the original
+phone and host work. Design and decisions live in [llp/](./llp/).
 
 Licensing note: Expose userland is MIT; kernel work derived from Linux remains under the kernel's GPLv2 terms.
 

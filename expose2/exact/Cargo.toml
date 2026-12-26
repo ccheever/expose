@@ -1,0 +1,21 @@
+# Optional host witness. These dependencies never enter the guest build.
+[workspace]
+
+[package]
+name = "expose2-exact"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+contract = { path = "../../../exact/contract/cli" }
+exact-kernel = { path = "../../../exact/kernel" }
+exact-runner = { path = "../../../exact/runner" }
+serde_json = "1"
+
+[patch.crates-io]
+taffy = { path = "../../../exact/vendor/taffy" }
+
+[profile.dev]
+debug = 0
+incremental = false

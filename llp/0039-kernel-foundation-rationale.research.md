@@ -5,7 +5,13 @@
 **Systems:** OS, Kernel, Security
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
+**Revised:** 2026-12-26
 **Related:** LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0060, LLP 0115, LLP 0142
+
+> **Version scope (2026-12-26).** The Linux recommendation covers the
+> original Expose implementation. [Expose 2](./0170-expose-2.decision.md)
+> takes on the driver, graphics and isolation work identified here as the
+> cost of writing our own kernel.
 
 > **Authority note (2026-07-21, LLP 0137 acceptance):** This document's
 > caution against depending on proprietary out-of-tree modules is exceptioned,

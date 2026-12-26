@@ -2,12 +2,36 @@
 
 <!-- @ref LLP 0138#workstream-e-restore-a-trustworthy-source-of-project-state — sole mutable program-state entry point -->
 
-**Updated:** 2026-10-06 (repo at `354f968b`) · **Owner:** Charlie Cheever ·
+**Updated:** 2026-12-26 (Expose 2) · **Owner:** Charlie Cheever ·
 Update this page when program state changes; do not duplicate volatile status
 in the README or LLPs. Every claim below cites a repo path or commit and a
 date. Run-record dates are UTC; commit dates are author-local. Where the repo
 is silent or contradicts itself, this page says so (see
 [Known doc gaps](#known-doc-gaps)).
+
+## Expose 2
+
+[LLP 0170](../llp/0170-expose-2.decision.md) records the new direction.
+The [ARM64 experiment](../expose2/README.md) boots our own freestanding
+kernel in QEMU. On 2026-12-26, `python3 expose2/check.py --exact` passed
+five consecutive runs with Rust 1.93.1 for the guest, QEMU 8.2.2 and
+Exact `f60cfa26c76e7b790756cf63d145ca4c7edcc644` on the host. One EL0 task
+could mute the selected thread in a test UI. Broader, stale and repeated
+requests were denied. Its kernel read faulted at the expected instruction.
+The five calls in each Exact run used 28–30 virtual timer ticks under
+instruction counting. This measures guest work only.
+
+The next step is to isolate a second process, preempt a busy task and move
+the Exact action path into the guest. In parallel, establish boot handoff and
+recovery contracts for Nothing Phone and Pixel. Neither phone has booted
+this kernel. There is no guest display, device timing or production security
+claim.
+
+---
+
+**Original Expose program.** The following sections preserve the Linux
+program's 2026-10-06 snapshot at `354f968b`. Its milestones and blockers
+apply to that implementation.
 
 ## Program identity and public posture
 
