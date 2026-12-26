@@ -1,7 +1,7 @@
 # Expose2-Astra on ARM64
 
-This is the first executable experiment for [LLP 0170](../llp/0170-expose2-astra.decision.md).
-A tiny Rust supervisor boots directly in QEMU. An unprivileged task tries
+This is the Rust baseline for the [first Laser S milestone](../llp/0170-expose2-astra.decision.md#first-laser-milestone).
+A tiny supervisor boots directly in QEMU. An unprivileged task tries
 to mute a single conversation. With the optional Exact host, that request
 changes the state of a real [Contract view](./exact/app.contract). It has
 no effect on any real notifications.

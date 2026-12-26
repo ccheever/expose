@@ -21,8 +21,12 @@ requests were denied. Its kernel read faulted at the expected instruction.
 The five calls in each Exact run used 28–29 virtual timer ticks under
 instruction counting. This measures guest work only.
 
-The next step is to isolate a second process, preempt a busy task and move
-the Exact action path into the guest. In parallel, establish boot handoff and
+On 2026-12-26 Charlie chose Laser for the OS, starting with **Laser S**.
+The [first port](../llp/0170-expose2-astra.decision.md#first-laser-milestone)
+will run the [one-use grant decision](../expose2-astra/src/lib.rs) in
+Laser S against the Rust baseline. No Laser code runs in this guest yet.
+Next, measure foreground dispatch delays when an agent calls the same
+service in a separate process. In parallel, establish boot handoff and
 recovery contracts for Nothing Phone and Pixel. Neither phone has booted
 this kernel. There is no guest display, device timing or production security
 claim.

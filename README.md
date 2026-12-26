@@ -4,14 +4,15 @@
 
 ## Expose2-Astra
 
-We're building our own kernel, drivers and system services from the ground
-up for Nothing Phone and Google Pixel. Expose2-Astra has no Linux base.
+We're building our own kernel, drivers and system services in **Laser**,
+starting with **Laser S**, for Nothing Phone and Google Pixel.
+Expose2-Astra has no Linux base.
 [Exact](https://github.com/expo/exact) is the UI foundation. A person
 should be able to delegate one action to an agent, see what changed and
 keep using the phone smoothly while the agent works.
 
-Start with the [architecture and phone milestones](./llp/0170-expose2-astra.decision.md),
-[run the ARM64 experiment](./expose2-astra/README.md) or see
+Start with the [architecture and Laser plan](./llp/0170-expose2-astra.decision.md),
+[run the ARM64 Rust baseline](./expose2-astra/README.md) or see
 [current evidence](./docs/current-state.md#expose2-astra).
 
 ## Original Expose program

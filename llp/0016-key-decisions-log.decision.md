@@ -10,8 +10,9 @@
 
 > **Expose2-Astra (2026-12-26).** [LLP 0170](./0170-expose2-astra.decision.md) records
 > the owner's new direction for Nothing Phone and Pixel. Build a new OS
-> kernel, drivers and services around security, performance, Exact UI and
-> agent access throughout. The original Linux, GKI, Binder, glibc and
+> kernel, drivers and services in Laser, starting with Laser S. Design for
+> security, performance, Exact UI and agent access throughout.
+> The original Rust default and the Linux, GKI, Binder, glibc and
 > systemd choices below apply only to the earlier implementation. Standing
 > execution and device safeguards continue across both versions.
 
@@ -100,7 +101,8 @@ LLP 0142. Ubuntu presenter evidence is preparation, not phone credit.
 
 ### Primary language: Rust
 
-**Accepted in LLP 0005.** Rust for all core OS components, with a thin C ABI layer at system boundaries for interop with C, C++, Swift, Zig.
+**Accepted in LLP 0005 for the original Expose.** Rust for all core OS components, with a thin C ABI layer at system boundaries for interop with C, C++, Swift, Zig.
+For Expose2-Astra see the [Laser S plan in LLP 0170](./0170-expose2-astra.decision.md#first-laser-milestone).
 
 ### App framework: Exact primary; Expo optional secondary compatibility
 

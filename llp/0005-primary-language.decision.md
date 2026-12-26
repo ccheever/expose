@@ -5,8 +5,12 @@
 **Systems:** OS, Kernel, Runtime, Graphics
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-07-25
-**Related:** LLP 0002, LLP 0004, LLP 0141
+**Revised:** 2026-12-26
+**Related:** LLP 0002, LLP 0004, LLP 0141, LLP 0170
+
+> **Scope (2026-12-26).** This decision applies to the original Linux-based
+> Expose. For Expose2-Astra, [LLP 0170](./0170-expose2-astra.decision.md#direction)
+> selects Laser, starting with Laser S.
 
 ## Decision
 

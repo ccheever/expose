@@ -2,7 +2,7 @@
 
 **Type:** Decision
 **Status:** Active
-**Systems:** OS, Kernel, Security, Performance, Exact Native, AI, Accessibility, Device Support
+**Systems:** OS, Kernel, Laser, Security, Performance, Exact Native, AI, Accessibility, Device Support
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-12-26
 **Related:** LLP 0005, LLP 0010, LLP 0016, LLP 0021, LLP 0023, LLP 0024, LLP 0025, LLP 0030, LLP 0039, LLP 0069, LLP 0126, LLP 0141, LLP 0142, LLP 0144, LLP 0151, LLP 0155, LLP 0157, LLP 0166
@@ -11,7 +11,7 @@
 
 Charlie set this direction in the 2026-12-26 project conversation. Under
 [LLP 0151](./0151-standing-execution-authority-and-linux-driven-nothing-phone-pixels.decision.md),
-`Active` records his decision on these five points.
+`Active` records his decision on these six points.
 
 1. Build Expose2-Astra from the ground up, including our own kernel. Linux is
    excluded as both the base and the eventual destination.
@@ -20,6 +20,10 @@ Charlie set this direction in the 2026-12-26 project conversation. Under
 4. Build further around Exact for the UI. Design the entire OS for agents,
    including the parts that have no screen.
 5. Start with Android hardware in the Nothing Phone and Google Pixel families.
+6. Write the kernel, drivers and system services in **Laser**. Target
+   **Laser S** first. Leave room to adopt T, U or a later version as the
+   language evolves. The Rust default in [LLP 0005](./0005-primary-language.decision.md)
+   applies to the original Expose implementation.
 
 The rest of this record describes an experiment and engineering priorities.
 The production kernel architecture, Exact revision, individual phone models
@@ -113,8 +117,8 @@ Keep EL1 small enough to audit. Start with mappings, interrupts, scheduling
 and transfer of bounded messages and rights. Put drivers, display policy,
 the Exact runtime, storage, the permission broker and inference in isolated
 user processes. Measure the cost of each boundary before changing it.
-Rust is the default from LLP 0005. Keep unsafe code confined to machine
-interfaces. Use maintained implementations for cryptography.
+Confine raw memory access and assembly to small machine interfaces. Use
+maintained implementations for cryptography.
 
 | Layer | What a person or agent can rely on | Test that would invalidate the design |
 | --- | --- | --- |
@@ -131,24 +135,123 @@ state, layout and handlers. Expose owns presentation, input provenance,
 visibility across apps and authority. Exact's UI kernel runs in userspace.
 A model need never sit on the path from a finger to a frame.
 
+### What a new kernel buys us
+
+Imagine asking an agent to make a highlights album while scrolling the
+same photo library. The agent and the gallery both need the thumbnail
+service. Lowering the agent's thread priority alone leaves the service's
+queue, CPU use and memory traffic competing with the gesture. Test the
+following designs in order.
+
+1. **Charge the work to the request.** On a short synchronous call, hand
+   the CPU directly to an isolated service and charge its execution to the
+   caller. A capability specifies what the service may do for that caller.
+   A separate budget limits CPU time. A deadline says when a result
+   would be useful. Only the system can confer foreground
+   urgency. [seL4's passive servers](https://docs.sel4.systems/Tutorials/mcs.html#passive-servers)
+   provide a precedent for transferring the CPU budget. Extend the
+   [interaction deadlines in LLP 0030](./0030-interaction-qos-and-deadline-scheduling.rfc.md)
+   to this call path. Split a bounded allowance among queued subtasks so
+   spawning more jobs cannot multiply it. Bound queue space per caller,
+   keep background work interruptible and reserve time to release shared
+   resources if a caller runs dry. Test whether a foreground thumbnail can
+   finish while the same service has a backlog of agent work.
+
+2. **Give Exact and agents one typed operation.** Define the request,
+   result and allowed effects once in Laser. Generate the caller and
+   service bindings from it. Let Exact bind a visible control to that
+   operation and expose only permitted fields to an agent. Publish the
+   scene, semantics and bindings together. A scrolling animation can change
+   the frame without invalidating a request. Reassigning a row to a new
+   photo must invalidate the old binding. Test both cases with a delayed
+   action. The service understands photos. The kernel resolves a handle
+   in the caller's own table and checks its generation and rights.
+
+3. **Move access to pixels without copying them.** Send small messages in
+   registers. For a large buffer, pass a restricted handle. Try expressing
+   the transition from a single writer to read-only consumers in Laser.
+   Enforce it in page mappings too. Before reuse, wait for the display or
+   accelerator to finish and withdraw its device mappings. At a hypothetical
+   1080 × 2400 × 4 bytes × 120 Hz, one extra full-frame copy moves 1.24 GB
+   of payload per second. Measure actual memory traffic, energy per frame
+   and mapping overhead against copying. CPU accounting alone cannot
+   protect memory bandwidth or accelerator time.
+
+4. **Let agents stage local changes.** Give the album job a read-only
+   selection and a private draft. Exact can preview the result. Commit the
+   reviewed change only if the authorization is still live and the source
+   versions still match. Spending a one-use grant at dispatch creates one
+   pending operation. Revocation can still cancel it until the service
+   commits. Serialize that check with the change and record the operation
+   ID with the result in one transaction. Test revocation during commit
+   and a lost reply after commit. The user
+   should see either no change or one recoverable result. Sharing the album
+   externally requires a separate grant. A local rollback cannot unsend it.
+
+These are experiments. Start with a register-sized request and a measured
+copy path. Add sharing only where the saved copies justify the lifetime
+and revocation machinery.
+
+## First Laser milestone
+
+Use the [Rust session](../expose2-astra/src/lib.rs) as an executable
+baseline. Replace it one boundary at a time, starting with the decision
+to spend a grant. This exercises the language on a security-critical path
+before we depend on a heap, threads or device drivers.
+
+1. **Port the state transition to Laser S.** Supply the current session
+   and three untrusted 64-bit register values. Return the next session and
+   a decision. Check full widths before narrowing. Observation conveys no
+   new rights. Denial preserves the grant. An allowed invocation consumes
+   it before delivery. Compare decisions and remaining rights after every
+   step with the [action cases](#one-delegated-action) and the Rust
+   implementation. Cover invalid setup, upper bits set, revocation, stale
+   epochs and replay after a lost reply.
+2. **Run that code at EL1.** Pin the compiler revision, build a freestanding
+   AArch64 object and link it into the virtual board. Specify field widths,
+   offsets, alignment, result tags and register use at the boundary. Keep
+   compiler-private layouts out of the protocol. Check the linked code for
+   runtime dependencies and measure stack use, code size and virtual ticks.
+   Run the same [QEMU and Exact checks](../expose2-astra/README.md#exercise-exact)
+   with both implementations. Keep the existing denials and fault checks.
+3. **Use the kernel to drive Laser development.** Try a Laser type that
+   can be consumed once and cannot be copied. Test that passing a grant to
+   a helper precludes a second use by the caller. Keep the kernel check for
+   revocation and untrusted machine code. Ask the compiler to reject
+   allocation, blocking, unwinding and unbounded stack growth throughout
+   the call graph of the fast path. Include deliberately invalid
+   programs to check the diagnostics. These are requirements to evaluate
+   on S. Record any missing support explicitly. Move trap dispatch,
+   page-table management and scheduling into Laser, retaining a small
+   assembly boundary for entry, register save and return.
+
+Keep the behavioral cases and external formats stable across compiler
+upgrades. Qualify a later Laser release against the same tests and compare
+the generated code before switching. Exact can evolve independently behind
+the service interface.
+
 ## Evidence and next steps
 
-1. **Isolation under load.** Give an agent and a service distinct page
-   tables and budgets. Preempt a spinning worker, kill and restart the
-   service, deny a stale handle and record worst-case dispatch delay. Move
-   the test relay out of the supervisor.
-2. **Exact in the guest.** Inventory the runner's allocator, clock, font,
+1. **Laser on ARM64.** Run the one-use decision in Laser S as described
+   above and compare it with the Rust baseline.
+2. **Isolation under load.** Give a foreground client, an agent and a
+   shared service separate page tables. Preempt a spinning worker. Compare
+   ordinary queueing with charging the caller under the same load. Record
+   foreground p99 and worst dispatch delay, deadline misses, CPU charged
+   per client and completed background work. Kill and restart the service,
+   deny a stale handle and move the test relay out of the supervisor.
+3. **Exact in the guest.** Inventory the runner's allocator, clock, font,
    thread and I/O needs. Bring up one native Contract view in an isolated
    process. Route a physical-style input and a semantic action to its real
    handler in separate sessions. Check the displayed frame, semantic update
    and receipt agree. A host-rendered screenshot cannot close this step.
-3. **Board handoff, alongside the kernel work.** For each family, first
+4. **Board handoff, alongside the kernel work.** For each family, first
    reconstruct the boot contract offline from existing evidence. Record
    image format, exception level, RAM and reservations, timer, interrupt
    controller, firmware calls, observable early output and a bounded return
    to stock. Reject unknown ranges. A bootloader accepting an image alone
    cannot show our code ran.
-4. **Phone interaction.** After a recoverable, separately authorized boot
+5. **Phone interaction.** After a recoverable, separately authorized boot
    yields a kernel-owned marker, prove one native scanout and touch event.
    Reproduce the same Exact action on both boards. Then exercise suspend,
    wake, thermal protection, storage integrity and interrupted updates
